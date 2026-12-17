@@ -1,0 +1,6195 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+ <meta charset="UTF-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+ <title>Shatteredtale — BLUE Phase 1 & Phase 2</title>
+ <style>
+ /* =====================================================================
+ ESTILOS GERAIS E RESPONSIVIDADE (PIXEL ART & MOBILE FRIENDLY)
+ ===================================================================== */
+ * {
+ box-sizing: border-box;
+ margin: 0;
+ padding: 0;
+ user-select: none;
+ -webkit-user-select: none;
+ touch-action: none;
+ }
+
+ body {
+ background-color: #050508;
+ color: #ffffff;
+ font-family: 'Courier New', Courier, monospace;
+ display: flex;
+ flex-direction: column;
+ align-items: center;
+ justify-content: center;
+ min-height: 100vh;
+ overflow: hidden;
+ }
+
+ #game-wrapper {
+ position: relative;
+ width: 100%;
+ max-width: 820px;
+ display: flex;
+ flex-direction: column;
+ align-items: center;
+ justify-content: center;
+ padding: 8px;
+ transition: transform 0.14s ease-out;
+ }
+
+ /* Quando a tela é invertida na Fase 2, o wrapper inteiro acompanha (Canvas + Botões Touch/HUD) */
+ #game-wrapper.interface-inverted {
+ transform: rotate(180deg);
+ }
+
+ #canvas-container {
+ position: relative;
+ width: 100%;
+ aspect-ratio: 4 / 3;
+ max-height: 72vh;
+ background-color: #000000;
+ border: 3px solid #ffffff;
+ border-radius: 6px;
+ box-shadow: 0 0 25px rgba(56, 189, 248, 0.25);
+ overflow: hidden;
+ transition: filter 0.12s ease-out, box-shadow 0.25s ease, border-color 0.25s ease;
+ }
+
+ #canvas-container.phase2-mode {
+ border-color: #ef4444;
+ box-shadow: 0 0 32px rgba(239, 68, 68, 0.35), inset 0 0 24px rgba(127, 29, 29, 0.35);
+ }
+
+ #canvas-container.screen-glitch-filter {
+ filter: contrast(1.45) saturate(1.5) hue-rotate(-18deg);
+ }
+
+ canvas {
+ width: 100%;
+ height: 100%;
+ display: block;
+ image-rendering: pixelated;
+ image-rendering: crisp-edges;
+ }
+
+ /* Barra Superior Discreta para Pausa/Som/Menu */
+ #top-controls {
+ width: 100%;
+ display: flex;
+ justify-content: space-between;
+ align-items: center;
+ margin-bottom: 6px;
+ font-size: 12px;
+ color: #94a3b8;
+ gap: 8px;
+ flex-wrap: wrap;
+ }
+
+ .top-actions {
+ display: flex;
+ gap: 6px;
+ align-items: center;
+ }
+
+ .mini-btn {
+ background: #111827;
+ color: #e2e8f0;
+ border: 1px solid #475569;
+ padding: 4px 10px;
+ border-radius: 4px;
+ font-family: inherit;
+ font-size: 12px;
+ cursor: pointer;
+ transition: background 0.12s ease, color 0.12s ease;
+ }
+
+ .mini-btn:hover {
+ border-color: #38bdf8;
+ }
+
+ .mini-btn:active {
+ background: #38bdf8;
+ color: #000;
+ }
+
+ /* Menu Principal HTML Overlay (Responsivo PC & Mobile) */
+ #main-menu-overlay {
+ position: absolute;
+ inset: 0;
+ background: radial-gradient(circle at 50% 30%, rgba(30, 58, 138, 0.28), rgba(5, 5, 10, 0.96) 72%);
+ display: flex;
+ flex-direction: column;
+ align-items: center;
+ justify-content: center;
+ padding: 20px;
+ z-index: 25;
+ text-align: center;
+ }
+
+ #main-menu-overlay.hidden {
+ display: none;
+ }
+
+ .menu-eyebrow {
+ font-size: clamp(10px, 1.8vw, 13px);
+ letter-spacing: 3px;
+ color: #7dd3fc;
+ text-transform: uppercase;
+ margin-bottom: 6px;
+ }
+
+ .menu-title {
+ font-size: clamp(38px, 8vw, 68px);
+ font-weight: 900;
+ letter-spacing: 10px;
+ color: #ffffff;
+ text-shadow: 0 0 18px rgba(56, 189, 248, 0.8), 3px 3px 0px #0284c7, -2px -2px 0px rgba(239, 68, 68, 0.35);
+ margin-bottom: 8px;
+ }
+
+ .menu-subtitle {
+ font-size: clamp(11px, 2vw, 14px);
+ color: #cbd5e1;
+ max-width: 520px;
+ line-height: 1.4;
+ margin-bottom: 22px;
+ }
+
+ .phase-buttons {
+ display: flex;
+ flex-direction: column;
+ gap: 12px;
+ width: 100%;
+ max-width: 390px;
+ }
+
+ .phase-btn {
+ position: relative;
+ background: rgba(15, 23, 42, 0.92);
+ color: #ffffff;
+ border: 2px solid #38bdf8;
+ border-radius: 5px;
+ padding: 13px 18px;
+ font-family: inherit;
+ cursor: pointer;
+ text-align: left;
+ transition: transform 0.12s ease, box-shadow 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+ }
+
+ .phase-btn:hover, .phase-btn.selected {
+ transform: translateY(-2px);
+ box-shadow: 0 0 18px rgba(56, 189, 248, 0.45);
+ background: rgba(30, 41, 59, 0.98);
+ border-color: #facc15;
+ }
+
+ .phase-btn.phase2-btn {
+ border-color: #ef4444;
+ }
+
+ .phase-btn.phase2-btn:hover, .phase-btn.phase2-btn.selected {
+ box-shadow: 0 0 22px rgba(239, 68, 68, 0.55);
+ border-color: #f87171;
+ background: rgba(38, 12, 18, 0.95);
+ }
+
+ .phase-btn-title {
+ display: flex;
+ align-items: center;
+ justify-content: space-between;
+ font-size: clamp(15px, 2.8vw, 19px);
+ font-weight: bold;
+ color: #facc15;
+ }
+
+ .phase-btn.phase2-btn .phase-btn-title {
+ color: #f87171;
+ }
+
+ .phase-btn-desc {
+ display: block;
+ font-size: clamp(10px, 1.8vw, 12px);
+ color: #94a3b8;
+ margin-top: 4px;
+ }
+
+ .menu-footer-hint {
+ margin-top: 18px;
+ font-size: clamp(10px, 1.7vw, 12px);
+ color: #64748b;
+ }
+
+ /* =====================================================================
+ CONTROLES VIRTUAIS PARA DISPOSITIVOS MÓVEIS (TOUCH)
+ ===================================================================== */
+ #mobile-controls {
+ display: none;
+ width: 100%;
+ max-width: 820px;
+ justify-content: space-between;
+ align-items: center;
+ padding: 10px 14px 4px 14px;
+ margin-top: 4px;
+ }
+
+ @media (pointer: coarse), (max-width: 820px) {
+ #mobile-controls {
+ display: flex;
+ }
+ #canvas-container {
+ max-height: 55vh;
+ }
+ .phase-buttons {
+ max-width: 92%;
+ gap: 9px;
+ }
+ .phase-btn {
+ padding: 10px 14px;
+ }
+ }
+
+ /* D-Pad Analógico / Direcional */
+ .dpad-area {
+ position: relative;
+ width: 128px;
+ height: 128px;
+ background: rgba(255, 255, 255, 0.06);
+ border: 2px solid rgba(255, 255, 255, 0.25);
+ border-radius: 50%;
+ display: flex;
+ align-items: center;
+ justify-content: center;
+ }
+
+ .dpad-knob {
+ width: 46px;
+ height: 46px;
+ background: rgba(56, 189, 248, 0.5);
+ border: 2px solid #38bdf8;
+ border-radius: 50%;
+ pointer-events: none;
+ transition: transform 0.04s linear;
+ }
+
+ /* Botões de Ação Z / X / HEAL */
+ .action-buttons {
+ display: flex;
+ gap: 12px;
+ align-items: center;
+ }
+
+ .touch-btn {
+ width: 60px;
+ height: 60px;
+ border-radius: 50%;
+ font-family: inherit;
+ font-weight: bold;
+ font-size: 18px;
+ display: flex;
+ flex-direction: column;
+ align-items: center;
+ justify-content: center;
+ border: 2px solid #ffffff;
+ background: rgba(15, 23, 42, 0.85);
+ color: #ffffff;
+ box-shadow: 0 4px 10px rgba(0, 0, 0, 0.6);
+ }
+
+ .touch-btn span {
+ font-size: 9px;
+ opacity: 0.75;
+ margin-top: 2px;
+ }
+
+ .touch-btn:active, .touch-btn.pressed {
+ background: #facc15;
+ color: #000000;
+ border-color: #facc15;
+ transform: scale(0.94);
+ }
+
+ .touch-btn.btn-x:active, .touch-btn.btn-x.pressed {
+ background: #ef4444;
+ color: #ffffff;
+ border-color: #ef4444;
+ }
+
+ .touch-btn.btn-heal {
+ display: none;
+ border-color: #22c55e;
+ color: #86efac;
+ font-size: 13px;
+ }
+
+ .touch-btn.btn-heal.visible {
+ display: flex;
+ }
+
+ .touch-btn.btn-heal.depleted {
+ border-color: #475569;
+ color: #64748b;
+ opacity: 0.55;
+ }
+
+ .touch-btn.btn-heal:active, .touch-btn.btn-heal.pressed {
+ background: #22c55e;
+ color: #052e16;
+ border-color: #86efac;
+ }
+ </style>
+</head>
+<body>
+
+<div id="game-wrapper">
+ <div id="top-controls">
+ <span id="top-header-label">BLUE // PHASE 1 & PHASE 2 (SHATTEREDTALE)</span>
+ <div class="top-actions">
+ <button id="btn-menu" class="mini-btn" type="button">MENU FASES</button>
+ <button id="btn-sound" class="mini-btn" type="button">SOM: ON</button>
+ <button id="btn-pause" class="mini-btn" type="button">PAUSA (ESC)</button>
+ </div>
+ </div>
+
+ <div id="canvas-container">
+ <canvas id="gameCanvas" width="640" height="480"></canvas>
+
+ <!-- MENU PRINCIPAL: BLUE — PHASE 1 & PHASE 2 -->
+ <div id="main-menu-overlay" role="dialog" aria-label="Menu Principal BLUE">
+ <div class="menu-eyebrow">SHATTEREDTALE // LAST BREATH CONTINUUM</div>
+ <div class="menu-title">BLUE</div>
+ <p class="menu-subtitle">
+ Escolha o ponto de partida da linha do tempo. Enfrente os 26 rounds originais ou mergulhe no colapso da segunda fase.
+ </p>
+ <div class="phase-buttons">
+ <button id="btn-phase-1" class="phase-btn selected" type="button">
+ <span class="phase-btn-title">
+ <span>BLUE — PHASE 1</span>
+ <span>▶</span>
+ </span>
+ <span class="phase-btn-desc">Batalha original completa (26 rounds, KR, itens e transição para Phase 2)</span>
+ </button>
+ <button id="btn-phase-2" class="phase-btn phase2-btn" type="button">
+ <span class="phase-btn-title">
+ <span>BLUE — PHASE 2</span>
+ <span>☠</span>
+ </span>
+ <span class="phase-btn-desc">Início direto com Blue ferido, corte fatal, ERROR, Gaster e sobrevivência contínua</span>
+ </button>
+ </div>
+ <div class="menu-footer-hint">
+ Teclado: Setas/WASD + Z/Enter/Espaço + H (Curar Fase 2) | Mobile: D-Pad + Z/X/HEAL
+ </div>
+ </div>
+ </div>
+
+ <!-- Controles Touch para Android / Mobile -->
+ <div id="mobile-controls">
+ <div class="dpad-area" id="virtual-joystick">
+ <div class="dpad-knob" id="joystick-knob"></div>
+ </div>
+ <div class="action-buttons">
+ <button class="touch-btn btn-heal" id="touch-heal" type="button">HEAL<span id="touch-heal-count">5/5</span></button>
+ <button class="touch-btn btn-x" id="touch-x" type="button">X<span>VOLTAR</span></button>
+ <button class="touch-btn btn-z" id="touch-z" type="button">Z<span>OK</span></button>
+ </div>
+ </div>
+</div>
+
+<script>
+/**
+ * ============================================================================
+ * SHATTEREDTALE: BLUE PHASE 1 & PHASE 2 (AUDITORIA E BALANCEAMENTO NO-HIT)
+ * - Fase 1 restaurada com Gaster Blasters originais, gravidade azul,
+ * plataformas, Wall Slams com física de puxão progressivo e resposta justa,
+ * espadas telegrafadas e os 26 rounds balanceados para conclusão No-Hit.
+ * - Fase 2 aprimorada com caixa de diálogo dinâmica junto a Gaster,
+ * variedade controlada de combinações de ataques, balanceamento justo,
+ * sistema de Karma (KR) integrado à Fase 2, sistema de 5 curas (tecla H e
+ * botão HEAL), morte funcional com Game Over e reinício completo da Fase 2,
+ * e inversão sincronizada dos botões e áreas de clique/toque.
+ * ============================================================================
+ */
+
+/* ============================================================================
+ 1. CONFIGURAÇÕES DE BALANCEAMENTO (EDITÁVEL)
+ ============================================================================ */
+const GAME_CONFIG = {
+ playerName: "FRISK",
+ playerLV: 19,
+ maxHP: 92, // HP máximo clássico do LV 19 em Undertale
+ soulSpeed: 195, // Velocidade normal da alma (px/s)
+ soulFocusSpeed: 100, // Velocidade reduzida ao segurar Shift (precisão)
+ invulnDuration: 0.08, // Invulnerabilidade curtíssima estilo Sans na Fase 1 (KR drena)
+ directDamage: 1, // Dano direto imediato por contato na Fase 1 (1 HP + KR)
+
+ // Sistema de Karma (KR) - Fase 1 (conectado diretamente ao cálculo de dano e drenagem)
+ karmaEnabled: true,
+ karmaPerHit: 6, // Base de KR por acerto na Fase 1 (escalada por tipo de ataque)
+ karmaMaxPool: 40,
+ karmaTickInterval: 0.24, // Intervalo base de drenagem de KR na Fase 1
+
+ // Mecânica de Esquiva e Cansaço de Blue - Fase 1
+ totalRounds: 26,
+ bossMaxStamina: 100,
+ exhaustionInterval: 4,
+
+ // Configurações da Phase 2 (Sobrevivência extrema porém justa + KR integrado)
+ phase2SurvivalDuration: 150, // ~2m30s de combate intenso e variado
+ phase2InvulnDuration: 0.55, // Janela de invulnerabilidade justa na Fase 2
+ phase2DirectDamage: 1, // Dano direto imediato por contato na Fase 2 (restante vira KR)
+ phase2KarmaMaxPool: 40, // Limite máximo de KR acumulado na Fase 2
+ phase2KarmaTickInterval: 0.24, // Intervalo de drenagem do KR na Fase 2
+ phase2KarmaTickAmount: 1, // HP drenado por tick de KR na Fase 2
+ phase2HitDamage: 10, // KR concedido por ossos, espadas, orbes e Wall Slams na Fase 2
+ phase2GasterHandDamage: 13, // KR concedido por Mãos de Gaster na Fase 2
+ phase2BeamDamage: 14, // KR concedido por feixes na Fase 2
+ phase2BlasterDamage: 15, // KR concedido por Gaster Blasters na Fase 2
+
+ // Sistema de Cinco Curas da Phase 2 (inspirado em Last Breath Phase 3)
+ phase2MaxHeals: 5, // Quantidade inicial de utilizações de cura
+ phase2HealAmount: 25 // Quantidade de HP recuperada por utilização (configurável)
+};
+
+/* ============================================================================
+ 2. INVENTÁRIO EDITÁVEL (8 COMIDAS COM QUANTIDADES E CURA EQUILIBRADA)
+ ============================================================================ */
+const INITIAL_INVENTORY = [
+ {
+ id: "item_1",
+ name: "Torta de Canela",
+ shortName: "Torta Canela",
+ heal: 70,
+ qty: 1,
+ desc: "Recupera 70 HP. Um aroma familiar de um lar distante."
+ },
+ {
+ id: "item_2",
+ name: "Lanche Estelar",
+ shortName: "Lanche Estel.",
+ heal: 45,
+ qty: 2,
+ desc: "Recupera 45 HP. Parece feito às pressas, mas funciona."
+ },
+ {
+ id: "item_3",
+ name: "Chá Calmante",
+ shortName: "Chá Calman.",
+ heal: 32,
+ qty: 2,
+ desc: "Recupera 32 HP e reduz o efeito de KARMA pela metade."
+ },
+ {
+ id: "item_4",
+ name: "Biscoito Lunar",
+ shortName: "Bisc. Lunar",
+ heal: 28,
+ qty: 2,
+ desc: "Recupera 28 HP. Crocante e levemente salgado."
+ },
+ {
+ id: "item_5",
+ name: "Ramen Instantâneo",
+ shortName: "Ramen Inst.",
+ heal: 36,
+ qty: 2,
+ desc: "Recupera 36 HP. Melhor comer seco mesmo antes do próximo ataque."
+ },
+ {
+ id: "item_6",
+ name: "Maçã Dourada",
+ shortName: "Maçã Dourada",
+ heal: 52,
+ qty: 1,
+ desc: "Recupera 52 HP. Brilha levemente com energia residual."
+ },
+ {
+ id: "item_7",
+ name: "Sanduíche Gelado",
+ shortName: "Sand. Gelado",
+ heal: 24,
+ qty: 3,
+ desc: "Recupera 24 HP. Simples, prático e fácil de comer rápido."
+ },
+ {
+ id: "item_8",
+ name: "Água Cristal",
+ shortName: "Água Cristal",
+ heal: 18,
+ qty: 3,
+ desc: "Recupera 18 HP e alivia 6 pontos de KARMA acumulado."
+ }
+];
+
+/* ============================================================================
+ 3. DIÁLOGOS E TEXTOS EDITÁVEIS (SHATTEREDTALE + PHASE 2)
+ ============================================================================ */
+const DIALOGUES = {
+ introSequence: [
+ { speaker: "BLUE", expr: "neutral", text: "...Então você realmente chegou até aqui." },
+ { speaker: "BLUE", expr: "tired", text: "Sabe, eu passei um bom tempo me perguntando se deveria mesmo aparecer hoje." },
+ { speaker: "BLUE", expr: "serious", text: "É cansativo tentar acompanhar todas as linhas do tempo que você quebra por tédio." },
+ { speaker: "BLUE", expr: "annoyed", text: "Neutra. Pacifista. Genocida... De novo, e de novo, e de novo." },
+ { speaker: "BLUE", expr: "neutral", text: "Você achou mesmo que voltar para o começo apagaria tudo?" },
+ { speaker: "BLUE", expr: "serious", text: "Esse mundo já está rachado o suficiente, sabe. E eu me lembro de cada reset." },
+ { speaker: "BLUE", expr: "sad", text: "Eu sei que não é só a Frisk andando por esse corredor agora." },
+ { speaker: "BLUE", expr: "serious", text: "É você aí atrás, puxando as cordas só para ver o que acontece." },
+ { speaker: "BLUE", expr: "serious", text: "Diga com sinceridade antes de darmos o próximo passo..." }
+ ],
+
+ deathReencounterDialogues: [
+ [
+ { speaker: "BLUE", expr: "neutral", text: "Olha só, voltou! Sentiu saudade ou só tropeçou na linha do tempo?" },
+ { speaker: "BLUE", expr: "glow", text: "Vamos de novo. Tenta não piscar dessa vez." }
+ ],
+ [
+ { speaker: "BLUE", expr: "neutral", text: "Caramba, você realmente achou que ia conseguir de primeira?" },
+ { speaker: "BLUE", expr: "serious", text: "Eu nem precisei usar metade do que treinei com a Undyne." }
+ ],
+ [
+ { speaker: "BLUE", expr: "neutral", text: "Já vi esse final antes. Algumas vezes, na verdade." },
+ { speaker: "BLUE", expr: "glow", text: "Sabe, eu deveria começar a anotar seu placar na parede." }
+ ],
+ [
+ { speaker: "BLUE", expr: "neutral", text: "Persistente você é, tenho que admitir. Pena que persistência não desvia de lâminas." },
+ { speaker: "BLUE", expr: "serious", text: "Preparado para o segundo — quer dizer, quinto — round?" }
+ ],
+ [
+ { speaker: "BLUE", expr: "annoyed", text: "Você sabe que existe um jeito mais fácil de conhecer alguém sem matar a família inteira dele, né?" },
+ { speaker: "BLUE", expr: "serious", text: "Mas acho que conversar nunca deu EXP suficiente para você." }
+ ],
+ [
+ { speaker: "BLUE", expr: "annoyed", text: "Seu currículo é impressionante. Pena que a seção de experiência é praticamente uma lista de vítimas." },
+ { speaker: "BLUE", expr: "angry", text: "E ainda assim você volta sorrindo como se fosse só um jogo." }
+ ],
+ [
+ { speaker: "BLUE", expr: "serious", text: "Você já parou pra pensar que talvez o problema não seja o mundo, mas quem insiste em destruir ele?" },
+ { speaker: "BLUE", expr: "annoyed", text: "Cada poeira nesse corredor tinha um nome. Eu lembro de todos." }
+ ],
+ [
+ { speaker: "BLUE", expr: "angry", text: "Engraçado como você trata uma realidade inteira feito brinquedo quebrado." },
+ { speaker: "BLUE", expr: "serious", text: "Não espere que eu ria das suas tentativas dessa vez." }
+ ],
+ [
+ { speaker: "BLUE", expr: "tired", text: "Ah... você de novo." },
+ { speaker: "BLUE", expr: "serious", text: "Sério, você não cansa de repetir a mesma cena?" }
+ ],
+ [
+ { speaker: "BLUE", expr: "tired", text: "Eu realmente espero que essa seja a última vez." },
+ { speaker: "BLUE", expr: "sweat", text: "Minha cabeça já dói só de lembrar de todas as outras." }
+ ],
+ [
+ { speaker: "BLUE", expr: "tired", text: "Não tenho mais muita coisa pra dizer." },
+ { speaker: "BLUE", expr: "serious", text: "Você já sabe como isso começa." }
+ ],
+ [
+ { speaker: "BLUE", expr: "tired", text: "Vamos logo com isso." }
+ ]
+ ],
+
+ dodgeDialogues: {
+ early: [
+ "Opa! Quase, mas quase não conta.",
+ "Você sabe que eu consigo lembrar de todas as vezes que tentou fazer isso, né?",
+ "Eu deveria cobrar por cada tentativa dessas.",
+ "A Undyne bate bem mais rápido que isso nos treinos.",
+ "Sério? Achei que no LV 19 você tivesse uma mira melhor.",
+ "Se pretende continuar tentando, pelo menos seja criativo.",
+ "Heh. Boa tentativa, mas eu ainda não estou com sono.",
+ "Você balança essa arma como se eu fosse ficar parado esperando."
+ ],
+ mid: [
+ "Outra tentativa? Poxa, você realmente não desiste.",
+ "Quantas vezes você já passou por esse corredor?",
+ "Você destruiu tanta coisa e ainda acha que eu vou ficar parado?",
+ "Até o Gaster consegue aprender com os próprios erros. Às vezes.",
+ "Engraçado... você tem tantas oportunidades de mudar o que faz, mas sempre escolhe o mesmo caminho.",
+ "Você realmente acha que a Frisk quer continuar fazendo isso, ou é só você?",
+ "É irritante ser o único que lembra de cada vez que você aperta esse botão.",
+ "Esse universo já está rachado demais para você continuar brincando de Deus.",
+ "Você conhece cada rota de cor, mas ainda não aprendeu a parar."
+ ],
+ late: [
+ "*Arf*... Ainda não... eu não vou cair agora.",
+ "Você... realmente não tem nada melhor para fazer com esse poder?",
+ "Tsc... Cada esquiva está ficando mais pesada, mas você ainda não me pegou.",
+ "Eu não me importo se você lembrar desse golpe. Eu só preciso te parar.",
+ "Você acha que me cansar vai apagar o que fez nesse corredor?",
+ "*Arf*... Continua tentando. Vamos ver quem cede primeiro.",
+ "Não vou facilitar nem no meu limite."
+ ]
+ },
+
+ choiceQuestion: {
+ speaker: "BLUE", expr: "serious",
+ text: "Você realmente quer isso?",
+ options: ["Sim.", "Não."],
+ responses: {
+ "Sim.": [
+ { speaker: "BLUE", expr: "angry", text: "...Heh. Pelo menos você não tenta fingir inocência." },
+ { speaker: "BLUE", expr: "serious", text: "Honestamente, isso torna o meu trabalho um pouco menos confuso." }
+ ],
+ "Não.": [
+ { speaker: "BLUE", expr: "annoyed", text: "'Não'? Olha para a poeira nas suas mãos." },
+ { speaker: "BLUE", expr: "serious", text: "Se você realmente não quisesse isso, já teria parado muito antes de chegar neste corredor." }
+ ]
+ }
+ },
+
+ preBattleSpeech: [
+ { speaker: "BLUE", expr: "serious", text: "Tá um belo dia lá fora." },
+ { speaker: "BLUE", expr: "neutral", text: "Pássaros cantando. Flores desabrochando." },
+ { speaker: "BLUE", expr: "glow", text: "Em dias como esse... Pessoas como eu... Deviam te levar pessoalmente para o inferno." }
+ ],
+
+ postIntroAttack: [
+ { speaker: "BLUE", expr: "sweat", text: "Caraca... Acho que o treino com a Undyne valeu a pena." },
+ { speaker: "BLUE", expr: "neutral", text: "Certo. Respira fundo, Blue... Vamos fazer isso direito." }
+ ],
+
+ flavorTexts: [
+ "* Blue observa seus movimentos com olhos atentos.",
+ "* O ar no corredor parece pesado e estático.",
+ "* As orelhas de Blue se movem ao menor sinal de perigo.",
+ "* Blue ajusta a postura. Ele parece estar economizando energia.",
+ "* Um brilho azulado escapa levemente do olhar de Blue.",
+ "* Blue boceja discretamente, mas não baixa a guarda.",
+ "* Blue começa a suar frio. O ritmo da batalha está cobrando seu preço.",
+ "* Blue respira pesado. Ele está perto do limite!"
+ ],
+
+ checkDescriptions: {
+ early: "* BLUE — ATK 1 / DEF 1. Metade humano, metade monstro. Consegue criar armas mágicas e se lembra de tudo.",
+ mid: "* BLUE — ATK 1 / DEF 1. Seus reflexos são rápidos como os de um lobo, mas sua energia não é infinita.",
+ late: "* BLUE — ATK 1 / DEF 1. Visivelmente exausto! Seus movimentos de esquiva estão ficando mais lentos."
+ },
+
+ talkDialogues: [
+ {
+ flavor: "* Você tenta conversar com Blue sobre os resets.",
+ bossReply: "Não adianta tentar me distrair com conversa. Eu já vi esse truque."
+ },
+ {
+ flavor: "* Você menciona o irmão dele.",
+ bossReply: "...Não ouse colocar o nome do Zack no meio disso."
+ },
+ {
+ flavor: "* Você diz que ainda pode resetar tudo.",
+ bossReply: "Você pode resetar o mundo, mas não apaga o que escolheu fazer."
+ },
+ {
+ flavor: "* Blue parece cansado demais para responder com piadas.",
+ bossReply: "*Arf*... *Arf*... Cala a boca e termina logo o que começou."
+ }
+ ],
+
+ mercyReactions: [
+ {
+ flavor: "* Você tentou poupar Blue.",
+ bossReply: "Poupar? Depois de tudo? Desculpa, mas eu não caio nessa."
+ },
+ {
+ flavor: "* Você abaixa sua arma por um segundo.",
+ bossReply: "Olha, eu até gostaria de voltar a tirar um cochilo... mas não com você solto."
+ },
+ {
+ flavor: "* Você insiste em oferecer piedade.",
+ bossReply: "Se você quer mesmo parar... basta fechar o jogo e ir embora."
+ }
+ ],
+
+ roundTaunts: {
+ 1: "Vamos começar devagar. Não quero gastar tudo no primeiro minuto.",
+ 3: "Você desvia bem. Pena que eu não vou facilitar.",
+ 5: "Sabe, eu preferia estar jogando xadrez agora.",
+ 8: "Cuidado com as lâminas. Elas não pedem licença.",
+ 11: "Por que você continua insistindo nisso?",
+ 14: "A Undyne diria que eu estou me segurando demais...",
+ 17: "*Arf*... Nada mal para quem só sabe apertar botões.",
+ 20: "Chega de aquecimento. Preste atenção!",
+ 23: "Eu não vou deixar você passar por essa porta!",
+ 25: "Isso vai exigir tudo o que eu tenho... aguente firme se puder!",
+ 26: "É o fim da linha! Vamos acabar com isso AGORA!"
+ },
+
+ victoryEnding: [
+ { speaker: "BLUE", expr: "hurt", text: "...Heh. Então... no fim das contas... você conseguiu." },
+ { speaker: "BLUE", expr: "tired", text: "Eu sabia que minha energia não duraria para sempre..." },
+ { speaker: "BLUE", expr: "sad", text: "Me desculpa, Zack... parece que eu falhei de novo." },
+ { speaker: "BLUE", expr: "tired", text: "Mas... não acabou..." }
+ ],
+
+ charaPhase2Lines: [
+ "Poha irmão, vamos terminar logo essa bagaça. Quero ver o final disso.",
+ "Tá mexendo em menu pra quê, mano? O cara já tá quase virando pó. Bate logo!",
+ "Sério que você parou pra olhar item ou pedir piedade agora? Vai logo pro FIGHT!",
+ "Anda logo, porra... esse corte já diz tudo. Acaba com isso de uma vez."
+ ],
+
+ // DIÁLOGO EXATO DE BLUE NA PHASE 2 (Preservado integralmente)
+ bluePhase2Cutscene: [
+ "Você deve está bem confuso, né?...",
+ "Eu também...",
+ "Juro que tentei com você...",
+ "Mas agora as consequências dos seus atos... Virão te buscar...",
+ "Vejo você no inferno... \"Amigo\"..."
+ ],
+
+ // DIÁLOGO EXATO DE GASTER NA PHASE 2 (Preservado integralmente)
+ gasterPhase2Cutscene: [
+ "Que situação interessante...",
+ "Acho que é primeira vez que nos vemos... Humano, ou talvez... Jogador.",
+ "Além de ter matado os monstros, você conseguiu...",
+ "Interromper minhas férias...",
+ "Juro que vou fazer desta experiência um inferno para você...",
+ "Você tá pronto?!"
+ ]
+};
+
+/* ============================================================================
+ 4. PREPARAÇÃO PARA SPRITES E ÁUDIOS EXTERNOS
+ ============================================================================ */
+const CUSTOM_ASSETS = {
+ useCustomSprites: false,
+ sprites: {
+ frisk: null,
+ blueIdle: null,
+ blueAttack: null,
+ blueTired: null
+ },
+ useCustomAudio: false,
+ audio: {
+ bgmBattle: null,
+ voiceBlue: null
+ }
+};
+
+/* ============================================================================
+ 5. SISTEMA DE ÁUDIO SINTETIZADO (WEB AUDIO API)
+ ============================================================================ */
+class SoundSystem {
+ constructor() {
+ this.ctx = null;
+ this.muted = false;
+ this.customBgm = null;
+ }
+
+ init() {
+ if (!this.ctx) {
+ const AudioCtx = window.AudioContext || window.webkitAudioContext;
+ if (AudioCtx) {
+ this.ctx = new AudioCtx();
+ }
+ }
+ if (this.ctx && this.ctx.state === 'suspended') {
+ this.ctx.resume();
+ }
+ if (CUSTOM_ASSETS.useCustomAudio && CUSTOM_ASSETS.audio.bgmBattle && !this.customBgm) {
+ this.customBgm = new Audio(CUSTOM_ASSETS.audio.bgmBattle);
+ this.customBgm.loop = true;
+ }
+ }
+
+ toggleMute() {
+ this.muted = !this.muted;
+ if (this.customBgm) {
+ this.customBgm.muted = this.muted;
+ }
+ return !this.muted;
+ }
+
+ playTone(freq, type, duration, vol = 0.08, slideTo = null) {
+ if (this.muted || !this.ctx) return;
+ try {
+ const now = this.ctx.currentTime;
+ const osc = this.ctx.createOscillator();
+ const gain = this.ctx.createGain();
+ osc.type = type;
+ osc.frequency.setValueAtTime(freq, now);
+ if (slideTo) {
+ osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+ }
+ gain.gain.setValueAtTime(vol, now);
+ gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+ osc.connect(gain);
+ gain.connect(this.ctx.destination);
+ osc.start(now);
+ osc.stop(now + duration);
+ } catch (e) {
+ // Ignora falhas em navegadores restritivos
+ }
+ }
+
+ playVoiceBlue() {
+ this.playTone(175 + Math.random() * 25, 'square', 0.045, 0.045);
+ }
+
+ playVoiceChara() {
+ this.playTone(540 + Math.random() * 70, 'square', 0.04, 0.04);
+ }
+
+ playVoiceGaster() {
+ const notes = [82, 92, 73, 110, 65];
+ const base = notes[Math.floor(Math.random() * notes.length)];
+ this.playTone(base, 'sawtooth', 0.075, 0.055, base * 0.85);
+ }
+
+ playMenuMove() {
+ this.playTone(520, 'square', 0.04, 0.05);
+ }
+
+ playMenuSelect() {
+ this.playTone(780, 'square', 0.08, 0.06);
+ }
+
+ playHurt() {
+ this.playTone(150, 'sawtooth', 0.18, 0.11, 55);
+ }
+
+ playHeal() {
+ this.playTone(440, 'triangle', 0.1, 0.07);
+ setTimeout(() => this.playTone(660, 'triangle', 0.14, 0.07), 80);
+ }
+
+ playSlash() {
+ this.playTone(880, 'sawtooth', 0.16, 0.09, 140);
+ }
+
+ playDash() {
+ this.playTone(320, 'sine', 0.12, 0.06, 620);
+ }
+
+ playMagicSpawn() {
+ this.playTone(600, 'triangle', 0.07, 0.04, 900);
+ }
+
+ playWallSlam() {
+ this.playTone(95, 'sawtooth', 0.22, 0.14, 38);
+ }
+
+ playSoulShatter() {
+ this.playTone(220, 'sawtooth', 0.35, 0.12, 45);
+ }
+
+ playBlasterFire() {
+ this.playTone(190, 'sawtooth', 0.28, 0.09, 48);
+ this.playTone(95, 'square', 0.24, 0.05, 38);
+ }
+
+ playErrorBuzz() {
+ this.playTone(120, 'sawtooth', 0.16, 0.12, 68);
+ setTimeout(() => this.playTone(95, 'square', 0.18, 0.11, 52), 90);
+ }
+
+ playAbsorbSoul() {
+ this.playTone(110, 'sawtooth', 0.65, 0.12, 340);
+ this.playTone(165, 'sine', 0.7, 0.08, 440);
+ }
+}
+
+const sfx = new SoundSystem();
+
+/* ============================================================================
+ 6. CONTROLES DE TECLADO E TOUCH UNIFICADOS
+ ============================================================================ */
+const Input = {
+ keys: {},
+ justPressed: {},
+ joyX: 0,
+ joyY: 0,
+ invertX: false,
+ invertY: false,
+
+ init() {
+ window.addEventListener('keydown', (e) => {
+ sfx.init();
+ const code = e.code;
+ if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(code)) {
+ e.preventDefault();
+ }
+ if (!this.keys[code] && !e.repeat) {
+ this.justPressed[code] = true;
+ }
+ this.keys[code] = true;
+ });
+
+ window.addEventListener('keyup', (e) => {
+ this.keys[e.code] = false;
+ });
+
+ this.setupTouchControls();
+ },
+
+ setupTouchControls() {
+ const joyArea = document.getElementById('virtual-joystick');
+ const knob = document.getElementById('joystick-knob');
+ let activeTouchId = null;
+
+ const updateJoystick = (clientX, clientY) => {
+ const rect = joyArea.getBoundingClientRect();
+ const centerX = rect.left + rect.width / 2;
+ const centerY = rect.top + rect.height / 2;
+ const maxDist = rect.width / 2 - 20;
+
+ let dx = clientX - centerX;
+ let dy = clientY - centerY;
+
+ // Quando #game-wrapper está rotacionado 180deg, o eixo visual do toque também gira 180deg;
+ // ajustamos o knob visual para acompanhar o dedo do jogador com precisão.
+ const visualDx = this.invertX ? -dx : dx;
+ const visualDy = this.invertY ? -dy : dy;
+ const dist = Math.hypot(visualDx, visualDy);
+
+ let clampedDx = visualDx;
+ let clampedDy = visualDy;
+ if (dist > maxDist) {
+ clampedDx = (visualDx / dist) * maxDist;
+ clampedDy = (visualDy / dist) * maxDist;
+ }
+
+ knob.style.transform = `translate(${clampedDx}px, ${clampedDy}px)`;
+ // Vetor lógico no espaço da tela (já alinhado com a orientação visual atual)
+ this.joyX = clampedDx / maxDist;
+ this.joyY = clampedDy / maxDist;
+
+ if (Math.abs(this.joyX) > 0.55 || Math.abs(this.joyY) > 0.55) {
+ if (!this._joyMenuCooldown) {
+ if (Math.abs(this.joyX) > Math.abs(this.joyY)) {
+ this.justPressed[this.joyX < 0 ? 'ArrowLeft' : 'ArrowRight'] = true;
+ } else {
+ this.justPressed[this.joyY < 0 ? 'ArrowUp' : 'ArrowDown'] = true;
+ }
+ this._joyMenuCooldown = true;
+ setTimeout(() => { this._joyMenuCooldown = false; }, 180);
+ }
+ }
+ };
+
+ joyArea.addEventListener('touchstart', (e) => {
+ e.preventDefault();
+ sfx.init();
+ const touch = e.changedTouches[0];
+ activeTouchId = touch.identifier;
+ updateJoystick(touch.clientX, touch.clientY);
+ }, { passive: false });
+
+ joyArea.addEventListener('touchmove', (e) => {
+ e.preventDefault();
+ for (let i = 0; i < e.changedTouches.length; i++) {
+ if (e.changedTouches[i].identifier === activeTouchId) {
+ updateJoystick(e.changedTouches[i].clientX, e.changedTouches[i].clientY);
+ }
+ }
+ }, { passive: false });
+
+ const resetJoystick = (e) => {
+ for (let i = 0; i < e.changedTouches.length; i++) {
+ if (e.changedTouches[i].identifier === activeTouchId) {
+ activeTouchId = null;
+ this.joyX = 0;
+ this.joyY = 0;
+ knob.style.transform = 'translate(0px, 0px)';
+ }
+ }
+ };
+
+ joyArea.addEventListener('touchend', resetJoystick);
+ joyArea.addEventListener('touchcancel', resetJoystick);
+
+ const bindButton = (elId, keyCode) => {
+ const btn = document.getElementById(elId);
+ btn.addEventListener('touchstart', (e) => {
+ e.preventDefault();
+ sfx.init();
+ btn.classList.add('pressed');
+ if (!this.keys[keyCode]) this.justPressed[keyCode] = true;
+ this.keys[keyCode] = true;
+ }, { passive: false });
+
+ const release = (e) => {
+ e.preventDefault();
+ btn.classList.remove('pressed');
+ this.keys[keyCode] = false;
+ };
+ btn.addEventListener('touchend', release);
+ btn.addEventListener('touchcancel', release);
+ };
+
+ bindButton('touch-z', 'KeyZ');
+ bindButton('touch-x', 'KeyX');
+ bindButton('touch-heal', 'KeyH');
+ },
+
+ consume(code) {
+ if (this.justPressed[code]) {
+ this.justPressed[code] = false;
+ return true;
+ }
+ return false;
+ },
+
+ confirmPressed() {
+ return this.consume('KeyZ') || this.consume('Enter') || this.consume('Space');
+ },
+
+ cancelPressed() {
+ return this.consume('KeyX') || this.consume('ShiftLeft') || this.consume('ShiftRight');
+ },
+
+ healPressed() {
+ return this.consume('KeyH');
+ },
+
+ upPressed() {
+ return this.consume('ArrowUp') || this.consume('KeyW');
+ },
+
+ downPressed() {
+ return this.consume('ArrowDown') || this.consume('KeyS');
+ },
+
+ leftPressed() {
+ return this.consume('ArrowLeft') || this.consume('KeyA');
+ },
+
+ rightPressed() {
+ return this.consume('ArrowRight') || this.consume('KeyD');
+ },
+
+ getMoveVector(applyInversion = false) {
+ let vx = this.joyX;
+ let vy = this.joyY;
+ if (Math.hypot(vx, vy) < 0.25) { vx = 0; vy = 0; }
+ if (this.keys['ArrowLeft'] || this.keys['KeyA']) vx -= 1;
+ if (this.keys['ArrowRight'] || this.keys['KeyD']) vx += 1;
+ if (this.keys['ArrowUp'] || this.keys['KeyW']) vy -= 1;
+ if (this.keys['ArrowDown'] || this.keys['KeyS']) vy += 1;
+
+ const len = Math.hypot(vx, vy);
+ if (len > 1) {
+ vx /= len;
+ vy /= len;
+ }
+
+ if (applyInversion && Math.hypot(this.joyX, this.joyY) < 0.25) {
+ if (this.invertX) vx = -vx;
+ if (this.invertY) vy = -vy;
+ }
+
+ return { x: vx, y: vy };
+ },
+
+ clearFrame() {
+ this.justPressed = {};
+ }
+};
+
+/* ============================================================================
+ 7. MOTOR DE RENDERIZAÇÃO PIXEL ART (CENÁRIO, FRISK, BLUE, GASTER & ALMA)
+ ============================================================================ */
+const PixelArt = {
+ drawCorridor(ctx, cameraX, time) {
+ const grad = ctx.createLinearGradient(0, 0, 0, 360);
+ grad.addColorStop(0, '#070913');
+ grad.addColorStop(0.6, '#11162b');
+ grad.addColorStop(1, '#1e243b');
+ ctx.fillStyle = grad;
+ ctx.fillRect(0, 0, 640, 360);
+
+ ctx.fillStyle = 'rgba(200, 220, 255, 0.25)';
+ for (let i = 0; i < 24; i++) {
+ const px = ((i * 97 + time * 12 - cameraX * 0.3) % 680 + 680) % 680 - 20;
+ const py = 40 + ((i * 53 + Math.sin(time + i) * 14) % 240);
+ ctx.fillRect(Math.floor(px), Math.floor(py), 2, 2);
+ }
+
+ const windowSpacing = 260;
+ for (let i = -1; i < 6; i++) {
+ const wx = i * windowSpacing - (cameraX * 0.45) % windowSpacing;
+ ctx.fillStyle = '#283556';
+ ctx.fillRect(wx + 40, 38, 76, 175);
+ ctx.beginPath();
+ ctx.arc(wx + 78, 38, 38, Math.PI, 0);
+ ctx.fill();
+
+ ctx.fillStyle = '#475f94';
+ ctx.fillRect(wx + 46, 44, 64, 165);
+
+ ctx.fillStyle = 'rgba(148, 185, 255, 0.08)';
+ ctx.beginPath();
+ ctx.moveTo(wx + 46, 209);
+ ctx.lineTo(wx + 110, 209);
+ ctx.lineTo(wx + 185, 340);
+ ctx.lineTo(wx + 95, 340);
+ ctx.closePath();
+ ctx.fill();
+ }
+
+ ctx.fillStyle = '#151929';
+ ctx.fillRect(0, 265, 640, 95);
+ ctx.fillStyle = '#27304d';
+ ctx.fillRect(0, 265, 640, 4);
+
+ const tileSpacing = 64;
+ const offsetFloor = (cameraX * 0.9) % tileSpacing;
+ ctx.strokeStyle = '#242c47';
+ ctx.lineWidth = 2;
+ for (let x = -tileSpacing; x < 720; x += tileSpacing) {
+ const sx = x - offsetFloor;
+ ctx.beginPath();
+ ctx.moveTo(sx, 265);
+ ctx.lineTo(sx - 35, 360);
+ ctx.stroke();
+ }
+
+ const pillarSpacing = 260;
+ for (let i = -1; i < 5; i++) {
+ const px = i * pillarSpacing - (cameraX * 0.9) % pillarSpacing;
+ ctx.fillStyle = '#090c17';
+ ctx.fillRect(px - 8, 0, 52, 295);
+ ctx.fillStyle = '#1d243b';
+ ctx.fillRect(px, 0, 38, 292);
+ ctx.fillStyle = '#2f3a5e';
+ ctx.fillRect(px + 4, 0, 8, 292);
+ ctx.fillStyle = '#121726';
+ ctx.fillRect(px - 6, 276, 50, 20);
+ }
+ },
+
+ drawFrisk(ctx, x, y, walkFrame, facingRight = true) {
+ ctx.save();
+ ctx.translate(Math.floor(x), Math.floor(y));
+ if (!facingRight) ctx.scale(-1, 1);
+
+ const bob = Math.abs(Math.sin(walkFrame * 8)) * 2;
+
+ ctx.fillStyle = 'rgba(0,0,0,0.45)';
+ ctx.fillRect(-10, 26, 20, 5);
+
+ const legOffset = Math.sin(walkFrame * 8) * 3;
+ ctx.fillStyle = '#4a2e1b';
+ ctx.fillRect(-7, 16 + legOffset, 5, 11);
+ ctx.fillRect(2, 16 - legOffset, 5, 11);
+
+ ctx.fillStyle = '#2b5b9e';
+ ctx.fillRect(-9, 2 - bob, 18, 15);
+ ctx.fillStyle = '#8b3a8b';
+ ctx.fillRect(-9, 7 - bob, 18, 3);
+ ctx.fillRect(-9, 12 - bob, 18, 2);
+
+ ctx.fillStyle = '#f2c17d';
+ ctx.fillRect(-8, -12 - bob, 16, 14);
+ ctx.fillStyle = '#4a2b18';
+ ctx.fillRect(-9, -15 - bob, 18, 7);
+ ctx.fillRect(-10, -12 - bob, 4, 12);
+ ctx.fillRect(6, -12 - bob, 4, 11);
+
+ ctx.fillStyle = '#2b180d';
+ ctx.fillRect(1, -6 - bob, 3, 2);
+ ctx.fillRect(-4, -6 - bob, 3, 2);
+
+ ctx.restore();
+ },
+
+ drawBlue(ctx, x, y, state = {}) {
+ const {
+ time = 0,
+ expr = 'neutral',
+ dodgeOffsetX = 0,
+ attackAnim = 0,
+ scale = 1,
+ alpha = 1,
+ wounded = false,
+ dustProgress = 0,
+ transformProgress = 0,
+ exhausted = false
+ } = state;
+
+ ctx.save();
+ ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+ const headShakeX = transformProgress > 0.05 ? (Math.random() - 0.5) * 6 * transformProgress : 0;
+ const headShakeY = transformProgress > 0.05 ? (Math.random() - 0.5) * 4 * transformProgress : 0;
+
+ ctx.translate(Math.floor(x + dodgeOffsetX), Math.floor(y + (exhausted ? 4 : 0)));
+ ctx.scale(scale, scale);
+
+ const breathe = Math.sin(time * (exhausted ? 6 : 3.2)) * 1.5;
+ const tailWag = Math.sin(time * (expr === 'tired' ? 2 : 5)) * 5;
+
+ // Sombra no chão
+ ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+ ctx.fillRect(-16, 36, 32, 6);
+
+ // Cauda de Lobo
+ ctx.save();
+ ctx.translate(-10, 20);
+ ctx.rotate((tailWag - 18) * Math.PI / 180);
+ ctx.fillStyle = '#2c3545';
+ ctx.beginPath();
+ ctx.moveTo(0, 0);
+ ctx.quadraticCurveTo(-22, -6, -28, 6);
+ ctx.quadraticCurveTo(-18, 14, 0, 8);
+ ctx.closePath();
+ ctx.fill();
+ ctx.fillStyle = '#cbd5e1';
+ ctx.beginPath();
+ ctx.moveTo(-22, 1);
+ ctx.lineTo(-28, 6);
+ ctx.lineTo(-21, 9);
+ ctx.closePath();
+ ctx.fill();
+ ctx.restore();
+
+ // Pernas / Calça
+ ctx.fillStyle = '#181c26';
+ ctx.fillRect(-9, 20, 7, 17);
+ ctx.fillRect(2, 20, 7, 17);
+ ctx.fillStyle = '#334155';
+ ctx.fillRect(-10, 34, 8, 4);
+ ctx.fillRect(2, 34, 8, 4);
+
+ // Torso
+ const torsoY = 2 + breathe;
+ ctx.fillStyle = '#1e293b';
+ ctx.fillRect(-12, torsoY, 24, 19);
+ ctx.fillStyle = '#e2e8f0';
+ ctx.fillRect(-4, torsoY + 1, 8, 17);
+ ctx.fillStyle = transformProgress > 0.5 ? '#ef4444' : '#38bdf8';
+ ctx.fillRect(-12, torsoY, 24, 3);
+
+ // Corte vermelho fatal atravessando o meio do corpo (Phase 2)
+ if (wounded) {
+ ctx.strokeStyle = '#dc2626';
+ ctx.lineWidth = 2.6;
+ ctx.beginPath();
+ ctx.moveTo(-13, torsoY + 3);
+ ctx.lineTo(-2, torsoY + 9);
+ ctx.lineTo(5, torsoY + 7);
+ ctx.lineTo(13, torsoY + 13);
+ ctx.stroke();
+
+ ctx.fillStyle = '#ef4444';
+ ctx.fillRect(-3, torsoY + 9, 2, 5);
+ ctx.fillRect(6, torsoY + 9, 2, 4);
+ }
+
+ // Braços
+ ctx.fillStyle = '#1e293b';
+ if (attackAnim > 0) {
+ ctx.fillRect(12, torsoY - 10, 6, 14);
+ ctx.fillStyle = '#f5d0a9';
+ ctx.fillRect(12, torsoY - 13, 6, 4);
+ ctx.fillStyle = 'rgba(56, 189, 248, 0.7)';
+ ctx.beginPath();
+ ctx.arc(15, torsoY - 15, 7 + Math.sin(time * 20) * 2, 0, Math.PI * 2);
+ ctx.fill();
+ } else {
+ ctx.fillRect(-15, torsoY + 2, 4, 14);
+ ctx.fillRect(11, torsoY + 2, 4, 14);
+ }
+
+ // Cabeça
+ ctx.save();
+ ctx.translate(headShakeX, headShakeY);
+ const headY = -16 + breathe;
+ ctx.fillStyle = '#f5d0a9';
+ ctx.fillRect(-10, headY, 20, 18);
+
+ // Cabelo
+ ctx.fillStyle = '#27303f';
+ ctx.fillRect(-11, headY - 4, 22, 8);
+ ctx.fillRect(-12, headY, 4, 11);
+ ctx.fillRect(8, headY, 4, 11);
+ ctx.fillRect(-6, headY + 2, 5, 4);
+ ctx.fillRect(2, headY + 2, 6, 3);
+
+ // Orelhas de Lobo
+ ctx.fillStyle = '#27303f';
+ ctx.beginPath();
+ ctx.moveTo(-10, headY - 2);
+ ctx.lineTo(-13, headY - 14);
+ ctx.lineTo(-3, headY - 4);
+ ctx.closePath();
+ ctx.fill();
+
+ ctx.beginPath();
+ ctx.moveTo(10, headY - 2);
+ ctx.lineTo(13, headY - 14);
+ ctx.lineTo(3, headY - 4);
+ ctx.closePath();
+ ctx.fill();
+
+ ctx.fillStyle = '#94a3b8';
+ ctx.beginPath();
+ ctx.moveTo(-9, headY - 3);
+ ctx.lineTo(-11, headY - 11);
+ ctx.lineTo(-5, headY - 4);
+ ctx.closePath();
+ ctx.fill();
+
+ ctx.beginPath();
+ ctx.moveTo(9, headY - 3);
+ ctx.lineTo(11, headY - 11);
+ ctx.lineTo(5, headY - 4);
+ ctx.closePath();
+ ctx.fill();
+
+ // Olhos
+ const eyeY = headY + 7;
+ if (transformProgress > 0.15) {
+ const alternateWhite = transformProgress > 0.55 && Math.floor(time * 16) % 2 === 1;
+ ctx.fillStyle = alternateWhite ? '#ffffff' : '#050507';
+ ctx.fillRect(-7, eyeY, 5, 5);
+ ctx.fillRect(2, eyeY, 5, 5);
+ if (alternateWhite) {
+ ctx.fillStyle = '#050507';
+ ctx.fillRect(-5, eyeY + 1, 2, 2);
+ ctx.fillRect(4, eyeY + 1, 2, 2);
+ }
+ } else {
+ ctx.fillStyle = '#090d16';
+ ctx.fillRect(-7, eyeY, 5, 5);
+ ctx.fillRect(2, eyeY, 5, 5);
+
+ if (expr === 'serious' || expr === 'angry' || expr === 'annoyed') {
+ if (expr === 'angry' || expr === 'annoyed') {
+ ctx.fillStyle = '#27303f';
+ ctx.fillRect(-7, eyeY - 1, 5, 2);
+ ctx.fillRect(2, eyeY - 1, 5, 2);
+ }
+ } else if (expr === 'glow') {
+ ctx.fillStyle = '#ffffff';
+ ctx.fillRect(-5, eyeY + 1, 2, 2);
+ ctx.fillStyle = '#38bdf8';
+ ctx.fillRect(3, eyeY, 4, 4);
+ ctx.fillStyle = 'rgba(56, 189, 248, 0.65)';
+ ctx.beginPath();
+ ctx.moveTo(5, eyeY + 2);
+ ctx.lineTo(14, eyeY - 5 + Math.sin(time * 25) * 2);
+ ctx.lineTo(7, eyeY + 4);
+ ctx.closePath();
+ ctx.fill();
+ } else {
+ ctx.fillStyle = '#ffffff';
+ ctx.fillRect(-5, eyeY + 1, 2, 2);
+ ctx.fillRect(4, eyeY + 1, 2, 2);
+ }
+ }
+
+ // Rachaduras na transformação
+ if (transformProgress > 0.25) {
+ const crackLen = Math.min(1, (transformProgress - 0.25) / 0.6);
+ ctx.strokeStyle = '#09090b';
+ ctx.lineWidth = 1.6;
+ ctx.beginPath();
+ ctx.moveTo(-6, eyeY - 6);
+ ctx.lineTo(-4, eyeY + 2 * crackLen);
+ ctx.lineTo(-7, eyeY + 9 * crackLen);
+ ctx.stroke();
+
+ ctx.beginPath();
+ ctx.moveTo(6, eyeY - 6);
+ ctx.lineTo(4, eyeY + 2 * crackLen);
+ ctx.lineTo(7, eyeY + 9 * crackLen);
+ ctx.stroke();
+ }
+
+ // Suor
+ if (expr === 'sweat' || expr === 'tired' || wounded) {
+ ctx.fillStyle = wounded ? '#fca5a5' : '#7dd3fc';
+ const dropY = (time * 18) % 6;
+ ctx.fillRect(11, headY + 2 + dropY, 2, 4);
+ }
+
+ // Boca
+ if (transformProgress > 0.2) {
+ const grinExpand = Math.min(6, (transformProgress - 0.2) * 8);
+ const toothless = transformProgress > 0.45;
+ ctx.fillStyle = toothless ? '#18181b' : '#ffffff';
+ ctx.fillRect(-4 - grinExpand * 0.5, headY + 12, 8 + grinExpand, 4 + grinExpand * 0.35);
+ ctx.strokeStyle = '#09090b';
+ ctx.lineWidth = 1.2;
+ ctx.strokeRect(-4 - grinExpand * 0.5, headY + 12, 8 + grinExpand, 4 + grinExpand * 0.35);
+ } else {
+ ctx.fillStyle = '#1e293b';
+ if (expr === 'neutral') {
+ ctx.fillRect(-4, headY + 14, 8, 1);
+ ctx.fillRect(4, headY + 13, 2, 1);
+ } else if (expr === 'tired' || expr === 'sweat') {
+ ctx.fillRect(-3, headY + 13, 6, 3);
+ } else if (expr === 'hurt') {
+ ctx.fillStyle = '#ef4444';
+ ctx.fillRect(-2, headY + 14, 5, 2);
+ } else {
+ ctx.fillRect(-4, headY + 14, 8, 1);
+ }
+ }
+ ctx.restore();
+
+ // Poeira
+ if (dustProgress > 0) {
+ const dustCount = Math.floor(dustProgress * 34);
+ for (let i = 0; i < dustCount; i++) {
+ const seed = i * 37.7 + Math.floor(time * 8);
+ const dx = Math.sin(seed) * 18;
+ const dy = -16 + ((i * 19 + time * 26) % 54);
+ ctx.fillStyle = i % 3 === 0 ? '#cbd5e1' : '#94a3b8';
+ ctx.fillRect(dx, dy, 2.5, 2.5);
+ }
+ }
+
+ ctx.restore();
+ },
+
+ drawGaster(ctx, x, y, opts = {}) {
+ const {
+ time = 0,
+ alpha = 1,
+ scale = 1.4,
+ glitchIntensity = 0.4,
+ handOffsetX = 0,
+ handOffsetY = 0,
+ showHands = true
+ } = opts;
+
+ if (alpha <= 0.01) return;
+
+ ctx.save();
+ ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+ const jx = glitchIntensity > 0 ? (Math.random() - 0.5) * 6 * glitchIntensity : 0;
+ const jy = glitchIntensity > 0 ? (Math.random() - 0.5) * 5 * glitchIntensity : 0;
+ ctx.translate(Math.floor(x + jx), Math.floor(y + jy));
+ ctx.scale(scale, scale);
+
+ const floatY = Math.sin(time * 2.6) * 4;
+
+ const aura = ctx.createRadialGradient(0, floatY, 4, 0, floatY, 44);
+ aura.addColorStop(0, 'rgba(226, 232, 240, 0.22)');
+ aura.addColorStop(0.6, 'rgba(15, 23, 42, 0.35)');
+ aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
+ ctx.fillStyle = aura;
+ ctx.beginPath();
+ ctx.arc(0, floatY, 44, 0, Math.PI * 2);
+ ctx.fill();
+
+ ctx.fillStyle = '#f8fafc';
+ ctx.beginPath();
+ ctx.ellipse(0, floatY, 15, 18, 0, 0, Math.PI * 2);
+ ctx.fill();
+ ctx.strokeStyle = '#09090b';
+ ctx.lineWidth = 2;
+ ctx.stroke();
+
+ ctx.fillStyle = '#09090b';
+ ctx.fillRect(-7, floatY - 3, 4, 10);
+ ctx.fillRect(3, floatY - 3, 4, 10);
+
+ ctx.fillStyle = glitchIntensity > 0.65 && Math.floor(time * 20) % 2 === 0 ? '#ef4444' : '#ffffff';
+ ctx.fillRect(-6, floatY - 1, 2, 2);
+ ctx.fillRect(4, floatY - 1, 2, 2);
+
+ ctx.strokeStyle = '#09090b';
+ ctx.lineWidth = 1.6;
+ ctx.beginPath();
+ ctx.moveTo(-8, floatY + 9);
+ ctx.lineTo(8, floatY + 9);
+ ctx.stroke();
+
+ for (let tx = -6; tx <= 6; tx += 3) {
+ ctx.beginPath();
+ ctx.moveTo(tx, floatY + 6);
+ ctx.lineTo(tx, floatY + 12);
+ ctx.stroke();
+ }
+
+ if (showHands) {
+ const drawHand = (hx, hy) => {
+ ctx.save();
+ ctx.translate(hx, hy);
+ ctx.fillStyle = '#f8fafc';
+ ctx.strokeStyle = '#09090b';
+ ctx.lineWidth = 1.6;
+ ctx.beginPath();
+ ctx.arc(0, 0, 7.5, 0, Math.PI * 2);
+ ctx.fill();
+ ctx.stroke();
+
+ ctx.fillStyle = '#09090b';
+ ctx.beginPath();
+ ctx.arc(0, 0, 2.3, 0, Math.PI * 2);
+ ctx.fill();
+ ctx.restore();
+ };
+
+ const leftHandX = -26 - handOffsetX;
+ const leftHandY = floatY + 8 + Math.sin(time * 4) * 3 - handOffsetY;
+ const rightHandX = 26 + handOffsetX;
+ const rightHandY = floatY + 8 + Math.cos(time * 4) * 3 - handOffsetY;
+
+ drawHand(leftHandX, leftHandY);
+ drawHand(rightHandX, rightHandY);
+ }
+
+ ctx.restore();
+ },
+
+ drawSoul(ctx, x, y, invulnTimer = 0, mode = 'RED') {
+ if (invulnTimer > 0 && Math.floor(invulnTimer * 16) % 2 === 0) {
+ return;
+ }
+ const isBlue = mode === 'BLUE' || mode === 'blue';
+ ctx.save();
+ ctx.translate(Math.floor(x), Math.floor(y));
+ ctx.fillStyle = isBlue ? '#2f5bff' : '#ff0000';
+ ctx.fillRect(-6, -5, 5, 5);
+ ctx.fillRect(1, -5, 5, 5);
+ ctx.fillRect(-7, -3, 14, 5);
+ ctx.fillRect(-5, 2, 10, 3);
+ ctx.fillRect(-3, 5, 6, 2);
+ ctx.fillRect(-1, 7, 2, 2);
+
+ if (isBlue) {
+ ctx.fillStyle = '#93c5fd';
+ ctx.fillRect(-4, -3, 2, 2);
+ }
+ ctx.restore();
+ }
+};
+
+/* ============================================================================
+ 8. DESENHO ORIGINAL DO GASTER BLASTER (RECUPERADO DO ARQUIVO 1)
+ ============================================================================ */
+function drawBlasterSkull(ctx, b) {
+ const ang = Math.atan2(b.y2 - b.y1, b.x2 - b.x1);
+ const fire = b.timer >= b.warnTime;
+ const pre = Math.min(1, b.timer / Math.max(0.01, b.warnTime));
+ const sc = Math.min(1, b.timer / 0.18);
+ const open = fire ? 10 : pre * 6;
+ const glow = fire || pre > 0.45;
+ const eyeColor = b.eyeColor || '#22d3ee';
+ const glowRgba = b.glowRgba || 'rgba(34,211,238,0.8)';
+
+ ctx.save();
+ ctx.translate(b.x1 - Math.cos(ang) * 26, b.y1 - Math.sin(ang) * 26);
+ ctx.rotate(ang);
+ ctx.scale(sc, sc);
+ ctx.fillStyle = '#e5e7eb';
+ ctx.fillRect(-16, -13, 20, 26);
+ ctx.fillRect(4, -11, 14, 9);
+ ctx.fillRect(4, 3 + open, 14, 8);
+ ctx.fillStyle = '#9ca3af';
+ ctx.fillRect(-16, -13, 4, 26);
+ ctx.fillRect(-16, 9, 20, 4);
+ ctx.fillStyle = '#111827';
+ ctx.fillRect(-4, -8, 7, 8);
+ ctx.fillRect(-9, 1, 3, 5);
+ ctx.fillStyle = '#e5e7eb';
+ for (let i = 0; i < 3; i++) {
+ ctx.fillRect(6 + i * 4, -2, 2, 3);
+ ctx.fillRect(6 + i * 4, 3 + open - 2, 2, 3);
+ }
+ if (glow) {
+ ctx.fillStyle = eyeColor;
+ ctx.fillRect(-2, -6, 4, 4);
+ ctx.fillStyle = glowRgba;
+ ctx.fillRect(16, -1, 3, 4 + open);
+ }
+ ctx.restore();
+}
+
+/* ============================================================================
+ 9. SISTEMA DE PROJÉTEIS UNIFICADO (FASE 1 ORIGINAL + FASE 2)
+ ============================================================================ */
+class ProjectileManager {
+ constructor() {
+ this.soulRef = null;
+ this.items = [];
+ this.beams = [];
+ this.shields = [];
+ this.platforms = [];
+ this.bladeTelegraphs = [];
+ this.wallSlams = [];
+ this.gasterHands = [];
+ this.curKind = 'white';
+ this.lastHit = null;
+ }
+
+ clear() {
+ this.items = [];
+ this.beams = [];
+ this.shields = [];
+ this.platforms = [];
+ this.bladeTelegraphs = [];
+ this.wallSlams = [];
+ this.gasterHands = [];
+ this.curKind = 'white';
+ this.lastHit = null;
+ }
+
+ normalizeKind(kind) {
+ if (!kind) return 'white';
+ return String(kind).toLowerCase();
+ }
+
+ // Ossos (brancos, azuis = parado não fere, laranjas = em movimento não fere)
+ spawnBone(x, y, w, h, vx, vy, damage = 5, kindOverride = null) {
+ this.items.push({
+ type: 'bone',
+ x, y, w, h, vx, vy,
+ damage,
+ kind: this.normalizeKind(kindOverride || this.curKind || 'white'),
+ angle: 0,
+ rotSpeed: 0
+ });
+ }
+
+ // Espada imediata
+ spawnBlade(x, y, length, vx, vy, angle = 0, rotSpeed = 0, damage = 6, kindOverride = 'white') {
+ this.items.push({
+ type: 'blade',
+ x, y,
+ w: length,
+ h: 8,
+ vx, vy,
+ angle,
+ rotSpeed,
+ damage,
+ kind: this.normalizeKind(kindOverride)
+ });
+ sfx.playMagicSpawn();
+ }
+
+ // Espada telegrafada (Fase 1 & Fase 2)
+ spawnTelegraphedBlade(x, y, length, speed, angle, warnTime = 0.42, rotSpeed = 0, damage = 6) {
+ this.bladeTelegraphs.push({
+ x, y, length, speed, angle,
+ warnTime,
+ timer: 0,
+ rotSpeed,
+ damage
+ });
+ sfx.playMagicSpawn();
+ }
+
+ spawnShot(x, y, r, vx, vy, damage = 5) {
+ this.spawnBlade(x, y, 26, vx, vy, Math.atan2(vy, vx), 0, damage);
+ }
+
+ spawnOrb(x, y, radius, vx, vy, damage = 5, kindOverride = 'white') {
+ this.items.push({
+ type: 'orb',
+ x, y,
+ w: radius * 2,
+ h: radius * 2,
+ vx, vy,
+ angle: 0,
+ rotSpeed: 4,
+ damage,
+ kind: this.normalizeKind(kindOverride)
+ });
+ }
+
+ // Gaster Blaster original com feixe telegrafado + crânio drawBlasterSkull
+ spawnBeam(x1, y1, x2, y2, thickness, warnTime = 0.65, activeTime = 0.30, damage = 7, colorOpts = null) {
+ this.beams.push({
+ x1, y1, x2, y2,
+ thickness,
+ warnTime,
+ activeTime,
+ timer: 0,
+ damage,
+ soundPlayed: false,
+ beamColor: (colorOpts && colorOpts.beamColor) || '#38bdf8',
+ warnColor: (colorOpts && colorOpts.warnColor) || 'rgba(56, 189, 248, 0.75)',
+ eyeColor: (colorOpts && colorOpts.eyeColor) || '#22d3ee',
+ glowRgba: (colorOpts && colorOpts.glowRgba) || 'rgba(34,211,238,0.8)'
+ });
+ sfx.playMagicSpawn();
+ }
+
+ // Gaster Blaster posicionado por ângulo e distância (usando o mesmo crânio original)
+ spawnAngledBlaster(originX, originY, angle, warnTime = 0.60, activeTime = 0.30, thickness = 28, damage = 8, isPhase2 = false) {
+ const reach = 760;
+ const x2 = originX + Math.cos(angle) * reach;
+ const y2 = originY + Math.sin(angle) * reach;
+ const opts = isPhase2 ? {
+ beamColor: '#ef4444',
+ warnColor: 'rgba(248, 113, 113, 0.78)',
+ eyeColor: '#ef4444',
+ glowRgba: 'rgba(239, 68, 68, 0.85)'
+ } : null;
+ this.spawnBeam(originX, originY, x2, y2, thickness, warnTime, activeTime, damage, opts);
+ }
+
+ spawnShield(x, y, w, h, vx, vy, duration = 4) {
+ this.shields.push({
+ x, y, w, h, vx, vy,
+ timer: 0,
+ duration
+ });
+ }
+
+ // Plataformas para modo gravidade (alma azul)
+ spawnPlatform(x, y, w, vx = 0, vy = 0, duration = 6, color = '#22c55e') {
+ const plat = {
+ x, y, w, h: 6,
+ vx, vy,
+ timer: 0,
+ duration,
+ color
+ };
+ this.platforms.push(plat);
+ return plat;
+ }
+
+ /**
+ * WALL SLAM CORRIGIDO (NO-HIT JUSTO NAS 4 DIREÇÕES — PHASE 1 & PHASE 2)
+ * - Fase de aviso (warnTime): Blue puxa a alma progressivamente na direção da parede
+ * sem teletransportar o jogador para dentro do hitbox de espinhos.
+ * - Momento do impacto (timer >= warnTime): aplica impulso de impacto e libera
+ * imediatamente o controle para salto (down), queda/afastamento (up) ou
+ * deslocamento oposto (left/right), enquanto os espinhos emergem gradualmente.
+ */
+ spawnWallSlam(dir, warnTime = 0.42, activeTime = 0.28, spikeDepth = 36, damage = 6) {
+ this.wallSlams.push({
+ type: 'wallSlam',
+ dir,
+ warnTime: Math.max(0.38, warnTime),
+ activeTime: Math.max(0.24, activeTime),
+ spikeDepth: Math.min(38, spikeDepth),
+ damage,
+ timer: 0,
+ slammed: false
+ });
+ sfx.playMagicSpawn();
+ }
+
+ // Mãos de Gaster atacando diretamente na Fase 2
+ spawnGasterHand(x, y, vx, vy, patternType = 'orbBurst', duration = 2.8, damage = 12) {
+ this.gasterHands.push({
+ type: 'gasterHand',
+ x, y, vx, vy,
+ patternType,
+ timer: 0,
+ duration,
+ damage,
+ shotTimer: 0
+ });
+ sfx.playMagicSpawn();
+ }
+
+ update(dt, box, soul, gameState) {
+ // Atualiza telegrafos de espada
+ for (let i = this.bladeTelegraphs.length - 1; i >= 0; i--) {
+ const bt = this.bladeTelegraphs[i];
+ bt.timer += dt;
+ if (bt.timer >= bt.warnTime) {
+ if (gameState) gameState.bossAttackAnim = 0.2;
+ this.spawnBlade(
+ bt.x, bt.y, bt.length,
+ Math.cos(bt.angle) * bt.speed,
+ Math.sin(bt.angle) * bt.speed,
+ bt.angle, bt.rotSpeed, bt.damage
+ );
+ this.bladeTelegraphs.splice(i, 1);
+ }
+ }
+
+ // Atualiza impactos nas paredes (Wall Slams com puxão progressivo e escape garantido)
+ for (let i = this.wallSlams.length - 1; i >= 0; i--) {
+ const ws = this.wallSlams[i];
+ ws.timer += dt;
+
+ // 1) Durante o aviso: puxa a alma progressivamente na direção da parede escolhida,
+ // mantendo resistência do jogador possível e sem prender a alma dentro da zona letal.
+ if (ws.timer < ws.warnTime && soul && box) {
+ const warnRatio = Math.min(1, ws.timer / ws.warnTime);
+ const pullForce = 290 + warnRatio * 340; // Puxão firme e progressivo
+ const margin = 9;
+
+ if (ws.dir === 'down') {
+ soul.y += pullForce * dt;
+ soul.vy = Math.max(soul.vy || 0, 140);
+ if (soul.y >= box.y + box.h - margin) {
+ soul.y = box.y + box.h - margin;
+ soul.vy = 0;
+ soul.grounded = true;
+ if (gameState) {
+ gameState.p2SoulVy = 0;
+ gameState.p2SoulGrounded = true;
+ }
+ }
+ } else if (ws.dir === 'up') {
+ soul.y -= pullForce * dt;
+ soul.vy = Math.min(soul.vy || 0, -140);
+ if (soul.y <= box.y + margin) {
+ soul.y = box.y + margin;
+ soul.vy = 0;
+ if (gameState) {
+ gameState.p2SoulVy = 0;
+ }
+ }
+ } else if (ws.dir === 'left') {
+ soul.x -= pullForce * dt;
+ if (soul.x <= box.x + margin) soul.x = box.x + margin;
+ } else if (ws.dir === 'right') {
+ soul.x += pullForce * dt;
+ if (soul.x >= box.x + box.w - margin) soul.x = box.x + box.w - margin;
+ }
+ }
+
+ // 2) Momento do impacto na parede: som, tremor e impulso físico natural sem congelar a alma
+ if (ws.timer >= ws.warnTime && !ws.slammed) {
+ ws.slammed = true;
+ sfx.playWallSlam();
+ if (gameState) {
+ gameState.shakeTimer = Math.max(gameState.shakeTimer, 0.16);
+ gameState.bossAttackAnim = 0.22;
+ }
+ if (soul && box) {
+ const margin = 9;
+ if (ws.dir === 'down') {
+ // Encosta no chão e garante grounded = true para salto imediato
+ if (soul.y > box.y + box.h - margin - 26) {
+ soul.y = box.y + box.h - margin;
+ soul.vy = 0;
+ soul.grounded = true;
+ if (gameState) {
+ gameState.p2SoulVy = 0;
+ gameState.p2SoulGrounded = true;
+ }
+ }
+ } else if (ws.dir === 'up') {
+ // No teto, inicia impulso descendente inicial + gravidade forte para escapar dos espinhos superiores
+ if (soul.y < box.y + margin + 26) {
+ soul.y = box.y + margin + 2;
+ }
+ soul.vy = Math.max(soul.vy || 0, 135);
+ soul.grounded = false;
+ if (gameState) {
+ gameState.p2SoulVy = Math.max(gameState.p2SoulVy || 0, 125);
+ gameState.p2SoulGrounded = false;
+ }
+ } else if (ws.dir === 'left') {
+ // Impulso lateral leve para fora da parede esquerda + movimento livre do jogador para a direita
+ if (soul.x < box.x + margin + 24) {
+ soul.x = box.x + margin + 4;
+ }
+ } else if (ws.dir === 'right') {
+ // Impulso lateral leve para fora da parede direita + movimento livre do jogador para a esquerda
+ if (soul.x > box.x + box.w - margin - 24) {
+ soul.x = box.x + box.w - margin - 4;
+ }
+ }
+ }
+ }
+
+ if (ws.timer >= ws.warnTime + ws.activeTime) {
+ this.wallSlams.splice(i, 1);
+ }
+ }
+
+ // Atualiza projéteis (ossos, espadas e orbes)
+ for (let i = this.items.length - 1; i >= 0; i--) {
+ const p = this.items[i];
+ p.x += p.vx * dt;
+ p.y += p.vy * dt;
+ p.angle += p.rotSpeed * dt;
+ if (p.x < -210 || p.x > 850 || p.y < -210 || p.y > 690) {
+ this.items.splice(i, 1);
+ }
+ }
+
+ // Atualiza Gaster Blasters
+ for (let i = this.beams.length - 1; i >= 0; i--) {
+ const b = this.beams[i];
+ b.timer += dt;
+ if (b.timer >= b.warnTime && !b.soundPlayed) {
+ b.soundPlayed = true;
+ sfx.playSlash();
+ }
+ if (b.timer >= b.warnTime + b.activeTime) {
+ this.beams.splice(i, 1);
+ }
+ }
+
+ // Atualiza escudos/barreiras
+ for (let i = this.shields.length - 1; i >= 0; i--) {
+ const s = this.shields[i];
+ s.timer += dt;
+ s.x += s.vx * dt;
+ s.y += s.vy * dt;
+ if (s.timer >= s.duration) {
+ this.shields.splice(i, 1);
+ }
+ }
+
+ // Atualiza plataformas móveis
+ for (let i = this.platforms.length - 1; i >= 0; i--) {
+ const pl = this.platforms[i];
+ pl.timer += dt;
+ pl.x += pl.vx * dt;
+ pl.y += pl.vy * dt;
+ if (pl.timer >= pl.duration) {
+ this.platforms.splice(i, 1);
+ }
+ }
+
+ // Atualiza mãos de Gaster (Fase 2)
+ for (let i = this.gasterHands.length - 1; i >= 0; i--) {
+ const h = this.gasterHands[i];
+ h.timer += dt;
+ h.shotTimer += dt;
+ h.x += h.vx * dt;
+ h.y += h.vy * dt;
+
+ if (h.shotTimer >= 0.68 && h.timer < h.duration - 0.4) {
+ h.shotTimer = 0;
+ if (h.patternType === 'orbBurst' && soul) {
+ const aim = Math.atan2(soul.y - h.y, soul.x - h.x);
+ for (let k = -1; k <= 1; k++) {
+ const a = aim + k * 0.34;
+ this.spawnOrb(h.x, h.y, 5.2, Math.cos(a) * 175, Math.sin(a) * 175, h.damage, 'white');
+ }
+ } else {
+ const kind = Math.floor(h.timer * 3) % 2 === 0 ? 'blue' : 'orange';
+ this.spawnBone(h.x, h.y + 35, 32, 9, h.x < 320 ? 195 : -195, 0, h.damage, kind);
+ }
+ }
+
+ if (h.timer >= h.duration) {
+ this.gasterHands.splice(i, 1);
+ }
+ }
+ }
+
+ checkCollisions(soul, box) {
+ const hitRadius = 4.2;
+
+ // Colisão sólida com escudos/barreiras
+ for (const s of this.shields) {
+ if (
+ soul.x + hitRadius > s.x &&
+ soul.x - hitRadius < s.x + s.w &&
+ soul.y + hitRadius > s.y &&
+ soul.y - hitRadius < s.y + s.h
+ ) {
+ const overlapLeft = (soul.x + hitRadius) - s.x;
+ const overlapRight = (s.x + s.w) - (soul.x - hitRadius);
+ const overlapTop = (soul.y + hitRadius) - s.y;
+ const overlapBottom = (s.y + s.h) - (soul.y - hitRadius);
+ const minOverlap = Math.min(overlapLeft, overlapRight, overlapTop, overlapBottom);
+ if (minOverlap === overlapLeft) soul.x = s.x - hitRadius;
+ else if (minOverlap === overlapRight) soul.x = s.x + s.w + hitRadius;
+ else if (minOverlap === overlapTop) soul.y = s.y - hitRadius;
+ else soul.y = s.y + s.h + hitRadius;
+ }
+ }
+
+ // Colisão de dano com espinhos de Wall Slam (corresponde exatamente ao crescimento visual)
+ if (box) {
+ for (const ws of this.wallSlams) {
+ if (ws.timer >= ws.warnTime) {
+ const progress = (ws.timer - ws.warnTime) / ws.activeTime;
+ // Pequena janela inicial de 0.045s de saída dos espinhos para garantir resposta justa após o impacto
+ const effectiveProg = Math.max(0, (progress - 0.14) / 0.86);
+ const ext = Math.sin(Math.min(1, effectiveProg) * Math.PI) * ws.spikeDepth;
+ if (ext > 7) {
+ let hit = false;
+ if (ws.dir === 'down' && soul.y + hitRadius > box.y + box.h - ext + 2) hit = true;
+ if (ws.dir === 'up' && soul.y - hitRadius < box.y + ext - 2) hit = true;
+ if (ws.dir === 'left' && soul.x - hitRadius < box.x + ext - 2) hit = true;
+ if (ws.dir === 'right' && soul.x + hitRadius > box.x + box.w - ext + 2) hit = true;
+ if (hit) {
+ this.lastHit = ws;
+ return ws.damage;
+ }
+ }
+ }
+ }
+ }
+
+ // Colisão de dano com ossos, espadas e orbes
+ for (const p of this.items) {
+ if (p.kind === 'blue' && !soul.moving) continue;
+ if (p.kind === 'orange' && soul.moving) continue;
+
+ if (p.angle === 0) {
+ const halfW = p.w / 2 - 1.5;
+ const halfH = p.h / 2 - 1.5;
+ if (
+ Math.abs(soul.x - p.x) < halfW + hitRadius &&
+ Math.abs(soul.y - p.y) < halfH + hitRadius
+ ) {
+ this.lastHit = p;
+ return p.damage;
+ }
+ } else {
+ const cos = Math.cos(-p.angle);
+ const sin = Math.sin(-p.angle);
+ const dx = soul.x - p.x;
+ const dy = soul.y - p.y;
+ const localX = dx * cos - dy * sin;
+ const localY = dx * sin + dy * cos;
+ const halfW = p.w / 2 - 2.5;
+ const halfH = p.h / 2 - 1.5;
+ if (
+ Math.abs(localX) < halfW + hitRadius &&
+ Math.abs(localY) < halfH + hitRadius
+ ) {
+ this.lastHit = p;
+ return p.damage;
+ }
+ }
+ }
+
+ // Colisão com feixes dos Gaster Blasters
+ for (const b of this.beams) {
+ if (b.timer >= b.warnTime) {
+ const dist = this.pointToSegmentDist(soul.x, soul.y, b.x1, b.y1, b.x2, b.y2);
+ const wS = Math.sin(Math.min(1, (b.timer - b.warnTime) / b.activeTime) * Math.PI);
+ if (wS > 0.38 && dist < ((b.thickness * 0.38) + hitRadius) * wS) {
+ this.lastHit = b;
+ return b.damage;
+ }
+ }
+ }
+
+ // Colisão com mãos de Gaster
+ for (const h of this.gasterHands) {
+ const dist = Math.hypot(soul.x - h.x, soul.y - h.y);
+ if (dist < 10 + hitRadius) {
+ this.lastHit = h;
+ return h.damage;
+ }
+ }
+
+ return 0;
+ }
+
+ pointToSegmentDist(px, py, x1, y1, x2, y2) {
+ const l2 = (x2 - x1) ** 2 + (y2 - y1) ** 2;
+ if (l2 === 0) return Math.hypot(px - x1, py - y1);
+ let t = ((px - x1) * (x2 - x1) + (py - y1) * (y2 - y1)) / l2;
+ t = Math.max(0, Math.min(1, t));
+ return Math.hypot(px - (x1 + t * (x2 - x1)), py - (y1 + t * (y2 - y1)));
+ }
+
+ draw(ctx, box) {
+ ctx.save();
+ ctx.beginPath();
+ ctx.rect(box.x - 16, box.y - 16, box.w + 32, box.h + 32);
+ ctx.clip();
+
+ // Plataformas
+ for (const pl of this.platforms) {
+ ctx.fillStyle = pl.color || '#22c55e';
+ ctx.fillRect(pl.x - pl.w / 2, pl.y, pl.w, pl.h);
+ ctx.fillStyle = '#bbf7d0';
+ ctx.fillRect(pl.x - pl.w / 2, pl.y, pl.w, 2);
+ }
+
+ // Barreiras de energia
+ for (const s of this.shields) {
+ ctx.fillStyle = 'rgba(56, 189, 248, 0.25)';
+ ctx.fillRect(s.x, s.y, s.w, s.h);
+ ctx.strokeStyle = '#38bdf8';
+ ctx.lineWidth = 2;
+ ctx.strokeRect(s.x, s.y, s.w, s.h);
+ }
+
+ // Avisos e espinhos de Wall Slam
+ for (const ws of this.wallSlams) {
+ if (ws.timer < ws.warnTime) {
+ const pulse = 0.45 + 0.45 * Math.sin(ws.timer * 35);
+ ctx.strokeStyle = `rgba(239, 68, 68, ${pulse})`;
+ ctx.fillStyle = `rgba(239, 68, 68, ${pulse * 0.28})`;
+ ctx.lineWidth = 3;
+ const d = ws.spikeDepth;
+ if (ws.dir === 'down') {
+ ctx.fillRect(box.x, box.y + box.h - d, box.w, d);
+ ctx.strokeRect(box.x + 2, box.y + box.h - d, box.w - 4, d - 2);
+ } else if (ws.dir === 'up') {
+ ctx.fillRect(box.x, box.y, box.w, d);
+ ctx.strokeRect(box.x + 2, box.y + 2, box.w - 4, d - 2);
+ } else if (ws.dir === 'left') {
+ ctx.fillRect(box.x, box.y, d, box.h);
+ ctx.strokeRect(box.x + 2, box.y + 2, d - 2, box.h - 4);
+ } else if (ws.dir === 'right') {
+ ctx.fillRect(box.x + box.w - d, box.y, d, box.h);
+ ctx.strokeRect(box.x + box.w - d, box.y + 2, d - 2, box.h - 4);
+ }
+ } else {
+ const progress = (ws.timer - ws.warnTime) / ws.activeTime;
+ const effectiveProg = Math.max(0, (progress - 0.14) / 0.86);
+ const ext = Math.sin(Math.min(1, effectiveProg) * Math.PI) * ws.spikeDepth;
+ ctx.fillStyle = '#ffffff';
+ const step = 14;
+ if (ws.dir === 'down') {
+ for (let sx = box.x; sx < box.x + box.w; sx += step) {
+ ctx.beginPath();
+ ctx.moveTo(sx, box.y + box.h);
+ ctx.lineTo(sx + step / 2, box.y + box.h - ext);
+ ctx.lineTo(sx + step, box.y + box.h);
+ ctx.fill();
+ }
+ } else if (ws.dir === 'up') {
+ for (let sx = box.x; sx < box.x + box.w; sx += step) {
+ ctx.beginPath();
+ ctx.moveTo(sx, box.y);
+ ctx.lineTo(sx + step / 2, box.y + ext);
+ ctx.lineTo(sx + step, box.y);
+ ctx.fill();
+ }
+ } else if (ws.dir === 'left') {
+ for (let sy = box.y; sy < box.y + box.h; sy += step) {
+ ctx.beginPath();
+ ctx.moveTo(box.x, sy);
+ ctx.lineTo(box.x + ext, sy + step / 2);
+ ctx.lineTo(box.x, sy + step);
+ ctx.fill();
+ }
+ } else if (ws.dir === 'right') {
+ for (let sy = box.y; sy < box.y + box.h; sy += step) {
+ ctx.beginPath();
+ ctx.moveTo(box.x + box.w, sy);
+ ctx.lineTo(box.x + box.w - ext, sy + step / 2);
+ ctx.lineTo(box.x + box.w, sy + step);
+ ctx.fill();
+ }
+ }
+ }
+ }
+
+ // Telegrafos de trajetória das espadas
+ for (const bt of this.bladeTelegraphs) {
+ const ratio = Math.min(1, bt.timer / bt.warnTime);
+ ctx.save();
+ ctx.strokeStyle = `rgba(56, 189, 248, ${0.35 + ratio * 0.55})`;
+ ctx.lineWidth = 1.5;
+ ctx.setLineDash([5, 5]);
+ ctx.beginPath();
+ ctx.moveTo(bt.x, bt.y);
+ ctx.lineTo(bt.x + Math.cos(bt.angle) * 360, bt.y + Math.sin(bt.angle) * 360);
+ ctx.stroke();
+ ctx.restore();
+ }
+
+ // Ossos, espadas e orbes
+ for (const p of this.items) {
+ ctx.save();
+ ctx.translate(p.x, p.y);
+ ctx.rotate(p.angle);
+ const col = p.kind === 'blue' ? '#00a2e8' : p.kind === 'orange' ? '#ffa040' : '#ffffff';
+
+ if (p.type === 'bone') {
+ ctx.fillStyle = col;
+ ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+ if (p.h > p.w) {
+ ctx.fillRect(-p.w / 2 - 2, -p.h / 2, p.w + 4, 4);
+ ctx.fillRect(-p.w / 2 - 2, p.h / 2 - 4, p.w + 4, 4);
+ } else {
+ ctx.fillRect(-p.w / 2, -p.h / 2 - 2, 4, p.h + 4);
+ ctx.fillRect(p.w / 2 - 4, -p.h / 2 - 2, 4, p.h + 4);
+ }
+ } else if (p.type === 'blade') {
+ ctx.fillStyle = p.kind === 'white' ? '#38bdf8' : col;
+ ctx.beginPath();
+ ctx.moveTo(-p.w / 2, -3.5);
+ ctx.lineTo(p.w / 2 - 9, -4.5);
+ ctx.lineTo(p.w / 2, 0);
+ ctx.lineTo(p.w / 2 - 9, 4.5);
+ ctx.lineTo(-p.w / 2, 3.5);
+ ctx.closePath();
+ ctx.fill();
+ ctx.fillStyle = '#e0f2fe';
+ ctx.fillRect(-p.w / 2 + 4, -1, p.w - 15, 2);
+ ctx.fillStyle = '#0284c7';
+ ctx.fillRect(-p.w / 2 + 4, -8, 3, 16);
+ } else if (p.type === 'orb') {
+ ctx.fillStyle = col;
+ ctx.beginPath();
+ ctx.arc(0, 0, p.w / 2, 0, Math.PI * 2);
+ ctx.fill();
+ ctx.fillStyle = '#ffffff';
+ ctx.beginPath();
+ ctx.arc(0, 0, p.w / 4, 0, Math.PI * 2);
+ ctx.fill();
+ }
+ ctx.restore();
+ }
+
+ // Feixes dos Gaster Blasters
+ for (const b of this.beams) {
+ ctx.save();
+ if (b.timer < b.warnTime) {
+ ctx.strokeStyle = b.warnColor;
+ ctx.lineWidth = 2;
+ ctx.setLineDash([6, 6]);
+ ctx.beginPath();
+ ctx.moveTo(b.x1, b.y1);
+ ctx.lineTo(b.x2, b.y2);
+ ctx.stroke();
+ } else {
+ const progress = (b.timer - b.warnTime) / b.activeTime;
+ const widthScale = Math.sin(progress * Math.PI);
+ ctx.strokeStyle = b.beamColor;
+ ctx.lineWidth = b.thickness * widthScale;
+ ctx.lineCap = 'round';
+ ctx.beginPath();
+ ctx.moveTo(b.x1, b.y1);
+ ctx.lineTo(b.x2, b.y2);
+ ctx.stroke();
+
+ ctx.strokeStyle = '#ffffff';
+ ctx.lineWidth = b.thickness * 0.45 * widthScale;
+ ctx.beginPath();
+ ctx.moveTo(b.x1, b.y1);
+ ctx.lineTo(b.x2, b.y2);
+ ctx.stroke();
+ }
+ ctx.restore();
+ }
+ ctx.restore();
+
+ // Espadas telegrafadas sendo invocadas fora da caixa
+ for (const bt of this.bladeTelegraphs) {
+ const ratio = Math.min(1, bt.timer / bt.warnTime);
+ ctx.save();
+ ctx.globalAlpha = 0.4 + ratio * 0.6;
+ ctx.translate(bt.x, bt.y);
+ ctx.rotate(bt.angle);
+ ctx.scale(0.6 + ratio * 0.4, 0.6 + ratio * 0.4);
+ ctx.fillStyle = '#38bdf8';
+ ctx.beginPath();
+ ctx.moveTo(-bt.length / 2, -3.5);
+ ctx.lineTo(bt.length / 2 - 9, -4.5);
+ ctx.lineTo(bt.length / 2, 0);
+ ctx.lineTo(bt.length / 2 - 9, 4.5);
+ ctx.lineTo(-bt.length / 2, 3.5);
+ ctx.closePath();
+ ctx.fill();
+ ctx.fillStyle = '#ffffff';
+ ctx.fillRect(-bt.length / 2 + 4, -8, 3, 16);
+ ctx.restore();
+ }
+
+ // Crânios originais dos Gaster Blasters (fora do clip para ficarem sempre visíveis)
+ for (const b of this.beams) {
+ drawBlasterSkull(ctx, b);
+ }
+
+ // Mãos de Gaster atacando diretamente na Fase 2
+ for (const h of this.gasterHands) {
+ PixelArt.drawGaster(ctx, h.x, h.y, {
+ time: h.timer,
+ alpha: Math.min(1, (h.duration - h.timer) * 3),
+ scale: 0.9,
+ glitchIntensity: 0.5,
+ showHands: false
+ });
+ }
+ }
+}
+
+/* ============================================================================
+ 10. DEFINIÇÃO DETERMINÍSTICA DOS 26 ROUNDS DA FASE 1 (AUDITADOS NO-HIT)
+ ============================================================================ */
+const GRAV_ROUNDS = [1, 4, 5, 6, 7, 9, 11, 13, 17, 18, 21, 22, 23, 26];
+
+function createRoundPattern(roundNumber) {
+ const every = (timer, dt, interval) => {
+ return Math.floor(timer / interval) > Math.floor((timer - dt) / interval);
+ };
+ const at = (timer, dt, target) => {
+ return timer >= target && (timer - dt) < target;
+ };
+ const spawnVerticalGapBones = (box, pm, x, vx, gapY, gapH, kind = 'white', w = 10, dmg = 5) => {
+ const safeGap = Math.max(48, gapH);
+ const topH = Math.max(6, gapY - safeGap / 2 - box.y);
+ const botY = gapY + safeGap / 2;
+ const botH = Math.max(6, (box.y + box.h) - botY);
+ if (topH > 6) pm.spawnBone(x, box.y + topH / 2, w, topH, vx, 0, dmg, kind);
+ if (botH > 6) pm.spawnBone(x, botY + botH / 2, w, botH, vx, 0, dmg, kind);
+ };
+ const spawnHorizontalGapBones = (box, pm, y, vy, gapX, gapW, kind = 'white', h = 10, dmg = 5) => {
+ const safeGap = Math.max(50, gapW);
+ const leftW = Math.max(6, gapX - safeGap / 2 - box.x);
+ const rightX = gapX + safeGap / 2;
+ const rightW = Math.max(6, (box.x + box.w) - rightX);
+ if (leftW > 6) pm.spawnBone(box.x + leftW / 2, y, leftW, h, 0, vy, dmg, kind);
+ if (rightW > 6) pm.spawnBone(rightX + rightW / 2, y, rightW, h, 0, vy, dmg, kind);
+ };
+
+ // ROUND 0 — ATAQUE SURPRESA INICIAL
+ if (roundNumber === 0) {
+ return {
+ duration: 9.2,
+ boxSize: { w: 230, h: 165 },
+ soulMode: 'red',
+ init(box, pm) {
+ for (let x = box.x + 12; x <= box.x + box.w - 12; x += 18) {
+ if (Math.abs(x - (box.x + box.w / 2)) > 28) {
+ pm.spawnBone(x, box.y + box.h + 38, 9, 72, 0, -245, 5, 'white');
+ }
+ }
+ },
+ update(dt, t, box, pm, soul, state) {
+ if (t < 3.0 && every(t, dt, 0.52)) {
+ const idx = Math.floor(t / 0.52);
+ const fromLeft = idx % 2 === 0;
+ const gapY = box.y + 38 + ((idx * 43) % (box.h - 76));
+ spawnVerticalGapBones(box, pm, fromLeft ? box.x - 16 : box.x + box.w + 16, fromLeft ? 225 : -225, gapY, 54, 'white', 9, 5);
+ }
+ if (t >= 3.1 && t < 6.1 && every(t, dt, 0.58)) {
+ state.bossAttackAnim = 0.25;
+ const idx = Math.floor((t - 3.1) / 0.58);
+ const angle = idx * 1.15;
+ const sx = box.x + box.w / 2 + Math.cos(angle) * 145;
+ const sy = box.y + box.h / 2 + Math.sin(angle) * 145;
+ const aim = Math.atan2(soul.y - sy, soul.x - sx);
+ pm.spawnTelegraphedBlade(sx, sy, 38, 255, aim, 0.42, 0, 6);
+ }
+ if (t >= 6.2 && t < 8.4 && every(t, dt, 0.85)) {
+ const idx = Math.floor((t - 6.2) / 0.85);
+ if (idx === 0) {
+ pm.spawnBeam(box.x - 18, box.y + 34, box.x + box.w + 18, box.y + 34, 26, 0.64, 0.28, 6);
+ pm.spawnBeam(box.x - 18, box.y + box.h - 34, box.x + box.w + 18, box.y + box.h - 34, 26, 0.64, 0.28, 6);
+ } else {
+ pm.spawnBeam(box.x + box.w / 2, box.y - 18, box.x + box.w / 2, box.y + box.h + 18, 32, 0.62, 0.28, 6);
+ }
+ }
+ }
+ };
+ }
+
+ switch (roundNumber) {
+ case 1: {
+ const times = [];
+ let acc = 0.55;
+ for (let i = 0; i < 16; i++) {
+ times.push(acc);
+ acc += Math.max(0.50, 0.68 - i * 0.012);
+ }
+ const gapPattern = [48, 32, 54, 28, 52, 34, 44, 26, 56, 30, 48, 26, 54, 32, 46, 28];
+ return {
+ duration: acc + 0.8,
+ boxSize: { w: 280, h: 150 },
+ soulMode: 'blue',
+ update(dt, t, box, pm) {
+ const fl = box.y + box.h;
+ for (let i = 0; i < times.length; i++) {
+ if (at(t, dt, times[i])) {
+ const fromLeft = i % 2 === 0;
+ const spd = (fromLeft ? 1 : -1) * (195 + i * 5);
+ const x = fromLeft ? box.x - 14 : box.x + box.w + 14;
+ const lowH = gapPattern[i];
+ pm.spawnBone(x, fl - lowH / 2, 10, lowH, spd, 0, 5, 'white');
+ pm.spawnBone(x, box.y + 24, 10, 48, spd, 0, 5, 'white');
+ }
+ }
+ }
+ };
+ }
+
+ case 2: {
+ const seq = [
+ { dir: 1, kind: 'blue', spd: 195, dt: 0.68 },
+ { dir: -1, kind: 'orange', spd: 205, dt: 0.66 },
+ { dir: 1, kind: 'white', spd: 210, dt: 0.64 },
+ { dir: -1, kind: 'blue', spd: 215, dt: 0.62 },
+ { dir: 1, kind: 'orange', spd: 220, dt: 0.60 },
+ { dir: -1, kind: 'orange', spd: 230, dt: 0.58 },
+ { dir: 1, kind: 'blue', spd: 235, dt: 0.58 },
+ { dir: -1, kind: 'white', spd: 240, dt: 0.56 },
+ { dir: 1, kind: 'blue', spd: 245, dt: 0.55 },
+ { dir: -1, kind: 'orange', spd: 250, dt: 0.54 },
+ { dir: 1, kind: 'orange', spd: 260, dt: 0.52 },
+ { dir: -1, kind: 'blue', spd: 265, dt: 0.52 }
+ ];
+ let acc = 0.5;
+ const times = seq.map(s => { const cur = acc; acc += s.dt; return cur; });
+ return {
+ duration: acc + 0.85,
+ boxSize: { w: 235, h: 155 },
+ soulMode: 'red',
+ update(dt, t, box, pm) {
+ for (let i = 0; i < seq.length; i++) {
+ if (at(t, dt, times[i])) {
+ const s = seq[i];
+ const x = s.dir === 1 ? box.x - 14 : box.x + box.w + 14;
+ if (s.kind === 'white') {
+ const gapY = (i % 2 === 0) ? box.y + 42 : box.y + box.h - 42;
+ spawnVerticalGapBones(box, pm, x, s.dir * s.spd, gapY, 54, 'white', 11, 5);
+ } else {
+ pm.spawnBone(x, box.y + box.h / 2, 11, box.h - 6, s.dir * s.spd, 0, 5, s.kind);
+ }
+ }
+ }
+ }
+ };
+ }
+
+ case 3: {
+ const gaps = [0.22, 0.78, 0.45, 0.18, 0.82, 0.55, 0.25, 0.72, 0.35, 0.80, 0.20, 0.50, 0.75, 0.30];
+ return {
+ duration: 8.6,
+ boxSize: { w: 230, h: 165 },
+ soulMode: 'red',
+ update(dt, t, box, pm) {
+ if (t >= 0.45 && t < 7.8 && every(t, dt, 0.55)) {
+ const idx = Math.floor((t - 0.45) / 0.55);
+ const ratio = gaps[idx % gaps.length];
+ const gapY = box.y + 28 + ratio * (box.h - 56);
+ const fromRight = idx % 3 === 1;
+ const x = fromRight ? box.x + box.w + 14 : box.x - 14;
+ const vx = fromRight ? -215 : 215;
+ spawnVerticalGapBones(box, pm, x, vx, gapY, 50, 'white', 10, 5);
+ }
+ }
+ };
+ }
+
+ case 4: {
+ return {
+ duration: 8.8,
+ boxSize: { w: 290, h: 160 },
+ soulMode: 'blue',
+ init(box, pm, soul) {
+ pm.spawnPlatform(box.x + 55, box.y + 108, 64, 0, 0, 9.0, '#22c55e');
+ pm.spawnPlatform(box.x + 145, box.y + 76, 64, 0, 0, 9.0, '#22c55e');
+ pm.spawnPlatform(box.x + 235, box.y + 108, 64, 0, 0, 9.0, '#22c55e');
+ soul.y = box.y + 98;
+ },
+ update(dt, t, box, pm) {
+ const fl = box.y + box.h;
+ if (every(t, dt, 0.48)) {
+ pm.spawnBone(box.x - 14, fl - 16, 12, 32, 210, 0, 5, 'white');
+ }
+ if (t >= 0.9 && every(t, dt, 0.72)) {
+ const idx = Math.floor((t - 0.9) / 0.72);
+ const tier = idx % 3;
+ if (tier === 0) {
+ pm.spawnBone(box.x + box.w + 14, box.y + 98, 10, 22, -195, 0, 5, 'white');
+ } else if (tier === 1) {
+ pm.spawnBone(box.x - 14, box.y + 66, 10, 22, 195, 0, 5, 'white');
+ } else {
+ pm.spawnBone(box.x + box.w + 14, box.y + 85, 10, 70, -210, 0, 5, 'orange');
+ }
+ }
+ }
+ };
+ }
+
+ case 5: {
+ const steps = [
+ { x: 0.20, y: 112, dt: 0.85, spd: -155 },
+ { x: 0.52, y: 82, dt: 0.80, spd: -165 },
+ { x: 0.80, y: 110, dt: 0.75, spd: -175 },
+ { x: 0.48, y: 74, dt: 0.70, spd: -185 },
+ { x: 0.22, y: 105, dt: 0.66, spd: -195 },
+ { x: 0.55, y: 78, dt: 0.62, spd: -205 },
+ { x: 0.82, y: 108, dt: 0.60, spd: -215 }
+ ];
+ let acc = 0.2;
+ const times = steps.map(s => { const cur = acc; acc += s.dt; return cur; });
+ return {
+ duration: acc + 1.4,
+ boxSize: { w: 295, h: 165 },
+ soulMode: 'blue',
+ init(box, pm, soul) {
+ pm.spawnPlatform(box.x + 58, box.y + 112, 68, 0, 0, 1.45, '#22c55e');
+ soul.x = box.x + 58;
+ soul.y = box.y + 102;
+ },
+ update(dt, t, box, pm) {
+ const fl = box.y + box.h;
+ if (every(t, dt, 0.42)) {
+ pm.spawnBone(box.x + box.w + 14, fl - 18, 12, 36, -220, 0, 5, 'white');
+ }
+ for (let i = 0; i < steps.length; i++) {
+ if (at(t, dt, times[i])) {
+ const s = steps[i];
+ pm.spawnPlatform(box.x + box.w * s.x, box.y + s.y, 64, 0, 0, 1.45, '#22c55e');
+ if (i > 0) {
+ pm.spawnBone(box.x + box.w + 14, box.y + 42, 10, 68, s.spd, 0, 5, 'white');
+ }
+ }
+ }
+ }
+ };
+ }
+
+ case 6: {
+ return {
+ duration: 9.2,
+ boxSize: { w: 300, h: 165 },
+ soulMode: 'blue',
+ init(box, pm, soul) {
+ pm.spawnPlatform(box.x + 70, box.y + 112, 68, 72, 0, 3.8, '#22c55e');
+ pm.spawnPlatform(box.x + 230, box.y + 72, 68, -72, 0, 3.8, '#38bdf8');
+ soul.x = box.x + 70;
+ soul.y = box.y + 102;
+ },
+ update(dt, t, box, pm) {
+ const fl = box.y + box.h;
+ if (every(t, dt, 1.85)) {
+ pm.spawnPlatform(box.x - 28, box.y + 112, 68, 78, 0, 4.4, '#22c55e');
+ pm.spawnPlatform(box.x + box.w + 28, box.y + 72, 68, -78, 0, 4.4, '#38bdf8');
+ }
+ if (every(t, dt, 0.45)) {
+ pm.spawnBone(box.x - 14, fl - 17, 12, 34, 215, 0, 5, 'white');
+ }
+ if (t >= 0.8 && every(t, dt, 0.68)) {
+ const idx = Math.floor((t - 0.8) / 0.68);
+ if (idx % 2 === 0) {
+ pm.spawnBone(box.x + box.w + 14, box.y + 32, 10, 58, -205, 0, 5, 'white');
+ } else {
+ pm.spawnBone(box.x - 14, box.y + 92, 10, 36, 205, 0, 5, 'white');
+ }
+ }
+ }
+ };
+ }
+
+ case 7: {
+ return {
+ duration: 9.4,
+ boxSize: { w: 295, h: 165 },
+ soulMode: 'blue',
+ init(box, pm) {
+ pm.spawnPlatform(box.x + 65, box.y + 92, 66, 65, 0, 4.5, '#22c55e');
+ pm.spawnPlatform(box.x + 230, box.y + 92, 66, -65, 0, 4.5, '#22c55e');
+ },
+ update(dt, t, box, pm) {
+ const fl = box.y + box.h;
+ if (every(t, dt, 2.2)) {
+ pm.spawnPlatform(box.x - 25, box.y + 92, 66, 68, 0, 4.8, '#22c55e');
+ pm.spawnPlatform(box.x + box.w + 25, box.y + 92, 66, -68, 0, 4.8, '#22c55e');
+ }
+ if (t >= 0.55 && every(t, dt, 0.58)) {
+ const idx = Math.floor((t - 0.55) / 0.58);
+ const fromLeft = idx % 2 === 0;
+ const x = fromLeft ? box.x - 14 : box.x + box.w + 14;
+ const vx = fromLeft ? 225 : -225;
+ if (idx % 3 === 1) {
+ pm.spawnBone(x, box.y + 52, 11, 104, vx, 0, 5, 'white');
+ } else {
+ pm.spawnBone(x, fl - 26, 11, 52, vx, 0, 5, 'white');
+ }
+ }
+ }
+ };
+ }
+
+ case 8: {
+ return {
+ duration: 9.2,
+ boxSize: { w: 245, h: 160 },
+ soulMode: 'red',
+ update(dt, t, box, pm, soul, state) {
+ if (every(t, dt, 0.48)) {
+ const idx = Math.floor(t / 0.48);
+ const yTop = box.y + 26 + (idx % 2) * 28;
+ const yBot = box.y + box.h - 26 - (idx % 2) * 28;
+ pm.spawnBone(box.x - 16, yTop, 36, 10, 235, 0, 5, 'white');
+ pm.spawnBone(box.x + box.w + 16, yBot, 36, 10, -235, 0, 5, 'white');
+ }
+ if (t >= 1.1 && every(t, dt, 1.05)) {
+ state.bossAttackAnim = 0.25;
+ const idx = Math.floor((t - 1.1) / 1.05);
+ const fromLeft = idx % 2 === 0;
+ const sx = fromLeft ? box.x - 26 : box.x + box.w + 26;
+ const sy = Math.max(box.y + 20, Math.min(box.y + box.h - 20, soul.y));
+ pm.spawnTelegraphedBlade(sx, sy, 44, 300, fromLeft ? 0 : Math.PI, 0.44, 0, 6);
+ }
+ }
+ };
+ }
+
+ case 9: {
+ return {
+ duration: 9.8,
+ boxSize: { w: 295, h: 165 },
+ soulMode: 'blue',
+ init(box, pm, soul) {
+ pm.spawnPlatform(box.x + 65, box.y + 108, 66, 0, 0, 10.0, '#22c55e');
+ pm.spawnPlatform(box.x + 148, box.y + 68, 66, 0, 0, 10.0, '#22c55e');
+ pm.spawnPlatform(box.x + 230, box.y + 108, 66, 0, 0, 10.0, '#22c55e');
+ soul.x = box.x + 148;
+ soul.y = box.y + 58;
+ },
+ update(dt, t, box, pm, soul, state) {
+ const fl = box.y + box.h;
+ if (every(t, dt, 0.55)) {
+ pm.spawnBone(box.x - 14, fl - 14, 10, 28, 200, 0, 5, 'white');
+ }
+ if (t >= 0.7 && every(t, dt, 0.92)) {
+ state.bossAttackAnim = 0.25;
+ const idx = Math.floor((t - 0.7) / 0.92);
+ const mod = idx % 4;
+ if (mod === 0) {
+ pm.spawnBeam(box.x - 15, box.y + 102, box.x + box.w + 15, box.y + 102, 26, 0.62, 0.28, 6);
+ } else if (mod === 1) {
+ pm.spawnBeam(box.x + 148, box.y - 15, box.x + 148, box.y + box.h + 15, 34, 0.62, 0.28, 6);
+ } else if (mod === 2) {
+ pm.spawnBeam(box.x - 15, box.y + 58, box.x + box.w + 15, box.y + 58, 28, 0.62, 0.28, 6);
+ } else {
+ pm.spawnBeam(box.x + 65, box.y - 15, box.x + 65, box.y + box.h + 15, 28, 0.64, 0.28, 6);
+ pm.spawnBeam(box.x + 230, box.y - 15, box.x + 230, box.y + box.h + 15, 28, 0.64, 0.28, 6);
+ }
+ }
+ }
+ };
+ }
+
+ case 10: {
+ const slotProfiles = [
+ [0.25, 0.75, 0.30],
+ [0.75, 0.25, 0.70],
+ [0.50, 0.22, 0.78],
+ [0.22, 0.65, 0.25],
+ [0.78, 0.45, 0.20],
+ [0.30, 0.78, 0.50],
+ [0.70, 0.22, 0.75],
+ [0.25, 0.55, 0.25]
+ ];
+ let acc = 0.45;
+ const times = slotProfiles.map((_, i) => {
+ const cur = acc;
+ acc += Math.max(0.95, 1.25 - i * 0.04);
+ return cur;
+ });
+ return {
+ duration: acc + 0.9,
+ boxSize: { w: 260, h: 165 },
+ soulMode: 'red',
+ update(dt, t, box, pm) {
+ for (let i = 0; i < times.length; i++) {
+ if (at(t, dt, times[i])) {
+ const prof = slotProfiles[i];
+ const fromRight = i % 2 === 1;
+ const spd = (fromRight ? -1 : 1) * (205 + i * 8);
+ const baseX = fromRight ? box.x + box.w + 16 : box.x - 16;
+ for (let p = 0; p < 3; p++) {
+ const offsetX = (fromRight ? 1 : -1) * p * 58;
+ const gapY = box.y + 26 + prof[p] * (box.h - 52);
+ spawnVerticalGapBones(box, pm, baseX + offsetX, spd, gapY, 50, 'white', 11, 5);
+ }
+ }
+ }
+ }
+ };
+ }
+
+ case 11: {
+ const heights = [26, 38, 22, 42, 28, 46, 24, 36, 22, 44, 28, 40, 24, 38, 26, 42, 22];
+ return {
+ duration: 8.8,
+ boxSize: { w: 285, h: 150 },
+ soulMode: 'blue',
+ update(dt, t, box, pm) {
+ const fl = box.y + box.h;
+ if (t >= 0.4 && t < 8.0 && every(t, dt, 0.44)) {
+ const idx = Math.floor((t - 0.4) / 0.44);
+ const fromLeft = idx % 2 === 0;
+ const vx = (fromLeft ? 1 : -1) * 265;
+ const x = fromLeft ? box.x - 14 : box.x + box.w + 14;
+ const lowH = heights[idx % heights.length];
+ pm.spawnBone(x, fl - lowH / 2, 10, lowH, vx, 0, 5, 'white');
+ pm.spawnBone(x, box.y + 36, 10, 72, vx, 0, 5, 'white');
+ }
+ }
+ };
+ }
+
+ case 12: {
+ const waypoints = [
+ { gx: 0.25, gy: 0.28 },
+ { gx: 0.75, gy: 0.28 },
+ { gx: 0.75, gy: 0.74 },
+ { gx: 0.25, gy: 0.74 },
+ { gx: 0.50, gy: 0.50 },
+ { gx: 0.22, gy: 0.30 },
+ { gx: 0.78, gy: 0.72 },
+ { gx: 0.25, gy: 0.72 },
+ { gx: 0.75, gy: 0.28 }
+ ];
+ return {
+ duration: 9.6,
+ boxSize: { w: 245, h: 175 },
+ soulMode: 'red',
+ update(dt, t, box, pm) {
+ if (t >= 0.45 && every(t, dt, 0.92)) {
+ const idx = Math.floor((t - 0.45) / 0.92);
+ const wp = waypoints[idx % waypoints.length];
+ const safeX = box.x + wp.gx * box.w;
+ const safeY = box.y + wp.gy * box.h;
+ spawnVerticalGapBones(box, pm, box.x - 14, 225, safeY, 54, 'white', 10, 5);
+ spawnHorizontalGapBones(box, pm, box.y - 14, 175, safeX, 58, 'white', 10, 5);
+ }
+ }
+ };
+ }
+
+ case 13: {
+ return {
+ duration: 11.2,
+ boxSize: { w: 295, h: 165 },
+ soulMode: 'blue',
+ init(box, pm, soul) {
+ pm.spawnPlatform(box.x + 75, box.y + 104, 70, 0, 0, 11.5, '#22c55e');
+ pm.spawnPlatform(box.x + 220, box.y + 104, 70, 0, 0, 11.5, '#22c55e');
+ soul.x = box.x + 75;
+ soul.y = box.y + 94;
+ },
+ update(dt, t, box, pm, soul, state) {
+ const fl = box.y + box.h;
+ if (every(t, dt, 0.46)) {
+ pm.spawnBone(box.x - 14, fl - 16, 12, 32, 225, 0, 5, 'white');
+ }
+ if (t >= 0.6 && every(t, dt, 0.78)) {
+ const idx = Math.floor((t - 0.6) / 0.78);
+ const kind = idx % 3 === 0 ? 'blue' : (idx % 3 === 1 ? 'orange' : 'white');
+ if (kind === 'white') {
+ const leftSide = idx % 2 === 0;
+ pm.spawnBone(box.x + box.w + 14, box.y + 62, 10, 74, -220, 0, 5, 'white');
+ if (leftSide) pm.spawnBone(box.x + 75, box.y - 16, 44, 10, 0, 195, 5, 'white');
+ } else {
+ pm.spawnBone(box.x + box.w + 14, box.y + 75, 11, 110, -235, 0, 5, kind);
+ }
+ }
+ if (t >= 1.8 && every(t, dt, 1.56)) {
+ state.bossAttackAnim = 0.25;
+ const aim = Math.atan2(soul.y - (box.y - 24), soul.x - (box.x + box.w / 2));
+ pm.spawnTelegraphedBlade(box.x + box.w / 2, box.y - 24, 40, 275, aim, 0.44, 0, 6);
+ }
+ }
+ };
+ }
+
+ case 14: {
+ return {
+ duration: 10.5,
+ boxSize: { w: 235, h: 165 },
+ soulMode: 'red',
+ update(dt, t, box, pm, soul, state) {
+ const seg = Math.min(4, Math.floor(t / 2.1));
+ const localT = t - seg * 2.1;
+ if (at(t, dt, seg * 2.1) && seg > 0) {
+ state.flashAlpha = 0.55;
+ sfx.playMagicSpawn();
+ }
+ if (seg === 0) {
+ if (every(localT, dt, 0.44)) {
+ const idx = Math.floor(localT / 0.44);
+ const fromLeft = idx % 2 === 0;
+ spawnVerticalGapBones(box, pm, fromLeft ? box.x - 14 : box.x + box.w + 14, fromLeft ? 245 : -245, box.y + 46, 50, 'white', 10, 5);
+ }
+ } else if (seg === 1) {
+ if (every(localT, dt, 0.46)) {
+ const idx = Math.floor(localT / 0.46);
+ const gx = idx % 2 === 0 ? box.x + box.w - 46 : box.x + 46;
+ spawnHorizontalGapBones(box, pm, box.y - 14, 215, gx, 56, 'white', 10, 5);
+ }
+ } else if (seg === 2) {
+ if (every(localT, dt, 0.48)) {
+ const idx = Math.floor(localT / 0.48);
+ const kind = idx % 2 === 0 ? 'blue' : 'orange';
+ pm.spawnBone(box.x + box.w + 14, box.y + box.h / 2, 11, box.h - 6, -260, 0, 5, kind);
+ }
+ } else if (seg === 3) {
+ if (every(localT, dt, 0.36)) {
+ const idx = Math.floor(localT / 0.36);
+ const gapY = box.y + box.h - 34 - idx * 18;
+ spawnVerticalGapBones(box, pm, box.x - 14, 255, gapY, 50, 'white', 10, 5);
+ }
+ } else {
+ if (every(localT, dt, 0.45)) {
+ const idx = Math.floor(localT / 0.45);
+ const gy = idx % 2 === 0 ? box.y + 36 : box.y + box.h - 36;
+ spawnVerticalGapBones(box, pm, box.x + box.w + 14, -260, gy, 50, 'white', 10, 5);
+ }
+ }
+ }
+ };
+ }
+
+ case 15: {
+ return {
+ duration: 10.6,
+ boxSize: { w: 225, h: 175 },
+ soulMode: 'red',
+ update(dt, t, box, pm, soul, state) {
+ const cx = box.x + box.w / 2;
+ const cy = box.y + box.h / 2;
+ if (t < 3.4 && every(t, dt, 0.68)) {
+ state.bossAttackAnim = 0.25;
+ const idx = Math.floor(t / 0.68);
+ if (idx % 2 === 0) {
+ pm.spawnBeam(box.x, box.y, box.x + box.w, box.y + box.h, 28, 0.56, 0.26, 6);
+ pm.spawnBeam(box.x + box.w, box.y, box.x, box.y + box.h, 28, 0.56, 0.26, 6);
+ } else {
+ pm.spawnBeam(cx, box.y - 12, cx, box.y + box.h + 12, 30, 0.56, 0.26, 6);
+ pm.spawnBeam(box.x - 12, cy, box.x + box.w + 12, cy, 30, 0.56, 0.26, 6);
+ }
+ }
+ if (t >= 3.6 && t < 5.6 && every(t, dt, 0.44)) {
+ state.bossAttackAnim = 0.2;
+ const idx = Math.floor((t - 3.6) / 0.44);
+ const side = idx % 2 === 0 ? -1 : 1;
+ const sx = cx + side * 140;
+ const sy = box.y + 24 + ((idx * 37) % (box.h - 48));
+ const aim = Math.atan2(soul.y - sy, soul.x - sx);
+ pm.spawnTelegraphedBlade(sx, sy, 40, 290, aim, 0.40, 0, 6);
+ }
+ if (t >= 5.8 && every(t, dt, 0.62)) {
+ state.bossAttackAnim = 0.25;
+ const idx = Math.floor((t - 5.8) / 0.62);
+ if (idx % 3 === 0) {
+ pm.spawnBeam(box.x + 24, box.y - 12, box.x + 24, box.y + box.h + 12, 26, 0.54, 0.25, 6);
+ pm.spawnBeam(box.x + box.w - 24, box.y - 12, box.x + box.w - 24, box.y + box.h + 12, 26, 0.54, 0.25, 6);
+ } else if (idx % 3 === 1) {
+ pm.spawnBeam(box.x - 12, box.y + 24, box.x + box.w + 12, box.y + 24, 26, 0.54, 0.25, 6);
+ pm.spawnBeam(box.x - 12, box.y + box.h - 24, box.x + box.w + 12, box.y + box.h - 24, 26, 0.54, 0.25, 6);
+ } else {
+ pm.spawnBeam(box.x - 12, soul.y, box.x + box.w + 12, soul.y, 26, 0.52, 0.24, 6);
+ }
+ }
+ }
+ };
+ }
+
+ case 16: {
+ return {
+ duration: 10.5,
+ boxSize: { w: 255, h: 165 },
+ soulMode: 'red',
+ update(dt, t, box, pm, soul, state) {
+ const seg = Math.min(4, Math.floor(t / 2.1));
+ const localT = t - seg * 2.1;
+ if (at(t, dt, seg * 2.1)) {
+ state.flashAlpha = 0.6;
+ sfx.playMagicSpawn();
+ if (seg === 1 || seg === 3) {
+ state.soulMode = 'blue';
+ soul.vy = 0;
+ pm.spawnPlatform(box.x + box.w / 2, box.y + 102, 76, 0, 0, 2.05, '#22c55e');
+ } else {
+ state.soulMode = 'red';
+ }
+ }
+ if (seg === 0) {
+ if (every(localT, dt, 0.36)) {
+ const idx = Math.floor(localT / 0.36);
+ const gy = box.y + 36 + (idx % 3) * 44;
+ spawnVerticalGapBones(box, pm, box.x - 14, 270, gy, 48, 'white', 10, 5);
+ }
+ } else if (seg === 1) {
+ if (every(localT, dt, 0.38)) {
+ pm.spawnBone(box.x + box.w + 14, box.y + box.h - 18, 12, 36, -255, 0, 5, 'white');
+ }
+ if (at(localT, dt, 0.85)) {
+ pm.spawnBeam(box.x - 12, box.y + 52, box.x + box.w + 12, box.y + 52, 26, 0.54, 0.25, 6);
+ }
+ } else if (seg === 2) {
+ if (every(localT, dt, 0.55)) {
+ const idx = Math.floor(localT / 0.55);
+ if (idx % 2 === 0) {
+ pm.spawnBeam(box.x, box.y, box.x + box.w, box.y + box.h, 26, 0.52, 0.24, 6);
+ } else {
+ pm.spawnBeam(box.x + box.w, box.y, box.x, box.y + box.h, 26, 0.52, 0.24, 6);
+ }
+ }
+ } else if (seg === 3) {
+ if (every(localT, dt, 0.38)) {
+ pm.spawnBone(box.x - 14, box.y + box.h - 18, 12, 36, 255, 0, 5, 'white');
+ }
+ if (every(localT, dt, 0.65)) {
+ pm.spawnBone(box.x + box.w + 14, box.y + 72, 10, 90, -250, 0, 5, 'orange');
+ }
+ } else {
+ if (every(localT, dt, 0.36)) {
+ const idx = Math.floor(localT / 0.36);
+ const gx = box.x + 42 + ((idx * 55) % (box.w - 84));
+ spawnHorizontalGapBones(box, pm, box.y - 14, 240, gx, 52, 'white', 10, 5);
+ }
+ }
+ }
+ };
+ }
+
+ // ROUND 17 — Sequência rápida de Wall Slams (ajustada para permitir resposta completa em todas as 4 direções)
+ case 17: {
+ const seq = [
+ { dir: 'left', dt: 0.84 },
+ { dir: 'right', dt: 0.80 },
+ { dir: 'up', dt: 0.82 },
+ { dir: 'down', dt: 0.78 },
+ { dir: 'right', dt: 0.76 },
+ { dir: 'up', dt: 0.78 },
+ { dir: 'right', dt: 0.74 },
+ { dir: 'down', dt: 0.76 }
+ ];
+ let acc = 0.45;
+ const times = seq.map(s => { const cur = acc; acc += s.dt; return cur; });
+ return {
+ duration: acc + 0.95,
+ boxSize: { w: 230, h: 175 },
+ soulMode: 'blue',
+ update(dt, t, box, pm) {
+ for (let i = 0; i < seq.length; i++) {
+ if (at(t, dt, times[i])) {
+ pm.spawnWallSlam(seq[i].dir, 0.42, 0.26, 36, 6);
+ }
+ }
+ }
+ };
+ }
+
+ // ROUND 18 — Wall Slams combinados com espadas telegrafadas (corredores de escape desobstruídos)
+ case 18: {
+ const seq = [
+ { dir: 'right', dt: 0.76, blade: false },
+ { dir: 'left', dt: 0.76, blade: true },
+ { dir: 'right', dt: 0.74, blade: false },
+ { dir: 'right', dt: 0.74, blade: true },
+ { dir: 'up', dt: 0.78, blade: false },
+ { dir: 'up', dt: 0.78, blade: true },
+ { dir: 'down', dt: 0.76, blade: false },
+ { dir: 'right', dt: 0.74, blade: true },
+ { dir: 'left', dt: 0.76, blade: false }
+ ];
+ let acc = 0.45;
+ const times = seq.map(s => { const cur = acc; acc += s.dt; return cur; });
+ return {
+ duration: acc + 0.95,
+ boxSize: { w: 235, h: 175 },
+ soulMode: 'blue',
+ update(dt, t, box, pm) {
+ for (let i = 0; i < seq.length; i++) {
+ if (at(t, dt, times[i])) {
+ const item = seq[i];
+ pm.spawnWallSlam(item.dir, 0.40, 0.25, 35, 6);
+ if (item.blade) {
+ if (item.dir === 'left' || item.dir === 'right') {
+ const sx = item.dir === 'left' ? box.x + 56 : box.x + box.w - 56;
+ pm.spawnTelegraphedBlade(sx, box.y - 24, 38, 275, Math.PI / 2, 0.48, 0, 6);
+ } else {
+ const sy = item.dir === 'up' ? box.y + 56 : box.y + box.h - 56;
+ pm.spawnTelegraphedBlade(box.x - 24, sy, 38, 275, 0, 0.48, 0, 6);
+ }
+ }
+ }
+ }
+ }
+ };
+ }
+
+ // ROUND 19 — Múltiplos Gaster Blasters (espessura e intervalos calibrados para preservar corredores seguros)
+ case 19: {
+ return {
+ duration: 10.8,
+ boxSize: { w: 245, h: 175 },
+ soulMode: 'red',
+ update(dt, t, box, pm, soul, state) {
+ const cx = box.x + box.w / 2;
+ const cy = box.y + box.h / 2;
+ if (t >= 0.4 && every(t, dt, 0.78)) {
+ state.bossAttackAnim = 0.25;
+ const idx = Math.floor((t - 0.4) / 0.78);
+ const pat = idx % 5;
+ if (pat === 0) {
+ pm.spawnBeam(box.x - 14, box.y + 32, box.x + box.w + 14, box.y + 32, 36, 0.58, 0.25, 7);
+ pm.spawnBeam(box.x - 14, box.y + box.h - 32, box.x + box.w + 14, box.y + box.h - 32, 36, 0.58, 0.25, 7);
+ } else if (pat === 1) {
+ pm.spawnBeam(cx, box.y - 14, cx, box.y + box.h + 14, 42, 0.58, 0.25, 7);
+ } else if (pat === 2) {
+ pm.spawnBeam(box.x - 8, box.y - 8, box.x + box.w + 8, box.y + box.h + 8, 32, 0.60, 0.25, 7);
+ pm.spawnBeam(box.x + box.w + 8, box.y - 8, box.x - 8, box.y + box.h + 8, 32, 0.60, 0.25, 7);
+ } else if (pat === 3) {
+ pm.spawnBeam(box.x - 14, soul.y, box.x + box.w + 14, soul.y, 34, 0.56, 0.24, 7);
+ } else {
+ pm.spawnBeam(cx, box.y - 14, cx, box.y + box.h + 14, 34, 0.58, 0.25, 7);
+ pm.spawnBeam(box.x - 14, cy, box.x + box.w + 14, cy, 34, 0.58, 0.25, 7);
+ }
+ }
+ }
+ };
+ }
+
+ case 20: {
+ const cycleX = [0.22, 0.50, 0.78, 0.50, 0.22, 0.78];
+ return {
+ duration: 10.6,
+ boxSize: { w: 245, h: 170 },
+ soulMode: 'red',
+ update(dt, t, box, pm, soul, state) {
+ if (t >= 0.4 && every(t, dt, 0.48)) {
+ const idx = Math.floor((t - 0.4) / 0.48);
+ const ratio = cycleX[idx % cycleX.length];
+ const gapX = box.x + 28 + ratio * (box.w - 56);
+ spawnHorizontalGapBones(box, pm, box.y - 14, 240, gapX, 54, 'white', 10, 6);
+ }
+ if (t >= 1.0 && every(t, dt, 0.96)) {
+ state.bossAttackAnim = 0.25;
+ const idx = Math.floor((t - 1.0) / 0.96);
+ const fromTopLeft = idx % 2 === 0;
+ const sx = fromTopLeft ? box.x - 22 : box.x + box.w + 22;
+ const sy = box.y - 22;
+ const tx = fromTopLeft ? box.x + box.w - 30 : box.x + 30;
+ const ty = box.y + box.h - 24;
+ const ang = Math.atan2(ty - sy, tx - sx);
+ pm.spawnTelegraphedBlade(sx, sy, 44, 295, ang, 0.42, 0, 6);
+ }
+ }
+ };
+ }
+
+ case 21: {
+ return {
+ duration: 11.4,
+ boxSize: { w: 265, h: 170 },
+ soulMode: 'red',
+ update(dt, t, box, pm, soul, state) {
+ const seq = Math.min(2, Math.floor(t / 3.8));
+ const localT = t - seq * 3.8;
+ if (at(t, dt, seq * 3.8)) {
+ state.flashAlpha = 0.65;
+ sfx.playMagicSpawn();
+ if (seq === 1) {
+ state.soulMode = 'blue';
+ soul.vy = 0;
+ pm.spawnPlatform(box.x + 70, box.y + 104, 66, 42, 0, 3.7, '#22c55e');
+ pm.spawnPlatform(box.x + 195, box.y + 72, 66, -42, 0, 3.7, '#38bdf8');
+ } else {
+ state.soulMode = 'red';
+ }
+ }
+ if (seq === 0) {
+ if (every(localT, dt, 0.40)) {
+ const idx = Math.floor(localT / 0.40);
+ const gy = box.y + 38 + (idx % 3) * 44;
+ spawnVerticalGapBones(box, pm, box.x - 14, 270, gy, 50, 'white', 10, 6);
+ }
+ if (every(localT, dt, 0.98)) {
+ const aim = Math.atan2(soul.y - (box.y - 22), soul.x - (box.x + box.w + 22));
+ pm.spawnTelegraphedBlade(box.x + box.w + 22, box.y - 22, 42, 295, aim, 0.40, 0, 6);
+ }
+ } else if (seq === 1) {
+ if (every(localT, dt, 0.38)) {
+ pm.spawnBone(box.x + box.w + 14, box.y + box.h - 18, 12, 36, -255, 0, 6, 'white');
+ }
+ if (at(localT, dt, 1.1) || at(localT, dt, 2.4)) {
+ pm.spawnBeam(box.x - 14, box.y + 98, box.x + box.w + 14, box.y + 98, 26, 0.54, 0.24, 6);
+ }
+ } else {
+ if (every(localT, dt, 0.46)) {
+ const idx = Math.floor(localT / 0.46);
+ pm.spawnBone(box.x - 14, box.y + box.h / 2, 11, box.h - 6, 265, 0, 6, idx % 2 === 0 ? 'blue' : 'orange');
+ }
+ if (at(localT, dt, 1.2) || at(localT, dt, 2.5)) {
+ pm.spawnBeam(box.x, box.y, box.x + box.w, box.y + box.h, 28, 0.52, 0.24, 6);
+ pm.spawnBeam(box.x + box.w, box.y, box.x, box.y + box.h, 28, 0.52, 0.24, 6);
+ }
+ }
+ }
+ };
+ }
+
+ // ROUND 22 — Dez Wall Slams combinados com espadas, ossos e feixe (intervalos e posições seguros)
+ case 22: {
+ const slams = [
+ { dir: 'up', t: 0.35, comp: 'bladeH' },
+ { dir: 'left', t: 1.07, comp: 'boneV' },
+ { dir: 'down', t: 1.79, comp: 'bladeV' },
+ { dir: 'up', t: 2.51, comp: 'none' },
+ { dir: 'right', t: 3.23, comp: 'bladeH' },
+ { dir: 'down', t: 3.95, comp: 'boneH' },
+ { dir: 'left', t: 4.67, comp: 'bladeV' },
+ { dir: 'right', t: 5.39, comp: 'none' },
+ { dir: 'up', t: 6.11, comp: 'bladeH' },
+ { dir: 'down', t: 6.83, comp: 'beam' }
+ ];
+ return {
+ duration: 8.0,
+ boxSize: { w: 235, h: 175 },
+ soulMode: 'blue',
+ update(dt, t, box, pm) {
+ for (let i = 0; i < slams.length; i++) {
+ const s = slams[i];
+ if (at(t, dt, s.t)) {
+ pm.spawnWallSlam(s.dir, 0.38, 0.24, 35, 6);
+ if (s.comp === 'bladeH') {
+ const sy = s.dir === 'up' ? box.y + 56 : box.y + box.h - 56;
+ pm.spawnTelegraphedBlade(box.x + box.w + 24, sy, 38, 290, Math.PI, 0.44, 0, 6);
+ } else if (s.comp === 'bladeV') {
+ const sx = s.dir === 'left' ? box.x + 56 : box.x + box.w - 56;
+ pm.spawnTelegraphedBlade(sx, box.y - 24, 38, 290, Math.PI / 2, 0.44, 0, 6);
+ } else if (s.comp === 'boneV') {
+ pm.spawnBone(box.x + 56, box.y - 16, 32, 10, 0, 240, 6, 'white');
+ } else if (s.comp === 'boneH') {
+ pm.spawnBone(box.x - 16, box.y + box.h - 56, 10, 32, 240, 0, 6, 'white');
+ } else if (s.comp === 'beam') {
+ pm.spawnBeam(box.x - 12, box.y + 38, box.x + box.w + 12, box.y + 38, 24, 0.54, 0.24, 6);
+ }
+ }
+ }
+ }
+ };
+ }
+
+ // ROUND 23 — Wall Slams iniciais + transição de alma + ossos azuis/laranjas com espaçamento justo
+ case 23: {
+ return {
+ duration: 16.4,
+ boxSize: { w: 250, h: 175 },
+ soulMode: 'blue',
+ update(dt, t, box, pm, soul, state) {
+ if (t < 3.4) {
+ const dirs = ['down', 'right', 'up', 'left', 'down'];
+ for (let i = 0; i < dirs.length; i++) {
+ if (at(t, dt, 0.25 + i * 0.62)) {
+ pm.spawnWallSlam(dirs[i], 0.38, 0.22, 35, 6);
+ }
+ }
+ return;
+ }
+
+ const postT = t - 3.4;
+ const phaseIdx = Math.min(4, Math.floor(postT / 2.6));
+ const localT = postT - phaseIdx * 2.6;
+ if (at(postT, dt, phaseIdx * 2.6)) {
+ state.flashAlpha = 0.5;
+ state.soulMode = 'red';
+ }
+
+ if (phaseIdx === 0) {
+ if (every(localT, dt, 0.40)) {
+ const idx = Math.floor(localT / 0.40);
+ const gx = box.x + 42 + ((idx * 54) % (box.w - 84));
+ spawnHorizontalGapBones(box, pm, box.y - 14, 250, gx, 52, 'white', 10, 6);
+ }
+ } else if (phaseIdx === 1) {
+ if (every(localT, dt, 0.28)) {
+ const gy = box.y + box.h / 2 + Math.sin(localT * 4.2) * 44;
+ spawnVerticalGapBones(box, pm, box.x - 14, 265, gy, 50, 'white', 10, 6);
+ }
+ } else if (phaseIdx === 2) {
+ if (every(localT, dt, 0.78)) {
+ const idx = Math.floor(localT / 0.78);
+ const gy = idx % 2 === 0 ? box.y + 42 : box.y + box.h - 42;
+ spawnVerticalGapBones(box, pm, box.x + box.w + 14, -255, gy, 48, 'white', 14, 6);
+ }
+ } else if (phaseIdx === 3) {
+ if (every(localT, dt, 0.58)) {
+ const idx = Math.floor(localT / 0.58);
+ const kind = idx % 2 === 0 ? 'blue' : 'orange';
+ pm.spawnBone(box.x - 14, box.y + box.h / 2, 10, box.h - 6, 250, 0, 6, kind);
+ }
+ if (every(localT, dt, 0.90)) {
+ const aim = Math.atan2(soul.y - (box.y - 24), soul.x - (box.x + box.w / 2));
+ pm.spawnTelegraphedBlade(box.x + box.w / 2, box.y - 24, 40, 295, aim, 0.42, 0, 6);
+ }
+ } else {
+ if (every(localT, dt, 0.62)) {
+ const idx = Math.floor(localT / 0.62);
+ if (idx % 2 === 0) {
+ pm.spawnBeam(box.x, box.y, box.x + box.w, box.y + box.h, 30, 0.52, 0.24, 7);
+ pm.spawnBeam(box.x + box.w, box.y, box.x, box.y + box.h, 30, 0.52, 0.24, 7);
+ } else {
+ pm.spawnBeam(box.x + box.w / 2, box.y - 12, box.x + box.w / 2, box.y + box.h + 12, 32, 0.52, 0.24, 7);
+ pm.spawnBeam(box.x - 12, box.y + box.h / 2, box.x + box.w + 12, box.y + box.h / 2, 32, 0.52, 0.24, 7);
+ }
+ }
+ }
+ }
+ };
+ }
+
+ case 24: {
+ return {
+ duration: 11.2,
+ boxSize: { w: 245, h: 175 },
+ soulMode: 'red',
+ update(dt, t, box, pm, soul, state) {
+ const seq = Math.min(3, Math.floor(t / 2.8));
+ const localT = t - seq * 2.8;
+ if (at(t, dt, seq * 2.8)) {
+ state.flashAlpha = 0.65;
+ sfx.playMagicSpawn();
+ }
+ if (seq === 0) {
+ if (every(localT, dt, 0.38)) {
+ const idx = Math.floor(localT / 0.38);
+ const fromLeft = idx % 2 === 0;
+ const gy = idx % 2 === 0 ? box.y + 40 : box.y + box.h - 40;
+ spawnVerticalGapBones(box, pm, fromLeft ? box.x - 14 : box.x + box.w + 14, fromLeft ? 275 : -275, gy, 50, 'white', 10, 6);
+ }
+ if (at(localT, dt, 1.2)) {
+ pm.spawnTelegraphedBlade(box.x + box.w / 2, box.y - 24, 42, 305, Math.PI / 2, 0.40, 0, 6);
+ }
+ } else if (seq === 1) {
+ if (every(localT, dt, 0.44)) {
+ const idx = Math.floor(localT / 0.44);
+ const left = idx % 2 === 0;
+ const sx = left ? box.x - 24 : box.x + box.w + 24;
+ const sy = box.y + 24 + ((idx * 41) % (box.h - 48));
+ const aim = Math.atan2(soul.y - sy, soul.x - sx);
+ pm.spawnTelegraphedBlade(sx, sy, 40, 305, aim, 0.38, 0, 6);
+ }
+ if (at(localT, dt, 1.3)) {
+ pm.spawnBeam(box.x - 14, soul.y, box.x + box.w + 14, soul.y, 30, 0.50, 0.24, 7);
+ }
+ } else if (seq === 2) {
+ if (every(localT, dt, 0.50)) {
+ const idx = Math.floor(localT / 0.50);
+ pm.spawnBone(box.x + box.w + 14, box.y + box.h / 2, 11, box.h - 6, -265, 0, 6, idx % 2 === 0 ? 'orange' : 'blue');
+ }
+ if (at(localT, dt, 1.1) || at(localT, dt, 2.0)) {
+ pm.spawnBeam(soul.x, box.y - 14, soul.x, box.y + box.h + 14, 28, 0.50, 0.24, 7);
+ }
+ } else {
+ if (every(localT, dt, 0.40)) {
+ const idx = Math.floor(localT / 0.40);
+ const gx = idx % 2 === 0 ? box.x + 48 : box.x + box.w - 48;
+ spawnHorizontalGapBones(box, pm, box.y - 14, 255, gx, 52, 'white', 10, 6);
+ }
+ if (at(localT, dt, 1.35)) {
+ pm.spawnBeam(box.x, box.y, box.x + box.w, box.y + box.h, 30, 0.50, 0.24, 7);
+ }
+ }
+ }
+ };
+ }
+
+ // ROUND 25 — Feixes rotativos telegrafados + espadas (cadência e espessura ajustadas para rota segura contínua)
+ case 25: {
+ return {
+ duration: 14.5,
+ boxSize: { w: 235, h: 185 },
+ soulMode: 'red',
+ update(dt, t, box, pm, soul, state) {
+ const cx = box.x + box.w / 2;
+ const cy = box.y + box.h / 2;
+ const cycle = Math.min(4, Math.floor(t / 2.8));
+ const dir = cycle % 2 === 0 ? 1 : -1;
+ if (t < 13.8 && every(t, dt, 0.34)) {
+ state.bossAttackAnim = 0.22;
+ const step = Math.floor(t / 0.34);
+ const angle = cycle * 0.7 + step * 0.50 * dir;
+ const sx1 = cx + Math.cos(angle) * 145;
+ const sy1 = cy + Math.sin(angle) * 145;
+ const tx1 = cx + Math.cos(angle) * 32;
+ const ty1 = cy + Math.sin(angle) * 32;
+ pm.spawnBeam(sx1, sy1, tx1 - Math.cos(angle) * 180, ty1 - Math.sin(angle) * 180, 23, 0.54, 0.22, 6);
+ }
+ if (t >= 1.2 && every(t, dt, 1.5)) {
+ const aim = Math.atan2(soul.y - cy, soul.x - cx);
+ const sx = cx - Math.cos(aim) * 145;
+ const sy = cy - Math.sin(aim) * 145;
+ pm.spawnTelegraphedBlade(sx, sy, 40, 295, aim, 0.42, 0, 6);
+ }
+ }
+ };
+ }
+
+ // ROUND 26 — Confronto Final (7 Wall Slams iniciais + fases intensas com rotas No-Hit preservadas)
+ case 26:
+ default: {
+ return {
+ duration: 25.4,
+ boxSize: { w: 245, h: 180 },
+ soulMode: 'blue',
+ update(dt, t, box, pm, soul, state) {
+ const cx = box.x + box.w / 2;
+ const cy = box.y + box.h / 2;
+
+ if (t < 4.5) {
+ state.soulMode = 'blue';
+ const slams = ['down', 'right', 'up', 'left', 'right', 'down', 'up'];
+ for (let i = 0; i < slams.length; i++) {
+ if (at(t, dt, 0.3 + i * 0.58)) {
+ pm.spawnWallSlam(slams[i], 0.38, 0.22, 35, 6);
+ }
+ }
+ } else if (t < 7.9) {
+ if (at(t, dt, 4.5)) {
+ state.flashAlpha = 0.5;
+ state.soulMode = 'red';
+ }
+ if (every(t - 4.5, dt, 0.38)) {
+ const idx = Math.floor((t - 4.5) / 0.38);
+ const gx = box.x + 42 + ((idx * 58) % (box.w - 84));
+ spawnHorizontalGapBones(box, pm, box.y - 14, 265, gx, 50, 'white', 10, 6);
+ }
+ } else if (t < 11.3) {
+ if (every(t - 7.9, dt, 0.48)) {
+ const idx = Math.floor((t - 7.9) / 0.48);
+ const kind = idx % 2 === 0 ? 'blue' : 'orange';
+ const fromLeft = idx % 2 === 0;
+ pm.spawnBone(fromLeft ? box.x - 14 : box.x + box.w + 14, cy, 11, box.h - 6, fromLeft ? 270 : -270, 0, 6, kind);
+ }
+ } else if (t < 14.9) {
+ if (every(t - 11.3, dt, 0.26)) {
+ const lt = t - 11.3;
+ const gy = cy + Math.sin(lt * 4.4) * 46;
+ spawnVerticalGapBones(box, pm, box.x + box.w + 14, -275, gy, 48, 'white', 10, 6);
+ }
+ } else if (t < 18.5) {
+ if (at(t, dt, 14.9)) {
+ state.flashAlpha = 0.55;
+ state.bossExpr = 'glow';
+ }
+ if (every(t - 14.9, dt, 0.34)) {
+ state.bossAttackAnim = 0.22;
+ const idx = Math.floor((t - 14.9) / 0.34);
+ const ang = idx * 0.85;
+ const sx = cx + Math.cos(ang) * 150;
+ const sy = cy + Math.sin(ang) * 150;
+ const aim = Math.atan2(soul.y - sy, soul.x - sx);
+ pm.spawnTelegraphedBlade(sx, sy, 42, 315, aim, 0.38, 0, 6);
+ }
+ } else if (t < 21.9) {
+ if (every(t - 18.5, dt, 0.38)) {
+ state.bossAttackAnim = 0.22;
+ const lt = t - 18.5;
+ const a = lt * 3.8;
+ pm.spawnBeam(
+ cx - Math.cos(a) * 150, cy - Math.sin(a) * 150,
+ cx + Math.cos(a) * 150, cy + Math.sin(a) * 150,
+ 26, 0.50, 0.22, 6
+ );
+ }
+ } else {
+ state.bossExpr = 'sweat';
+ if (every(t - 21.9, dt, 0.44)) {
+ const idx = Math.floor((t - 21.9) / 0.44);
+ const gy = idx % 2 === 0 ? box.y + 42 : box.y + box.h - 42;
+ spawnVerticalGapBones(box, pm, box.x - 14, 280, gy, 50, 'white', 10, 6);
+ const sx = box.x + box.w + 24;
+ const sy = idx % 2 === 0 ? box.y + box.h - 36 : box.y + 36;
+ pm.spawnTelegraphedBlade(sx, sy, 40, 310, Math.PI, 0.38, 0, 6);
+ }
+ if (at(t, dt, 24.2)) {
+ state.soulMode = 'blue';
+ pm.spawnWallSlam('down', 0.38, 0.24, 35, 6);
+ }
+ }
+ }
+ };
+ }
+ }
+}
+
+/* ============================================================================
+ 11. CONTROLADOR PRINCIPAL DO JOGO (PHASE 1 + TRANSITION + PHASE 2)
+ ============================================================================ */
+class ShatteredtaleGame {
+ constructor(canvas) {
+ this.canvas = canvas;
+ this.ctx = canvas.getContext('2d');
+ this.pm = new ProjectileManager();
+
+ this.deathCount = this.loadDeathCount();
+ this.lastDodgeQuote = "";
+
+ this.menuOpen = true;
+ this.menuSelection = 0; // 0 = Phase 1, 1 = Phase 2
+ this.selectedPhaseMode = 'PHASE1';
+
+ // Estado de transição Fase 1 -> Fase 2
+ this.phase1To2FlashTimer = 0;
+ this.phase1To2FlashActive = false;
+ this.whiteFlashAlpha = 0;
+
+ // Estado da Phase 2 e Cutscenes
+ this.p2Timer = 0;
+ this.p2Duration = GAME_CONFIG.phase2SurvivalDuration;
+ this.p2SoulMode = 'RED'; // 'RED' | 'BLUE'
+ this.p2SoulVy = 0;
+ this.p2SoulGrounded = false;
+ this.p2Gravity = 1320;
+ this.p2JumpImpulse = -435;
+ this.p2ScreenInverted = false;
+ this.p2GlitchTimer = 0;
+ this.p2GasterPresence = 0;
+ this.p2GasterActiveX = 520;
+ this.p2GasterActiveY = 120;
+ this.p2GasterActiveAlpha = 0;
+ this.p2GasterHandBoost = 0;
+ this.p2BlueTransform = 0;
+ this.p2BlueDust = 0.55;
+ this.p2BlueExhausted = false;
+ this.p2BlueDead = false;
+ this.p2BlueDeathAnim = 0;
+
+ // Sistema de Cinco Curas (Phase 2 — Last Breath Style)
+ this.p2HealsRemaining = GAME_CONFIG.phase2MaxHeals;
+ this.p2HealAnimTimer = 0;
+ this.p2HealPopupText = "";
+ this.p2HealParticles = [];
+ this.p2HealDeniedTimer = 0;
+
+ // Sistema de ondas variadas da Fase 2 (combinações controladas sem repetição)
+ this.p2WaveTimer = 0;
+ this.p2WaveDuration = 5.2;
+ this.p2CurrentWave = null;
+ this.p2RecentWaves = [];
+ this.p2AttemptSeed = 0;
+
+ // Cutscene ERROR -> Blue -> Gaster -> Destruição HUD
+ this.errorFlashTimer = 0;
+ this.cutsceneBlueLineIndex = 0;
+ this.cutsceneBlueCharIndex = 0;
+ this.cutsceneBlueTypeTimer = 0;
+ this.cutsceneGasterLineIndex = 0;
+ this.cutsceneGasterCharIndex = 0;
+ this.cutsceneGasterTypeTimer = 0;
+ this.hudDestroyedButtons = [false, false, false, false];
+ this.hudDestroyProgress = [0, 0, 0, 0];
+
+ // Encerramento Phase 2 (morte roteirizada no final)
+ this.p2FinalHitDone = false;
+ this.p2AbsorbTimer = 0;
+ this.p2AbsorbHandX = 540;
+ this.p2AbsorbHandY = 220;
+ this.p2Absorbed = false;
+ this.p2Ended = false;
+
+ this.charaLine = "";
+ this.charaCharIndex = 0;
+ this.charaTimer = 0;
+ this.charaIdx = 0;
+
+ this.initPhase1State();
+ this.syncDomVisualState();
+ }
+
+ loadDeathCount() {
+ try {
+ const val = parseInt(localStorage.getItem('shatteredtale_blue_deaths') || '0', 10);
+ return isNaN(val) ? 0 : Math.max(0, val);
+ } catch (e) {
+ return 0;
+ }
+ }
+
+ saveDeathCount() {
+ try {
+ localStorage.setItem('shatteredtale_blue_deaths', String(this.deathCount));
+ } catch (e) {
+ // Ignora restrições de storage privado
+ }
+ }
+
+ syncDomVisualState() {
+ const wrapper = document.getElementById('game-wrapper');
+ const container = document.getElementById('canvas-container');
+ const label = document.getElementById('top-header-label');
+ const menuEl = document.getElementById('main-menu-overlay');
+ const btn1 = document.getElementById('btn-phase-1');
+ const btn2 = document.getElementById('btn-phase-2');
+ const touchHealBtn = document.getElementById('touch-heal');
+ const touchHealCount = document.getElementById('touch-heal-count');
+
+ if (menuEl) {
+ menuEl.classList.toggle('hidden', !this.menuOpen);
+ }
+ if (btn1 && btn2) {
+ btn1.classList.toggle('selected', this.menuSelection === 0);
+ btn2.classList.toggle('selected', this.menuSelection === 1);
+ }
+
+ const isP2Visual = this.selectedPhaseMode === 'PHASE2' || (
+ this.phase && this.phase.startsWith('P2_')
+ );
+
+ // Botão HEAL mobile aparece apenas durante o combate ativo da Fase 2
+ if (touchHealBtn) {
+ const showHealTouch = !this.menuOpen && this.phase === 'P2_COMBAT';
+ touchHealBtn.classList.toggle('visible', showHealTouch);
+ touchHealBtn.classList.toggle('depleted', this.p2HealsRemaining <= 0);
+ if (touchHealCount) {
+ touchHealCount.textContent = `${this.p2HealsRemaining}/${GAME_CONFIG.phase2MaxHeals}`;
+ }
+ }
+
+ // Inverte toda a interface (Canvas + botões superiores + botões mobile) quando a inversão ocorre
+ if (wrapper) {
+ wrapper.classList.toggle('interface-inverted', isP2Visual && this.p2ScreenInverted);
+ }
+
+ if (container) {
+ container.classList.toggle('phase2-mode', isP2Visual);
+ container.classList.toggle('screen-glitch-filter', isP2Visual && this.p2GlitchTimer > 0);
+ }
+
+ if (label) {
+ label.textContent = isP2Visual
+ ? 'BLUE // PHASE 2 — LAST BREATH'
+ : 'BLUE // PHASE 1 — SHATTEREDTALE';
+ }
+ }
+
+ openMainMenu() {
+ this.paused = false;
+ this.menuOpen = true;
+ this.pm.clear();
+ this.resetInversionAndEffects();
+ this.syncDomVisualState();
+ }
+
+ resetInversionAndEffects() {
+ Input.invertX = false;
+ Input.invertY = false;
+ this.p2ScreenInverted = false;
+ this.p2GlitchTimer = 0;
+ this.p2SoulMode = 'RED';
+ this.p2SoulVy = 0;
+ this.p2SoulGrounded = false;
+ }
+
+ selectPhase(phaseNum) {
+ sfx.init();
+ sfx.playMenuSelect();
+ this.paused = false;
+ this.menuOpen = false;
+ this.phase1To2FlashActive = false;
+ this.phase1To2FlashTimer = 0;
+ this.whiteFlashAlpha = 0;
+ this.resetInversionAndEffects();
+
+ if (phaseNum === 1) {
+ this.selectedPhaseMode = 'PHASE1';
+ this.resetFullGame();
+ } else {
+ this.selectedPhaseMode = 'PHASE2';
+ this.startPhase2Direct();
+ }
+ this.syncDomVisualState();
+ }
+
+ initPhase1State() {
+ this.resetFullGame();
+ }
+
+ resetFullGame() {
+ this.paused = false;
+ this.globalTime = 0;
+ this.pm.clear();
+ this.resetInversionAndEffects();
+
+ if (this.deathCount === 0) {
+ this.phase = 'INTRO_WALK';
+ this.friskX = 110;
+ this.friskWalkFrame = 0;
+ this.cameraX = 0;
+ this.blueCorridorX = 560;
+ this.blueAppearTimer = 0;
+ } else {
+ this.phase = 'INTRO_REENCOUNTER';
+ this.friskX = 165;
+ this.friskWalkFrame = 0;
+ this.cameraX = 280;
+ this.blueCorridorX = 485;
+ this.blueAppearTimer = 1.2;
+ }
+
+ this.dialogueQueue = [];
+ this.dialogueIndex = 0;
+ this.charIndex = 0;
+ this.typewriterTimer = 0;
+ this.choiceIndex = 0;
+ this.nextPhaseAfterDialogue = '';
+
+ this.hp = GAME_CONFIG.maxHP;
+ this.maxHP = GAME_CONFIG.maxHP;
+ this.karma = 0;
+ this.karmaTickTimer = 0;
+ this.invulnTimer = 0;
+ this.inventory = JSON.parse(JSON.stringify(INITIAL_INVENTORY));
+
+ this.round = 0;
+ this.bossStamina = GAME_CONFIG.bossMaxStamina;
+ this.bossVulnerable = false;
+ this.bossDefeated = false;
+ this.bossExpr = 'neutral';
+ this.bossDodgeOffset = 0;
+ this.bossDodgeTarget = 0;
+ this.bossAttackAnim = 0;
+ this.bossSpeechBubble = "";
+ this.shakeTimer = 0;
+ this.flashAlpha = 0;
+
+ this.box = { x: 40, y: 245, w: 560, h: 145 };
+ this.targetBox = { x: 40, y: 245, w: 560, h: 145 };
+ this.soul = { x: 320, y: 315, vy: 0, grounded: false, moving: false };
+ this.soulMode = 'red';
+
+ this.mainMenuIndex = 0;
+ this.subMenuMode = 'MAIN';
+ this.subMenuIndex = 0;
+ this.itemPage = 0;
+ this.statusText = "";
+ this.actTalkCount = 0;
+ this.mercyCount = 0;
+
+ this.fightBarX = 0;
+ this.fightBarSpeed = 430;
+ this.fightSwingDone = false;
+ this.fightResultTimer = 0;
+ this.fightResultText = "";
+ this.fightHitSuccess = false;
+ this.dodgeDialogueText = "";
+ this.dodgeCharIndex = 0;
+ this.dodgeTypeTimer = 0;
+
+ this.currentPattern = null;
+ this.roundTimer = 0;
+ this.particles = [];
+
+ if (this.phase === 'INTRO_REENCOUNTER') {
+ const idx = Math.min(this.deathCount - 1, DIALOGUES.deathReencounterDialogues.length - 1);
+ const selectedLines = DIALOGUES.deathReencounterDialogues[idx];
+ this.startDialogue(selectedLines, 'START_INTRO_ATTACK');
+ }
+ this.syncDomVisualState();
+ }
+
+ // Inicia ou reinicia completamente a Fase 2 desde o começo
+ startPhase2Direct() {
+ this.paused = false;
+ this.globalTime = 0;
+ this.pm.clear();
+ this.resetInversionAndEffects();
+ this.particles = [];
+
+ this.phase = 'P2_INTRO_HUD';
+ this.mainMenuIndex = 0;
+ this.subMenuMode = 'MAIN';
+ this.subMenuIndex = 0;
+
+ this.hp = GAME_CONFIG.maxHP;
+ this.maxHP = GAME_CONFIG.maxHP;
+ this.karma = 0;
+ this.karmaTickTimer = 0;
+ this.invulnTimer = 0;
+ this.inventory = JSON.parse(JSON.stringify(INITIAL_INVENTORY));
+
+ // Restaura o sistema de 5 curas para uma nova tentativa da Fase 2
+ this.resetPhase2HealSystem();
+
+ this.bossExpr = 'hurt';
+ this.bossDodgeOffset = 0;
+ this.bossDodgeTarget = 0;
+ this.bossAttackAnim = 0;
+ this.bossSpeechBubble = "";
+ this.shakeTimer = 0.25;
+ this.flashAlpha = 0;
+
+ this.p2Timer = 0;
+ this.p2GasterPresence = 0;
+ this.p2GasterActiveAlpha = 0;
+ this.p2GasterActiveX = 520;
+ this.p2GasterActiveY = 115;
+ this.p2GasterHandBoost = 0;
+ this.p2BlueTransform = 0;
+ this.p2BlueDust = 0.65;
+ this.p2BlueExhausted = false;
+ this.p2BlueDead = false;
+ this.p2BlueDeathAnim = 0;
+ this.p2FinalHitDone = false;
+ this.p2AbsorbTimer = 0;
+ this.p2AbsorbHandX = 540;
+ this.p2AbsorbHandY = 220;
+ this.p2Absorbed = false;
+ this.p2Ended = false;
+
+ this.p2WaveTimer = 0;
+ this.p2WaveDuration = 5.0;
+ this.p2CurrentWave = null;
+ this.p2RecentWaves = [];
+ this.p2AttemptSeed = Math.floor(Math.random() * 10000);
+
+ this.hudDestroyedButtons = [false, false, false, false];
+ this.hudDestroyProgress = [0, 0, 0, 0];
+
+ this.charaLine = "";
+ this.charaCharIndex = 0;
+ this.charaTimer = 0;
+
+ this.box = { x: 40, y: 245, w: 560, h: 140 };
+ this.targetBox = { x: 40, y: 245, w: 560, h: 140 };
+ this.soul = { x: 320, y: 315, vy: 0, grounded: false, moving: false };
+ this.statusText = "* Blue está gravemente ferido. Um corte vermelho atravessa seu corpo e poeira começa a escapar...";
+ this.syncDomVisualState();
+ }
+
+ resetPhase2HealSystem() {
+ this.p2HealsRemaining = GAME_CONFIG.phase2MaxHeals;
+ this.p2HealAnimTimer = 0;
+ this.p2HealPopupText = "";
+ this.p2HealParticles = [];
+ this.p2HealDeniedTimer = 0;
+ }
+
+ // Função única de cura da Fase 2 (usada tanto pela tecla H quanto pelo botão touch HEAL)
+ tryUsePhase2Heal() {
+ if (this.paused || this.menuOpen) return false;
+ if (this.phase !== 'P2_COMBAT') return false;
+ if (this.hp <= 0) return false;
+
+ if (this.p2HealsRemaining <= 0 || this.hp >= this.maxHP) {
+ this.p2HealDeniedTimer = 0.25;
+ sfx.playMenuMove();
+ return false;
+ }
+
+ const prevHP = this.hp;
+ this.hp = Math.min(this.maxHP, this.hp + GAME_CONFIG.phase2HealAmount);
+ const actualRecovered = this.hp - prevHP;
+
+ if (actualRecovered <= 0) return false;
+
+ this.p2HealsRemaining = Math.max(0, this.p2HealsRemaining - 1);
+ this.p2HealAnimTimer = 1.05;
+ this.p2HealPopupText = `+${actualRecovered} HP`;
+ sfx.playHeal();
+
+ for (let i = 0; i < 14; i++) {
+ const angle = (i / 14) * Math.PI * 2;
+ const speed = 26 + Math.random() * 42;
+ this.p2HealParticles.push({
+ x: this.soul.x + Math.cos(angle) * 6,
+ y: this.soul.y + Math.sin(angle) * 6,
+ vx: Math.cos(angle) * speed * 0.55,
+ vy: -35 - Math.random() * 55,
+ life: 0.75 + Math.random() * 0.3,
+ maxLife: 1.05,
+ color: i % 2 === 0 ? '#4ade80' : '#facc15'
+ });
+ }
+
+ this.syncDomVisualState();
+ return true;
+ }
+
+ updatePhase2HealEffects(dt) {
+ if (this.p2HealAnimTimer > 0) {
+ this.p2HealAnimTimer = Math.max(0, this.p2HealAnimTimer - dt);
+ }
+ if (this.p2HealDeniedTimer > 0) {
+ this.p2HealDeniedTimer = Math.max(0, this.p2HealDeniedTimer - dt);
+ }
+ for (let i = this.p2HealParticles.length - 1; i >= 0; i--) {
+ const hp = this.p2HealParticles[i];
+ hp.x += hp.vx * dt;
+ hp.y += hp.vy * dt;
+ hp.life -= dt;
+ if (hp.life <= 0) {
+ this.p2HealParticles.splice(i, 1);
+ }
+ }
+ }
+
+ triggerCharaPhase2Line() {
+ const line = DIALOGUES.charaPhase2Lines[this.charaIdx % DIALOGUES.charaPhase2Lines.length];
+ this.charaIdx++;
+ this.charaLine = line;
+ this.charaCharIndex = 0;
+ this.charaTimer = 0;
+ this.phase = 'P2_CHARA_LINE';
+ }
+
+ startPhase2ErrorCutscene() {
+ this.pm.clear();
+ this.resetInversionAndEffects();
+ this.phase = 'P2_ERROR_FLASH';
+ this.errorFlashTimer = 0;
+ this.shakeTimer = 0.55;
+ this.flashAlpha = 0.9;
+ sfx.playErrorBuzz();
+ this.syncDomVisualState();
+ }
+
+ beginBluePhase2Dialogue() {
+ this.phase = 'P2_BLUE_DIALOGUE';
+ this.cutsceneBlueLineIndex = 0;
+ this.cutsceneBlueCharIndex = 0;
+ this.cutsceneBlueTypeTimer = 0;
+ this.p2BlueTransform = 0;
+ this.p2BlueDust = 0.78;
+ }
+
+ beginBlueTransformation() {
+ this.phase = 'P2_BLUE_TRANSFORM';
+ this.p2BlueTransform = 0;
+ this.shakeTimer = 0.6;
+ sfx.playSoulShatter();
+ }
+
+ beginGasterCutsceneAndHudDestroy() {
+ this.phase = 'P2_GASTER_CUTSCENE';
+ this.cutsceneGasterLineIndex = 0;
+ this.cutsceneGasterCharIndex = 0;
+ this.cutsceneGasterTypeTimer = 0;
+ this.p2GasterPresence = 0.25;
+ this.p2GasterActiveX = 485;
+ this.p2GasterActiveY = 102;
+ this.hudDestroyedButtons = [false, false, false, false];
+ this.hudDestroyProgress = [0, 0, 0, 0];
+ this.p2GlitchTimer = 0.45;
+ sfx.playErrorBuzz();
+ }
+
+ startPhase2ContinuousCombat() {
+ this.pm.clear();
+ this.resetInversionAndEffects();
+ this.resetPhase2HealSystem();
+ this.phase = 'P2_COMBAT';
+ this.p2Timer = 0;
+ this.karma = 0;
+ this.karmaTickTimer = 0;
+ this.p2SoulMode = 'RED';
+ this.p2SoulVy = 0;
+ this.p2SoulGrounded = false;
+ this.p2BlueExhausted = false;
+ this.p2BlueDead = false;
+ this.p2FinalHitDone = false;
+ this.hudDestroyedButtons = [true, true, true, true];
+ this.hudDestroyProgress = [1, 1, 1, 1];
+ this.p2RecentWaves = [];
+
+ this.targetBox = { x: 170, y: 205, w: 300, h: 185 };
+ this.box = { ...this.targetBox };
+ this.soul.x = this.box.x + this.box.w / 2;
+ this.soul.y = this.box.y + this.box.h / 2;
+ this.flashAlpha = 0.65;
+ this.shakeTimer = 0.35;
+ sfx.playBlasterFire();
+
+ this.pickNextPhase2Wave();
+ this.syncDomVisualState();
+ }
+
+ // Seleção controlada de ondas da Fase 2: evita repetir padrões recentes e combina elementos distintos
+ pickNextPhase2Wave() {
+ const wavePool = [
+ {
+ id: 'BLASTER_CROSS_BONES',
+ duration: 5.4,
+ soulMode: 'RED',
+ invert: false,
+ boxSize: { w: 280, h: 180 },
+ tags: ['blasters', 'bones']
+ },
+ {
+ id: 'BLUE_SOUL_PLATFORMS_BEAMS',
+ duration: 6.2,
+ soulMode: 'BLUE',
+ invert: false,
+ boxSize: { w: 305, h: 175 },
+ tags: ['blueSoul', 'platforms', 'blasters']
+ },
+ {
+ id: 'COLOR_WAVE_GASTER_HANDS',
+ duration: 5.6,
+ soulMode: 'RED',
+ invert: false,
+ boxSize: { w: 285, h: 180 },
+ tags: ['blueOrangeBones', 'gasterHands']
+ },
+ {
+ id: 'INVERTED_ARENA_BLADES',
+ duration: 4.8,
+ soulMode: 'RED',
+ invert: true,
+ boxSize: { w: 275, h: 180 },
+ tags: ['inverted', 'blades', 'bones']
+ },
+ {
+ id: 'SPIRAL_BLASTERS_ORBS',
+ duration: 5.6,
+ soulMode: 'RED',
+ invert: false,
+ boxSize: { w: 265, h: 185 },
+ tags: ['blasters', 'orbs']
+ },
+ {
+ id: 'WALL_SLAM_TRIPLE_COMBO',
+ duration: 5.8,
+ soulMode: 'BLUE',
+ invert: false,
+ boxSize: { w: 265, h: 180 },
+ tags: ['wallSlam', 'blueSoul', 'blades']
+ },
+ {
+ id: 'VERTICAL_CORRIDOR_BLASTERS',
+ duration: 5.4,
+ soulMode: 'RED',
+ invert: false,
+ boxSize: { w: 290, h: 175 },
+ tags: ['verticalBones', 'blasters']
+ },
+ {
+ id: 'INVERTED_COLOR_GAUNTLET',
+ duration: 5.0,
+ soulMode: 'RED',
+ invert: true,
+ boxSize: { w: 285, h: 175 },
+ tags: ['inverted', 'blueOrangeBones', 'gasterHands']
+ }
+ ];
+
+ const candidates = wavePool.filter(w => !this.p2RecentWaves.includes(w.id));
+ const source = candidates.length > 0 ? candidates : wavePool;
+ const pickIdx = Math.floor(Math.random() * source.length);
+ const chosen = source[pickIdx];
+
+ this.p2RecentWaves.push(chosen.id);
+ if (this.p2RecentWaves.length > 4) {
+ this.p2RecentWaves.shift();
+ }
+
+ this.p2CurrentWave = {
+ ...chosen,
+ variant: Math.floor(Math.random() * 4),
+ dirSign: Math.random() < 0.5 ? 1 : -1
+ };
+ this.p2WaveTimer = 0;
+ this.p2WaveDuration = chosen.duration;
+
+ if (this.p2SoulMode !== chosen.soulMode) {
+ this.p2SoulMode = chosen.soulMode;
+ this.p2SoulVy = 0;
+ this.p2SoulGrounded = false;
+ sfx.playDash();
+ }
+
+ this.targetBox = {
+ x: 320 - chosen.boxSize.w / 2,
+ y: 205,
+ w: chosen.boxSize.w,
+ h: chosen.boxSize.h
+ };
+
+ if (chosen.id === 'BLUE_SOUL_PLATFORMS_BEAMS') {
+ const bx = this.targetBox.x;
+ const by = this.targetBox.y;
+ this.pm.spawnPlatform(bx + 75, by + 114, 68, 0, 0, chosen.duration + 0.4, '#22c55e');
+ this.pm.spawnPlatform(bx + 230, by + 84, 68, 0, 0, chosen.duration + 0.4, '#38bdf8');
+ }
+
+ if (chosen.invert !== this.p2ScreenInverted) {
+ this.p2ScreenInverted = chosen.invert;
+ Input.invertX = chosen.invert;
+ Input.invertY = chosen.invert;
+ this.p2GlitchTimer = 0.25;
+ this.shakeTimer = 0.2;
+ sfx.playErrorBuzz();
+ this.syncDomVisualState();
+ }
+ }
+
+ startPhase2FinalStrikeOpportunity() {
+ this.pm.clear();
+ this.resetInversionAndEffects();
+ this.resetPhase2HealSystem();
+ this.phase = 'P2_FINAL_STRIKE';
+ this.hp = 1;
+ this.karma = 0;
+ this.p2BlueExhausted = true;
+ this.p2BlueTransform = 1;
+ this.p2GasterPresence = 1;
+ this.fightBarX = 120;
+ this.fightSwingDone = false;
+ this.fightResultText = "";
+ this.targetBox = { x: 80, y: 255, w: 480, h: 120 };
+ this.box = { ...this.targetBox };
+ this.syncDomVisualState();
+ }
+
+ startPhase2GasterAbsorption() {
+ this.pm.clear();
+ this.resetInversionAndEffects();
+ this.phase = 'P2_GASTER_ABSORB';
+ this.p2AbsorbTimer = 0;
+ this.p2Absorbed = false;
+ this.p2Ended = false;
+ this.soul.x = 320;
+ this.soul.y = 315;
+ this.p2AbsorbHandX = 560;
+ this.p2AbsorbHandY = 170;
+ this.shakeTimer = 0.4;
+ sfx.playSlash();
+ this.syncDomVisualState();
+ }
+
+ update(dt) {
+ if (this.paused) return;
+ this.globalTime += dt;
+
+ // Clarão branco de ~2 segundos após derrotar Blue na Fase 1 -> inicia Fase 2
+ if (this.phase1To2FlashActive) {
+ this.phase1To2FlashTimer += dt;
+ this.whiteFlashAlpha = 1;
+ if (this.phase1To2FlashTimer >= 2.0) {
+ this.phase1To2FlashActive = false;
+ this.whiteFlashAlpha = 0;
+ this.selectedPhaseMode = 'PHASE2';
+ this.startPhase2Direct();
+ }
+ return;
+ }
+
+ // Menu Principal via teclado (Setas / Z / Enter)
+ if (this.menuOpen) {
+ if (Input.upPressed() || Input.downPressed() || Input.leftPressed() || Input.rightPressed()) {
+ this.menuSelection = this.menuSelection === 0 ? 1 : 0;
+ sfx.playMenuMove();
+ this.syncDomVisualState();
+ }
+ if (Input.confirmPressed()) {
+ this.selectPhase(this.menuSelection === 0 ? 1 : 2);
+ }
+ return;
+ }
+
+ if (this.shakeTimer > 0) this.shakeTimer = Math.max(0, this.shakeTimer - dt);
+ if (this.flashAlpha > 0) this.flashAlpha = Math.max(0, this.flashAlpha - dt * 2.5);
+ if (this.invulnTimer > 0) this.invulnTimer = Math.max(0, this.invulnTimer - dt);
+ if (this.bossAttackAnim > 0) this.bossAttackAnim = Math.max(0, this.bossAttackAnim - dt);
+ if (this.p2GasterHandBoost > 0) this.p2GasterHandBoost = Math.max(0, this.p2GasterHandBoost - dt * 2.5);
+ if (this.p2GlitchTimer > 0) {
+ this.p2GlitchTimer = Math.max(0, this.p2GlitchTimer - dt);
+ if (this.p2GlitchTimer === 0) this.syncDomVisualState();
+ }
+
+ this.updatePhase2HealEffects(dt);
+
+ this.bossDodgeOffset += (this.bossDodgeTarget - this.bossDodgeOffset) * Math.min(1, dt * 12);
+
+ this.box.x += (this.targetBox.x - this.box.x) * Math.min(1, dt * 10);
+ this.box.y += (this.targetBox.y - this.box.y) * Math.min(1, dt * 10);
+ this.box.w += (this.targetBox.w - this.box.w) * Math.min(1, dt * 10);
+ this.box.h += (this.targetBox.h - this.box.h) * Math.min(1, dt * 10);
+
+ // Sistema de Karma da Fase 1 (conectado ao karmaTickInterval e não mata sozinho)
+ if (GAME_CONFIG.karmaEnabled && this.karma > 0 && this.hp > 1 && ['ENEMY_TURN', 'PLAYER_TURN', 'PLAYER_ACTION_TEXT', 'PLAYER_FIGHT_MINIGAME', 'DIALOGUE'].includes(this.phase)) {
+ this.karmaTickTimer += dt;
+ const baseInterval = GAME_CONFIG.karmaTickInterval || 0.24;
+ const kiv = this.karma > 20 ? baseInterval * 0.55 : baseInterval * 1.65;
+ while (this.karmaTickTimer >= kiv && this.karma > 0 && this.hp > 1) {
+ this.karmaTickTimer -= kiv;
+ this.karma = Math.max(0, this.karma - 1);
+ this.hp = Math.max(1, this.hp - 1);
+ }
+ }
+
+ // Sistema de Karma da Fase 2 (drena gradualmente até no mínimo 1 HP; contato direto com 1 HP mata normalmente)
+ if (GAME_CONFIG.karmaEnabled && this.karma > 0 && this.hp > 1 && this.phase === 'P2_COMBAT') {
+ this.karmaTickTimer += dt;
+ const p2Interval = GAME_CONFIG.phase2KarmaTickInterval || 0.24;
+ const kiv = this.karma > 22 ? p2Interval * 0.72 : p2Interval;
+ while (this.karmaTickTimer >= kiv && this.karma > 0 && this.hp > 1) {
+ this.karmaTickTimer -= kiv;
+ const tickLoss = Math.min(GAME_CONFIG.phase2KarmaTickAmount, this.karma, this.hp - 1);
+ this.karma = Math.max(0, this.karma - tickLoss);
+ this.hp = Math.max(1, this.hp - tickLoss);
+ }
+ }
+
+ for (let i = this.particles.length - 1; i >= 0; i--) {
+ const pt = this.particles[i];
+ pt.x += pt.vx * dt;
+ pt.y += pt.vy * dt;
+ pt.vy += 280 * dt;
+ pt.life -= dt;
+ if (pt.life <= 0) this.particles.splice(i, 1);
+ }
+
+ switch (this.phase) {
+ case 'INTRO_WALK':
+ this.updateIntroWalk(dt);
+ break;
+ case 'INTRO_BLUE_APPEAR':
+ this.updateIntroBlueAppear(dt);
+ break;
+ case 'DIALOGUE':
+ this.updateDialogue(dt);
+ break;
+ case 'INTRO_CHOICE':
+ this.updateIntroChoice();
+ break;
+ case 'PLAYER_TURN':
+ this.updatePlayerTurn();
+ break;
+ case 'PLAYER_FIGHT_MINIGAME':
+ this.updateFightMinigame(dt);
+ break;
+ case 'PLAYER_ACTION_TEXT':
+ this.updateActionText();
+ break;
+ case 'ENEMY_TURN':
+ this.updateEnemyTurn(dt);
+ break;
+ case 'VICTORY_SCREEN':
+ if (Input.confirmPressed()) {
+ sfx.playMenuSelect();
+ this.resetFullGame();
+ }
+ break;
+ case 'GAME_OVER':
+ if (Input.confirmPressed()) {
+ sfx.playMenuSelect();
+ if (this.selectedPhaseMode === 'PHASE2') {
+ this.startPhase2Direct();
+ } else {
+ this.resetFullGame();
+ }
+ }
+ break;
+
+ // ---------------- FASE 2 STATES ----------------
+ case 'P2_INTRO_HUD':
+ this.updatePhase2IntroHud();
+ break;
+ case 'P2_CHARA_LINE':
+ this.updatePhase2CharaLine(dt);
+ break;
+ case 'P2_ERROR_FLASH':
+ this.updatePhase2ErrorFlash(dt);
+ break;
+ case 'P2_BLUE_DIALOGUE':
+ this.updatePhase2BlueDialogue(dt);
+ break;
+ case 'P2_BLUE_TRANSFORM':
+ this.updatePhase2BlueTransform(dt);
+ break;
+ case 'P2_GASTER_CUTSCENE':
+ this.updatePhase2GasterCutscene(dt);
+ break;
+ case 'P2_COMBAT':
+ this.updatePhase2ContinuousCombat(dt);
+ break;
+ case 'P2_FINAL_STRIKE':
+ this.updatePhase2FinalStrike(dt);
+ break;
+ case 'P2_GASTER_ABSORB':
+ this.updatePhase2GasterAbsorption(dt);
+ break;
+ case 'P2_ENDED':
+ break;
+ }
+ }
+
+ updatePhase2IntroHud() {
+ if (Input.leftPressed()) {
+ this.mainMenuIndex = (this.mainMenuIndex + 3) % 4;
+ sfx.playMenuMove();
+ }
+ if (Input.rightPressed()) {
+ this.mainMenuIndex = (this.mainMenuIndex + 1) % 4;
+ sfx.playMenuMove();
+ }
+ if (Input.confirmPressed()) {
+ sfx.playMenuSelect();
+ if (this.mainMenuIndex === 0) {
+ this.startPhase2ErrorCutscene();
+ } else {
+ this.triggerCharaPhase2Line();
+ }
+ }
+ }
+
+ updatePhase2CharaLine(dt) {
+ if (this.charaCharIndex < this.charaLine.length) {
+ this.charaTimer += dt;
+ if (this.charaTimer >= 0.022) {
+ this.charaTimer = 0;
+ this.charaCharIndex++;
+ if (this.charaCharIndex % 3 === 0) sfx.playVoiceChara();
+ }
+ if (Input.confirmPressed() || Input.cancelPressed()) {
+ this.charaCharIndex = this.charaLine.length;
+ }
+ } else if (Input.confirmPressed()) {
+ sfx.playMenuSelect();
+ this.phase = 'P2_INTRO_HUD';
+ }
+ }
+
+ updatePhase2ErrorFlash(dt) {
+ this.errorFlashTimer += dt;
+ if (Math.random() < 0.25) {
+ this.flashAlpha = 0.7;
+ }
+ if (this.errorFlashTimer >= 1.65) {
+ this.beginBluePhase2Dialogue();
+ }
+ }
+
+ updatePhase2BlueDialogue(dt) {
+ const lines = DIALOGUES.bluePhase2Cutscene;
+ const currentLine = lines[this.cutsceneBlueLineIndex];
+ if (!currentLine) return;
+
+ if (this.cutsceneBlueCharIndex < currentLine.length) {
+ this.cutsceneBlueTypeTimer += dt;
+ if (this.cutsceneBlueTypeTimer >= 0.032) {
+ this.cutsceneBlueTypeTimer = 0;
+ this.cutsceneBlueCharIndex++;
+ if (this.cutsceneBlueCharIndex % 3 === 0) sfx.playVoiceBlue();
+ }
+ if (Input.confirmPressed() || Input.cancelPressed()) {
+ this.cutsceneBlueCharIndex = currentLine.length;
+ }
+ } else if (Input.confirmPressed()) {
+ sfx.playMenuSelect();
+ this.cutsceneBlueLineIndex++;
+ if (this.cutsceneBlueLineIndex < lines.length) {
+ this.cutsceneBlueCharIndex = 0;
+ this.cutsceneBlueTypeTimer = 0;
+ } else {
+ this.beginBlueTransformation();
+ }
+ }
+ }
+
+ updatePhase2BlueTransform(dt) {
+ this.p2BlueTransform = Math.min(1, this.p2BlueTransform + dt * 0.28);
+ this.p2GasterPresence = Math.min(0.65, this.p2BlueTransform * 0.65);
+ this.shakeTimer = 0.12;
+
+ if (Math.random() < 0.08) {
+ sfx.playVoiceBlue();
+ }
+
+ if (this.p2BlueTransform >= 1) {
+ this.beginGasterCutsceneAndHudDestroy();
+ }
+ }
+
+ updatePhase2GasterCutscene(dt) {
+ const lines = DIALOGUES.gasterPhase2Cutscene;
+ const totalLines = lines.length;
+ const currentText = lines[this.cutsceneGasterLineIndex] || "";
+ const progressRatio = Math.min(
+ 1,
+ (this.cutsceneGasterLineIndex + (this.cutsceneGasterCharIndex / Math.max(1, currentText.length))) / totalLines
+ );
+
+ this.p2GasterPresence = Math.min(1, 0.55 + progressRatio * 0.45);
+
+ this.p2GasterActiveX = 485 + Math.sin(this.globalTime * 1.4) * 38;
+ this.p2GasterActiveY = 98 + Math.cos(this.globalTime * 1.9) * 10;
+
+ if (Math.random() < 0.05) {
+ this.p2GlitchTimer = 0.14;
+ this.syncDomVisualState();
+ }
+
+ for (let i = 0; i < 4; i++) {
+ const threshold = i * 0.22;
+ if (progressRatio >= threshold) {
+ this.hudDestroyProgress[i] = Math.min(1, this.hudDestroyProgress[i] + dt * 1.4);
+ if (this.hudDestroyProgress[i] >= 1 && !this.hudDestroyedButtons[i]) {
+ this.hudDestroyedButtons[i] = true;
+ this.shakeTimer = 0.18;
+ sfx.playErrorBuzz();
+ }
+ }
+ }
+
+ if (this.cutsceneGasterCharIndex < currentText.length) {
+ this.cutsceneGasterTypeTimer += dt;
+ if (this.cutsceneGasterTypeTimer >= 0.032) {
+ this.cutsceneGasterTypeTimer = 0;
+ this.cutsceneGasterCharIndex++;
+ if (this.cutsceneGasterCharIndex % 3 === 0) sfx.playVoiceGaster();
+ }
+ if (Input.confirmPressed() || Input.cancelPressed()) {
+ this.cutsceneGasterCharIndex = currentText.length;
+ }
+ } else if (Input.confirmPressed()) {
+ sfx.playMenuSelect();
+ this.cutsceneGasterLineIndex++;
+ if (this.cutsceneGasterLineIndex < lines.length) {
+ this.cutsceneGasterCharIndex = 0;
+ this.cutsceneGasterTypeTimer = 0;
+ this.p2GlitchTimer = 0.18;
+ this.syncDomVisualState();
+ } else {
+ this.hudDestroyedButtons = [true, true, true, true];
+ this.hudDestroyProgress = [1, 1, 1, 1];
+ this.startPhase2ContinuousCombat();
+ }
+ }
+ }
+
+ updatePhase2ContinuousCombat(dt) {
+ if (Input.healPressed()) {
+ this.tryUsePhase2Heal();
+ }
+
+ this.p2Timer += dt;
+ this.p2WaveTimer += dt;
+
+ if (this.p2WaveTimer >= this.p2WaveDuration) {
+ this.pickNextPhase2Wave();
+ }
+
+ const t = this.p2Timer;
+ const wt = this.p2WaveTimer;
+ const wave = this.p2CurrentWave;
+ const everyWave = (interval) => Math.floor(wt / interval) > Math.floor((wt - dt) / interval);
+
+ const intensity = Math.min(1.22, 1.0 + (t / this.p2Duration) * 0.22);
+
+ this.p2GasterActiveAlpha = 0.88;
+ this.p2GasterActiveX = 320 + Math.sin(t * 0.9) * 195;
+ this.p2GasterActiveY = 78 + Math.cos(t * 1.5) * 14;
+
+ if (Math.floor(t / 6.5) > Math.floor((t - dt) / 6.5)) {
+ this.p2GlitchTimer = 0.16;
+ this.syncDomVisualState();
+ }
+
+ if (wave) {
+ const bx = this.box.x;
+ const by = this.box.y;
+ const bw = this.box.w;
+ const bh = this.box.h;
+ const cx = bx + bw / 2;
+ const cy = by + bh / 2;
+ const v = wave.variant;
+ const dir = wave.dirSign;
+
+ switch (wave.id) {
+ case 'BLASTER_CROSS_BONES': {
+ if (everyWave(0.76 / intensity)) {
+ const idx = Math.floor(wt / (0.76 / intensity));
+ const fromLeft = (idx + v) % 2 === 0;
+ const gapY = by + 44 + (((idx * 53 + v * 29) % Math.max(40, Math.floor(bh - 88))));
+ const sx = fromLeft ? bx - 16 : bx + bw + 16;
+ const spd = (fromLeft ? 1 : -1) * (185 * intensity);
+ const topH = Math.max(8, gapY - 32 - by);
+ const botY = gapY + 32;
+ const botH = Math.max(8, (by + bh) - botY);
+ if (topH > 8) this.pm.spawnBone(sx, by + topH / 2, 10, topH, spd, 0, GAME_CONFIG.phase2HitDamage, 'white');
+ if (botH > 8) this.pm.spawnBone(sx, botY + botH / 2, 10, botH, spd, 0, GAME_CONFIG.phase2HitDamage, 'white');
+ }
+ if (everyWave(1.62)) {
+ this.p2GasterHandBoost = 0.4;
+ const side = (Math.floor(wt / 1.62) + v) % 2;
+ if (side === 0) {
+ this.pm.spawnAngledBlaster(bx - 16, this.soul.y, 0, 0.74, 0.28, 25, GAME_CONFIG.phase2BlasterDamage, true);
+ } else {
+ this.pm.spawnAngledBlaster(this.soul.x, by - 16, Math.PI / 2, 0.74, 0.28, 25, GAME_CONFIG.phase2BlasterDamage, true);
+ }
+ }
+ break;
+ }
+
+ case 'BLUE_SOUL_PLATFORMS_BEAMS': {
+ const fl = by + bh;
+ if (everyWave(0.60)) {
+ const startX = dir > 0 ? bx - 14 : bx + bw + 14;
+ this.pm.spawnBone(startX, fl - 15, 11, 30, 190 * dir, 0, GAME_CONFIG.phase2HitDamage, 'white');
+ }
+ if (everyWave(1.82)) {
+ this.p2GasterHandBoost = 0.4;
+ const highBeam = (Math.floor(wt / 1.82) + v) % 2 === 0;
+ const beamY = highBeam ? by + 46 : by + 104;
+ this.pm.spawnAngledBlaster(bx - 16, beamY, 0, 0.78, 0.28, 24, GAME_CONFIG.phase2BlasterDamage, true);
+ }
+ break;
+ }
+
+ case 'COLOR_WAVE_GASTER_HANDS': {
+ if (wt < dt * 1.5) {
+ const fromLeft = v % 2 === 0;
+ this.pm.spawnGasterHand(
+ fromLeft ? 95 : 545,
+ 142,
+ fromLeft ? 32 : -32,
+ 0,
+ 'orbBurst',
+ wave.duration - 0.6,
+ GAME_CONFIG.phase2GasterHandDamage
+ );
+ }
+ if (everyWave(0.88)) {
+ const idx = Math.floor(wt / 0.88);
+ const kind = (idx + v) % 2 === 0 ? 'blue' : 'orange';
+ const fromLeft = idx % 2 === 0;
+ const sx = fromLeft ? bx - 14 : bx + bw + 14;
+ this.pm.spawnBone(sx, cy, 11, bh - 12, (fromLeft ? 1 : -1) * (195 * intensity), 0, GAME_CONFIG.phase2HitDamage, kind);
+ }
+ break;
+ }
+
+ case 'INVERTED_ARENA_BLADES': {
+ if (everyWave(0.92)) {
+ this.p2GasterHandBoost = 0.4;
+ const idx = Math.floor(wt / 0.92);
+ const ang = (idx * 0.95 + v) * dir;
+ const sx = cx + Math.cos(ang) * 165;
+ const sy = cy + Math.sin(ang) * 165;
+ const aim = Math.atan2(this.soul.y - sy, this.soul.x - sx);
+ this.pm.spawnTelegraphedBlade(sx, sy, 40, 240 * intensity, aim, 0.56, 0, GAME_CONFIG.phase2HitDamage);
+ }
+ if (everyWave(1.38)) {
+ const idx = Math.floor(wt / 1.38);
+ const top = idx % 2 === 0;
+ this.pm.spawnBone(bx - 14, top ? by + 22 : by + bh - 22, 42, 10, 205, 0, GAME_CONFIG.phase2HitDamage, 'white');
+ }
+ break;
+ }
+
+ case 'SPIRAL_BLASTERS_ORBS': {
+ if (everyWave(0.78)) {
+ this.p2GasterHandBoost = 0.45;
+ const idx = Math.floor(wt / 0.78);
+ const angle = (v * 0.8) + idx * 0.62 * dir;
+ const sx = cx - Math.cos(angle) * 160;
+ const sy = cy - Math.sin(angle) * 160;
+ this.pm.spawnAngledBlaster(sx, sy, angle, 0.72, 0.25, 24, GAME_CONFIG.phase2BlasterDamage, true);
+ }
+ if (everyWave(1.0)) {
+ const ox = bx + 36 + ((Math.floor(wt / 1.0) * 67 + v * 31) % Math.max(40, Math.floor(bw - 72)));
+ this.pm.spawnOrb(ox, by - 14, 5.5, 0, 160 * intensity, GAME_CONFIG.phase2HitDamage, 'white');
+ }
+ break;
+ }
+
+ case 'WALL_SLAM_TRIPLE_COMBO': {
+ if (everyWave(1.28)) {
+ const dirs = ['down', 'right', 'up', 'left'];
+ const idx = Math.floor(wt / 1.28);
+ const d = dirs[(idx + v) % dirs.length];
+ this.pm.spawnWallSlam(d, 0.46, 0.24, 36, GAME_CONFIG.phase2HitDamage);
+ if (d === 'left' || d === 'right') {
+ const sx = d === 'left' ? bx + 60 : bx + bw - 60;
+ this.pm.spawnTelegraphedBlade(sx, by - 24, 38, 245, Math.PI / 2, 0.54, 0, GAME_CONFIG.phase2HitDamage);
+ } else {
+ const sy = d === 'up' ? by + 60 : by + bh - 60;
+ this.pm.spawnTelegraphedBlade(bx - 24, sy, 38, 245, 0, 0.54, 0, GAME_CONFIG.phase2HitDamage);
+ }
+ }
+ break;
+ }
+
+ case 'VERTICAL_CORRIDOR_BLASTERS': {
+ if (everyWave(0.72 / intensity)) {
+ const idx = Math.floor(wt / (0.72 / intensity));
+ const gapX = bx + 44 + (((idx * 59 + v * 37) % Math.max(40, Math.floor(bw - 88))));
+ const leftW = Math.max(8, gapX - 32 - bx);
+ const rightX = gapX + 32;
+ const rightW = Math.max(8, (bx + bw) - rightX);
+ const vy = 180 * intensity;
+ if (leftW > 8) this.pm.spawnBone(bx + leftW / 2, by - 14, leftW, 10, 0, vy, GAME_CONFIG.phase2HitDamage, 'white');
+ if (rightW > 8) this.pm.spawnBone(rightX + rightW / 2, by - 14, rightW, 10, 0, vy, GAME_CONFIG.phase2HitDamage, 'white');
+ }
+ if (everyWave(1.85)) {
+ this.p2GasterHandBoost = 0.4;
+ const beamY = by + 40 + ((Math.floor(wt / 1.85) * 47) % Math.max(30, Math.floor(bh - 80)));
+ this.pm.spawnAngledBlaster(bx + bw + 16, beamY, Math.PI, 0.76, 0.26, 24, GAME_CONFIG.phase2BlasterDamage, true);
+ }
+ break;
+ }
+
+ case 'INVERTED_COLOR_GAUNTLET': {
+ if (wt < dt * 1.5) {
+ this.pm.spawnGasterHand(
+ v % 2 === 0 ? 105 : 535,
+ 140,
+ v % 2 === 0 ? 28 : -28,
+ 0,
+ 'boneVolley',
+ wave.duration - 0.6,
+ GAME_CONFIG.phase2GasterHandDamage
+ );
+ }
+ if (everyWave(0.92)) {
+ const idx = Math.floor(wt / 0.92);
+ const kind = (idx + v) % 2 === 0 ? 'orange' : 'blue';
+ const fromRight = idx % 2 === 1;
+ const sx = fromRight ? bx + bw + 14 : bx - 14;
+ this.pm.spawnBone(sx, cy, 11, bh - 12, (fromRight ? -1 : 1) * (195 * intensity), 0, GAME_CONFIG.phase2HitDamage, kind);
+ }
+ break;
+ }
+ }
+ }
+
+ const prevX = this.soul.x;
+ const prevY = this.soul.y;
+ const move = Input.getMoveVector(true);
+ const isFocusing = Input.keys['ShiftLeft'] || Input.keys['ShiftRight'];
+ const spd = isFocusing ? GAME_CONFIG.soulFocusSpeed : GAME_CONFIG.soulSpeed;
+
+ this.soul.x += move.x * spd * dt;
+
+ const margin = 9;
+ const minX = this.box.x + margin;
+ const maxX = this.box.x + this.box.w - margin;
+ const minY = this.box.y + margin;
+ const maxY = this.box.y + this.box.h - margin;
+
+ if (this.p2SoulMode === 'BLUE') {
+ const jumpHeld = Input.keys['KeyZ'] || Input.keys['Space'] || (move.y < -0.45);
+ if (jumpHeld && this.p2SoulGrounded) {
+ this.p2SoulVy = this.p2JumpImpulse;
+ this.p2SoulGrounded = false;
+ sfx.playDash();
+ }
+ if (!jumpHeld && this.p2SoulVy < -145) {
+ this.p2SoulVy = -145;
+ }
+ this.p2SoulVy += this.p2Gravity * dt;
+ const beforeY = this.soul.y;
+ this.soul.y += this.p2SoulVy * dt;
+ this.p2SoulGrounded = false;
+
+ if (this.p2SoulVy >= 0) {
+ for (const pl of this.pm.platforms) {
+ if (
+ this.soul.x >= pl.x - pl.w / 2 - 4 &&
+ this.soul.x <= pl.x + pl.w / 2 + 4 &&
+ beforeY + 9 <= pl.y + 4 &&
+ this.soul.y + 9 >= pl.y
+ ) {
+ this.soul.y = pl.y - 9;
+ this.p2SoulVy = 0;
+ this.p2SoulGrounded = true;
+ this.soul.x += pl.vx * dt;
+ this.soul.y += pl.vy * dt;
+ break;
+ }
+ }
+ }
+
+ if (this.soul.y >= maxY) {
+ this.soul.y = maxY;
+ this.p2SoulVy = 0;
+ this.p2SoulGrounded = true;
+ } else if (this.soul.y <= minY) {
+ this.soul.y = minY;
+ if (this.p2SoulVy < 0) this.p2SoulVy = 0;
+ }
+ } else {
+ this.soul.y += move.y * spd * dt;
+ if (this.soul.y < minY) this.soul.y = minY;
+ if (this.soul.y > maxY) this.soul.y = maxY;
+ }
+
+ if (this.soul.x < minX) this.soul.x = minX;
+ if (this.soul.x > maxX) this.soul.x = maxX;
+
+ this.soul.moving = Math.hypot(this.soul.x - prevX, this.soul.y - prevY) > 0.35;
+
+ this.pm.update(dt, this.box, this.soul, this);
+ const hitKrValue = this.pm.checkCollisions(this.soul, this.box);
+ if (hitKrValue > 0 && this.invulnTimer <= 0) {
+ this.applyPhase2KarmaDamage(hitKrValue);
+ if (this.hp <= 0) {
+ return;
+ }
+ }
+
+ if (this.p2Timer >= this.p2Duration) {
+ this.startPhase2FinalStrikeOpportunity();
+ }
+ }
+
+ applyPhase2KarmaDamage(krAmount) {
+ sfx.playHurt();
+ this.invulnTimer = GAME_CONFIG.phase2InvulnDuration;
+ this.shakeTimer = 0.22;
+
+ this.hp = Math.max(0, this.hp - GAME_CONFIG.phase2DirectDamage);
+
+ if (this.hp <= 0) {
+ this.triggerPhase2NormalGameOver();
+ return;
+ }
+
+ if (GAME_CONFIG.karmaEnabled) {
+ const effectiveKr = Math.max(1, krAmount || GAME_CONFIG.phase2HitDamage);
+ const maxAllowedKr = Math.min(this.hp - 1, GAME_CONFIG.phase2KarmaMaxPool);
+ this.karma = Math.min(maxAllowedKr, this.karma + effectiveKr);
+ }
+ }
+
+ triggerPhase2NormalGameOver() {
+ this.pm.clear();
+ this.resetInversionAndEffects();
+ this.resetPhase2HealSystem();
+ this.karma = 0;
+ this.karmaTickTimer = 0;
+ this.phase = 'GAME_OVER';
+ sfx.playSoulShatter();
+ this.deathCount++;
+ this.saveDeathCount();
+
+ this.particles = [];
+ for (let i = 0; i < 16; i++) {
+ const a = (i / 16) * Math.PI * 2;
+ const sp = 75 + Math.random() * 145;
+ this.particles.push({
+ x: this.soul.x,
+ y: this.soul.y,
+ vx: Math.cos(a) * sp,
+ vy: Math.sin(a) * sp - 90,
+ life: 1.8
+ });
+ }
+ this.syncDomVisualState();
+ }
+
+ updatePhase2FinalStrike(dt) {
+ if (!this.fightSwingDone) {
+ this.fightBarX += 460 * dt;
+ const reachedEnd = this.fightBarX >= this.box.x + this.box.w - 15;
+ if (Input.confirmPressed() || reachedEnd) {
+ this.fightSwingDone = true;
+ this.p2FinalHitDone = true;
+ this.p2BlueDead = true;
+ this.p2BlueDeathAnim = 0;
+ this.fightResultText = "999999";
+ this.shakeTimer = 0.55;
+ this.flashAlpha = 0.85;
+ sfx.playSlash();
+ sfx.playSoulShatter();
+ }
+ } else {
+ this.p2BlueDeathAnim = Math.min(1, this.p2BlueDeathAnim + dt * 0.55);
+ if (this.p2BlueDeathAnim >= 1) {
+ this.startPhase2GasterAbsorption();
+ }
+ }
+ }
+
+ updatePhase2GasterAbsorption(dt) {
+ this.p2AbsorbTimer += dt;
+ const t = this.p2AbsorbTimer;
+
+ if (t < 1.1) {
+ const p = t / 1.1;
+ this.p2AbsorbHandX = 560 + (this.soul.x - 560) * p;
+ this.p2AbsorbHandY = 170 + (this.soul.y - 170) * p;
+ } else if (t < 1.55) {
+ if (!this.p2Absorbed) {
+ this.hp = 0;
+ this.shakeTimer = 0.35;
+ sfx.playHurt();
+ }
+ this.p2AbsorbHandX = this.soul.x;
+ this.p2AbsorbHandY = this.soul.y;
+ } else if (t < 3.2) {
+ if (!this.p2Absorbed) {
+ this.p2Absorbed = true;
+ sfx.playAbsorbSoul();
+ }
+ const pull = Math.min(1, (t - 1.55) / 1.45);
+ this.soul.x += (320 - this.soul.x) * Math.min(1, dt * 8);
+ this.soul.y += (120 - this.soul.y) * Math.min(1, dt * 8);
+ this.p2AbsorbHandX = this.soul.x + 14 * (1 - pull);
+ this.p2AbsorbHandY = this.soul.y + 8 * (1 - pull);
+ } else {
+ this.p2Ended = true;
+ this.phase = 'P2_ENDED';
+ }
+ }
+
+ // ---------------- MÉTODOS DA FASE 1 ----------------
+ updateIntroWalk(dt) {
+ const move = Input.getMoveVector();
+ let speed = 0;
+ if (move.x > 0.15) speed = 135;
+ else if (move.x < -0.15) speed = -95;
+
+ if (speed !== 0) {
+ this.friskWalkFrame += dt;
+ this.cameraX = Math.max(0, this.cameraX + speed * dt);
+ }
+
+ if (this.cameraX >= 280) {
+ this.phase = 'INTRO_BLUE_APPEAR';
+ this.blueAppearTimer = 0;
+ sfx.playDash();
+ }
+ }
+
+ updateIntroBlueAppear(dt) {
+ this.blueAppearTimer += dt;
+ const progress = Math.min(1, this.blueAppearTimer / 0.85);
+ this.blueCorridorX = 670 - (1 - Math.pow(1 - progress, 3)) * 185;
+
+ if (this.blueAppearTimer >= 1.15) {
+ this.startDialogue(DIALOGUES.introSequence, 'INTRO_CHOICE');
+ }
+ }
+
+ startDialogue(lines, nextPhase) {
+ this.phase = 'DIALOGUE';
+ this.dialogueQueue = lines;
+ this.dialogueIndex = 0;
+ this.charIndex = 0;
+ this.typewriterTimer = 0;
+ this.nextPhaseAfterDialogue = nextPhase;
+ if (lines[0] && lines[0].expr) {
+ this.bossExpr = lines[0].expr;
+ }
+ }
+
+ updateDialogue(dt) {
+ const current = this.dialogueQueue[this.dialogueIndex];
+ if (!current) return;
+
+ if (this.charIndex < current.text.length) {
+ this.typewriterTimer += dt;
+ if (this.typewriterTimer >= 0.025) {
+ this.typewriterTimer = 0;
+ this.charIndex++;
+ if (this.charIndex % 3 === 0) sfx.playVoiceBlue();
+ }
+ if (Input.confirmPressed() || Input.cancelPressed()) {
+ this.charIndex = current.text.length;
+ }
+ } else {
+ if (Input.confirmPressed()) {
+ sfx.playMenuSelect();
+ this.dialogueIndex++;
+ if (this.dialogueIndex < this.dialogueQueue.length) {
+ this.charIndex = 0;
+ const nextLine = this.dialogueQueue[this.dialogueIndex];
+ if (nextLine.expr) this.bossExpr = nextLine.expr;
+ } else {
+ this.onDialogueComplete();
+ }
+ }
+ }
+ }
+
+ onDialogueComplete() {
+ const next = this.nextPhaseAfterDialogue;
+ if (next === 'INTRO_CHOICE') {
+ this.phase = 'INTRO_CHOICE';
+ this.choiceIndex = 0;
+ this.bossExpr = DIALOGUES.choiceQuestion.expr;
+ } else if (next === 'PRE_BATTLE_SPEECH') {
+ this.startDialogue(DIALOGUES.preBattleSpeech, 'START_INTRO_ATTACK');
+ } else if (next === 'START_INTRO_ATTACK') {
+ this.flashAlpha = 0.9;
+ this.shakeTimer = 0.35;
+ sfx.playSoulShatter();
+ this.round = 0;
+ this.startEnemyRound(0);
+ } else if (next === 'ENTER_MAIN_BATTLE') {
+ this.round = 1;
+ this.enterPlayerTurn();
+ } else if (next === 'VICTORY_SCREEN') {
+ this.pm.clear();
+ this.phase1To2FlashActive = true;
+ this.phase1To2FlashTimer = 0;
+ this.whiteFlashAlpha = 1;
+ sfx.playErrorBuzz();
+ }
+ }
+
+ updateIntroChoice() {
+ if (Input.leftPressed() || Input.upPressed()) {
+ this.choiceIndex = 0;
+ sfx.playMenuMove();
+ }
+ if (Input.rightPressed() || Input.downPressed()) {
+ this.choiceIndex = 1;
+ sfx.playMenuMove();
+ }
+ if (Input.confirmPressed()) {
+ sfx.playMenuSelect();
+ const chosen = DIALOGUES.choiceQuestion.options[this.choiceIndex];
+ const responseLines = DIALOGUES.choiceQuestion.responses[chosen];
+ this.startDialogue(responseLines, 'PRE_BATTLE_SPEECH');
+ }
+ }
+
+ enterPlayerTurn() {
+ this.phase = 'PLAYER_TURN';
+ this.subMenuMode = 'MAIN';
+ this.subMenuIndex = 0;
+ this.pm.clear();
+ this.bossDodgeTarget = 0;
+ this.bossSpeechBubble = "";
+
+ this.targetBox = { x: 40, y: 245, w: 560, h: 140 };
+ this.bossVulnerable = false;
+
+ if (this.round >= 22) {
+ this.bossExpr = 'sweat';
+ this.statusText = DIALOGUES.flavorTexts[7];
+ } else {
+ this.bossExpr = this.round >= 14 ? 'serious' : 'neutral';
+ const idx = Math.min(DIALOGUES.flavorTexts.length - 2, Math.floor((this.round / 26) * 6));
+ this.statusText = DIALOGUES.flavorTexts[idx];
+ }
+ }
+
+ updatePlayerTurn() {
+ if (this.subMenuMode === 'MAIN') {
+ if (Input.leftPressed()) {
+ this.mainMenuIndex = (this.mainMenuIndex + 3) % 4;
+ sfx.playMenuMove();
+ }
+ if (Input.rightPressed()) {
+ this.mainMenuIndex = (this.mainMenuIndex + 1) % 4;
+ sfx.playMenuMove();
+ }
+ if (Input.confirmPressed()) {
+ sfx.playMenuSelect();
+ if (this.mainMenuIndex === 0) {
+ this.startFightMinigame();
+ } else if (this.mainMenuIndex === 1) {
+ this.subMenuMode = 'ACT';
+ this.subMenuIndex = 0;
+ } else if (this.mainMenuIndex === 2) {
+ const available = this.getAvailableItems();
+ if (available.length > 0) {
+ this.subMenuMode = 'ITEM';
+ this.itemPage = 0;
+ this.subMenuIndex = 0;
+ } else {
+ sfx.playHurt();
+ }
+ } else if (this.mainMenuIndex === 3) {
+ this.subMenuMode = 'MERCY';
+ this.subMenuIndex = 0;
+ }
+ }
+ } else if (this.subMenuMode === 'ACT') {
+ if (Input.upPressed() || Input.downPressed() || Input.leftPressed() || Input.rightPressed()) {
+ this.subMenuIndex = (this.subMenuIndex + 1) % 2;
+ sfx.playMenuMove();
+ }
+ if (Input.cancelPressed()) {
+ this.subMenuMode = 'MAIN';
+ sfx.playMenuMove();
+ }
+ if (Input.confirmPressed()) {
+ sfx.playMenuSelect();
+ if (this.subMenuIndex === 0) {
+ let desc = DIALOGUES.checkDescriptions.early;
+ if (this.round >= 20) desc = DIALOGUES.checkDescriptions.late;
+ else if (this.round >= 10) desc = DIALOGUES.checkDescriptions.mid;
+ this.triggerPlayerActionText(desc, "Hm. Analisando minhas estatísticas? Não vai te salvar.");
+ } else {
+ const tObj = DIALOGUES.talkDialogues[this.actTalkCount % DIALOGUES.talkDialogues.length];
+ this.actTalkCount++;
+ this.triggerPlayerActionText(tObj.flavor, tObj.bossReply);
+ }
+ }
+ } else if (this.subMenuMode === 'ITEM') {
+ const available = this.getAvailableItems();
+ const totalPages = Math.max(1, Math.ceil(available.length / 4));
+ if (this.itemPage >= totalPages) this.itemPage = totalPages - 1;
+
+ const pageStart = this.itemPage * 4;
+ const pageItems = available.slice(pageStart, pageStart + 4);
+ const pageCount = pageItems.length;
+
+ if (pageCount === 0) {
+ this.subMenuMode = 'MAIN';
+ return;
+ }
+ if (this.subMenuIndex >= pageCount) this.subMenuIndex = pageCount - 1;
+
+ if (Input.upPressed() || Input.downPressed()) {
+ if (pageCount > 2) {
+ this.subMenuIndex = (this.subMenuIndex + 2) % pageCount;
+ sfx.playMenuMove();
+ }
+ }
+ if (Input.rightPressed()) {
+ if (this.subMenuIndex % 2 === 0 && this.subMenuIndex + 1 < pageCount) {
+ this.subMenuIndex++;
+ sfx.playMenuMove();
+ } else if (totalPages > 1) {
+ this.itemPage = (this.itemPage + 1) % totalPages;
+ this.subMenuIndex = 0;
+ sfx.playMenuMove();
+ }
+ }
+ if (Input.leftPressed()) {
+ if (this.subMenuIndex % 2 === 1) {
+ this.subMenuIndex--;
+ sfx.playMenuMove();
+ } else if (totalPages > 1) {
+ this.itemPage = (this.itemPage + totalPages - 1) % totalPages;
+ this.subMenuIndex = 0;
+ sfx.playMenuMove();
+ }
+ }
+ if (Input.cancelPressed()) {
+ this.subMenuMode = 'MAIN';
+ sfx.playMenuMove();
+ }
+ if (Input.confirmPressed()) {
+ const item = pageItems[this.subMenuIndex];
+ if (item && item.qty > 0) {
+ sfx.playHeal();
+ const oldHP = this.hp;
+ this.hp = Math.min(this.maxHP, this.hp + item.heal);
+ const recovered = this.hp - oldHP;
+
+ if (item.id === 'item_3') {
+ this.karma = Math.floor(this.karma / 2);
+ } else if (item.id === 'item_8') {
+ this.karma = Math.max(0, this.karma - 6);
+ }
+
+ item.qty--;
+ const remainMsg = item.qty > 0 ? ` (Restam ${item.qty})` : ` (Acabou)`;
+ this.triggerPlayerActionText(
+ `* Você usou ${item.name}! Recuperou ${recovered} HP.${remainMsg}`,
+ "Aproveite enquanto pode. Ainda não terminamos."
+ );
+ }
+ }
+ } else if (this.subMenuMode === 'MERCY') {
+ if (Input.cancelPressed()) {
+ this.subMenuMode = 'MAIN';
+ sfx.playMenuMove();
+ }
+ if (Input.confirmPressed()) {
+ sfx.playMenuSelect();
+ const mObj = DIALOGUES.mercyReactions[this.mercyCount % DIALOGUES.mercyReactions.length];
+ this.mercyCount++;
+ this.triggerPlayerActionText(mObj.flavor, mObj.bossReply);
+ }
+ }
+ }
+
+ getAvailableItems() {
+ return this.inventory.filter(item => item.qty > 0);
+ }
+
+ pickDodgeDialogue(accuracy, isExhausted) {
+ let pool = DIALOGUES.dodgeDialogues.early;
+ if (this.round >= 19) {
+ pool = DIALOGUES.dodgeDialogues.late;
+ } else if (this.round >= 9) {
+ pool = DIALOGUES.dodgeDialogues.mid;
+ }
+
+ const filtered = pool.filter(line => line !== this.lastDodgeQuote);
+ const source = filtered.length > 0 ? filtered : pool;
+ const chosen = source[Math.floor(Math.random() * source.length)];
+ this.lastDodgeQuote = chosen;
+ return chosen;
+ }
+
+ triggerPlayerActionText(flavorText, bossReply) {
+ this.phase = 'PLAYER_ACTION_TEXT';
+ this.statusText = flavorText;
+ this.bossSpeechBubble = bossReply || "";
+ }
+
+ updateActionText() {
+ if (Input.confirmPressed()) {
+ sfx.playMenuSelect();
+ this.bossSpeechBubble = "";
+ this.startEnemyRound(this.round);
+ }
+ }
+
+ startFightMinigame() {
+ this.phase = 'PLAYER_FIGHT_MINIGAME';
+ this.fightBarX = this.box.x + 15;
+ this.fightSwingDone = false;
+ this.fightResultTimer = 0;
+ this.fightHitSuccess = false;
+ this.dodgeDialogueText = "";
+ this.dodgeCharIndex = 0;
+ this.dodgeTypeTimer = 0;
+ }
+
+ updateFightMinigame(dt) {
+ if (!this.fightSwingDone) {
+ this.fightBarX += this.fightBarSpeed * dt;
+ const reachedEnd = this.fightBarX >= this.box.x + this.box.w - 15;
+
+ if (Input.confirmPressed() || reachedEnd) {
+ this.fightSwingDone = true;
+ sfx.playSlash();
+
+ const center = this.box.x + this.box.w / 2;
+ const accuracy = 1 - Math.min(1, Math.abs(this.fightBarX - center) / (this.box.w / 2));
+
+ if (this.round > GAME_CONFIG.totalRounds) {
+ this.fightHitSuccess = true;
+ this.fightResultText = "999999";
+ this.bossExpr = 'hurt';
+ this.shakeTimer = 0.5;
+ this.flashAlpha = 0.85;
+ sfx.playSoulShatter();
+ } else {
+ this.bossDodgeTarget = (Math.random() > 0.5 ? 1 : -1) * 85;
+ sfx.playDash();
+ this.fightResultText = "MISS";
+ this.dodgeDialogueText = this.pickDodgeDialogue(accuracy, false);
+ this.dodgeCharIndex = 0;
+ this.dodgeTypeTimer = 0;
+ }
+ }
+ } else if (this.fightHitSuccess) {
+ this.fightResultTimer += dt;
+ if (this.fightResultTimer >= 1.15) {
+ this.bossDodgeTarget = 0;
+ this.bossSpeechBubble = "";
+ this.startDialogue(DIALOGUES.victoryEnding, 'VICTORY_SCREEN');
+ }
+ } else {
+ if (this.dodgeCharIndex < this.dodgeDialogueText.length) {
+ this.dodgeTypeTimer += dt;
+ if (this.dodgeTypeTimer >= 0.022) {
+ this.dodgeTypeTimer = 0;
+ this.dodgeCharIndex++;
+ if (this.dodgeCharIndex % 3 === 0) sfx.playVoiceBlue();
+ }
+ if (Input.confirmPressed() || Input.cancelPressed()) {
+ this.dodgeCharIndex = this.dodgeDialogueText.length;
+ }
+ } else {
+ this.fightResultTimer += dt;
+ if (Input.confirmPressed() || this.fightResultTimer >= 1.6) {
+ this.bossDodgeTarget = 0;
+ this.bossSpeechBubble = "";
+ this.dodgeDialogueText = "";
+ this.startEnemyRound(this.round);
+ }
+ }
+ }
+ }
+
+ startEnemyRound(roundNum) {
+ this.phase = 'ENEMY_TURN';
+ this.pm.clear();
+ this.pm.soulRef = this.soul;
+ this.roundTimer = 0;
+ this.currentPattern = createRoundPattern(roundNum);
+
+ const bw = this.currentPattern.boxSize.w;
+ const bh = this.currentPattern.boxSize.h;
+ this.targetBox = {
+ x: 320 - bw / 2,
+ y: 225,
+ w: bw,
+ h: bh
+ };
+ this.box = { ...this.targetBox };
+
+ this.soul.x = this.box.x + this.box.w / 2;
+ this.soul.y = this.box.y + this.box.h / 2;
+ this.pm.curKind = 'white';
+ this.soulMode = this.currentPattern.soulMode || (GRAV_ROUNDS.includes(roundNum) ? 'blue' : 'red');
+ this.soul.vy = 0;
+ this.soul.grounded = false;
+
+ this.tauntFull = DIALOGUES.roundTaunts[roundNum] || "";
+ if (roundNum === 1) {
+ this.tauntFull = "Alma azul ativada! Z, Espaço ou Cima pula — segure para saltar mais alto.";
+ }
+ this.holdTaunt = !!this.tauntFull;
+ this.tauntChars = 0;
+ this.tauntArm = 0.25;
+ this.bossSpeechBubble = "";
+
+ if (!this.holdTaunt && this.currentPattern.init) {
+ this.currentPattern.init(this.box, this.pm, this.soul);
+ }
+ }
+
+ updateEnemyTurn(dt) {
+ if (this.holdTaunt) {
+ this.tauntArm -= dt;
+ const full = this.tauntFull;
+ this.tauntChars = Math.min(full.length, this.tauntChars + dt * 42);
+ const done = this.tauntChars >= full.length;
+ this.bossSpeechBubble = full.slice(0, Math.floor(this.tauntChars)) + (done ? ' ▼' : '');
+ if (this.tauntArm <= 0 && Input.confirmPressed()) {
+ if (!done) {
+ this.tauntChars = full.length;
+ } else {
+ this.holdTaunt = false;
+ this.bossSpeechBubble = "";
+ if (this.currentPattern.init) {
+ this.currentPattern.init(this.box, this.pm, this.soul);
+ }
+ }
+ }
+ return;
+ }
+
+ this.roundTimer += dt;
+ const move = Input.getMoveVector();
+ const isFocusing = Input.keys['ShiftLeft'] || Input.keys['ShiftRight'];
+ const spd = isFocusing ? GAME_CONFIG.soulFocusSpeed : GAME_CONFIG.soulSpeed;
+
+ if (this.soulMode === 'blue') {
+ const so = this.soul;
+ const fl = this.box.y + this.box.h - 9;
+ const jh = Input.keys['KeyZ'] || Input.keys['Space'] || Input.keys['ArrowUp'] || Input.keys['KeyW'] || Input.joyY < -0.55;
+ so.x += move.x * spd * dt;
+ so.vy = (so.vy || 0) + 1480 * dt;
+ if (jh && so.grounded) {
+ so.vy = -465;
+ so.grounded = false;
+ }
+ if (!jh && so.vy < -150) {
+ so.vy = -150;
+ }
+ const prevY = so.y;
+ so.y += so.vy * dt;
+ so.grounded = false;
+
+ if (so.vy >= 0) {
+ for (const pl of this.pm.platforms) {
+ if (
+ so.x >= pl.x - pl.w / 2 - 4 &&
+ so.x <= pl.x + pl.w / 2 + 4 &&
+ prevY + 9 <= pl.y + 4 &&
+ so.y + 9 >= pl.y
+ ) {
+ so.y = pl.y - 9;
+ so.vy = 0;
+ so.grounded = true;
+ so.x += pl.vx * dt;
+ so.y += pl.vy * dt;
+ break;
+ }
+ }
+ }
+
+ if (so.y >= fl) {
+ so.y = fl;
+ so.vy = 0;
+ so.grounded = true;
+ }
+ if (so.y <= this.box.y + 9 && so.vy < 0) {
+ so.vy = 0;
+ }
+ so.moving = Math.abs(move.x) > 0.01 || !so.grounded;
+ } else {
+ this.soul.x += move.x * spd * dt;
+ this.soul.y += move.y * spd * dt;
+ this.soul.moving = Math.hypot(move.x, move.y) > 0.01;
+ }
+
+ const margin = 9;
+ this.soul.x = Math.max(this.box.x + margin, Math.min(this.box.x + this.box.w - margin, this.soul.x));
+ this.soul.y = Math.max(this.box.y + margin, Math.min(this.box.y + this.box.h - margin, this.soul.y));
+
+ if (this.currentPattern && this.currentPattern.update) {
+ this.currentPattern.update(dt, this.roundTimer, this.box, this.pm, this.soul, this);
+ }
+
+ this.pm.update(dt, this.box, this.soul, this);
+ const dmg = this.pm.checkCollisions(this.soul, this.box);
+
+ if (dmg > 0 && this.invulnTimer <= 0) {
+ this.applyDamageToPlayer(dmg);
+ }
+
+ if (this.roundTimer >= this.currentPattern.duration) {
+ this.pm.clear();
+ if (this.round === 0) {
+ this.bossExpr = 'sweat';
+ this.startDialogue(DIALOGUES.postIntroAttack, 'ENTER_MAIN_BATTLE');
+ } else if (this.round < GAME_CONFIG.totalRounds) {
+ this.round++;
+ this.enterPlayerTurn();
+ } else {
+ this.round = GAME_CONFIG.totalRounds + 1;
+ this.enterPlayerTurn();
+ this.bossExpr = 'tired';
+ this.statusText = "* Blue mal consegue ficar de pé. Ele não tem mais energia para desviar!";
+ this.bossSpeechBubble = "*Arf*... *Arf*... Eu... não consigo mais me mexer...";
+ }
+ }
+ }
+
+ applyDamageToPlayer(dmg) {
+ sfx.playHurt();
+ this.invulnTimer = GAME_CONFIG.invulnDuration;
+ this.shakeTimer = 0.2;
+
+ this.hp = Math.max(0, this.hp - GAME_CONFIG.directDamage);
+ const lh = this.pm.lastHit;
+ const baseKr = GAME_CONFIG.karmaPerHit || 6;
+ const kr = !lh ? baseKr : (lh.x1 !== undefined ? baseKr + 4 : (lh.type === 'blade' ? baseKr + 1 : baseKr - 1));
+
+ if (GAME_CONFIG.karmaEnabled && this.hp > 0) {
+ this.karma = Math.min(
+ Math.min(this.hp - 1, GAME_CONFIG.karmaMaxPool),
+ this.karma + kr
+ );
+ }
+
+ if (this.hp <= 0) {
+ this.triggerGameOver();
+ }
+ }
+
+ triggerGameOver() {
+ this.phase = 'GAME_OVER';
+ this.pm.clear();
+ sfx.playSoulShatter();
+
+ this.deathCount++;
+ this.saveDeathCount();
+
+ this.particles = [];
+ for (let i = 0; i < 14; i++) {
+ const a = (i / 14) * Math.PI * 2;
+ const sp = 70 + Math.random() * 140;
+ this.particles.push({
+ x: this.soul.x,
+ y: this.soul.y,
+ vx: Math.cos(a) * sp,
+ vy: Math.sin(a) * sp - 90,
+ life: 1.8
+ });
+ }
+ }
+
+ /* ========================================================================
+ 12. RENDERIZAÇÃO VISUAL (CANVAS 2D)
+ ======================================================================== */
+ render() {
+ const ctx = this.ctx;
+ ctx.save();
+
+ if (this.shakeTimer > 0) {
+ const sx = (Math.random() - 0.5) * 10;
+ const sy = (Math.random() - 0.5) * 10;
+ ctx.translate(sx, sy);
+ }
+
+ ctx.fillStyle = '#000000';
+ ctx.fillRect(0, 0, 640, 480);
+
+ if (this.phase === 'GAME_OVER') {
+ this.renderGameOver(ctx);
+ } else if (this.phase && this.phase.startsWith('P2_')) {
+ this.renderPhase2Scene(ctx);
+ } else if (
+ this.phase === 'INTRO_WALK' ||
+ this.phase === 'INTRO_BLUE_APPEAR' ||
+ this.phase === 'INTRO_REENCOUNTER' ||
+ (this.phase === 'DIALOGUE' && this.round === 0 && this.nextPhaseAfterDialogue !== 'ENTER_MAIN_BATTLE') ||
+ this.phase === 'INTRO_CHOICE'
+ ) {
+ this.renderCorridorScene(ctx);
+ } else if (this.phase === 'VICTORY_SCREEN') {
+ this.renderVictoryScreen(ctx);
+ } else {
+ this.renderBattleScene(ctx);
+ }
+
+ if (this.flashAlpha > 0) {
+ ctx.fillStyle = `rgba(224, 242, 254, ${this.flashAlpha})`;
+ ctx.fillRect(0, 0, 640, 480);
+ }
+
+ if (this.phase1To2FlashActive || this.whiteFlashAlpha > 0) {
+ ctx.fillStyle = `rgba(255, 255, 255, ${this.whiteFlashAlpha})`;
+ ctx.fillRect(0, 0, 640, 480);
+ }
+
+ if (this.paused) {
+ ctx.fillStyle = 'rgba(0, 0, 0, 0.75)';
+ ctx.fillRect(0, 0, 640, 480);
+ ctx.fillStyle = '#ffffff';
+ ctx.font = 'bold 28px "Courier New", monospace';
+ ctx.textAlign = 'center';
+ ctx.fillText('JOGO PAUSADO', 320, 225);
+ ctx.font = '16px "Courier New", monospace';
+ ctx.fillStyle = '#94a3b8';
+ ctx.fillText('Pressione ESC ou o botão PAUSA para continuar', 320, 260);
+ }
+
+ ctx.restore();
+ }
+
+ drawGasterDynamicSpeechBox(ctx, gasterX, gasterY, speaker, text, visibleCharCount) {
+ const count = visibleCharCount === null ? text.length : visibleCharCount;
+ const visibleText = text.slice(0, count);
+
+ ctx.save();
+ ctx.font = 'bold 14px "Courier New", monospace';
+ const maxTextW = 240;
+ const lineHeight = 18;
+ const lines = this.getWrappedLines(ctx, visibleText, maxTextW);
+
+ const boxW = 264;
+ const boxH = Math.max(66, 36 + lines.length * lineHeight);
+
+ const placeOnLeft = gasterX > 320;
+ let bx = placeOnLeft ? (gasterX - 48 - boxW) : (gasterX + 48);
+ let by = gasterY - boxH * 0.42;
+
+ bx = Math.max(14, Math.min(640 - boxW - 14, bx));
+ by = Math.max(32, Math.min(198 - boxH, by));
+
+ ctx.fillStyle = 'rgba(7, 9, 15, 0.94)';
+ ctx.beginPath();
+ ctx.roundRect(bx, by, boxW, boxH, 8);
+ ctx.fill();
+
+ ctx.strokeStyle = '#e2e8f0';
+ ctx.lineWidth = 2.5;
+ ctx.stroke();
+
+ const pointerY = Math.max(by + 16, Math.min(by + boxH - 16, gasterY));
+ ctx.fillStyle = '#e2e8f0';
+ ctx.beginPath();
+ if (placeOnLeft) {
+ ctx.moveTo(bx + boxW, pointerY - 7);
+ ctx.lineTo(bx + boxW + 12, pointerY);
+ ctx.lineTo(bx + boxW, pointerY + 7);
+ } else {
+ ctx.moveTo(bx, pointerY - 7);
+ ctx.lineTo(bx - 12, pointerY);
+ ctx.lineTo(bx, pointerY + 7);
+ }
+ ctx.closePath();
+ ctx.fill();
+
+ ctx.fillStyle = '#94a3b8';
+ ctx.font = 'bold 11px "Courier New", monospace';
+ ctx.textAlign = 'left';
+ ctx.fillText(`* ${speaker}`, bx + 12, by + 17);
+
+ ctx.fillStyle = '#ffffff';
+ ctx.font = 'bold 14px "Courier New", monospace';
+ for (let i = 0; i < lines.length; i++) {
+ ctx.fillText(lines[i], bx + 12, by + 36 + i * lineHeight);
+ }
+
+ if (count >= text.length) {
+ ctx.fillStyle = '#facc15';
+ ctx.font = 'bold 12px "Courier New", monospace';
+ ctx.textAlign = 'right';
+ ctx.fillText('[Z] ▼', bx + boxW - 10, by + boxH - 8);
+ }
+
+ ctx.restore();
+ }
+
+ renderPhase2Scene(ctx) {
+ if (this.phase === 'P2_ENDED') {
+ ctx.fillStyle = '#000000';
+ ctx.fillRect(0, 0, 640, 480);
+
+ ctx.fillStyle = '#f8fafc';
+ ctx.font = 'bold 28px "Courier New", monospace';
+ ctx.textAlign = 'center';
+ ctx.fillText('A ALMA FOI ABSORVIDA.', 320, 195);
+
+ ctx.fillStyle = '#94a3b8';
+ ctx.font = '15px "Courier New", monospace';
+ ctx.fillText('O corredor mergulhou em silêncio absoluto.', 320, 232);
+
+ ctx.fillStyle = '#64748b';
+ ctx.font = '13px "Courier New", monospace';
+ ctx.fillText('Use [MENU FASES] no topo para retornar ou reiniciar.', 320, 290);
+ return;
+ }
+
+ const bgGrad = ctx.createRadialGradient(320, 145, 25, 320, 220, 420);
+ bgGrad.addColorStop(0, this.phase === 'P2_COMBAT' ? '#1c090d' : '#11131f');
+ bgGrad.addColorStop(1, '#030306');
+ ctx.fillStyle = bgGrad;
+ ctx.fillRect(0, 0, 640, 480);
+
+ ctx.fillStyle = 'rgba(239, 68, 68, 0.08)';
+ for (let i = 0; i < 12; i++) {
+ const ry = ((i * 41 + this.globalTime * 45) % 480);
+ ctx.fillRect(0, ry, 640, 1.5);
+ }
+
+ const showGaster = this.phase === 'P2_BLUE_TRANSFORM' ||
+ this.phase === 'P2_GASTER_CUTSCENE' ||
+ this.phase === 'P2_COMBAT' ||
+ this.phase === 'P2_FINAL_STRIKE' ||
+ this.phase === 'P2_GASTER_ABSORB';
+
+ if (showGaster) {
+ let gx = 320;
+ let gy = 95;
+ let gAlpha = this.p2GasterPresence;
+ let gScale = 1.45;
+ let gGlitch = 0.45;
+
+ if (this.phase === 'P2_BLUE_TRANSFORM') {
+ gx = 320;
+ gy = 86;
+ gAlpha = this.p2GasterPresence * 0.7;
+ gScale = 1.6;
+ gGlitch = 0.75;
+ } else if (this.phase === 'P2_GASTER_CUTSCENE') {
+ gx = this.p2GasterActiveX;
+ gy = this.p2GasterActiveY;
+ gAlpha = this.p2GasterPresence;
+ gScale = 1.48;
+ gGlitch = 0.6;
+ } else if (this.phase === 'P2_COMBAT') {
+ gx = this.p2GasterActiveX;
+ gy = this.p2GasterActiveY;
+ gAlpha = this.p2GasterActiveAlpha;
+ gScale = 1.32;
+ gGlitch = 0.35;
+ } else if (this.phase === 'P2_FINAL_STRIKE' || this.phase === 'P2_GASTER_ABSORB') {
+ gx = 460;
+ gy = 108;
+ gAlpha = 0.95;
+ gScale = 1.5;
+ gGlitch = 0.5;
+ }
+
+ PixelArt.drawGaster(ctx, gx, gy, {
+ time: this.globalTime,
+ alpha: gAlpha,
+ scale: gScale,
+ glitchIntensity: gGlitch,
+ handOffsetX: this.p2GasterHandBoost * 18,
+ handOffsetY: this.p2GasterHandBoost * 10
+ });
+ }
+
+ if (this.phase !== 'P2_GASTER_ABSORB') {
+ const blueX = (this.phase === 'P2_COMBAT' || this.phase === 'P2_GASTER_CUTSCENE') ? 215 : 320;
+ const blueY = (this.phase === 'P2_COMBAT' || this.phase === 'P2_GASTER_CUTSCENE') ? 132 : 138;
+ const blueAlpha = this.p2BlueDead ? Math.max(0, 1 - this.p2BlueDeathAnim) : 1;
+ const dustAmount = this.p2BlueDead
+ ? Math.min(1.8, 0.7 + this.p2BlueDeathAnim * 1.4)
+ : (this.p2BlueExhausted ? 0.95 : this.p2BlueDust);
+
+ if (blueAlpha > 0.01) {
+ PixelArt.drawBlue(ctx, blueX, blueY, {
+ time: this.globalTime,
+ expr: this.p2BlueExhausted ? 'tired' : 'hurt',
+ scale: 1.52,
+ alpha: blueAlpha,
+ wounded: true,
+ dustProgress: dustAmount,
+ transformProgress: this.p2BlueTransform,
+ exhausted: this.p2BlueExhausted
+ });
+ }
+ }
+
+ ctx.fillStyle = '#000000';
+ ctx.fillRect(this.box.x, this.box.y, this.box.w, this.box.h);
+ ctx.strokeStyle = this.p2ScreenInverted ? '#facc15' : (this.phase === 'P2_COMBAT' ? '#ef4444' : '#ffffff');
+ ctx.lineWidth = 4;
+ ctx.strokeRect(this.box.x, this.box.y, this.box.w, this.box.h);
+
+ if (this.phase === 'P2_INTRO_HUD') {
+ ctx.fillStyle = '#fca5a5';
+ ctx.font = '16px "Courier New", monospace';
+ ctx.textAlign = 'left';
+ this.drawWrappedText(ctx, this.statusText, this.box.x + 20, this.box.y + 34, this.box.w - 40, 22);
+
+ ctx.fillStyle = '#94a3b8';
+ ctx.font = '13px "Courier New", monospace';
+ ctx.fillText('Selecione FIGHT [Z] para desferir o golpe...', this.box.x + 20, this.box.y + 114);
+ } else if (this.phase === 'P2_CHARA_LINE') {
+ ctx.fillStyle = '#ef4444';
+ ctx.font = 'bold 14px "Courier New", monospace';
+ ctx.textAlign = 'left';
+ ctx.fillText('* CHARA', this.box.x + 20, this.box.y + 28);
+
+ ctx.fillStyle = '#fecaca';
+ ctx.font = '16px "Courier New", monospace';
+ const shown = this.charaLine.slice(0, this.charaCharIndex);
+ this.drawWrappedText(ctx, `"${shown}"`, this.box.x + 20, this.box.y + 56, this.box.w - 40, 23);
+
+ if (this.charaCharIndex >= this.charaLine.length) {
+ ctx.fillStyle = '#facc15';
+ ctx.font = '12px "Courier New", monospace';
+ ctx.textAlign = 'right';
+ ctx.fillText('Pressione Z ▼', this.box.x + this.box.w - 18, this.box.y + this.box.h - 14);
+ }
+ } else if (this.phase === 'P2_ERROR_FLASH') {
+ ctx.fillStyle = '#09090b';
+ ctx.fillRect(this.box.x, this.box.y, this.box.w, this.box.h);
+ ctx.strokeStyle = '#ef4444';
+ ctx.lineWidth = 4;
+ ctx.strokeRect(this.box.x, this.box.y, this.box.w, this.box.h);
+
+ ctx.save();
+ ctx.font = 'bold 46px "Courier New", monospace';
+ ctx.textAlign = 'center';
+ ctx.fillStyle = '#38bdf8';
+ ctx.fillText('ERROR', 320 + (Math.random() - 0.5) * 14, this.box.y + 82 + (Math.random() - 0.5) * 8);
+ ctx.fillStyle = '#ef4444';
+ ctx.fillText('ERROR', 320 + (Math.random() - 0.5) * 14, this.box.y + 82 + (Math.random() - 0.5) * 8);
+ ctx.fillStyle = '#ffffff';
+ ctx.fillText('ERROR', 320, this.box.y + 82);
+ ctx.restore();
+ } else if (this.phase === 'P2_BLUE_DIALOGUE') {
+ const line = DIALOGUES.bluePhase2Cutscene[this.cutsceneBlueLineIndex] || "";
+ const shown = line.slice(0, this.cutsceneBlueCharIndex);
+
+ ctx.fillStyle = '#93c5fd';
+ ctx.font = 'bold 14px "Courier New", monospace';
+ ctx.textAlign = 'left';
+ ctx.fillText('* BLUE', this.box.x + 20, this.box.y + 28);
+
+ ctx.fillStyle = '#ffffff';
+ ctx.font = '17px "Courier New", monospace';
+ this.drawWrappedText(ctx, shown, this.box.x + 20, this.box.y + 58, this.box.w - 40, 24);
+
+ if (this.cutsceneBlueCharIndex >= line.length) {
+ ctx.fillStyle = '#facc15';
+ ctx.font = '12px "Courier New", monospace';
+ ctx.textAlign = 'right';
+ ctx.fillText('Pressione Z ▼', this.box.x + this.box.w - 18, this.box.y + this.box.h - 14);
+ }
+ } else if (this.phase === 'P2_BLUE_TRANSFORM') {
+ ctx.fillStyle = '#ef4444';
+ ctx.font = 'bold 15px "Courier New", monospace';
+ ctx.textAlign = 'center';
+ ctx.fillText('...', 320, this.box.y + 74);
+ } else if (this.phase === 'P2_GASTER_CUTSCENE') {
+ ctx.fillStyle = '#475569';
+ ctx.font = '13px "Courier New", monospace';
+ ctx.textAlign = 'center';
+ ctx.fillText('* A realidade ao redor da arena está sendo reescrita...', 320, this.box.y + 74);
+
+ const line = DIALOGUES.gasterPhase2Cutscene[this.cutsceneGasterLineIndex] || "";
+ this.drawGasterDynamicSpeechBox(
+ ctx,
+ this.p2GasterActiveX,
+ this.p2GasterActiveY,
+ 'GASTER',
+ line,
+ this.cutsceneGasterCharIndex
+ );
+ } else if (this.phase === 'P2_COMBAT') {
+ this.pm.draw(ctx, this.box);
+ PixelArt.drawSoul(ctx, this.soul.x, this.soul.y, this.invulnTimer, this.p2SoulMode);
+
+ for (const hp of this.p2HealParticles) {
+ ctx.save();
+ ctx.globalAlpha = Math.max(0, hp.life / hp.maxLife);
+ ctx.fillStyle = hp.color;
+ ctx.fillRect(hp.x - 2, hp.y - 2, 4, 4);
+ ctx.restore();
+ }
+ if (this.p2HealAnimTimer > 0 && this.p2HealPopupText) {
+ ctx.save();
+ const progress = 1 - (this.p2HealAnimTimer / 1.05);
+ ctx.globalAlpha = Math.min(1, this.p2HealAnimTimer * 2);
+ ctx.fillStyle = '#4ade80';
+ ctx.font = 'bold 13px "Courier New", monospace';
+ ctx.textAlign = 'center';
+ ctx.fillText(this.p2HealPopupText, this.soul.x, this.soul.y - 16 - progress * 16);
+ ctx.restore();
+ }
+
+ const remain = Math.max(0, Math.ceil(this.p2Duration - this.p2Timer));
+ ctx.fillStyle = 'rgba(248, 250, 252, 0.55)';
+ ctx.font = '11px "Courier New", monospace';
+ ctx.textAlign = 'right';
+ ctx.fillText(`TEMPO: ${remain}s`, this.box.x + this.box.w - 8, this.box.y - 6);
+
+ if (this.p2ScreenInverted) {
+ ctx.fillStyle = '#facc15';
+ ctx.textAlign = 'left';
+ ctx.fillText('! INVERSÃO ATIVA !', this.box.x + 6, this.box.y - 6);
+ } else if (this.p2SoulMode === 'BLUE') {
+ ctx.fillStyle = '#60a5fa';
+ ctx.textAlign = 'left';
+ ctx.fillText('ALMA AZUL [Z/CIMA: PULAR]', this.box.x + 6, this.box.y - 6);
+ }
+ } else if (this.phase === 'P2_FINAL_STRIKE') {
+ const center = this.box.x + this.box.w / 2;
+ const top = this.box.y + 12;
+ const h = this.box.h - 24;
+
+ ctx.strokeStyle = '#334155';
+ ctx.lineWidth = 2;
+ ctx.beginPath();
+ ctx.ellipse(center, top + h / 2, this.box.w * 0.44, h * 0.45, 0, 0, Math.PI * 2);
+ ctx.stroke();
+
+ ctx.fillStyle = '#ef4444';
+ ctx.fillRect(center - 4, top, 8, h);
+
+ ctx.fillStyle = this.fightSwingDone ? '#ef4444' : '#ffffff';
+ ctx.fillRect(this.fightBarX - 3, top - 4, 6, h + 8);
+
+ if (!this.fightSwingDone) {
+ ctx.fillStyle = '#facc15';
+ ctx.font = 'bold 14px "Courier New", monospace';
+ ctx.textAlign = 'center';
+ ctx.fillText('PRESSIONE [Z] PARA ACERTAR!', center, this.box.y - 10);
+ } else {
+ ctx.font = 'bold 34px "Courier New", monospace';
+ ctx.textAlign = 'center';
+ ctx.fillStyle = '#ef4444';
+ ctx.fillText(this.fightResultText, 320, 125 - this.p2BlueDeathAnim * 24);
+ }
+ } else if (this.phase === 'P2_GASTER_ABSORB') {
+ if (!this.p2Absorbed) {
+ PixelArt.drawSoul(ctx, this.soul.x, this.soul.y, 0, 'RED');
+ }
+
+ ctx.save();
+ ctx.translate(this.p2AbsorbHandX, this.p2AbsorbHandY);
+ ctx.fillStyle = '#f8fafc';
+ ctx.strokeStyle = '#09090b';
+ ctx.lineWidth = 2.2;
+ ctx.beginPath();
+ ctx.arc(0, 0, 16, 0, Math.PI * 2);
+ ctx.fill();
+ ctx.stroke();
+
+ ctx.fillStyle = '#09090b';
+ ctx.beginPath();
+ ctx.arc(0, 0, 4.5, 0, Math.PI * 2);
+ ctx.fill();
+ ctx.restore();
+ }
+
+ this.renderHUD(ctx, true);
+
+ if (this.phase === 'P2_INTRO_HUD' || this.phase === 'P2_CHARA_LINE' || this.phase === 'P2_GASTER_CUTSCENE') {
+ const buttons = ['FIGHT', 'ACT', 'ITEM', 'MERCY'];
+ const btnW = 112;
+ const btnH = 38;
+ const gap = 28;
+ const startX = 48;
+ const btnY = 432;
+
+ for (let i = 0; i < 4; i++) {
+ if (this.hudDestroyedButtons[i]) continue;
+
+ const prog = this.hudDestroyProgress[i] || 0;
+ const bx = startX + i * (btnW + gap) + (prog > 0 ? (Math.random() - 0.5) * 10 * prog : 0);
+ const by = btnY + prog * 18;
+ const selected = (this.phase === 'P2_INTRO_HUD' && this.mainMenuIndex === i);
+
+ ctx.save();
+ ctx.globalAlpha = Math.max(0, 1 - prog);
+ ctx.strokeStyle = prog > 0 ? '#ef4444' : (selected ? '#facc15' : '#ea580c');
+ ctx.lineWidth = 2.5;
+ ctx.strokeRect(bx, by, btnW, btnH);
+
+ ctx.fillStyle = prog > 0 ? '#ef4444' : (selected ? '#facc15' : '#ea580c');
+ ctx.font = 'bold 18px "Courier New", monospace';
+ ctx.textAlign = 'left';
+ ctx.fillText(buttons[i], bx + 34, by + 25);
+
+ if (selected && prog === 0) {
+ PixelArt.drawSoul(ctx, bx + 18, by + 19, 0, 'RED');
+ }
+ ctx.restore();
+ }
+ }
+ }
+
+ renderCorridorScene(ctx) {
+ PixelArt.drawCorridor(ctx, this.cameraX, this.globalTime);
+
+ const friskScreenX = this.phase === 'INTRO_WALK' ? Math.min(165, this.friskX + this.cameraX * 0.2) : 165;
+ PixelArt.drawFrisk(ctx, friskScreenX, 246, this.friskWalkFrame, true);
+
+ if (this.phase !== 'INTRO_WALK') {
+ PixelArt.drawBlue(ctx, this.blueCorridorX, 236, {
+ time: this.globalTime,
+ expr: this.bossExpr,
+ scale: 1.15
+ });
+ }
+
+ if (this.phase === 'INTRO_WALK') {
+ ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
+ ctx.fillRect(140, 395, 360, 46);
+ ctx.strokeStyle = '#ffffff';
+ ctx.lineWidth = 2;
+ ctx.strokeRect(140, 395, 360, 46);
+ ctx.fillStyle = '#e2e8f0';
+ ctx.font = '14px "Courier New", monospace';
+ ctx.textAlign = 'center';
+ ctx.fillText('Use [DIREITA / D] para avançar pelo corredor', 320, 423);
+ }
+
+ if (this.phase === 'DIALOGUE') {
+ const current = this.dialogueQueue[this.dialogueIndex];
+ this.drawDialogueBox(ctx, current.speaker, current.text.slice(0, this.charIndex), this.charIndex >= current.text.length);
+ }
+
+ if (this.phase === 'INTRO_CHOICE') {
+ const q = DIALOGUES.choiceQuestion;
+ this.drawDialogueBox(ctx, q.speaker, q.text, false);
+
+ const boxY = 345;
+ ctx.fillStyle = '#000000';
+ ctx.fillRect(140, boxY + 58, 360, 44);
+ ctx.strokeStyle = '#facc15';
+ ctx.lineWidth = 2;
+ ctx.strokeRect(140, boxY + 58, 360, 44);
+
+ for (let i = 0; i < 2; i++) {
+ const ox = 225 + i * 170;
+ const oy = boxY + 85;
+ ctx.fillStyle = this.choiceIndex === i ? '#facc15' : '#ffffff';
+ ctx.font = 'bold 18px "Courier New", monospace';
+ ctx.textAlign = 'left';
+ ctx.fillText(q.options[i], ox, oy);
+ if (this.choiceIndex === i) {
+ PixelArt.drawSoul(ctx, ox - 16, oy - 6);
+ }
+ }
+ }
+ }
+
+ drawDialogueBox(ctx, speaker, text, showPrompt) {
+ const bx = 36;
+ const by = 338;
+ const bw = 568;
+ const bh = 122;
+
+ ctx.fillStyle = '#000000';
+ ctx.fillRect(bx, by, bw, bh);
+ ctx.strokeStyle = '#ffffff';
+ ctx.lineWidth = 4;
+ ctx.strokeRect(bx, by, bw, bh);
+
+ ctx.fillStyle = '#38bdf8';
+ ctx.font = 'bold 14px "Courier New", monospace';
+ ctx.textAlign = 'left';
+ ctx.fillText(`* ${speaker}`, bx + 18, by + 24);
+
+ ctx.fillStyle = '#ffffff';
+ ctx.font = '16px "Courier New", monospace';
+ this.drawWrappedText(ctx, text, bx + 18, by + 50, bw - 36, 22);
+
+ if (showPrompt) {
+ ctx.fillStyle = '#facc15';
+ ctx.font = '12px "Courier New", monospace';
+ ctx.textAlign = 'right';
+ ctx.fillText('Pressione Z ▼', bx + bw - 16, by + bh - 12);
+ }
+ }
+
+ renderBattleScene(ctx) {
+ const bossX = 320;
+ const bossY = 122;
+ const bossScale = 1.55;
+ PixelArt.drawBlue(ctx, bossX, bossY, {
+ time: this.globalTime,
+ expr: this.bossExpr,
+ dodgeOffsetX: this.bossDodgeOffset,
+ attackAnim: this.bossAttackAnim,
+ scale: bossScale
+ });
+
+ if (this.bossSpeechBubble) {
+ this.drawSpeechBubble(ctx, bossX + this.bossDodgeOffset + 38, bossY - 26, this.bossSpeechBubble);
+ }
+
+ ctx.fillStyle = '#000000';
+ ctx.fillRect(this.box.x, this.box.y, this.box.w, this.box.h);
+ ctx.strokeStyle = '#ffffff';
+ ctx.lineWidth = 4;
+ ctx.strokeRect(this.box.x, this.box.y, this.box.w, this.box.h);
+
+ if (this.phase === 'PLAYER_TURN') {
+ this.renderPlayerMenus(ctx);
+ } else if (this.phase === 'PLAYER_FIGHT_MINIGAME') {
+ this.renderFightMinigame(ctx);
+ } else if (this.phase === 'PLAYER_ACTION_TEXT') {
+ ctx.fillStyle = '#ffffff';
+ ctx.font = '16px "Courier New", monospace';
+ ctx.textAlign = 'left';
+ this.drawWrappedText(ctx, this.statusText, this.box.x + 20, this.box.y + 34, this.box.w - 40, 22);
+
+ ctx.fillStyle = '#facc15';
+ ctx.font = '12px "Courier New", monospace';
+ ctx.textAlign = 'right';
+ ctx.fillText('Pressione Z ▼', this.box.x + this.box.w - 18, this.box.y + this.box.h - 14);
+ } else if (this.phase === 'ENEMY_TURN') {
+ this.pm.draw(ctx, this.box);
+ PixelArt.drawSoul(ctx, this.soul.x, this.soul.y, this.invulnTimer, this.soulMode);
+ }
+
+ this.renderHUD(ctx, false);
+
+ const buttons = ['FIGHT', 'ACT', 'ITEM', 'MERCY'];
+ const btnW = 112;
+ const btnH = 38;
+ const gap = 28;
+ const startX = 48;
+ const btnY = 432;
+
+ for (let i = 0; i < 4; i++) {
+ const bx = startX + i * (btnW + gap);
+ const selected = (this.phase === 'PLAYER_TURN' && this.mainMenuIndex === i);
+
+ ctx.strokeStyle = selected ? '#facc15' : '#ea580c';
+ ctx.lineWidth = 2.5;
+ ctx.strokeRect(bx, btnY, btnW, btnH);
+
+ ctx.fillStyle = selected ? '#facc15' : '#ea580c';
+ ctx.font = 'bold 18px "Courier New", monospace';
+ ctx.textAlign = 'left';
+ ctx.fillText(buttons[i], bx + 34, btnY + 25);
+
+ if (selected && this.subMenuMode === 'MAIN') {
+ PixelArt.drawSoul(ctx, bx + 18, btnY + 19);
+ }
+ }
+ }
+
+ drawSpeechBubble(ctx, x, y, text) {
+ ctx.save();
+ const bw = 205;
+ const bh = 74;
+ const bx = Math.min(628 - bw, Math.max(12, x));
+ const by = Math.max(10, y - 16);
+
+ ctx.fillStyle = '#ffffff';
+ ctx.beginPath();
+ ctx.roundRect(bx, by, bw, bh, 8);
+ ctx.fill();
+
+ ctx.beginPath();
+ ctx.moveTo(bx, by + 26);
+ ctx.lineTo(bx - 12, by + 34);
+ ctx.lineTo(bx, by + 42);
+ ctx.closePath();
+ ctx.fill();
+
+ ctx.fillStyle = '#090d16';
+ ctx.font = 'bold 12px "Courier New", monospace';
+ ctx.textAlign = 'left';
+ this.drawWrappedText(ctx, text, bx + 10, by + 18, bw - 20, 15);
+ ctx.restore();
+ }
+
+ renderPlayerMenus(ctx) {
+ const x = this.box.x + 22;
+ const y = this.box.y + 34;
+
+ if (this.subMenuMode === 'MAIN') {
+ ctx.fillStyle = '#ffffff';
+ ctx.font = '16px "Courier New", monospace';
+ ctx.textAlign = 'left';
+ this.drawWrappedText(ctx, this.statusText, x, y, this.box.w - 44, 22);
+ } else if (this.subMenuMode === 'ACT') {
+ const opts = ['* Checar', '* Conversar'];
+ ctx.font = '18px "Courier New", monospace';
+ ctx.textAlign = 'left';
+ for (let i = 0; i < opts.length; i++) {
+ const oy = y + i * 34;
+ ctx.fillStyle = this.subMenuIndex === i ? '#facc15' : '#ffffff';
+ ctx.fillText(opts[i], x + 24, oy);
+ if (this.subMenuIndex === i) {
+ PixelArt.drawSoul(ctx, x + 8, oy - 6);
+ }
+ }
+ ctx.fillStyle = '#94a3b8';
+ ctx.font = '12px "Courier New", monospace';
+ ctx.fillText('[X] Voltar', x, this.box.y + this.box.h - 14);
+ } else if (this.subMenuMode === 'ITEM') {
+ const available = this.getAvailableItems();
+ const totalPages = Math.max(1, Math.ceil(available.length / 4));
+ const pageStart = this.itemPage * 4;
+ const pageItems = available.slice(pageStart, pageStart + 4);
+
+ ctx.font = '16px "Courier New", monospace';
+ ctx.textAlign = 'left';
+ for (let i = 0; i < pageItems.length; i++) {
+ const item = pageItems[i];
+ const col = i % 2;
+ const row = Math.floor(i / 2);
+ const ix = x + 22 + col * 255;
+ const iy = y + row * 34;
+ ctx.fillStyle = this.subMenuIndex === i ? '#facc15' : '#ffffff';
+ ctx.fillText(`* ${item.shortName} x${item.qty}`, ix, iy);
+ if (this.subMenuIndex === i) {
+ PixelArt.drawSoul(ctx, ix - 14, iy - 6);
+ }
+ }
+ const selectedItem = pageItems[this.subMenuIndex];
+ if (selectedItem) {
+ ctx.fillStyle = '#7dd3fc';
+ ctx.font = '13px "Courier New", monospace';
+ ctx.fillText(selectedItem.desc, x, this.box.y + this.box.h - 32);
+ }
+ ctx.fillStyle = '#94a3b8';
+ ctx.font = '12px "Courier New", monospace';
+ ctx.fillText(`Página ${this.itemPage + 1}/${totalPages} | [X] Voltar`, x, this.box.y + this.box.h - 14);
+ } else if (this.subMenuMode === 'MERCY') {
+ ctx.fillStyle = '#facc15';
+ ctx.font = '18px "Courier New", monospace';
+ ctx.textAlign = 'left';
+ ctx.fillText('* Poupar', x + 24, y);
+ PixelArt.drawSoul(ctx, x + 8, y - 6);
+
+ ctx.fillStyle = '#94a3b8';
+ ctx.font = '12px "Courier New", monospace';
+ ctx.fillText('[X] Voltar', x, this.box.y + this.box.h - 14);
+ }
+ }
+
+ renderFightMinigame(ctx) {
+ const center = this.box.x + this.box.w / 2;
+ const top = this.box.y + 12;
+ const h = this.box.h - 24;
+
+ ctx.strokeStyle = '#334155';
+ ctx.lineWidth = 2;
+ ctx.beginPath();
+ ctx.ellipse(center, top + h / 2, this.box.w * 0.44, h * 0.45, 0, 0, Math.PI * 2);
+ ctx.stroke();
+
+ ctx.fillStyle = '#38bdf8';
+ ctx.fillRect(center - 4, top, 8, h);
+
+ ctx.fillStyle = this.fightSwingDone ? '#facc15' : '#ffffff';
+ ctx.fillRect(this.fightBarX - 3, top - 4, 6, h + 8);
+
+ if (!this.fightSwingDone) {
+ ctx.fillStyle = '#94a3b8';
+ ctx.font = '13px "Courier New", monospace';
+ ctx.textAlign = 'center';
+ ctx.fillText('Pressione [Z] no centro!', center, this.box.y + this.box.h - 12);
+ } else if (this.fightHitSuccess) {
+ ctx.font = 'bold 30px "Courier New", monospace';
+ ctx.textAlign = 'center';
+ ctx.fillStyle = '#ef4444';
+ ctx.fillText(this.fightResultText, 320 + this.bossDodgeOffset, 110);
+ } else {
+ ctx.font = 'bold 26px "Courier New", monospace';
+ ctx.textAlign = 'center';
+ ctx.fillStyle = '#94a3b8';
+ ctx.fillText('MISS', 320 + this.bossDodgeOffset, 86);
+
+ if (this.dodgeDialogueText) {
+ const visibleText = this.dodgeDialogueText.slice(0, this.dodgeCharIndex);
+ this.drawSpeechBubble(ctx, 320 + this.bossDodgeOffset + 38, 96, visibleText);
+ }
+
+ if (this.dodgeCharIndex >= this.dodgeDialogueText.length) {
+ ctx.fillStyle = '#facc15';
+ ctx.font = '12px "Courier New", monospace';
+ ctx.textAlign = 'right';
+ ctx.fillText('Pressione Z ▼', this.box.x + this.box.w - 18, this.box.y + this.box.h - 12);
+ }
+ }
+ }
+
+ renderHUD(ctx, isPhase2 = false) {
+ const y = 412;
+ ctx.fillStyle = '#ffffff';
+ ctx.font = 'bold 16px "Courier New", monospace';
+ ctx.textAlign = 'left';
+ ctx.fillText(`${GAME_CONFIG.playerName} LV ${GAME_CONFIG.playerLV}`, 42, y);
+
+ ctx.fillStyle = '#facc15';
+ ctx.font = 'bold 13px "Courier New", monospace';
+ ctx.fillText('HP', 210, y);
+
+ const barX = 236;
+ const barY = y - 13;
+ const barW = 128;
+ const barH = 16;
+
+ ctx.fillStyle = '#dc2626';
+ ctx.fillRect(barX, barY, barW, barH);
+
+ const solidHP = Math.max(0, this.hp - this.karma);
+ const solidW = (solidHP / this.maxHP) * barW;
+ const karmaW = (Math.min(this.hp, this.karma) / this.maxHP) * barW;
+
+ ctx.fillStyle = '#facc15';
+ ctx.fillRect(barX, barY, solidW, barH);
+
+ if (this.karma > 0) {
+ ctx.fillStyle = '#c026d3';
+ ctx.fillRect(barX + solidW, barY, karmaW, barH);
+ }
+
+ ctx.fillStyle = this.karma > 0 ? '#e879f9' : '#ffffff';
+ ctx.font = 'bold 15px "Courier New", monospace';
+ ctx.fillText(`KR ${String(this.hp).padStart(2, '0')} / ${this.maxHP}`, barX + barW + 12, y);
+
+ if (isPhase2 && this.phase === 'P2_COMBAT') {
+ const hasHeals = this.p2HealsRemaining > 0;
+ ctx.save();
+ ctx.fillStyle = this.p2HealDeniedTimer > 0
+ ? '#ef4444'
+ : (hasHeals ? '#4ade80' : '#64748b');
+ ctx.font = 'bold 12px "Courier New", monospace';
+ ctx.textAlign = 'right';
+ ctx.fillText(`CURAS [H]: ${this.p2HealsRemaining}/${GAME_CONFIG.phase2MaxHeals}`, 598, y);
+ ctx.restore();
+ }
+ }
+
+ renderVictoryScreen(ctx) {
+ const grad = ctx.createRadialGradient(320, 200, 20, 320, 220, 380);
+ grad.addColorStop(0, '#0f2942');
+ grad.addColorStop(1, '#05060c');
+ ctx.fillStyle = grad;
+ ctx.fillRect(0, 0, 640, 480);
+
+ ctx.fillStyle = '#38bdf8';
+ ctx.font = 'bold 34px "Courier New", monospace';
+ ctx.textAlign = 'center';
+ ctx.fillText('VOCÊ VENCEU!', 320, 145);
+
+ ctx.fillStyle = '#e2e8f0';
+ ctx.font = '16px "Courier New", monospace';
+ ctx.fillText('O corredor finalmente ficou em silêncio.', 320, 200);
+ ctx.fillText(`Rounds Sobrevividos: ${GAME_CONFIG.totalRounds} / ${GAME_CONFIG.totalRounds}`, 320, 232);
+ ctx.fillText(`HP Restante: ${this.hp} / ${this.maxHP}`, 320, 260);
+
+ ctx.fillStyle = '#facc15';
+ ctx.font = 'bold 16px "Courier New", monospace';
+ ctx.fillText('Pressione [Z] ou [ENTER] para jogar novamente', 320, 345);
+ }
+
+ renderGameOver(ctx) {
+ ctx.fillStyle = '#000000';
+ ctx.fillRect(0, 0, 640, 480);
+
+ for (const pt of this.particles) {
+ ctx.fillStyle = '#ff0000';
+ ctx.fillRect(pt.x - 3, pt.y - 3, 6, 6);
+ }
+
+ ctx.fillStyle = '#ffffff';
+ ctx.font = 'bold 46px "Courier New", monospace';
+ ctx.textAlign = 'center';
+ ctx.fillText('GAME OVER', 320, 175);
+
+ ctx.fillStyle = '#94a3b8';
+ ctx.font = '16px "Courier New", monospace';
+ ctx.fillText('Você não pode desistir agora...', 320, 235);
+ ctx.fillText(`${GAME_CONFIG.playerName}! Mantenha sua determinação!`, 320, 265);
+
+ ctx.fillStyle = '#facc15';
+ ctx.font = 'bold 16px "Courier New", monospace';
+ const retryMsg = this.selectedPhaseMode === 'PHASE2'
+ ? 'Pressione [Z] ou [ENTER] para reiniciar a Phase 2'
+ : 'Pressione [Z] ou [ENTER] para tentar novamente';
+ ctx.fillText(retryMsg, 320, 345);
+ }
+
+ getWrappedLines(ctx, text, maxWidth) {
+ const words = text.split(' ');
+ const lines = [];
+ let line = '';
+ for (let n = 0; n < words.length; n++) {
+ const testLine = line + words[n] + ' ';
+ const metrics = ctx.measureText(testLine);
+ if (metrics.width > maxWidth && n > 0) {
+ lines.push(line.trim());
+ line = words[n] + ' ';
+ } else {
+ line = testLine;
+ }
+ }
+ if (line.trim().length > 0) {
+ lines.push(line.trim());
+ }
+ return lines;
+ }
+
+ drawWrappedText(ctx, text, x, y, maxWidth, lineHeight) {
+ const lines = this.getWrappedLines(ctx, text, maxWidth);
+ for (let i = 0; i < lines.length; i++) {
+ ctx.fillText(lines[i], x, y + i * lineHeight);
+ }
+ }
+}
+
+/* ============================================================================
+ 13. INICIALIZAÇÃO E LOOP PRINCIPAL (60 FPS ESTÁVEL)
+ ============================================================================ */
+window.addEventListener('DOMContentLoaded', () => {
+ Input.init();
+ const canvas = document.getElementById('gameCanvas');
+ const game = new ShatteredtaleGame(canvas);
+
+ const btnPhase1 = document.getElementById('btn-phase-1');
+ const btnPhase2 = document.getElementById('btn-phase-2');
+ const btnMenu = document.getElementById('btn-menu');
+
+ btnPhase1.addEventListener('mouseenter', () => {
+ game.menuSelection = 0;
+ game.syncDomVisualState();
+ });
+ btnPhase2.addEventListener('mouseenter', () => {
+ game.menuSelection = 1;
+ game.syncDomVisualState();
+ });
+ btnPhase1.addEventListener('click', () => game.selectPhase(1));
+ btnPhase2.addEventListener('click', () => game.selectPhase(2));
+
+ btnMenu.addEventListener('click', () => {
+ sfx.init();
+ sfx.playMenuMove();
+ game.openMainMenu();
+ });
+
+ const btnSound = document.getElementById('btn-sound');
+ btnSound.addEventListener('click', () => {
+ sfx.init();
+ const on = sfx.toggleMute();
+ btnSound.textContent = on ? 'SOM: ON' : 'SOM: OFF';
+ });
+
+ const btnPause = document.getElementById('btn-pause');
+ const togglePause = () => {
+ if (game.menuOpen || game.phase1To2FlashActive) return;
+ game.paused = !game.paused;
+ btnPause.textContent = game.paused ? 'CONTINUAR' : 'PAUSA (ESC)';
+ };
+ btnPause.addEventListener('click', togglePause);
+
+ window.addEventListener('keydown', (e) => {
+ if (e.code === 'Escape') {
+ togglePause();
+ }
+ });
+
+ let lastTime = performance.now();
+ function gameLoop(now) {
+ const dt = Math.min(0.05, (now - lastTime) / 1000);
+ lastTime = now;
+
+ game.update(dt);
+ game.render();
+ Input.clearFrame();
+
+ requestAnimationFrame(gameLoop);
+ }
+
+ requestAnimationFrame(gameLoop);
+});
+</script>
+</body>
+</html>
