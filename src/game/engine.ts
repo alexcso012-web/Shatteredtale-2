@@ -2989,8 +2989,8 @@ export class ShatteredtaleEngine {
         break;
       case 'start_blue_boss_battle':
         this.startBattle('blue_boss', 'blue_boss_complete');
-        if (this.battle?.enemyId === 'blue_boss' && (this.battle.blueDeathCount ?? 0) === 0) {
-          // judgement_hall_confrontation already played introSequence + choiceQuestion + preBattleSpeech verbatim
+        if (this.battle?.enemyId === 'blue_boss') {
+          // judgement_hall_confrontation already played either the first-time intro or the death re-encounter variation verbatim
           this.startDodgePhase();
         }
         break;
@@ -4158,7 +4158,7 @@ export class ShatteredtaleEngine {
         if (b.enemyId === 'blue_boss' && b.bluePm && b.bluePattern) {
           const box = b.blueBox;
           const moveAxis = this.getMoveAxis();
-          const jumpHeld = this.isHeld('up') || this.isHeld('confirm') || this.dpadDir.y < -0.35;
+          const jumpHeld = this.isHeld('up') || this.isHeld('confirm') || this.dpadDir.y < -0.25;
           const focusing = this.isHeld('cancel');
           const slowMult =
             this.stats.armorId === 'cloudy_glasses' || this.stats.weaponId === 'torn_notebook' ? 1.25 : 1;

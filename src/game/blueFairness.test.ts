@@ -392,3 +392,247 @@ test('Analog Virtual Joystick math: deadzone, gradual 360° intensity, clamping,
   assert.ok(halfDist > 3 && halfDist < BLUE_SOUL_SPEED * 0.08, `Expected half analog speed (~5.07px), got ${halfDist}`);
   assert.ok(Math.abs(fullDist / halfDist - 2) < 0.05, `Full stick (${fullDist}) should move ~2x faster than half stick (${halfDist})`);
 });
+
+test('Death re-encounter skips initial intro and plays only the matching death variation directly into Round 0', () => {
+  const genoFlags = {
+    ...createInitialFlags(),
+    killsCount: 100,
+    killsRuins: 20,
+    killsSnowdin: 16,
+    killsWaterfall: 18,
+    killsHotland: 40,
+    torielOutcome: 'killed' as const,
+    zackOutcome: 'killed' as const,
+    undyneOutcome: 'killed' as const,
+    mettatonOutcome: 'killed' as const,
+    act5Started: true,
+  };
+
+  resetBlueMemoryForTest();
+  // First encounter (deaths === 0): plays introSequence + choiceQuestion
+  const first = getNewHomeEventDialogue('judgement_hall_confrontation', genoFlags);
+  assert.ok(first && first.length === 10);
+  assert.equal(first[0].text, BLUE_DIALOGUES.introSequence[0].text);
+  assert.equal(first[9].text, BLUE_DIALOGUES.choiceQuestion.text);
+
+  // Deaths 1..12: MUST skip introSequence, choiceQuestion, and preBattleSpeech completely
+  for (let d = 1; d <= 12; d++) {
+    const mem = recordBlueDeath();
+    const expected = BLUE_DIALOGUES.deathReencounterDialogues[d - 1];
+    assert.equal(mem.deaths, d);
+    const reenc = getNewHomeEventDialogue('judgement_hall_confrontation', genoFlags);
+    assert.ok(reenc && reenc.length === expected.length, `Death #${d} length mismatch`);
+    for (let i = 0; i < expected.length; i++) {
+      assert.equal(reenc[i].text, expected[i].text, `Death #${d} line ${i} mismatch`);
+    }
+    assert.equal(reenc[reenc.length - 1].onCompleteAction, 'start_blue_boss_battle');
+    assert.ok(!reenc.some((l) => l.text === BLUE_DIALOGUES.introSequence[0].text));
+    assert.ok(!reenc.some((l) => l.text === BLUE_DIALOGUES.choiceQuestion.text));
+    assert.ok(!reenc.some((l) => l.text === BLUE_DIALOGUES.preBattleSpeech[0].text));
+  }
+
+  // Triggering start_blue_boss_battle after death enters Round 0 dodge immediately (no duplicate speech!)
+  const engine = new ShatteredtaleEngine(() => {});
+  const anyEng = engine as unknown as {
+    flags: ReturnType<typeof createInitialFlags>;
+    stats: ReturnType<typeof createInitialStats>;
+    executeAction: (action: string) => void;
+    battle: {
+      enemyId: string;
+      subPhase: string;
+      blueRound: number;
+      blueSpeechQueue: string[];
+    } | null;
+  };
+  anyEng.flags = { ...genoFlags };
+  anyEng.stats = { ...createInitialStats(), lv: 19, hp: 92, maxHp: 92 };
+  anyEng.executeAction('start_blue_boss_battle');
+  assert.ok(anyEng.battle && anyEng.battle.enemyId === 'blue_boss');
+  assert.equal(anyEng.battle.subPhase, 'dodge');
+  assert.equal(anyEng.battle.blueRound, 0);
+  assert.equal(anyEng.battle.blueSpeechQueue.length, 0);
+
+  resetBlueMemoryForTest();
+});
+
+test('Human-fairness geometry invariants across Rounds 0-26: no slam overlap, no skipped gap index, and no >75% horizontal jump', () => {
+  const dt = 1 / 120;
+  for (let r = 0; r <= 26; r++) {
+    const pat = createBlueRoundPattern(r);
+    const box = scaleBlueBox(pat.boxSize.w, pat.boxSize.h);
+    const pm = new BlueProjectileManager();
+    pm.playAudio = false;
+    const soul: BlueSoulState = {
+      x: box.x + box.w / 2,
+      y: pat.soulMode === 'blue' ? box.y + box.h - BLUE_MARGIN : box.y + box.h / 2,
+      vy: 0,
+      grounded: pat.soulMode === 'blue',
+      moving: false,
+    };
+    pat.init?.(box, pm, soul);
+    const slams: Array<{ t: number; end: number; dir: string }> = [];
+    const seenSlams = new Set<object>();
+    const hWalls: Array<{ t: number; gapX: number; gapW: number }> = [];
+
+    const total = Math.ceil(pat.duration / dt);
+    for (let i = 0; i < total; i++) {
+      const t = i * dt;
+      const prevItems = pm.items.length;
+      pat.update(dt, t, box, pm, soul, { playAudio: false });
+      const added = pm.items.slice(prevItems);
+      if (added.length === 2 && Math.abs(added[0].vy) > 0 && Math.abs(added[0].vx) < 1) {
+        const sorted = [...added].sort((a, b) => a.x - b.x);
+        const l = sorted[0].x + sorted[0].w / 2;
+        const ri = sorted[1].x - sorted[1].w / 2;
+        const gapW = ri - l;
+        if (gapW > 10 && gapW < box.w - 10) {
+          hWalls.push({ t, gapX: (l + ri) / 2, gapW });
+        }
+      }
+      for (const ws of pm.wallSlams) {
+        if (!seenSlams.has(ws)) {
+          seenSlams.add(ws);
+          slams.push({ t, end: t + ws.warnTime + ws.activeTime, dir: ws.dir });
+        }
+      }
+      pm.update(dt, box, soul, { playAudio: false });
+    }
+
+    for (let i = 1; i < slams.length; i++) {
+      const gap = slams[i].t - slams[i - 1].end;
+      assert.ok(
+        gap >= 0.08,
+        `Round ${r} wall slam overlap/too-tight gap=${gap.toFixed(3)}s (${slams[i - 1].dir}->${slams[i].dir})`
+      );
+    }
+
+    for (let i = 1; i < hWalls.length; i++) {
+      const prev = hWalls[i - 1];
+      const cur = hWalls[i];
+      const deltaT = cur.t - prev.t;
+      if (deltaT < 0.05 || deltaT > 1.2) continue;
+      const minDist = Math.max(0, Math.abs(cur.gapX - prev.gapX) - (cur.gapW + prev.gapW) / 2 + 4.5);
+      const ratio = minDist / (BLUE_SOUL_SPEED * deltaT);
+      assert.ok(
+        ratio < 0.75,
+        `Round ${r} horizontal gap jump too tight at t=${prev.t.toFixed(2)}->${cur.t.toFixed(2)}s (${(ratio * 100).toFixed(0)}%)`
+      );
+    }
+  }
+});
+
+test('Blue soul responsiveness: coyote time and jump buffer trigger instant jumps for mobile & keyboard', () => {
+  const box = scaleBlueBox(280, 165);
+  const pm = new BlueProjectileManager();
+  pm.playAudio = false;
+  const dt = 1 / 60;
+
+  // Coyote time: walking off a platform gives a short grace window to still jump
+  const soulCoyote: BlueSoulState = { x: box.x + box.w / 2, y: box.y + box.h / 2, vy: 0, grounded: true, moving: false };
+  // One frame after becoming ungrounded (grounded=false, within 0.07s coyote window)
+  stepBlueSoulWithManager(dt, box, soulCoyote, 'blue', pm, { moveX: 0, moveY: 0, jumpHeld: false, focusing: false });
+  assert.equal(soulCoyote.grounded, false);
+  assert.ok((soulCoyote.coyoteTimer ?? 0) > 0, 'Coyote timer must stay active right after leaving ground');
+  stepBlueSoulWithManager(dt, box, soulCoyote, 'blue', pm, { moveX: 0, moveY: 0, jumpHeld: true, focusing: false });
+  assert.ok(soulCoyote.vy < -100, `Coyote jump should launch upward (got vy=${soulCoyote.vy})`);
+
+  // Jump buffer: pressing jump slightly before landing triggers jump on landing frame
+  const soulBuf: BlueSoulState = {
+    x: box.x + box.w / 2,
+    y: box.y + box.h - BLUE_MARGIN - 3,
+    vy: 140,
+    grounded: false,
+    moving: false,
+  };
+  // Tap jump in mid-air just above the floor
+  stepBlueSoulWithManager(dt, box, soulBuf, 'blue', pm, { moveX: 0, moveY: 0, jumpHeld: true, focusing: false });
+  // Release just before touching floor; buffer should still fire on landing
+  const floorY = box.y + box.h - BLUE_MARGIN;
+  stepBlueSoulWithManager(dt, box, soulBuf, 'blue', pm, { moveX: 0, moveY: 0, jumpHeld: false, focusing: false });
+  let minY = soulBuf.y;
+  let minVy = soulBuf.vy;
+  for (let i = 0; i < 4; i++) {
+    stepBlueSoulWithManager(dt, box, soulBuf, 'blue', pm, { moveX: 0, moveY: 0, jumpHeld: false, focusing: false });
+    if (soulBuf.y < minY) minY = soulBuf.y;
+    if (soulBuf.vy < minVy) minVy = soulBuf.vy;
+  }
+  assert.ok(minVy < -20 && minY < floorY - 0.5, `Buffered jump should fire on landing (minVy=${minVy}, minY=${minY}, floorY=${floorY})`);
+});
+
+test('Suspect rounds R6, R7, and R10 stay punishing when idle yet comfortably human-reactable', () => {
+  const dt = 1 / 120;
+  // R6 & R7: floor bone cadence >= 0.62s and standing still takes real damage
+  for (const r of [6, 7]) {
+    const pat = createBlueRoundPattern(r);
+    const box = scaleBlueBox(pat.boxSize.w, pat.boxSize.h);
+    const pm = new BlueProjectileManager();
+    pm.playAudio = false;
+    const soul: BlueSoulState = {
+      x: box.x + box.w / 2,
+      y: box.y + box.h - BLUE_MARGIN,
+      vy: 0,
+      grounded: true,
+      moving: false,
+    };
+    pat.init?.(box, pm, soul);
+    let hits = 0;
+    let inv = 0;
+    for (let i = 0; i < Math.ceil(pat.duration / dt); i++) {
+      const t = i * dt;
+      pat.update(dt, t, box, pm, soul, { playAudio: false });
+      pm.update(dt, box, soul, { playAudio: false });
+      stepBlueSoulWithManager(dt, box, soul, 'blue', pm, { moveX: 0, moveY: 0, jumpHeld: false, focusing: false });
+      if (inv > 0) inv -= dt;
+      else if (pm.checkCollisions(soul, box) > 0) {
+        hits++;
+        inv = 0.12;
+      }
+    }
+    assert.ok(hits >= 4, `Round ${r} should still punish standing still (got ${hits} hits)`);
+  }
+
+  // R10: 3-bone trios have >= 0.40s spacing between walls, +180ms reaction ratio <= 0.50, and punish standing still
+  const pat10 = createBlueRoundPattern(10);
+  const box10 = scaleBlueBox(pat10.boxSize.w, pat10.boxSize.h);
+  const pm10 = new BlueProjectileManager();
+  pm10.playAudio = false;
+  const soul10: BlueSoulState = { x: box10.x + box10.w / 2, y: box10.y + box10.h / 2, vy: 0, grounded: false, moving: false };
+  let idleHits10 = 0;
+  let inv10 = 0;
+  let trioCount = 0;
+  for (let i = 0; i < Math.ceil(pat10.duration / dt); i++) {
+    const t = i * dt;
+    const prev = pm10.items.length;
+    pat10.update(dt, t, box10, pm10, soul10, { playAudio: false });
+    const added = pm10.items.slice(prev);
+    if (added.length === 6) {
+      trioCount++;
+      const walls = [0, 1, 2].map((p) => {
+        const pair = added.slice(p * 2, p * 2 + 2).sort((a, b) => a.y - b.y);
+        const top = pair[0].y + pair[0].h / 2;
+        const bot = pair[1].y - pair[1].h / 2;
+        return { gapY: (top + bot) / 2, gapH: bot - top, speed: Math.abs(pair[0].vx), x0: pair[0].x };
+      });
+      const wallDt = Math.abs(walls[1].x0 - walls[0].x0) / walls[0].speed;
+      assert.ok(wallDt >= 0.4, `R10 trio ${trioCount} wall spacing too fast: ${wallDt.toFixed(2)}s`);
+      for (let p = 1; p < 3; p++) {
+        const a = walls[p - 1];
+        const b = walls[p];
+        const dist = Math.max(0, Math.abs(b.gapY - a.gapY) - (a.gapH + b.gapH) / 2 + 9);
+        const reactRatio = dist / (BLUE_SOUL_SPEED * Math.max(0.05, wallDt - 0.18));
+        assert.ok(reactRatio <= 0.5, `R10 trio ${trioCount} p${p - 1}->${p} +180ms ratio too high: ${(reactRatio * 100).toFixed(0)}%`);
+      }
+    }
+    pm10.update(dt, box10, soul10, { playAudio: false });
+    stepBlueSoulWithManager(dt, box10, soul10, 'red', pm10, { moveX: 0, moveY: 0, jumpHeld: false, focusing: false });
+    if (inv10 > 0) inv10 -= dt;
+    else if (pm10.checkCollisions(soul10, box10) > 0) {
+      idleHits10++;
+      inv10 = 0.12;
+    }
+  }
+  assert.equal(trioCount, 8);
+  assert.ok(idleHits10 >= 6, `Round 10 should still punish standing still (got ${idleHits10} hits)`);
+});
+
+

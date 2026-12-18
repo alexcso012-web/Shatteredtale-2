@@ -1,5 +1,5 @@
 import { classifyAct5Route, getKilledKeyCharacters, getSparedKeyCharacters, getStoryRouteTone, isEligibleForTrueLab } from '../rules';
-import { BLUE_DIALOGUES } from '../blueBattle';
+import { BLUE_DIALOGUES, getBlueDeathSequence, loadBlueMemory } from '../blueBattle';
 import { DialogueLine, StoryFlags } from '../types';
 
 export function getNewHomeEventDialogue(eventId: string, flags: StoryFlags): DialogueLine[] | null {
@@ -587,6 +587,20 @@ export function getNewHomeEventDialogue(eventId: string, flags: StoryFlags): Dia
       }
 
       if (route === 'genocide') {
+        const blueMem = loadBlueMemory();
+        if (blueMem.deaths >= 1) {
+          const seq = getBlueDeathSequence(blueMem.deaths, blueMem.lastIntroIdx);
+          return seq.map((line, i) => ({
+            text: line.text,
+            speaker: 'BLUE',
+            portrait: 'blue_serious',
+            voice: 'blue',
+            ...(i === seq.length - 1
+              ? { onCompleteAction: 'start_blue_boss_battle' }
+              : {}),
+          }));
+        }
+
         const preBattleLines: DialogueLine[] = BLUE_DIALOGUES.preBattleSpeech.map((line, i) => ({
           text: line.text,
           speaker: 'BLUE',

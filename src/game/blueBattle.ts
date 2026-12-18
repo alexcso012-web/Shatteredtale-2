@@ -23,11 +23,13 @@ export const BLUE_JUMP_VEL = -465 * BLUE_SCALE;
 export const BLUE_JUMP_CUT = -150 * BLUE_SCALE;
 
 export const BLUE_FIXED_DT = 1 / 120;
-export const BLUE_INVULN_DURATION = 0.085;
+export const BLUE_INVULN_DURATION = 0.12;
 export const BLUE_DIRECT_DAMAGE = 1;
-export const BLUE_BASE_KARMA_PER_HIT = 6;
+export const BLUE_BASE_KARMA_PER_HIT = 5;
 export const BLUE_KARMA_MAX_POOL = 40;
 export const BLUE_KARMA_TICK_INTERVAL = 0.24;
+export const BLUE_COYOTE_TIME = 0.07;
+export const BLUE_JUMP_BUFFER_TIME = 0.09;
 
 export const BLUE_WALL_SLAM_UP_IMPULSE = 195 * BLUE_SCALE;
 export const BLUE_WALL_SLAM_SIDE_IMPULSE = 175 * BLUE_SCALE;
@@ -53,6 +55,12 @@ export interface BlueSoulState {
   moving: boolean;
   /** Impulse residual horizontal após impacto de Wall Slam lateral (px/s) */
   wallVx?: number;
+  /** Tempo restante de coyote time após sair de plataforma/chão (s) */
+  coyoteTimer?: number;
+  /** Tempo restante de buffer de pulo ao pressionar antes de tocar o chão (s) */
+  jumpBufferTimer?: number;
+  /** Estado anterior do botão de pulo para detectar borda de subida */
+  prevJumpHeld?: boolean;
 }
 
 export interface BlueProjItem {
@@ -717,7 +725,7 @@ export class BlueProjectileManager {
 
       if (ws.timer < ws.warnTime) {
         const warnRatio = Math.min(1, ws.timer / ws.warnTime);
-        const pullForce = (290 + warnRatio * 340) * BLUE_SCALE;
+        const pullForce = (210 + warnRatio * 390) * BLUE_SCALE;
         if (ws.dir === 'down') {
           soul.y += pullForce * dt;
           soul.vy = Math.max(soul.vy, 140 * BLUE_SCALE);
@@ -1214,12 +1222,30 @@ export function stepBlueSoulWithManager(
 
   if (soulMode === 'blue') {
     const fl = box.y + box.h - BLUE_MARGIN;
+    const justPressedJump = input.jumpHeld && !soul.prevJumpHeld;
+    soul.prevJumpHeld = input.jumpHeld;
+
+    if (soul.grounded) {
+      soul.coyoteTimer = BLUE_COYOTE_TIME;
+    } else {
+      soul.coyoteTimer = Math.max(0, (soul.coyoteTimer ?? 0) - dt);
+    }
+    if (justPressedJump) {
+      soul.jumpBufferTimer = BLUE_JUMP_BUFFER_TIME;
+    } else {
+      soul.jumpBufferTimer = Math.max(0, (soul.jumpBufferTimer ?? 0) - dt);
+    }
+
     soul.x += input.moveX * spd * dt;
     if (!activeUpPull) {
       soul.vy = (soul.vy || 0) + BLUE_GRAVITY * dt;
-      if (input.jumpHeld && soul.grounded) {
+      const canJump = soul.grounded || (soul.coyoteTimer ?? 0) > 0;
+      const wantsJump = input.jumpHeld && soul.grounded ? true : (soul.jumpBufferTimer ?? 0) > 0;
+      if (canJump && wantsJump) {
         soul.vy = BLUE_JUMP_VEL;
         soul.grounded = false;
+        soul.coyoteTimer = 0;
+        soul.jumpBufferTimer = 0;
       }
       if (!input.jumpHeld && soul.vy < BLUE_JUMP_CUT) {
         soul.vy = BLUE_JUMP_CUT;
@@ -1257,6 +1283,9 @@ export function stepBlueSoulWithManager(
     }
     soul.moving = Math.abs(input.moveX) > 0.01 || !soul.grounded;
   } else {
+    soul.prevJumpHeld = input.jumpHeld;
+    soul.coyoteTimer = 0;
+    soul.jumpBufferTimer = 0;
     soul.x += input.moveX * spd * dt;
     soul.y += input.moveY * spd * dt;
     soul.moving = Math.hypot(input.moveX, input.moveY) > 0.01;
@@ -1275,6 +1304,7 @@ export function createBlueRoundPattern(roundNumber: number): BlueRoundPattern {
   const EPS = 1e-9;
   const every = (timer: number, dt: number, interval: number) =>
     Math.floor((timer + EPS) / interval) > Math.floor((timer - dt + EPS) / interval);
+  const idxOf = (timer: number, interval: number) => Math.floor((timer + EPS) / interval);
   const at = (timer: number, dt: number, target: number) =>
     timer + EPS >= target && timer - dt + EPS < target;
 
@@ -1323,44 +1353,44 @@ export function createBlueRoundPattern(roundNumber: number): BlueRoundPattern {
       soulMode: 'red',
       init(box, pm) {
         for (let x = box.x + 12 * S; x <= box.x + box.w - 12 * S; x += 18 * S) {
-          if (Math.abs(x - (box.x + box.w / 2)) > 28 * S) {
-            pm.spawnBone(x, box.y + box.h + 38 * S, 9 * S, 72 * S, 0, -245 * S, 5, 'white');
+          if (Math.abs(x - (box.x + box.w / 2)) > 30 * S) {
+            pm.spawnBone(x, box.y + box.h + 38 * S, 9 * S, 70 * S, 0, -210 * S, 5, 'white');
           }
         }
       },
       update(dt, t, box, pm, soul, cb) {
-        if (t < 3.0 && every(t, dt, 0.52)) {
-          const idx = Math.floor(t / 0.52);
+        if (t < 3.0 && every(t, dt, 0.6)) {
+          const idx = idxOf(t, 0.6);
           const fromLeft = idx % 2 === 0;
-          const gapY = box.y + 38 * S + ((idx * 43 * S) % Math.max(10, box.h - 76 * S));
+          const gapY = box.y + 40 * S + ((idx * 41 * S) % Math.max(10, box.h - 80 * S));
           spawnVerticalGapBones(
             box,
             pm,
             fromLeft ? box.x - 16 * S : box.x + box.w + 16 * S,
-            (fromLeft ? 225 : -225) * S,
+            (fromLeft ? 190 : -190) * S,
             gapY,
-            54 * S,
+            58 * S,
             'white',
             9 * S,
             5
           );
         }
-        if (t >= 3.1 && t < 6.1 && every(t, dt, 0.58)) {
+        if (t >= 3.1 && t < 6.1 && every(t, dt, 0.66)) {
           cb.onAttackAnim?.(0.25);
-          const idx = Math.floor((t - 3.1) / 0.58);
+          const idx = idxOf(t - 3.1, 0.66);
           const angle = idx * 1.15;
           const sx = box.x + box.w / 2 + Math.cos(angle) * 145 * S;
           const sy = box.y + box.h / 2 + Math.sin(angle) * 145 * S;
           const aim = Math.atan2(soul.y - sy, soul.x - sx);
-          pm.spawnTelegraphedBlade(sx, sy, 38 * S, 255 * S, aim, 0.42, 0, 6);
+          pm.spawnTelegraphedBlade(sx, sy, 38 * S, 225 * S, aim, 0.46, 0, 6);
         }
-        if (t >= 6.2 && t < 8.4 && every(t, dt, 0.85)) {
-          const idx = Math.floor((t - 6.2) / 0.85);
+        if (t >= 6.2 && t < 8.4 && every(t, dt, 0.9)) {
+          const idx = idxOf(t - 6.2, 0.9);
           if (idx === 0) {
-            pm.spawnBeam(box.x - 18 * S, box.y + 34 * S, box.x + box.w + 18 * S, box.y + 34 * S, 26 * S, 0.64, 0.28, 6);
-            pm.spawnBeam(box.x - 18 * S, box.y + box.h - 34 * S, box.x + box.w + 18 * S, box.y + box.h - 34 * S, 26 * S, 0.64, 0.28, 6);
+            pm.spawnBeam(box.x - 18 * S, box.y + 34 * S, box.x + box.w + 18 * S, box.y + 34 * S, 26 * S, 0.66, 0.28, 6);
+            pm.spawnBeam(box.x - 18 * S, box.y + box.h - 34 * S, box.x + box.w + 18 * S, box.y + box.h - 34 * S, 26 * S, 0.66, 0.28, 6);
           } else {
-            pm.spawnBeam(box.x + box.w / 2, box.y - 18 * S, box.x + box.w / 2, box.y + box.h + 18 * S, 32 * S, 0.62, 0.28, 6);
+            pm.spawnBeam(box.x + box.w / 2, box.y - 18 * S, box.x + box.w / 2, box.y + box.h + 18 * S, 32 * S, 0.64, 0.28, 6);
           }
         }
       },
@@ -1371,11 +1401,11 @@ export function createBlueRoundPattern(roundNumber: number): BlueRoundPattern {
     case 1: {
       const times: number[] = [];
       let acc = 0.55;
-      for (let i = 0; i < 16; i++) {
+      for (let i = 0; i < 14; i++) {
         times.push(acc);
-        acc += Math.max(0.5, 0.68 - i * 0.012);
+        acc += Math.max(0.58, 0.72 - i * 0.011);
       }
-      const gapPattern = [48, 32, 54, 28, 52, 34, 44, 26, 56, 30, 48, 26, 54, 32, 46, 28];
+      const gapPattern = [44, 30, 48, 28, 46, 32, 42, 26, 48, 30, 44, 26, 46, 30];
       return {
         duration: acc + 0.8,
         boxSize: { w: 280, h: 150 },
@@ -1385,11 +1415,11 @@ export function createBlueRoundPattern(roundNumber: number): BlueRoundPattern {
           for (let i = 0; i < times.length; i++) {
             if (at(t, dt, times[i])) {
               const fromLeft = i % 2 === 0;
-              const spd = (fromLeft ? 1 : -1) * (195 + i * 5) * S;
+              const spd = (fromLeft ? 1 : -1) * (195 + i * 4.5) * S;
               const x = fromLeft ? box.x - 14 * S : box.x + box.w + 14 * S;
               const lowH = gapPattern[i] * S;
               pm.spawnBone(x, fl - lowH / 2, 10 * S, lowH, spd, 0, 5, 'white');
-              pm.spawnBone(x, box.y + 24 * S, 10 * S, 48 * S, spd, 0, 5, 'white');
+              pm.spawnBone(x, box.y + 21 * S, 10 * S, 42 * S, spd, 0, 5, 'white');
             }
           }
         },
@@ -1398,18 +1428,18 @@ export function createBlueRoundPattern(roundNumber: number): BlueRoundPattern {
 
     case 2: {
       const seq: Array<{ dir: 1 | -1; kind: BlueAttackKind; spd: number; dt: number }> = [
-        { dir: 1, kind: 'blue', spd: 195, dt: 0.68 },
-        { dir: -1, kind: 'orange', spd: 205, dt: 0.66 },
-        { dir: 1, kind: 'white', spd: 210, dt: 0.64 },
-        { dir: -1, kind: 'blue', spd: 215, dt: 0.62 },
-        { dir: 1, kind: 'orange', spd: 220, dt: 0.6 },
+        { dir: 1, kind: 'blue', spd: 205, dt: 0.68 },
+        { dir: -1, kind: 'orange', spd: 210, dt: 0.66 },
+        { dir: 1, kind: 'white', spd: 215, dt: 0.64 },
+        { dir: -1, kind: 'blue', spd: 220, dt: 0.62 },
+        { dir: 1, kind: 'orange', spd: 225, dt: 0.6 },
         { dir: -1, kind: 'orange', spd: 230, dt: 0.58 },
         { dir: 1, kind: 'blue', spd: 235, dt: 0.58 },
-        { dir: -1, kind: 'white', spd: 240, dt: 0.56 },
-        { dir: 1, kind: 'blue', spd: 245, dt: 0.55 },
-        { dir: -1, kind: 'orange', spd: 250, dt: 0.54 },
-        { dir: 1, kind: 'orange', spd: 260, dt: 0.52 },
-        { dir: -1, kind: 'blue', spd: 265, dt: 0.52 },
+        { dir: -1, kind: 'white', spd: 235, dt: 0.56 },
+        { dir: 1, kind: 'blue', spd: 240, dt: 0.54 },
+        { dir: -1, kind: 'orange', spd: 245, dt: 0.54 },
+        { dir: 1, kind: 'orange', spd: 250, dt: 0.52 },
+        { dir: -1, kind: 'blue', spd: 255, dt: 0.52 },
       ];
       let acc = 0.5;
       const times = seq.map((s) => {
@@ -1427,8 +1457,8 @@ export function createBlueRoundPattern(roundNumber: number): BlueRoundPattern {
               const s = seq[i];
               const x = s.dir === 1 ? box.x - 14 * S : box.x + box.w + 14 * S;
               if (s.kind === 'white') {
-                const gapY = i % 2 === 0 ? box.y + 42 * S : box.y + box.h - 42 * S;
-                spawnVerticalGapBones(box, pm, x, s.dir * s.spd * S, gapY, 54 * S, 'white', 11 * S, 5);
+                const gapY = i % 2 === 0 ? box.y + 44 * S : box.y + box.h - 44 * S;
+                spawnVerticalGapBones(box, pm, x, s.dir * s.spd * S, gapY, 58 * S, 'white', 11 * S, 5);
               } else {
                 pm.spawnBone(x, box.y + box.h / 2, 11 * S, box.h - 6 * S, s.dir * s.spd * S, 0, 5, s.kind);
               }
@@ -1439,20 +1469,20 @@ export function createBlueRoundPattern(roundNumber: number): BlueRoundPattern {
     }
 
     case 3: {
-      const gaps = [0.22, 0.78, 0.45, 0.18, 0.82, 0.55, 0.25, 0.72, 0.35, 0.8, 0.2, 0.5, 0.75, 0.3];
+      const gaps = [0.25, 0.72, 0.45, 0.22, 0.75, 0.5, 0.28, 0.68, 0.35, 0.74, 0.24, 0.5, 0.72, 0.3];
       return {
         duration: 8.6,
         boxSize: { w: 230, h: 165 },
         soulMode: 'red',
         update(dt, t, box, pm) {
-          if (t >= 0.45 && t < 7.8 && every(t, dt, 0.55)) {
-            const idx = Math.floor((t - 0.45) / 0.55);
+          if (t >= 0.45 && t < 7.8 && every(t - 0.45, dt, 0.56)) {
+            const idx = idxOf(t - 0.45, 0.56);
             const ratio = gaps[idx % gaps.length];
             const gapY = box.y + 28 * S + ratio * (box.h - 56 * S);
             const fromRight = idx % 3 === 1;
             const x = fromRight ? box.x + box.w + 14 * S : box.x - 14 * S;
             const vx = (fromRight ? -215 : 215) * S;
-            spawnVerticalGapBones(box, pm, x, vx, gapY, 50 * S, 'white', 10 * S, 5);
+            spawnVerticalGapBones(box, pm, x, vx, gapY, 56 * S, 'white', 10 * S, 5);
           }
         },
       };
@@ -1460,29 +1490,29 @@ export function createBlueRoundPattern(roundNumber: number): BlueRoundPattern {
 
     case 4: {
       return {
-        duration: 8.8,
+        duration: 9.0,
         boxSize: { w: 290, h: 160 },
         soulMode: 'blue',
         init(box, pm, soul) {
-          pm.spawnPlatform(box.x + 55 * S, box.y + 108 * S, 64 * S, 0, 0, 9.0, '#22c55e');
-          pm.spawnPlatform(box.x + 145 * S, box.y + 76 * S, 64 * S, 0, 0, 9.0, '#22c55e');
-          pm.spawnPlatform(box.x + 235 * S, box.y + 108 * S, 64 * S, 0, 0, 9.0, '#22c55e');
+          pm.spawnPlatform(box.x + 55 * S, box.y + 108 * S, 72 * S, 0, 0, 9.2, '#22c55e');
+          pm.spawnPlatform(box.x + 145 * S, box.y + 76 * S, 72 * S, 0, 0, 9.2, '#22c55e');
+          pm.spawnPlatform(box.x + 235 * S, box.y + 108 * S, 72 * S, 0, 0, 9.2, '#22c55e');
           soul.y = box.y + 98 * S;
         },
         update(dt, t, box, pm) {
           const fl = box.y + box.h;
-          if (every(t, dt, 0.48)) {
-            pm.spawnBone(box.x - 14 * S, fl - 16 * S, 12 * S, 32 * S, 210 * S, 0, 5, 'white');
+          if (every(t, dt, 0.58)) {
+            pm.spawnBone(box.x - 14 * S, fl - 15 * S, 12 * S, 30 * S, 205 * S, 0, 5, 'white');
           }
-          if (t >= 0.9 && every(t, dt, 0.72)) {
-            const idx = Math.floor((t - 0.9) / 0.72);
+          if (t >= 0.8 && every(t - 0.8, dt, 0.78)) {
+            const idx = idxOf(t - 0.8, 0.78);
             const tier = idx % 3;
             if (tier === 0) {
-              pm.spawnBone(box.x + box.w + 14 * S, box.y + 98 * S, 10 * S, 22 * S, -195 * S, 0, 5, 'white');
+              pm.spawnBone(box.x + box.w + 14 * S, box.y + 98 * S, 10 * S, 20 * S, -195 * S, 0, 5, 'white');
             } else if (tier === 1) {
-              pm.spawnBone(box.x - 14 * S, box.y + 66 * S, 10 * S, 22 * S, 195 * S, 0, 5, 'white');
+              pm.spawnBone(box.x - 14 * S, box.y + 66 * S, 10 * S, 20 * S, 195 * S, 0, 5, 'white');
             } else {
-              pm.spawnBone(box.x + box.w + 14 * S, box.y + 85 * S, 10 * S, 70 * S, -210 * S, 0, 5, 'orange');
+              pm.spawnBone(box.x + box.w + 14 * S, box.y + 85 * S, 10 * S, 70 * S, -215 * S, 0, 5, 'orange');
             }
           }
         },
@@ -1491,40 +1521,40 @@ export function createBlueRoundPattern(roundNumber: number): BlueRoundPattern {
 
     case 5: {
       const steps = [
-        { x: 0.2, y: 112, dt: 0.85, spd: -155 },
-        { x: 0.52, y: 82, dt: 0.8, spd: -165 },
-        { x: 0.8, y: 110, dt: 0.75, spd: -175 },
-        { x: 0.48, y: 74, dt: 0.7, spd: -185 },
-        { x: 0.22, y: 105, dt: 0.66, spd: -195 },
-        { x: 0.55, y: 78, dt: 0.62, spd: -205 },
-        { x: 0.82, y: 108, dt: 0.6, spd: -215 },
+        { x: 0.2, y: 112, dt: 0.88, spd: -175 },
+        { x: 0.52, y: 82, dt: 0.82, spd: -182 },
+        { x: 0.8, y: 110, dt: 0.78, spd: -190 },
+        { x: 0.48, y: 76, dt: 0.74, spd: -196 },
+        { x: 0.22, y: 105, dt: 0.72, spd: -202 },
+        { x: 0.55, y: 80, dt: 0.7, spd: -208 },
+        { x: 0.82, y: 108, dt: 0.68, spd: -215 },
       ];
-      let acc = 0.2;
+      let acc = 0.25;
       const times = steps.map((s) => {
         const cur = acc;
         acc += s.dt;
         return cur;
       });
       return {
-        duration: acc + 1.4,
+        duration: acc + 1.35,
         boxSize: { w: 295, h: 165 },
         soulMode: 'blue',
         init(box, pm, soul) {
-          pm.spawnPlatform(box.x + 58 * S, box.y + 112 * S, 68 * S, 0, 0, 1.45, '#22c55e');
+          pm.spawnPlatform(box.x + 58 * S, box.y + 112 * S, 74 * S, 0, 0, 1.55, '#22c55e');
           soul.x = box.x + 58 * S;
           soul.y = box.y + 102 * S;
         },
         update(dt, t, box, pm) {
           const fl = box.y + box.h;
-          if (every(t, dt, 0.42)) {
-            pm.spawnBone(box.x + box.w + 14 * S, fl - 18 * S, 12 * S, 36 * S, -220 * S, 0, 5, 'white');
+          if (every(t, dt, 0.58)) {
+            pm.spawnBone(box.x + box.w + 14 * S, fl - 16 * S, 12 * S, 32 * S, -205 * S, 0, 5, 'white');
           }
           for (let i = 0; i < steps.length; i++) {
             if (at(t, dt, times[i])) {
               const s = steps[i];
-              pm.spawnPlatform(box.x + box.w * s.x, box.y + s.y * S, 64 * S, 0, 0, 1.45, '#22c55e');
+              pm.spawnPlatform(box.x + box.w * s.x, box.y + s.y * S, 70 * S, 0, 0, 1.55, '#22c55e');
               if (i > 0) {
-                pm.spawnBone(box.x + box.w + 14 * S, box.y + 42 * S, 10 * S, 68 * S, s.spd * S, 0, 5, 'white');
+                pm.spawnBone(box.x + box.w + 14 * S, box.y + 38 * S, 10 * S, 58 * S, s.spd * S, 0, 5, 'white');
               }
             }
           }
@@ -1538,26 +1568,26 @@ export function createBlueRoundPattern(roundNumber: number): BlueRoundPattern {
         boxSize: { w: 300, h: 165 },
         soulMode: 'blue',
         init(box, pm, soul) {
-          pm.spawnPlatform(box.x + 70 * S, box.y + 112 * S, 68 * S, 72 * S, 0, 3.8, '#22c55e');
-          pm.spawnPlatform(box.x + 230 * S, box.y + 72 * S, 68 * S, -72 * S, 0, 3.8, '#38bdf8');
+          pm.spawnPlatform(box.x + 70 * S, box.y + 112 * S, 76 * S, 62 * S, 0, 4.4, '#22c55e');
+          pm.spawnPlatform(box.x + 230 * S, box.y + 72 * S, 76 * S, -62 * S, 0, 4.4, '#38bdf8');
           soul.x = box.x + 70 * S;
           soul.y = box.y + 102 * S;
         },
         update(dt, t, box, pm) {
           const fl = box.y + box.h;
-          if (every(t, dt, 1.85)) {
-            pm.spawnPlatform(box.x - 28 * S, box.y + 112 * S, 68 * S, 78 * S, 0, 4.4, '#22c55e');
-            pm.spawnPlatform(box.x + box.w + 28 * S, box.y + 72 * S, 68 * S, -78 * S, 0, 4.4, '#38bdf8');
+          if (every(t, dt, 2.0)) {
+            pm.spawnPlatform(box.x - 28 * S, box.y + 112 * S, 76 * S, 64 * S, 0, 4.9, '#22c55e');
+            pm.spawnPlatform(box.x + box.w + 28 * S, box.y + 72 * S, 76 * S, -64 * S, 0, 4.9, '#38bdf8');
           }
-          if (every(t, dt, 0.45)) {
-            pm.spawnBone(box.x - 14 * S, fl - 17 * S, 12 * S, 34 * S, 215 * S, 0, 5, 'white');
+          if (every(t, dt, 0.58)) {
+            pm.spawnBone(box.x - 14 * S, fl - 15 * S, 12 * S, 30 * S, 200 * S, 0, 5, 'white');
           }
-          if (t >= 0.8 && every(t, dt, 0.68)) {
-            const idx = Math.floor((t - 0.8) / 0.68);
+          if (t >= 0.95 && every(t - 0.95, dt, 0.96)) {
+            const idx = idxOf(t - 0.95, 0.96);
             if (idx % 2 === 0) {
-              pm.spawnBone(box.x + box.w + 14 * S, box.y + 32 * S, 10 * S, 58 * S, -205 * S, 0, 5, 'white');
+              pm.spawnBone(box.x + box.w + 14 * S, box.y + 28 * S, 10 * S, 44 * S, -185 * S, 0, 5, 'white');
             } else {
-              pm.spawnBone(box.x - 14 * S, box.y + 92 * S, 10 * S, 36 * S, 205 * S, 0, 5, 'white');
+              pm.spawnBone(box.x - 14 * S, box.y + 96 * S, 10 * S, 26 * S, 185 * S, 0, 5, 'white');
             }
           }
         },
@@ -1570,24 +1600,24 @@ export function createBlueRoundPattern(roundNumber: number): BlueRoundPattern {
         boxSize: { w: 295, h: 165 },
         soulMode: 'blue',
         init(box, pm) {
-          pm.spawnPlatform(box.x + 65 * S, box.y + 92 * S, 66 * S, 65 * S, 0, 4.5, '#22c55e');
-          pm.spawnPlatform(box.x + 230 * S, box.y + 92 * S, 66 * S, -65 * S, 0, 4.5, '#22c55e');
+          pm.spawnPlatform(box.x + 65 * S, box.y + 92 * S, 76 * S, 58 * S, 0, 4.8, '#22c55e');
+          pm.spawnPlatform(box.x + 230 * S, box.y + 92 * S, 76 * S, -58 * S, 0, 4.8, '#22c55e');
         },
         update(dt, t, box, pm) {
           const fl = box.y + box.h;
-          if (every(t, dt, 2.2)) {
-            pm.spawnPlatform(box.x - 25 * S, box.y + 92 * S, 66 * S, 68 * S, 0, 4.8, '#22c55e');
-            pm.spawnPlatform(box.x + box.w + 25 * S, box.y + 92 * S, 66 * S, -68 * S, 0, 4.8, '#22c55e');
+          if (every(t, dt, 2.3)) {
+            pm.spawnPlatform(box.x - 25 * S, box.y + 92 * S, 76 * S, 60 * S, 0, 5.2, '#22c55e');
+            pm.spawnPlatform(box.x + box.w + 25 * S, box.y + 92 * S, 76 * S, -60 * S, 0, 5.2, '#22c55e');
           }
-          if (t >= 0.55 && every(t, dt, 0.58)) {
-            const idx = Math.floor((t - 0.55) / 0.58);
+          if (t >= 0.6 && every(t - 0.6, dt, 0.8)) {
+            const idx = idxOf(t - 0.6, 0.8);
             const fromLeft = idx % 2 === 0;
             const x = fromLeft ? box.x - 14 * S : box.x + box.w + 14 * S;
-            const vx = (fromLeft ? 225 : -225) * S;
+            const vx = (fromLeft ? 200 : -200) * S;
             if (idx % 3 === 1) {
-              pm.spawnBone(x, box.y + 52 * S, 11 * S, 104 * S, vx, 0, 5, 'white');
+              pm.spawnBone(x, box.y + 42 * S, 11 * S, 84 * S, vx, 0, 5, 'white');
             } else {
-              pm.spawnBone(x, fl - 26 * S, 11 * S, 52 * S, vx, 0, 5, 'white');
+              pm.spawnBone(x, fl - 21 * S, 11 * S, 42 * S, vx, 0, 5, 'white');
             }
           }
         },
@@ -1600,20 +1630,20 @@ export function createBlueRoundPattern(roundNumber: number): BlueRoundPattern {
         boxSize: { w: 245, h: 160 },
         soulMode: 'red',
         update(dt, t, box, pm, soul, cb) {
-          if (every(t, dt, 0.48)) {
-            const idx = Math.floor(t / 0.48);
+          if (every(t, dt, 0.52)) {
+            const idx = idxOf(t, 0.52);
             const yTop = box.y + (26 + (idx % 2) * 28) * S;
             const yBot = box.y + box.h - (26 + (idx % 2) * 28) * S;
-            pm.spawnBone(box.x - 16 * S, yTop, 36 * S, 10 * S, 235 * S, 0, 5, 'white');
-            pm.spawnBone(box.x + box.w + 16 * S, yBot, 36 * S, 10 * S, -235 * S, 0, 5, 'white');
+            pm.spawnBone(box.x - 16 * S, yTop, 34 * S, 10 * S, 220 * S, 0, 5, 'white');
+            pm.spawnBone(box.x + box.w + 16 * S, yBot, 34 * S, 10 * S, -220 * S, 0, 5, 'white');
           }
-          if (t >= 1.1 && every(t, dt, 1.05)) {
+          if (t >= 1.0 && every(t - 1.0, dt, 1.05)) {
             cb.onAttackAnim?.(0.25);
-            const idx = Math.floor((t - 1.1) / 1.05);
+            const idx = idxOf(t - 1.0, 1.05);
             const fromLeft = idx % 2 === 0;
             const sx = fromLeft ? box.x - 26 * S : box.x + box.w + 26 * S;
             const sy = Math.max(box.y + 20 * S, Math.min(box.y + box.h - 20 * S, soul.y));
-            pm.spawnTelegraphedBlade(sx, sy, 44 * S, 300 * S, fromLeft ? 0 : Math.PI, 0.44, 0, 6);
+            pm.spawnTelegraphedBlade(sx, sy, 44 * S, 275 * S, fromLeft ? 0 : Math.PI, 0.44, 0, 6);
           }
         },
       };
@@ -1625,30 +1655,30 @@ export function createBlueRoundPattern(roundNumber: number): BlueRoundPattern {
         boxSize: { w: 295, h: 165 },
         soulMode: 'blue',
         init(box, pm, soul) {
-          pm.spawnPlatform(box.x + 65 * S, box.y + 108 * S, 66 * S, 0, 0, 10.0, '#22c55e');
-          pm.spawnPlatform(box.x + 148 * S, box.y + 68 * S, 66 * S, 0, 0, 10.0, '#22c55e');
-          pm.spawnPlatform(box.x + 230 * S, box.y + 108 * S, 66 * S, 0, 0, 10.0, '#22c55e');
+          pm.spawnPlatform(box.x + 65 * S, box.y + 108 * S, 72 * S, 0, 0, 10.0, '#22c55e');
+          pm.spawnPlatform(box.x + 148 * S, box.y + 68 * S, 72 * S, 0, 0, 10.0, '#22c55e');
+          pm.spawnPlatform(box.x + 230 * S, box.y + 108 * S, 72 * S, 0, 0, 10.0, '#22c55e');
           soul.x = box.x + 148 * S;
           soul.y = box.y + 58 * S;
         },
         update(dt, t, box, pm, _soul, cb) {
           const fl = box.y + box.h;
-          if (every(t, dt, 0.55)) {
-            pm.spawnBone(box.x - 14 * S, fl - 14 * S, 10 * S, 28 * S, 200 * S, 0, 5, 'white');
+          if (every(t, dt, 0.6)) {
+            pm.spawnBone(box.x - 14 * S, fl - 14 * S, 10 * S, 28 * S, 195 * S, 0, 5, 'white');
           }
-          if (t >= 0.7 && every(t, dt, 0.92)) {
+          if (t >= 0.7 && every(t - 0.7, dt, 0.94)) {
             cb.onAttackAnim?.(0.25);
-            const idx = Math.floor((t - 0.7) / 0.92);
+            const idx = idxOf(t - 0.7, 0.94);
             const mod = idx % 4;
             if (mod === 0) {
-              pm.spawnBeam(box.x - 15 * S, box.y + 102 * S, box.x + box.w + 15 * S, box.y + 102 * S, 26 * S, 0.62, 0.28, 6);
+              pm.spawnBeam(box.x - 15 * S, box.y + 102 * S, box.x + box.w + 15 * S, box.y + 102 * S, 26 * S, 0.6, 0.26, 6);
             } else if (mod === 1) {
-              pm.spawnBeam(box.x + 148 * S, box.y - 15 * S, box.x + 148 * S, box.y + box.h + 15 * S, 34 * S, 0.62, 0.28, 6);
+              pm.spawnBeam(box.x + 148 * S, box.y - 15 * S, box.x + 148 * S, box.y + box.h + 15 * S, 34 * S, 0.6, 0.26, 6);
             } else if (mod === 2) {
-              pm.spawnBeam(box.x - 15 * S, box.y + 58 * S, box.x + box.w + 15 * S, box.y + 58 * S, 28 * S, 0.62, 0.28, 6);
+              pm.spawnBeam(box.x - 15 * S, box.y + 58 * S, box.x + box.w + 15 * S, box.y + 58 * S, 28 * S, 0.6, 0.26, 6);
             } else {
-              pm.spawnBeam(box.x + 65 * S, box.y - 15 * S, box.x + 65 * S, box.y + box.h + 15 * S, 28 * S, 0.64, 0.28, 6);
-              pm.spawnBeam(box.x + 230 * S, box.y - 15 * S, box.x + 230 * S, box.y + box.h + 15 * S, 28 * S, 0.64, 0.28, 6);
+              pm.spawnBeam(box.x + 65 * S, box.y - 15 * S, box.x + 65 * S, box.y + box.h + 15 * S, 28 * S, 0.62, 0.26, 6);
+              pm.spawnBeam(box.x + 230 * S, box.y - 15 * S, box.x + 230 * S, box.y + box.h + 15 * S, 28 * S, 0.62, 0.26, 6);
             }
           }
         },
@@ -1657,23 +1687,23 @@ export function createBlueRoundPattern(roundNumber: number): BlueRoundPattern {
 
     case 10: {
       const slotProfiles = [
-        [0.25, 0.75, 0.3],
-        [0.75, 0.25, 0.7],
-        [0.5, 0.22, 0.78],
-        [0.22, 0.65, 0.25],
-        [0.78, 0.45, 0.2],
-        [0.3, 0.78, 0.5],
-        [0.7, 0.22, 0.75],
-        [0.25, 0.55, 0.25],
+        [0.24, 0.68, 0.26],
+        [0.72, 0.26, 0.72],
+        [0.52, 0.22, 0.7],
+        [0.22, 0.66, 0.24],
+        [0.76, 0.4, 0.22],
+        [0.26, 0.74, 0.42],
+        [0.72, 0.24, 0.7],
+        [0.24, 0.66, 0.24],
       ];
-      let acc = 0.45;
+      let acc = 0.5;
       const times = slotProfiles.map((_, i) => {
         const cur = acc;
-        acc += Math.max(0.95, 1.25 - i * 0.04);
+        acc += Math.max(1.24, 1.5 - i * 0.035);
         return cur;
       });
       return {
-        duration: acc + 0.9,
+        duration: acc + 1.0,
         boxSize: { w: 260, h: 165 },
         soulMode: 'red',
         update(dt, t, box, pm) {
@@ -1681,10 +1711,10 @@ export function createBlueRoundPattern(roundNumber: number): BlueRoundPattern {
             if (at(t, dt, times[i])) {
               const prof = slotProfiles[i];
               const fromRight = i % 2 === 1;
-              const spd = (fromRight ? -1 : 1) * (205 + i * 8) * S;
+              const spd = (fromRight ? -1 : 1) * (195 + i * 6) * S;
               const baseX = fromRight ? box.x + box.w + 16 * S : box.x - 16 * S;
               for (let p = 0; p < 3; p++) {
-                const offsetX = (fromRight ? 1 : -1) * p * 58 * S;
+                const offsetX = (fromRight ? 1 : -1) * p * 95 * S;
                 const gapY = box.y + 26 * S + prof[p] * (box.h - 52 * S);
                 spawnVerticalGapBones(box, pm, baseX + offsetX, spd, gapY, 50 * S, 'white', 11 * S, 5);
               }
@@ -1695,21 +1725,21 @@ export function createBlueRoundPattern(roundNumber: number): BlueRoundPattern {
     }
 
     case 11: {
-      const heights = [26, 38, 22, 42, 28, 46, 24, 36, 22, 44, 28, 40, 24, 38, 26, 42, 22];
+      const heights = [26, 36, 22, 38, 26, 40, 24, 34, 22, 38, 28, 36, 24, 36, 26, 38, 22];
       return {
-        duration: 8.8,
+        duration: 9.2,
         boxSize: { w: 285, h: 150 },
         soulMode: 'blue',
         update(dt, t, box, pm) {
           const fl = box.y + box.h;
-          if (t >= 0.4 && t < 8.0 && every(t, dt, 0.44)) {
-            const idx = Math.floor((t - 0.4) / 0.44);
+          if (t >= 0.45 && t < 8.4 && every(t - 0.45, dt, 0.62)) {
+            const idx = idxOf(t - 0.45, 0.62);
             const fromLeft = idx % 2 === 0;
-            const vx = (fromLeft ? 1 : -1) * 265 * S;
+            const vx = (fromLeft ? 1 : -1) * 195 * S;
             const x = fromLeft ? box.x - 14 * S : box.x + box.w + 14 * S;
             const lowH = heights[idx % heights.length] * S;
             pm.spawnBone(x, fl - lowH / 2, 10 * S, lowH, vx, 0, 5, 'white');
-            pm.spawnBone(x, box.y + 36 * S, 10 * S, 72 * S, vx, 0, 5, 'white');
+            pm.spawnBone(x, box.y + 29 * S, 10 * S, 58 * S, vx, 0, 5, 'white');
           }
         },
       };
@@ -1718,27 +1748,27 @@ export function createBlueRoundPattern(roundNumber: number): BlueRoundPattern {
     case 12: {
       const waypoints = [
         { gx: 0.25, gy: 0.28 },
-        { gx: 0.75, gy: 0.28 },
-        { gx: 0.75, gy: 0.74 },
-        { gx: 0.25, gy: 0.74 },
+        { gx: 0.72, gy: 0.30 },
+        { gx: 0.72, gy: 0.72 },
+        { gx: 0.28, gy: 0.72 },
         { gx: 0.5, gy: 0.5 },
-        { gx: 0.22, gy: 0.3 },
-        { gx: 0.78, gy: 0.72 },
-        { gx: 0.25, gy: 0.72 },
-        { gx: 0.75, gy: 0.28 },
+        { gx: 0.28, gy: 0.32 },
+        { gx: 0.62, gy: 0.64 },
+        { gx: 0.28, gy: 0.68 },
+        { gx: 0.68, gy: 0.32 },
       ];
       return {
-        duration: 9.6,
+        duration: 10.0,
         boxSize: { w: 245, h: 175 },
         soulMode: 'red',
         update(dt, t, box, pm) {
-          if (t >= 0.45 && every(t, dt, 0.92)) {
-            const idx = Math.floor((t - 0.45) / 0.92);
+          if (t >= 0.5 && every(t - 0.5, dt, 1.04)) {
+            const idx = idxOf(t - 0.5, 1.04);
             const wp = waypoints[idx % waypoints.length];
             const safeX = box.x + wp.gx * box.w;
             const safeY = box.y + wp.gy * box.h;
-            spawnVerticalGapBones(box, pm, box.x - 14 * S, 225 * S, safeY, 54 * S, 'white', 10 * S, 5);
-            spawnHorizontalGapBones(box, pm, box.y - 14 * S, 175 * S, safeX, 58 * S, 'white', 10 * S, 5);
+            spawnVerticalGapBones(box, pm, box.x - 14 * S, 185 * S, safeY, 60 * S, 'white', 10 * S, 5);
+            spawnHorizontalGapBones(box, pm, box.y - 14 * S, 155 * S, safeX, 62 * S, 'white', 10 * S, 5);
           }
         },
       };
@@ -1750,31 +1780,30 @@ export function createBlueRoundPattern(roundNumber: number): BlueRoundPattern {
         boxSize: { w: 295, h: 165 },
         soulMode: 'blue',
         init(box, pm, soul) {
-          pm.spawnPlatform(box.x + 75 * S, box.y + 104 * S, 70 * S, 0, 0, 11.5, '#22c55e');
-          pm.spawnPlatform(box.x + 220 * S, box.y + 104 * S, 70 * S, 0, 0, 11.5, '#22c55e');
+          pm.spawnPlatform(box.x + 75 * S, box.y + 104 * S, 76 * S, 0, 0, 11.4, '#22c55e');
+          pm.spawnPlatform(box.x + 220 * S, box.y + 104 * S, 76 * S, 0, 0, 11.4, '#22c55e');
           soul.x = box.x + 75 * S;
           soul.y = box.y + 94 * S;
         },
         update(dt, t, box, pm, soul, cb) {
           const fl = box.y + box.h;
-          if (every(t, dt, 0.46)) {
-            pm.spawnBone(box.x - 14 * S, fl - 16 * S, 12 * S, 32 * S, 225 * S, 0, 5, 'white');
+          if (every(t, dt, 0.72)) {
+            pm.spawnBone(box.x - 14 * S, fl - 14 * S, 11 * S, 28 * S, 190 * S, 0, 5, 'white');
           }
-          if (t >= 0.6 && every(t, dt, 0.78)) {
-            const idx = Math.floor((t - 0.6) / 0.78);
-            const kind: BlueAttackKind = idx % 3 === 0 ? 'blue' : idx % 3 === 1 ? 'orange' : 'white';
-            if (kind === 'white') {
-              const leftSide = idx % 2 === 0;
-              pm.spawnBone(box.x + box.w + 14 * S, box.y + 62 * S, 10 * S, 74 * S, -220 * S, 0, 5, 'white');
-              if (leftSide) pm.spawnBone(box.x + 75 * S, box.y - 16 * S, 44 * S, 10 * S, 0, 195 * S, 5, 'white');
+          if (t >= 0.85 && every(t - 0.85, dt, 1.35)) {
+            const idx = idxOf(t - 0.85, 1.35);
+            const step = idx % 4;
+            if (step === 0) {
+              pm.spawnBone(box.x + box.w + 14 * S, box.y + 75 * S, 11 * S, 105 * S, -195 * S, 0, 5, 'blue');
+            } else if (step === 1) {
+              pm.spawnBone(box.x + box.w + 14 * S, box.y + 75 * S, 11 * S, 105 * S, -200 * S, 0, 5, 'orange');
+            } else if (step === 2) {
+              pm.spawnBone(box.x + box.w + 14 * S, box.y + 92 * S, 10 * S, 24 * S, -185 * S, 0, 5, 'white');
             } else {
-              pm.spawnBone(box.x + box.w + 14 * S, box.y + 75 * S, 11 * S, 110 * S, -235 * S, 0, 5, kind);
+              cb.onAttackAnim?.(0.25);
+              const aim = Math.atan2(soul.y - (box.y - 24 * S), soul.x - (box.x + box.w / 2));
+              pm.spawnTelegraphedBlade(box.x + box.w / 2, box.y - 24 * S, 38 * S, 230 * S, aim, 0.5, 0, 6);
             }
-          }
-          if (t >= 1.8 && every(t, dt, 1.56)) {
-            cb.onAttackAnim?.(0.25);
-            const aim = Math.atan2(soul.y - (box.y - 24 * S), soul.x - (box.x + box.w / 2));
-            pm.spawnTelegraphedBlade(box.x + box.w / 2, box.y - 24 * S, 40 * S, 275 * S, aim, 0.44, 0, 6);
           }
         },
       };
@@ -1793,44 +1822,45 @@ export function createBlueRoundPattern(roundNumber: number): BlueRoundPattern {
             if (cb.playAudio) audio.playMagicSpawn();
           }
           if (seg === 0) {
-            if (every(localT, dt, 0.44)) {
-              const idx = Math.floor(localT / 0.44);
+            if (every(localT, dt, 0.56)) {
+              const idx = idxOf(localT, 0.56);
               const fromLeft = idx % 2 === 0;
               spawnVerticalGapBones(
                 box,
                 pm,
                 fromLeft ? box.x - 14 * S : box.x + box.w + 14 * S,
-                (fromLeft ? 245 : -245) * S,
+                (fromLeft ? 200 : -200) * S,
                 box.y + 46 * S,
-                50 * S,
+                56 * S,
                 'white',
                 10 * S,
                 5
               );
             }
           } else if (seg === 1) {
-            if (every(localT, dt, 0.46)) {
-              const idx = Math.floor(localT / 0.46);
-              const gx = idx % 2 === 0 ? box.x + box.w - 46 * S : box.x + 46 * S;
-              spawnHorizontalGapBones(box, pm, box.y - 14 * S, 215 * S, gx, 56 * S, 'white', 10 * S, 5);
+            if (every(localT, dt, 0.58)) {
+              const idx = idxOf(localT, 0.58);
+              const gapXs = [box.x + box.w - 46 * S, box.x + box.w / 2, box.x + 46 * S, box.x + box.w / 2];
+              const gx = gapXs[idx % gapXs.length];
+              spawnHorizontalGapBones(box, pm, box.y - 14 * S, 185 * S, gx, 60 * S, 'white', 10 * S, 5);
             }
           } else if (seg === 2) {
-            if (every(localT, dt, 0.48)) {
-              const idx = Math.floor(localT / 0.48);
+            if (every(localT, dt, 0.58)) {
+              const idx = idxOf(localT, 0.58);
               const kind: BlueAttackKind = idx % 2 === 0 ? 'blue' : 'orange';
-              pm.spawnBone(box.x + box.w + 14 * S, box.y + box.h / 2, 11 * S, box.h - 6 * S, -260 * S, 0, 5, kind);
+              pm.spawnBone(box.x + box.w + 14 * S, box.y + box.h / 2, 11 * S, box.h - 6 * S, -215 * S, 0, 5, kind);
             }
           } else if (seg === 3) {
-            if (every(localT, dt, 0.36)) {
-              const idx = Math.floor(localT / 0.36);
-              const gapY = box.y + box.h - 34 * S - idx * 18 * S;
-              spawnVerticalGapBones(box, pm, box.x - 14 * S, 255 * S, gapY, 50 * S, 'white', 10 * S, 5);
+            if (every(localT, dt, 0.48)) {
+              const idx = idxOf(localT, 0.48);
+              const gapY = box.y + box.h - 34 * S - idx * 14 * S;
+              spawnVerticalGapBones(box, pm, box.x - 14 * S, 205 * S, gapY, 56 * S, 'white', 10 * S, 5);
             }
           } else {
-            if (every(localT, dt, 0.45)) {
-              const idx = Math.floor(localT / 0.45);
-              const gy = idx % 2 === 0 ? box.y + 36 * S : box.y + box.h - 36 * S;
-              spawnVerticalGapBones(box, pm, box.x + box.w + 14 * S, -260 * S, gy, 50 * S, 'white', 10 * S, 5);
+            if (every(localT, dt, 0.56)) {
+              const idx = idxOf(localT, 0.56);
+              const gy = idx % 2 === 0 ? box.y + 38 * S : box.y + box.h - 38 * S;
+              spawnVerticalGapBones(box, pm, box.x + box.w + 14 * S, -215 * S, gy, 56 * S, 'white', 10 * S, 5);
             }
           }
         },
@@ -1839,43 +1869,43 @@ export function createBlueRoundPattern(roundNumber: number): BlueRoundPattern {
 
     case 15: {
       return {
-        duration: 10.6,
+        duration: 10.8,
         boxSize: { w: 225, h: 175 },
         soulMode: 'red',
         update(dt, t, box, pm, soul, cb) {
           const cx = box.x + box.w / 2;
           const cy = box.y + box.h / 2;
-          if (t < 3.4 && every(t, dt, 0.68)) {
+          if (t < 3.4 && every(t, dt, 0.78)) {
             cb.onAttackAnim?.(0.25);
-            const idx = Math.floor(t / 0.68);
+            const idx = idxOf(t, 0.78);
             if (idx % 2 === 0) {
-              pm.spawnBeam(box.x, box.y, box.x + box.w, box.y + box.h, 28 * S, 0.56, 0.26, 6);
-              pm.spawnBeam(box.x + box.w, box.y, box.x, box.y + box.h, 28 * S, 0.56, 0.26, 6);
+              pm.spawnBeam(box.x, box.y, box.x + box.w, box.y + box.h, 28 * S, 0.62, 0.26, 6);
+              pm.spawnBeam(box.x + box.w, box.y, box.x, box.y + box.h, 28 * S, 0.62, 0.26, 6);
             } else {
-              pm.spawnBeam(cx, box.y - 12 * S, cx, box.y + box.h + 12 * S, 30 * S, 0.56, 0.26, 6);
-              pm.spawnBeam(box.x - 12 * S, cy, box.x + box.w + 12 * S, cy, 30 * S, 0.56, 0.26, 6);
+              pm.spawnBeam(cx, box.y - 12 * S, cx, box.y + box.h + 12 * S, 30 * S, 0.62, 0.26, 6);
+              pm.spawnBeam(box.x - 12 * S, cy, box.x + box.w + 12 * S, cy, 30 * S, 0.62, 0.26, 6);
             }
           }
-          if (t >= 3.6 && t < 5.6 && every(t, dt, 0.44)) {
+          if (t >= 3.6 && t < 5.8 && every(t - 3.6, dt, 0.56)) {
             cb.onAttackAnim?.(0.2);
-            const idx = Math.floor((t - 3.6) / 0.44);
+            const idx = idxOf(t - 3.6, 0.56);
             const side = idx % 2 === 0 ? -1 : 1;
             const sx = cx + side * 140 * S;
             const sy = box.y + 24 * S + ((idx * 37 * S) % Math.max(10, box.h - 48 * S));
             const aim = Math.atan2(soul.y - sy, soul.x - sx);
-            pm.spawnTelegraphedBlade(sx, sy, 40 * S, 290 * S, aim, 0.4, 0, 6);
+            pm.spawnTelegraphedBlade(sx, sy, 40 * S, 240 * S, aim, 0.46, 0, 6);
           }
-          if (t >= 5.8 && every(t, dt, 0.62)) {
+          if (t >= 6.0 && every(t - 6.0, dt, 0.74)) {
             cb.onAttackAnim?.(0.25);
-            const idx = Math.floor((t - 5.8) / 0.62);
+            const idx = idxOf(t - 6.0, 0.74);
             if (idx % 3 === 0) {
-              pm.spawnBeam(box.x + 24 * S, box.y - 12 * S, box.x + 24 * S, box.y + box.h + 12 * S, 26 * S, 0.54, 0.25, 6);
-              pm.spawnBeam(box.x + box.w - 24 * S, box.y - 12 * S, box.x + box.w - 24 * S, box.y + box.h + 12 * S, 26 * S, 0.54, 0.25, 6);
+              pm.spawnBeam(box.x + 24 * S, box.y - 12 * S, box.x + 24 * S, box.y + box.h + 12 * S, 26 * S, 0.6, 0.25, 6);
+              pm.spawnBeam(box.x + box.w - 24 * S, box.y - 12 * S, box.x + box.w - 24 * S, box.y + box.h + 12 * S, 26 * S, 0.6, 0.25, 6);
             } else if (idx % 3 === 1) {
-              pm.spawnBeam(box.x - 12 * S, box.y + 24 * S, box.x + box.w + 12 * S, box.y + 24 * S, 26 * S, 0.54, 0.25, 6);
-              pm.spawnBeam(box.x - 12 * S, box.y + box.h - 24 * S, box.x + box.w + 12 * S, box.y + box.h - 24 * S, 26 * S, 0.54, 0.25, 6);
+              pm.spawnBeam(box.x - 12 * S, box.y + 24 * S, box.x + box.w + 12 * S, box.y + 24 * S, 26 * S, 0.6, 0.25, 6);
+              pm.spawnBeam(box.x - 12 * S, box.y + box.h - 24 * S, box.x + box.w + 12 * S, box.y + box.h - 24 * S, 26 * S, 0.6, 0.25, 6);
             } else {
-              pm.spawnBeam(box.x - 12 * S, soul.y, box.x + box.w + 12 * S, soul.y, 26 * S, 0.52, 0.24, 6);
+              pm.spawnBeam(box.x - 12 * S, soul.y, box.x + box.w + 12 * S, soul.y, 26 * S, 0.6, 0.24, 6);
             }
           }
         },
@@ -1896,45 +1926,46 @@ export function createBlueRoundPattern(roundNumber: number): BlueRoundPattern {
             if (seg === 1 || seg === 3) {
               cb.setSoulMode?.('blue');
               soul.vy = 0;
-              pm.spawnPlatform(box.x + box.w / 2, box.y + 102 * S, 76 * S, 0, 0, 2.05, '#22c55e');
+              pm.spawnPlatform(box.x + box.w / 2, box.y + 102 * S, 82 * S, 0, 0, 2.05, '#22c55e');
             } else {
               cb.setSoulMode?.('red');
             }
           }
           if (seg === 0) {
-            if (every(localT, dt, 0.36)) {
-              const idx = Math.floor(localT / 0.36);
-              const gy = box.y + (36 + (idx % 3) * 44) * S;
-              spawnVerticalGapBones(box, pm, box.x - 14 * S, 270 * S, gy, 48 * S, 'white', 10 * S, 5);
+            if (localT < 1.5 && every(localT, dt, 0.5)) {
+              const idx = idxOf(localT, 0.5);
+              const gy = box.y + (42 + (idx % 2) * 52) * S;
+              spawnVerticalGapBones(box, pm, box.x - 14 * S, 210 * S, gy, 58 * S, 'white', 10 * S, 5);
             }
           } else if (seg === 1) {
-            if (every(localT, dt, 0.38)) {
-              pm.spawnBone(box.x + box.w + 14 * S, box.y + box.h - 18 * S, 12 * S, 36 * S, -255 * S, 0, 5, 'white');
+            if (localT >= 0.3 && every(localT - 0.3, dt, 0.6)) {
+              pm.spawnBone(box.x + box.w + 14 * S, box.y + box.h - 17 * S, 12 * S, 34 * S, -190 * S, 0, 5, 'white');
             }
             if (at(localT, dt, 0.85)) {
-              pm.spawnBeam(box.x - 12 * S, box.y + 52 * S, box.x + box.w + 12 * S, box.y + 52 * S, 26 * S, 0.54, 0.25, 6);
+              pm.spawnBeam(box.x - 12 * S, box.y + 52 * S, box.x + box.w + 12 * S, box.y + 52 * S, 26 * S, 0.6, 0.25, 6);
             }
           } else if (seg === 2) {
-            if (every(localT, dt, 0.55)) {
-              const idx = Math.floor(localT / 0.55);
+            if (every(localT, dt, 0.68)) {
+              const idx = idxOf(localT, 0.68);
               if (idx % 2 === 0) {
-                pm.spawnBeam(box.x, box.y, box.x + box.w, box.y + box.h, 26 * S, 0.52, 0.24, 6);
+                pm.spawnBeam(box.x, box.y, box.x + box.w, box.y + box.h, 26 * S, 0.6, 0.24, 6);
               } else {
-                pm.spawnBeam(box.x + box.w, box.y, box.x, box.y + box.h, 26 * S, 0.52, 0.24, 6);
+                pm.spawnBeam(box.x + box.w, box.y, box.x, box.y + box.h, 26 * S, 0.6, 0.24, 6);
               }
             }
           } else if (seg === 3) {
-            if (every(localT, dt, 0.38)) {
-              pm.spawnBone(box.x - 14 * S, box.y + box.h - 18 * S, 12 * S, 36 * S, 255 * S, 0, 5, 'white');
+            if (localT >= 0.3 && every(localT - 0.3, dt, 0.6)) {
+              pm.spawnBone(box.x - 14 * S, box.y + box.h - 17 * S, 12 * S, 34 * S, 190 * S, 0, 5, 'white');
             }
-            if (every(localT, dt, 0.65)) {
-              pm.spawnBone(box.x + box.w + 14 * S, box.y + 72 * S, 10 * S, 90 * S, -250 * S, 0, 5, 'orange');
+            if (localT >= 0.4 && every(localT - 0.4, dt, 0.78)) {
+              pm.spawnBone(box.x + box.w + 14 * S, box.y + 72 * S, 10 * S, 86 * S, -200 * S, 0, 5, 'orange');
             }
           } else {
-            if (every(localT, dt, 0.36)) {
-              const idx = Math.floor(localT / 0.36);
-              const gx = box.x + 42 * S + ((idx * 55 * S) % Math.max(10, box.w - 84 * S));
-              spawnHorizontalGapBones(box, pm, box.y - 14 * S, 240 * S, gx, 52 * S, 'white', 10 * S, 5);
+            if (every(localT, dt, 0.52)) {
+              const idx = idxOf(localT, 0.52);
+              const gapXs = [box.x + 48 * S, box.x + box.w / 2, box.x + box.w - 48 * S, box.x + box.w / 2];
+              const gx = gapXs[idx % gapXs.length];
+              spawnHorizontalGapBones(box, pm, box.y - 14 * S, 195 * S, gx, 60 * S, 'white', 10 * S, 5);
             }
           }
         },
@@ -1943,16 +1974,16 @@ export function createBlueRoundPattern(roundNumber: number): BlueRoundPattern {
 
     case 17: {
       const seq: Array<{ dir: BlueWallDir; dt: number }> = [
-        { dir: 'left', dt: 0.84 },
-        { dir: 'right', dt: 0.8 },
-        { dir: 'up', dt: 0.82 },
-        { dir: 'down', dt: 0.78 },
-        { dir: 'right', dt: 0.76 },
-        { dir: 'up', dt: 0.78 },
-        { dir: 'right', dt: 0.74 },
-        { dir: 'down', dt: 0.76 },
+        { dir: 'left', dt: 0.9 },
+        { dir: 'right', dt: 0.88 },
+        { dir: 'up', dt: 0.88 },
+        { dir: 'down', dt: 0.86 },
+        { dir: 'right', dt: 0.86 },
+        { dir: 'up', dt: 0.86 },
+        { dir: 'right', dt: 0.86 },
+        { dir: 'down', dt: 0.86 },
       ];
-      let acc = 0.45;
+      let acc = 0.5;
       const times = seq.map((s) => {
         const cur = acc;
         acc += s.dt;
@@ -1965,7 +1996,7 @@ export function createBlueRoundPattern(roundNumber: number): BlueRoundPattern {
         update(dt, t, _box, pm) {
           for (let i = 0; i < seq.length; i++) {
             if (at(t, dt, times[i])) {
-              pm.spawnWallSlam(seq[i].dir, 0.42, 0.26, 36 * S, 6);
+              pm.spawnWallSlam(seq[i].dir, 0.44, 0.25, 35 * S, 6);
             }
           }
         },
@@ -1974,17 +2005,17 @@ export function createBlueRoundPattern(roundNumber: number): BlueRoundPattern {
 
     case 18: {
       const seq: Array<{ dir: BlueWallDir; dt: number; blade: boolean }> = [
-        { dir: 'right', dt: 0.76, blade: false },
-        { dir: 'left', dt: 0.76, blade: true },
-        { dir: 'right', dt: 0.74, blade: false },
-        { dir: 'right', dt: 0.74, blade: true },
-        { dir: 'up', dt: 0.78, blade: false },
-        { dir: 'up', dt: 0.78, blade: true },
-        { dir: 'down', dt: 0.76, blade: false },
-        { dir: 'right', dt: 0.74, blade: true },
-        { dir: 'left', dt: 0.76, blade: false },
+        { dir: 'right', dt: 0.88, blade: false },
+        { dir: 'left', dt: 0.88, blade: true },
+        { dir: 'right', dt: 0.86, blade: false },
+        { dir: 'right', dt: 0.86, blade: true },
+        { dir: 'up', dt: 0.88, blade: false },
+        { dir: 'up', dt: 0.88, blade: true },
+        { dir: 'down', dt: 0.86, blade: false },
+        { dir: 'right', dt: 0.86, blade: true },
+        { dir: 'left', dt: 0.86, blade: false },
       ];
-      let acc = 0.45;
+      let acc = 0.5;
       const times = seq.map((s) => {
         const cur = acc;
         acc += s.dt;
@@ -1998,14 +2029,14 @@ export function createBlueRoundPattern(roundNumber: number): BlueRoundPattern {
           for (let i = 0; i < seq.length; i++) {
             if (at(t, dt, times[i])) {
               const item = seq[i];
-              pm.spawnWallSlam(item.dir, 0.4, 0.25, 35 * S, 6);
+              pm.spawnWallSlam(item.dir, 0.44, 0.24, 34 * S, 6);
               if (item.blade) {
                 if (item.dir === 'left' || item.dir === 'right') {
                   const sx = item.dir === 'left' ? box.x + 56 * S : box.x + box.w - 56 * S;
-                  pm.spawnTelegraphedBlade(sx, box.y - 24 * S, 38 * S, 275 * S, Math.PI / 2, 0.48, 0, 6);
+                  pm.spawnTelegraphedBlade(sx, box.y - 24 * S, 38 * S, 230 * S, Math.PI / 2, 0.5, 0, 6);
                 } else {
                   const sy = item.dir === 'up' ? box.y + 56 * S : box.y + box.h - 56 * S;
-                  pm.spawnTelegraphedBlade(box.x - 24 * S, sy, 38 * S, 275 * S, 0, 0.48, 0, 6);
+                  pm.spawnTelegraphedBlade(box.x - 24 * S, sy, 38 * S, 230 * S, 0, 0.5, 0, 6);
                 }
               }
             }
@@ -2016,29 +2047,29 @@ export function createBlueRoundPattern(roundNumber: number): BlueRoundPattern {
 
     case 19: {
       return {
-        duration: 10.8,
+        duration: 11.0,
         boxSize: { w: 245, h: 175 },
         soulMode: 'red',
         update(dt, t, box, pm, soul, cb) {
           const cx = box.x + box.w / 2;
           const cy = box.y + box.h / 2;
-          if (t >= 0.4 && every(t, dt, 0.78)) {
+          if (t >= 0.45 && every(t - 0.45, dt, 0.9)) {
             cb.onAttackAnim?.(0.25);
-            const idx = Math.floor((t - 0.4) / 0.78);
+            const idx = idxOf(t - 0.45, 0.9);
             const pat = idx % 5;
             if (pat === 0) {
-              pm.spawnBeam(box.x - 14 * S, box.y + 32 * S, box.x + box.w + 14 * S, box.y + 32 * S, 36 * S, 0.58, 0.25, 7);
-              pm.spawnBeam(box.x - 14 * S, box.y + box.h - 32 * S, box.x + box.w + 14 * S, box.y + box.h - 32 * S, 36 * S, 0.58, 0.25, 7);
+              pm.spawnBeam(box.x - 14 * S, box.y + 32 * S, box.x + box.w + 14 * S, box.y + 32 * S, 34 * S, 0.62, 0.25, 7);
+              pm.spawnBeam(box.x - 14 * S, box.y + box.h - 32 * S, box.x + box.w + 14 * S, box.y + box.h - 32 * S, 34 * S, 0.62, 0.25, 7);
             } else if (pat === 1) {
-              pm.spawnBeam(cx, box.y - 14 * S, cx, box.y + box.h + 14 * S, 42 * S, 0.58, 0.25, 7);
+              pm.spawnBeam(cx, box.y - 14 * S, cx, box.y + box.h + 14 * S, 40 * S, 0.62, 0.25, 7);
             } else if (pat === 2) {
-              pm.spawnBeam(box.x - 8 * S, box.y - 8 * S, box.x + box.w + 8 * S, box.y + box.h + 8 * S, 32 * S, 0.6, 0.25, 7);
-              pm.spawnBeam(box.x + box.w + 8 * S, box.y - 8 * S, box.x - 8 * S, box.y + box.h + 8 * S, 32 * S, 0.6, 0.25, 7);
+              pm.spawnBeam(box.x - 8 * S, box.y - 8 * S, box.x + box.w + 8 * S, box.y + box.h + 8 * S, 30 * S, 0.64, 0.25, 7);
+              pm.spawnBeam(box.x + box.w + 8 * S, box.y - 8 * S, box.x - 8 * S, box.y + box.h + 8 * S, 30 * S, 0.64, 0.25, 7);
             } else if (pat === 3) {
-              pm.spawnBeam(box.x - 14 * S, soul.y, box.x + box.w + 14 * S, soul.y, 34 * S, 0.56, 0.24, 7);
+              pm.spawnBeam(box.x - 14 * S, soul.y, box.x + box.w + 14 * S, soul.y, 32 * S, 0.62, 0.24, 7);
             } else {
-              pm.spawnBeam(cx, box.y - 14 * S, cx, box.y + box.h + 14 * S, 34 * S, 0.58, 0.25, 7);
-              pm.spawnBeam(box.x - 14 * S, cy, box.x + box.w + 14 * S, cy, 34 * S, 0.58, 0.25, 7);
+              pm.spawnBeam(cx, box.y - 14 * S, cx, box.y + box.h + 14 * S, 32 * S, 0.62, 0.25, 7);
+              pm.spawnBeam(box.x - 14 * S, cy, box.x + box.w + 14 * S, cy, 32 * S, 0.62, 0.25, 7);
             }
           }
         },
@@ -2046,28 +2077,28 @@ export function createBlueRoundPattern(roundNumber: number): BlueRoundPattern {
     }
 
     case 20: {
-      const cycleX = [0.22, 0.5, 0.78, 0.5, 0.22, 0.78];
+      const cycleX = [0.25, 0.5, 0.75, 0.5, 0.25, 0.75];
       return {
-        duration: 10.6,
+        duration: 10.8,
         boxSize: { w: 245, h: 170 },
         soulMode: 'red',
         update(dt, t, box, pm, _soul, cb) {
-          if (t >= 0.4 && every(t, dt, 0.48)) {
-            const idx = Math.floor((t - 0.4) / 0.48);
+          if (t >= 0.45 && every(t - 0.45, dt, 0.6)) {
+            const idx = idxOf(t - 0.45, 0.6);
             const ratio = cycleX[idx % cycleX.length];
             const gapX = box.x + 28 * S + ratio * (box.w - 56 * S);
-            spawnHorizontalGapBones(box, pm, box.y - 14 * S, 240 * S, gapX, 54 * S, 'white', 10 * S, 6);
+            spawnHorizontalGapBones(box, pm, box.y - 14 * S, 200 * S, gapX, 58 * S, 'white', 10 * S, 6);
           }
-          if (t >= 1.0 && every(t, dt, 0.96)) {
+          if (t >= 1.1 && every(t - 1.1, dt, 1.15)) {
             cb.onAttackAnim?.(0.25);
-            const idx = Math.floor((t - 1.0) / 0.96);
+            const idx = idxOf(t - 1.1, 1.15);
             const fromTopLeft = idx % 2 === 0;
             const sx = fromTopLeft ? box.x - 22 * S : box.x + box.w + 22 * S;
             const sy = box.y - 22 * S;
             const tx = fromTopLeft ? box.x + box.w - 30 * S : box.x + 30 * S;
             const ty = box.y + box.h - 24 * S;
             const ang = Math.atan2(ty - sy, tx - sx);
-            pm.spawnTelegraphedBlade(sx, sy, 44 * S, 295 * S, ang, 0.42, 0, 6);
+            pm.spawnTelegraphedBlade(sx, sy, 42 * S, 245 * S, ang, 0.48, 0, 6);
           }
         },
       };
@@ -2087,37 +2118,37 @@ export function createBlueRoundPattern(roundNumber: number): BlueRoundPattern {
             if (seq === 1) {
               cb.setSoulMode?.('blue');
               soul.vy = 0;
-              pm.spawnPlatform(box.x + 70 * S, box.y + 104 * S, 66 * S, 42 * S, 0, 3.7, '#22c55e');
-              pm.spawnPlatform(box.x + 195 * S, box.y + 72 * S, 66 * S, -42 * S, 0, 3.7, '#38bdf8');
+              pm.spawnPlatform(box.x + 70 * S, box.y + 104 * S, 74 * S, 38 * S, 0, 3.7, '#22c55e');
+              pm.spawnPlatform(box.x + 195 * S, box.y + 72 * S, 74 * S, -38 * S, 0, 3.7, '#38bdf8');
             } else {
               cb.setSoulMode?.('red');
             }
           }
           if (seq === 0) {
-            if (every(localT, dt, 0.4)) {
-              const idx = Math.floor(localT / 0.4);
-              const gy = box.y + (38 + (idx % 3) * 44) * S;
-              spawnVerticalGapBones(box, pm, box.x - 14 * S, 270 * S, gy, 50 * S, 'white', 10 * S, 6);
+            if (localT < 3.05 && every(localT, dt, 0.54)) {
+              const idx = idxOf(localT, 0.54);
+              const gy = box.y + (42 + (idx % 3) * 40) * S;
+              spawnVerticalGapBones(box, pm, box.x - 14 * S, 215 * S, gy, 58 * S, 'white', 10 * S, 6);
             }
-            if (every(localT, dt, 0.98)) {
+            if (localT < 3.05 && every(localT, dt, 1.12)) {
               const aim = Math.atan2(soul.y - (box.y - 22 * S), soul.x - (box.x + box.w + 22 * S));
-              pm.spawnTelegraphedBlade(box.x + box.w + 22 * S, box.y - 22 * S, 42 * S, 295 * S, aim, 0.4, 0, 6);
+              pm.spawnTelegraphedBlade(box.x + box.w + 22 * S, box.y - 22 * S, 42 * S, 240 * S, aim, 0.46, 0, 6);
             }
           } else if (seq === 1) {
-            if (every(localT, dt, 0.38)) {
-              pm.spawnBone(box.x + box.w + 14 * S, box.y + box.h - 18 * S, 12 * S, 36 * S, -255 * S, 0, 6, 'white');
+            if (localT >= 0.4 && every(localT - 0.4, dt, 0.6)) {
+              pm.spawnBone(box.x + box.w + 14 * S, box.y + box.h - 17 * S, 12 * S, 34 * S, -195 * S, 0, 6, 'white');
             }
-            if (at(localT, dt, 1.1) || at(localT, dt, 2.4)) {
-              pm.spawnBeam(box.x - 14 * S, box.y + 98 * S, box.x + box.w + 14 * S, box.y + 98 * S, 26 * S, 0.54, 0.24, 6);
+            if (at(localT, dt, 1.15) || at(localT, dt, 2.45)) {
+              pm.spawnBeam(box.x - 14 * S, box.y + 98 * S, box.x + box.w + 14 * S, box.y + 98 * S, 26 * S, 0.6, 0.24, 6);
             }
           } else {
-            if (every(localT, dt, 0.46)) {
-              const idx = Math.floor(localT / 0.46);
-              pm.spawnBone(box.x - 14 * S, box.y + box.h / 2, 11 * S, box.h - 6 * S, 265 * S, 0, 6, idx % 2 === 0 ? 'blue' : 'orange');
+            if (every(localT, dt, 0.58)) {
+              const idx = idxOf(localT, 0.58);
+              pm.spawnBone(box.x - 14 * S, box.y + box.h / 2, 11 * S, box.h - 6 * S, 215 * S, 0, 6, idx % 2 === 0 ? 'blue' : 'orange');
             }
             if (at(localT, dt, 1.2) || at(localT, dt, 2.5)) {
-              pm.spawnBeam(box.x, box.y, box.x + box.w, box.y + box.h, 28 * S, 0.52, 0.24, 6);
-              pm.spawnBeam(box.x + box.w, box.y, box.x, box.y + box.h, 28 * S, 0.52, 0.24, 6);
+              pm.spawnBeam(box.x, box.y, box.x + box.w, box.y + box.h, 26 * S, 0.6, 0.24, 6);
+              pm.spawnBeam(box.x + box.w, box.y, box.x, box.y + box.h, 26 * S, 0.6, 0.24, 6);
             }
           }
         },
@@ -2126,38 +2157,38 @@ export function createBlueRoundPattern(roundNumber: number): BlueRoundPattern {
 
     case 22: {
       const slams: Array<{ dir: BlueWallDir; t: number; comp: 'bladeH' | 'bladeV' | 'boneV' | 'boneH' | 'beam' | 'none' }> = [
-        { dir: 'up', t: 0.35, comp: 'bladeH' },
-        { dir: 'left', t: 1.07, comp: 'boneV' },
-        { dir: 'down', t: 1.79, comp: 'bladeV' },
-        { dir: 'up', t: 2.51, comp: 'none' },
-        { dir: 'right', t: 3.23, comp: 'bladeH' },
-        { dir: 'down', t: 3.95, comp: 'boneH' },
-        { dir: 'left', t: 4.67, comp: 'bladeV' },
-        { dir: 'right', t: 5.39, comp: 'none' },
-        { dir: 'up', t: 6.11, comp: 'bladeH' },
-        { dir: 'down', t: 6.83, comp: 'beam' },
+        { dir: 'up', t: 0.4, comp: 'bladeH' },
+        { dir: 'left', t: 1.36, comp: 'boneV' },
+        { dir: 'down', t: 2.32, comp: 'bladeV' },
+        { dir: 'up', t: 3.28, comp: 'none' },
+        { dir: 'right', t: 4.24, comp: 'bladeH' },
+        { dir: 'down', t: 5.2, comp: 'boneH' },
+        { dir: 'left', t: 6.16, comp: 'bladeV' },
+        { dir: 'right', t: 7.12, comp: 'none' },
+        { dir: 'up', t: 8.08, comp: 'bladeH' },
+        { dir: 'down', t: 9.04, comp: 'beam' },
       ];
       return {
-        duration: 8.0,
+        duration: 10.2,
         boxSize: { w: 235, h: 175 },
         soulMode: 'blue',
         update(dt, t, box, pm) {
           for (let i = 0; i < slams.length; i++) {
             const s = slams[i];
             if (at(t, dt, s.t)) {
-              pm.spawnWallSlam(s.dir, 0.38, 0.24, 35 * S, 6);
+              pm.spawnWallSlam(s.dir, 0.38, 0.22, 34 * S, 6);
               if (s.comp === 'bladeH') {
                 const sy = s.dir === 'up' ? box.y + 56 * S : box.y + box.h - 56 * S;
-                pm.spawnTelegraphedBlade(box.x + box.w + 24 * S, sy, 38 * S, 290 * S, Math.PI, 0.44, 0, 6);
+                pm.spawnTelegraphedBlade(box.x + box.w + 24 * S, sy, 38 * S, 240 * S, Math.PI, 0.48, 0, 6);
               } else if (s.comp === 'bladeV') {
                 const sx = s.dir === 'left' ? box.x + 56 * S : box.x + box.w - 56 * S;
-                pm.spawnTelegraphedBlade(sx, box.y - 24 * S, 38 * S, 290 * S, Math.PI / 2, 0.44, 0, 6);
+                pm.spawnTelegraphedBlade(sx, box.y - 24 * S, 38 * S, 240 * S, Math.PI / 2, 0.48, 0, 6);
               } else if (s.comp === 'boneV') {
-                pm.spawnBone(box.x + 56 * S, box.y - 16 * S, 32 * S, 10 * S, 0, 240 * S, 6, 'white');
+                pm.spawnBone(box.x + 56 * S, box.y - 16 * S, 32 * S, 10 * S, 0, 200 * S, 6, 'white');
               } else if (s.comp === 'boneH') {
-                pm.spawnBone(box.x - 16 * S, box.y + box.h - 56 * S, 10 * S, 32 * S, 240 * S, 0, 6, 'white');
+                pm.spawnBone(box.x - 16 * S, box.y + box.h - 56 * S, 10 * S, 32 * S, 200 * S, 0, 6, 'white');
               } else if (s.comp === 'beam') {
-                pm.spawnBeam(box.x - 12 * S, box.y + 38 * S, box.x + box.w + 12 * S, box.y + 38 * S, 24 * S, 0.54, 0.24, 6);
+                pm.spawnBeam(box.x - 12 * S, box.y + 38 * S, box.x + box.w + 12 * S, box.y + 38 * S, 24 * S, 0.6, 0.24, 6);
               }
             }
           }
@@ -2167,21 +2198,21 @@ export function createBlueRoundPattern(roundNumber: number): BlueRoundPattern {
 
     case 23: {
       return {
-        duration: 16.4,
+        duration: 17.6,
         boxSize: { w: 250, h: 175 },
         soulMode: 'blue',
         update(dt, t, box, pm, soul, cb) {
-          if (t < 3.4) {
+          if (t < 4.55) {
             const dirs: BlueWallDir[] = ['down', 'right', 'up', 'left', 'down'];
             for (let i = 0; i < dirs.length; i++) {
-              if (at(t, dt, 0.25 + i * 0.62)) {
-                pm.spawnWallSlam(dirs[i], 0.38, 0.22, 35 * S, 6);
+              if (at(t, dt, 0.3 + i * 0.86)) {
+                pm.spawnWallSlam(dirs[i], 0.44, 0.24, 34 * S, 6);
               }
             }
             return;
           }
 
-          const postT = t - 3.4;
+          const postT = t - 4.55;
           const phaseIdx = Math.min(4, Math.floor(postT / 2.6));
           const localT = postT - phaseIdx * 2.6;
           if (at(postT, dt, phaseIdx * 2.6)) {
@@ -2190,41 +2221,42 @@ export function createBlueRoundPattern(roundNumber: number): BlueRoundPattern {
           }
 
           if (phaseIdx === 0) {
-            if (every(localT, dt, 0.4)) {
-              const idx = Math.floor(localT / 0.4);
-              const gx = box.x + 42 * S + ((idx * 54 * S) % Math.max(10, box.w - 84 * S));
-              spawnHorizontalGapBones(box, pm, box.y - 14 * S, 250 * S, gx, 52 * S, 'white', 10 * S, 6);
+            if (every(localT, dt, 0.54)) {
+              const idx = idxOf(localT, 0.54);
+              const gapXs = [box.x + 48 * S, box.x + box.w / 2, box.x + box.w - 48 * S, box.x + box.w / 2];
+              const gx = gapXs[idx % gapXs.length];
+              spawnHorizontalGapBones(box, pm, box.y - 14 * S, 200 * S, gx, 58 * S, 'white', 10 * S, 6);
             }
           } else if (phaseIdx === 1) {
-            if (every(localT, dt, 0.28)) {
-              const gy = box.y + box.h / 2 + Math.sin(localT * 4.2) * 44 * S;
-              spawnVerticalGapBones(box, pm, box.x - 14 * S, 265 * S, gy, 50 * S, 'white', 10 * S, 6);
+            if (every(localT, dt, 0.36)) {
+              const gy = box.y + box.h / 2 + Math.sin(localT * 3.8) * 42 * S;
+              spawnVerticalGapBones(box, pm, box.x - 14 * S, 210 * S, gy, 56 * S, 'white', 10 * S, 6);
             }
           } else if (phaseIdx === 2) {
-            if (every(localT, dt, 0.78)) {
-              const idx = Math.floor(localT / 0.78);
-              const gy = idx % 2 === 0 ? box.y + 42 * S : box.y + box.h - 42 * S;
-              spawnVerticalGapBones(box, pm, box.x + box.w + 14 * S, -255 * S, gy, 48 * S, 'white', 14 * S, 6);
+            if (every(localT, dt, 0.86)) {
+              const idx = idxOf(localT, 0.86);
+              const gy = idx % 2 === 0 ? box.y + 44 * S : box.y + box.h - 44 * S;
+              spawnVerticalGapBones(box, pm, box.x + box.w + 14 * S, -205 * S, gy, 56 * S, 'white', 14 * S, 6);
             }
           } else if (phaseIdx === 3) {
-            if (every(localT, dt, 0.58)) {
-              const idx = Math.floor(localT / 0.58);
+            if (every(localT, dt, 0.66)) {
+              const idx = idxOf(localT, 0.66);
               const kind: BlueAttackKind = idx % 2 === 0 ? 'blue' : 'orange';
-              pm.spawnBone(box.x - 14 * S, box.y + box.h / 2, 10 * S, box.h - 6 * S, 250 * S, 0, 6, kind);
+              pm.spawnBone(box.x - 14 * S, box.y + box.h / 2, 10 * S, box.h - 6 * S, 210 * S, 0, 6, kind);
             }
-            if (every(localT, dt, 0.9)) {
+            if (every(localT, dt, 1.05)) {
               const aim = Math.atan2(soul.y - (box.y - 24 * S), soul.x - (box.x + box.w / 2));
-              pm.spawnTelegraphedBlade(box.x + box.w / 2, box.y - 24 * S, 40 * S, 295 * S, aim, 0.42, 0, 6);
+              pm.spawnTelegraphedBlade(box.x + box.w / 2, box.y - 24 * S, 40 * S, 240 * S, aim, 0.48, 0, 6);
             }
           } else {
-            if (every(localT, dt, 0.62)) {
-              const idx = Math.floor(localT / 0.62);
+            if (every(localT, dt, 0.78)) {
+              const idx = idxOf(localT, 0.78);
               if (idx % 2 === 0) {
-                pm.spawnBeam(box.x, box.y, box.x + box.w, box.y + box.h, 30 * S, 0.52, 0.24, 7);
-                pm.spawnBeam(box.x + box.w, box.y, box.x, box.y + box.h, 30 * S, 0.52, 0.24, 7);
+                pm.spawnBeam(box.x, box.y, box.x + box.w, box.y + box.h, 28 * S, 0.6, 0.24, 7);
+                pm.spawnBeam(box.x + box.w, box.y, box.x, box.y + box.h, 28 * S, 0.6, 0.24, 7);
               } else {
-                pm.spawnBeam(box.x + box.w / 2, box.y - 12 * S, box.x + box.w / 2, box.y + box.h + 12 * S, 32 * S, 0.52, 0.24, 7);
-                pm.spawnBeam(box.x - 12 * S, box.y + box.h / 2, box.x + box.w + 12 * S, box.y + box.h / 2, 32 * S, 0.52, 0.24, 7);
+                pm.spawnBeam(box.x + box.w / 2, box.y - 12 * S, box.x + box.w / 2, box.y + box.h + 12 * S, 30 * S, 0.6, 0.24, 7);
+                pm.spawnBeam(box.x - 12 * S, box.y + box.h / 2, box.x + box.w + 12 * S, box.y + box.h / 2, 30 * S, 0.6, 0.24, 7);
               }
             }
           }
@@ -2245,54 +2277,55 @@ export function createBlueRoundPattern(roundNumber: number): BlueRoundPattern {
             if (cb.playAudio) audio.playMagicSpawn();
           }
           if (seq === 0) {
-            if (every(localT, dt, 0.38)) {
-              const idx = Math.floor(localT / 0.38);
+            if (every(localT, dt, 0.52)) {
+              const idx = idxOf(localT, 0.52);
               const fromLeft = idx % 2 === 0;
-              const gy = idx % 2 === 0 ? box.y + 40 * S : box.y + box.h - 40 * S;
+              const gapYs = [box.y + 42 * S, box.y + box.h / 2, box.y + box.h - 42 * S, box.y + box.h / 2];
+              const gy = gapYs[idx % gapYs.length];
               spawnVerticalGapBones(
                 box,
                 pm,
                 fromLeft ? box.x - 14 * S : box.x + box.w + 14 * S,
-                (fromLeft ? 275 : -275) * S,
+                (fromLeft ? 215 : -215) * S,
                 gy,
-                50 * S,
+                58 * S,
                 'white',
                 10 * S,
                 6
               );
             }
-            if (at(localT, dt, 1.2)) {
-              pm.spawnTelegraphedBlade(box.x + box.w / 2, box.y - 24 * S, 42 * S, 305 * S, Math.PI / 2, 0.4, 0, 6);
+            if (at(localT, dt, 1.25)) {
+              pm.spawnTelegraphedBlade(box.x + box.w / 2, box.y - 24 * S, 42 * S, 245 * S, Math.PI / 2, 0.46, 0, 6);
             }
           } else if (seq === 1) {
-            if (every(localT, dt, 0.44)) {
-              const idx = Math.floor(localT / 0.44);
+            if (every(localT, dt, 0.56)) {
+              const idx = idxOf(localT, 0.56);
               const left = idx % 2 === 0;
               const sx = left ? box.x - 24 * S : box.x + box.w + 24 * S;
               const sy = box.y + 24 * S + ((idx * 41 * S) % Math.max(10, box.h - 48 * S));
               const aim = Math.atan2(soul.y - sy, soul.x - sx);
-              pm.spawnTelegraphedBlade(sx, sy, 40 * S, 305 * S, aim, 0.38, 0, 6);
+              pm.spawnTelegraphedBlade(sx, sy, 40 * S, 245 * S, aim, 0.46, 0, 6);
             }
             if (at(localT, dt, 1.3)) {
-              pm.spawnBeam(box.x - 14 * S, soul.y, box.x + box.w + 14 * S, soul.y, 30 * S, 0.5, 0.24, 7);
+              pm.spawnBeam(box.x - 14 * S, soul.y, box.x + box.w + 14 * S, soul.y, 28 * S, 0.6, 0.24, 7);
             }
           } else if (seq === 2) {
-            if (every(localT, dt, 0.5)) {
-              const idx = Math.floor(localT / 0.5);
-              pm.spawnBone(box.x + box.w + 14 * S, box.y + box.h / 2, 11 * S, box.h - 6 * S, -265 * S, 0, 6, idx % 2 === 0 ? 'orange' : 'blue');
+            if (every(localT, dt, 0.6)) {
+              const idx = idxOf(localT, 0.6);
+              pm.spawnBone(box.x + box.w + 14 * S, box.y + box.h / 2, 11 * S, box.h - 6 * S, -215 * S, 0, 6, idx % 2 === 0 ? 'orange' : 'blue');
             }
             if (at(localT, dt, 1.1) || at(localT, dt, 2.0)) {
-              pm.spawnBeam(soul.x, box.y - 14 * S, soul.x, box.y + box.h + 14 * S, 28 * S, 0.5, 0.24, 7);
+              pm.spawnBeam(soul.x, box.y - 14 * S, soul.x, box.y + box.h + 14 * S, 26 * S, 0.6, 0.24, 7);
             }
           } else {
-            if (every(localT, dt, 0.4)) {
-              const idx = Math.floor(localT / 0.4);
+            if (every(localT, dt, 0.54)) {
+              const idx = idxOf(localT, 0.54);
               const gapOffsets = [box.x + 48 * S, box.x + box.w / 2, box.x + box.w - 48 * S, box.x + box.w / 2];
               const gx = gapOffsets[idx % gapOffsets.length];
-              spawnHorizontalGapBones(box, pm, box.y - 14 * S, 255 * S, gx, 52 * S, 'white', 10 * S, 6);
+              spawnHorizontalGapBones(box, pm, box.y - 14 * S, 205 * S, gx, 58 * S, 'white', 10 * S, 6);
             }
             if (at(localT, dt, 1.35)) {
-              pm.spawnBeam(box.x, box.y, box.x + box.w, box.y + box.h, 30 * S, 0.5, 0.24, 7);
+              pm.spawnBeam(box.x, box.y, box.x + box.w, box.y + box.h, 28 * S, 0.6, 0.24, 7);
             }
           }
         },
@@ -2309,21 +2342,21 @@ export function createBlueRoundPattern(roundNumber: number): BlueRoundPattern {
           const cy = box.y + box.h / 2;
           const cycle = Math.min(4, Math.floor(t / 2.8));
           const dir = cycle % 2 === 0 ? 1 : -1;
-          if (t < 13.8 && every(t, dt, 0.34)) {
+          if (t < 13.8 && every(t, dt, 0.46)) {
             cb.onAttackAnim?.(0.22);
-            const step = Math.floor(t / 0.34);
+            const step = idxOf(t, 0.46);
             const angle = cycle * 0.7 + step * 0.5 * dir;
             const sx1 = cx + Math.cos(angle) * 145 * S;
             const sy1 = cy + Math.sin(angle) * 145 * S;
             const tx1 = cx + Math.cos(angle) * 32 * S;
             const ty1 = cy + Math.sin(angle) * 32 * S;
-            pm.spawnBeam(sx1, sy1, tx1 - Math.cos(angle) * 180 * S, ty1 - Math.sin(angle) * 180 * S, 23 * S, 0.54, 0.22, 6);
+            pm.spawnBeam(sx1, sy1, tx1 - Math.cos(angle) * 180 * S, ty1 - Math.sin(angle) * 180 * S, 23 * S, 0.62, 0.22, 6);
           }
-          if (t >= 1.2 && every(t, dt, 1.5)) {
+          if (t >= 1.2 && every(t - 1.2, dt, 1.75)) {
             const aim = Math.atan2(soul.y - cy, soul.x - cx);
             const sx = cx - Math.cos(aim) * 145 * S;
             const sy = cy - Math.sin(aim) * 145 * S;
-            pm.spawnTelegraphedBlade(sx, sy, 40 * S, 295 * S, aim, 0.42, 0, 6);
+            pm.spawnTelegraphedBlade(sx, sy, 40 * S, 240 * S, aim, 0.48, 0, 6);
           }
         },
       };
@@ -2332,35 +2365,35 @@ export function createBlueRoundPattern(roundNumber: number): BlueRoundPattern {
     case 26:
     default: {
       return {
-        duration: 25.4,
+        duration: 27.2,
         boxSize: { w: 245, h: 180 },
         soulMode: 'blue',
         update(dt, t, box, pm, soul, cb) {
           const cx = box.x + box.w / 2;
           const cy = box.y + box.h / 2;
 
-          if (t < 4.5) {
+          if (t < 6.3) {
             cb.setSoulMode?.('blue');
             const slams: BlueWallDir[] = ['down', 'right', 'up', 'left', 'right', 'down', 'up'];
             for (let i = 0; i < slams.length; i++) {
-              if (at(t, dt, 0.3 + i * 0.58)) {
-                pm.spawnWallSlam(slams[i], 0.38, 0.2, 35 * S, 6);
+              if (at(t, dt, 0.3 + i * 0.86)) {
+                pm.spawnWallSlam(slams[i], 0.44, 0.24, 34 * S, 6);
               }
             }
-          } else if (t < 7.9) {
-            if (at(t, dt, 4.5)) {
+          } else if (t < 9.7) {
+            if (at(t, dt, 6.3)) {
               cb.onFlash?.(0.5);
               cb.setSoulMode?.('red');
             }
-            if (every(t - 4.5, dt, 0.38)) {
-              const idx = Math.floor((t - 4.5) / 0.38);
-              const gapXs = [box.x + 42 * S, cx, box.x + box.w - 42 * S, cx];
+            if (every(t - 6.3, dt, 0.52)) {
+              const idx = idxOf(t - 6.3, 0.52);
+              const gapXs = [box.x + 48 * S, cx, box.x + box.w - 48 * S, cx];
               const gx = gapXs[idx % gapXs.length];
-              spawnHorizontalGapBones(box, pm, box.y - 14 * S, 265 * S, gx, 50 * S, 'white', 10 * S, 6);
+              spawnHorizontalGapBones(box, pm, box.y - 14 * S, 210 * S, gx, 58 * S, 'white', 10 * S, 6);
             }
-          } else if (t < 11.3) {
-            if (every(t - 7.9, dt, 0.48)) {
-              const idx = Math.floor((t - 7.9) / 0.48);
+          } else if (t < 13.1) {
+            if (every(t - 9.7, dt, 0.58)) {
+              const idx = idxOf(t - 9.7, 0.58);
               const kind: BlueAttackKind = idx % 2 === 0 ? 'blue' : 'orange';
               const fromLeft = idx % 2 === 0;
               pm.spawnBone(
@@ -2368,55 +2401,55 @@ export function createBlueRoundPattern(roundNumber: number): BlueRoundPattern {
                 cy,
                 11 * S,
                 box.h - 6 * S,
-                (fromLeft ? 270 : -270) * S,
+                (fromLeft ? 220 : -220) * S,
                 0,
                 6,
                 kind
               );
             }
-          } else if (t < 14.9) {
-            if (every(t - 11.3, dt, 0.26)) {
-              const lt = t - 11.3;
-              const gy = cy + Math.sin(lt * 4.4) * 46 * S;
-              spawnVerticalGapBones(box, pm, box.x + box.w + 14 * S, -275 * S, gy, 48 * S, 'white', 10 * S, 6);
+          } else if (t < 16.7) {
+            if (every(t - 13.1, dt, 0.36)) {
+              const lt = t - 13.1;
+              const gy = cy + Math.sin(lt * 3.8) * 42 * S;
+              spawnVerticalGapBones(box, pm, box.x + box.w + 14 * S, -215 * S, gy, 56 * S, 'white', 10 * S, 6);
             }
-          } else if (t < 18.5) {
-            if (at(t, dt, 14.9)) {
+          } else if (t < 20.3) {
+            if (at(t, dt, 16.7)) {
               cb.onFlash?.(0.55);
               cb.onExpr?.('glow');
             }
-            if (every(t - 14.9, dt, 0.34)) {
+            if (every(t - 16.7, dt, 0.48)) {
               cb.onAttackAnim?.(0.22);
-              const idx = Math.floor((t - 14.9) / 0.34);
+              const idx = idxOf(t - 16.7, 0.48);
               const ang = idx * 0.85;
               const sx = cx + Math.cos(ang) * 150 * S;
               const sy = cy + Math.sin(ang) * 150 * S;
               const aim = Math.atan2(soul.y - sy, soul.x - sx);
-              pm.spawnTelegraphedBlade(sx, sy, 42 * S, 315 * S, aim, 0.38, 0, 6);
+              pm.spawnTelegraphedBlade(sx, sy, 42 * S, 245 * S, aim, 0.46, 0, 6);
             }
-          } else if (t < 21.9) {
-            if (every(t - 18.5, dt, 0.38)) {
+          } else if (t < 23.7) {
+            if (every(t - 20.3, dt, 0.5)) {
               cb.onAttackAnim?.(0.22);
-              const lt = t - 18.5;
-              const a = lt * 3.8;
+              const lt = t - 20.3;
+              const a = lt * 3.6;
               pm.spawnBeam(
                 cx - Math.cos(a) * 150 * S,
                 cy - Math.sin(a) * 150 * S,
                 cx + Math.cos(a) * 150 * S,
                 cy + Math.sin(a) * 150 * S,
-                26 * S,
-                0.5,
+                25 * S,
+                0.6,
                 0.22,
                 6
               );
             }
           } else {
             cb.onExpr?.('tired');
-            if (every(t - 21.9, dt, 0.44)) {
-              const idx = Math.floor((t - 21.9) / 0.44);
-              const gapYs = [box.y + 42 * S, cy, box.y + box.h - 42 * S, cy];
+            if (t < 25.5 && every(t - 23.7, dt, 0.56)) {
+              const idx = idxOf(t - 23.7, 0.56);
+              const gapYs = [box.y + 44 * S, cy, box.y + box.h - 44 * S, cy];
               const gy = gapYs[idx % gapYs.length];
-              spawnVerticalGapBones(box, pm, box.x - 14 * S, 280 * S, gy, 50 * S, 'white', 10 * S, 6);
+              spawnVerticalGapBones(box, pm, box.x - 14 * S, 225 * S, gy, 58 * S, 'white', 10 * S, 6);
               const sx = box.x + box.w + 24 * S;
               const sy =
                 gy < cy
@@ -2426,11 +2459,11 @@ export function createBlueRoundPattern(roundNumber: number): BlueRoundPattern {
                   : idx % 4 === 1
                   ? box.y + box.h - 28 * S
                   : box.y + 28 * S;
-              pm.spawnTelegraphedBlade(sx, sy, 40 * S, 310 * S, Math.PI, 0.38, 0, 6);
+              pm.spawnTelegraphedBlade(sx, sy, 40 * S, 245 * S, Math.PI, 0.46, 0, 6);
             }
-            if (at(t, dt, 24.2)) {
+            if (at(t, dt, 26.0)) {
               cb.setSoulMode?.('blue');
-              pm.spawnWallSlam('down', 0.38, 0.24, 35 * S, 6);
+              pm.spawnWallSlam('down', 0.44, 0.24, 34 * S, 6);
             }
           }
         },
