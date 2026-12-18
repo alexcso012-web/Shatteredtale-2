@@ -1,0 +1,7740 @@
+import { exAct } from './exRules';
+import { hotlandAct, hotlandPatterns, muffetTelegram } from './hotlandRules';
+import { waterfallAct, pelletHeal, undyingPatterns, waterfallPatterns, greenArrows } from './waterfallRules';
+import { drawFighterPortrait } from './fighters';
+import { zackBattle, toughen } from './difficulty';
+import { snowdinAct, trackSoul, patienceSpare } from './snowdinRules';
+import { snowdinPatterns } from './snowdinPatterns';
+import { ruinsPatterns } from './ruinsPatterns';
+import { ruinsAct, vegetoidPellet } from './ruinsRules';
+import { creditsCard } from './judgement';
+import { encounterLine } from './routeScenes';
+import { recordFate, distrusts } from './routes';
+import { QUOTA } from './rules';
+const SCRIPTED = new Set<string>(['napstablook', 'dummy', 'toriel_boss', 'zack_boss', 'doggo', 'dogamy_dogaressa', 'lesser_dog', 'greater_dog', 'mad_dummy', 'undyne_boss', 'flowey_tutorial']);
+import { bossLine } from './bossLines';
+import { arsenal } from './arsenal';
+import { addVariation } from './polish';
+import { getStoryRouteTone as routeTone } from './rules';
+import { applyZack } from './zackPuzzles';
+import { gateSpare } from './spareProgress';
+import { audio } from './audio';
+import {
+  BLUE_CHECK_REPLY,
+  BLUE_DIALOGUES,
+  BLUE_FIXED_DT,
+  BLUE_GRAVITY,
+  BLUE_INVULN_DURATION,
+  BLUE_ITEM_REPLY,
+  BLUE_JUMP_CUT,
+  BLUE_JUMP_VEL,
+  BLUE_KARMA_TICK_INTERVAL,
+  BLUE_TOTAL_ROUNDS,
+  BlueBox,
+  BlueProjectileManager,
+  BlueRoundPattern,
+  BlueSoulMode,
+  BlueSoulState,
+  computeBlueKarmaHit,
+  createBlueRoundPattern,
+  getBlueCheckDescription,
+  getBlueDeathSequence,
+  getBlueDodgeQuip,
+  getBlueFlavorText,
+  getBlueRoundSpeech,
+  loadBlueMemory,
+  recordBlueClear,
+  recordBlueDeath,
+  scaleBlueBox,
+  stepBlueSoulWithManager,
+} from './blueBattle';
+import {
+  COLORS,
+  ITEMS,
+  LOGICAL_HEIGHT,
+  LOGICAL_WIDTH,
+  createInitialFlags,
+  createInitialStats,
+} from './constants';
+import { INTRO_SLIDES, getEventDialogue } from './data/dialogues';
+import { ENEMIES, BulletSpawnContext, spawnEnemyBullets } from './data/enemies';
+import { buildAllRooms } from './maps/snowdinMaps';
+import {
+  Act5Route,
+  applyXpAndLevelUp,
+  calculateEnemyDamage,
+  calculateFightDamage,
+  checkBulletOverlapSoul,
+  checkCollisionAt,
+  classifyAct5Route,
+  determineChapterOutcome,
+  discardInventoryItem,
+  doesBulletHurtSoul,
+  getKilledKeyCharacters,
+  getStoryRouteTone,
+  isObjectVisible,
+  loadLocalSave,
+  navigateGridIndex,
+  navigateLinearIndex,
+  reconcilePlayerProgression,
+  swapWithDimensionalBox,
+  useInventoryItem,
+  writeLocalSave,
+} from './rules';
+import {
+  drawAmbientParticles,
+  drawBattleSlashEffect,
+  drawBattleSprite,
+  drawFlowey,
+  drawFrisk,
+  drawInteractionHint,
+  drawKidMonster,
+  drawPortrait,
+  drawRoomObject,
+  drawSoul,
+  drawTile,
+  drawToriel,
+  drawWallShadowsAndDoors,
+} from './sprites';
+import {
+  BattleBullet,
+  DialogueLine,
+  Direction,
+  EnemyId,
+  EngineSnapshot,
+  GameMode,
+  PlayerStats,
+  RoomDef,
+  RoomId,
+  SaveData,
+  StoryFlags,
+} from './types';
+
+type BattleSubPhase =
+  | 'transform'
+  | 'menu'
+  | 'fight_target'
+  | 'fight_anim'
+  | 'act_list'
+  | 'item_list'
+  | 'mercy_list'
+  | 'message'
+  | 'enemy_speech'
+  | 'dodge'
+  | 'end_wait'
+  | 'show_quiz'
+  | 'show_cooking'
+  | 'show_news';
+
+interface QuizQuestionDef {
+  prompt: string;
+  options: [string, string, string, string];
+  correctIdx: number;
+  hint: string;
+}
+
+const QUIZ_QUESTIONS: QuizQuestionDef[] = [
+  {
+    prompt: '1/4: Qual é o nome do irmão mais novo e entusiasta de Blue Natsuki?',
+    options: ['A: Sans', 'B: Zack', 'C: Grillby', 'D: Papyrus'],
+    correctIdx: 1,
+    hint: 'Alphys faz 2 dedos discretos (Letra B)!',
+  },
+  {
+    prompt: '2/4: Quem ocupava o cargo de Cientista Real antes da Dra. Alphys?',
+    options: ['A: Undyne', 'B: Mettaton', 'C: Blue Natsuki', 'D: Flowey'],
+    correctIdx: 2,
+    hint: 'Alphys aponta para a mesa antiga do Blue (Letra C)!',
+  },
+  {
+    prompt: '3/4: O que a Dra. Alphys esconde atrás do osciloscópio no laboratório?',
+    options: ['A: Contas do CORE', 'B: Fanfic Blue x Undyne', 'C: Torta fria', 'D: Ossos velhos'],
+    correctIdx: 1,
+    hint: 'Alphys cora e cobre o rosto (Letra B)!',
+  },
+  {
+    prompt: '4/4: Quem tenta secretamente juntar Blue e Undyne num encontro?',
+    options: ['A: A própria Alphys', 'B: Boneco Furioso', 'C: Froggit', 'D: O Elevador'],
+    correctIdx: 0,
+    hint: 'Alphys acena envergonhada para si mesma (Letra A)!',
+  },
+];
+
+interface BattleState {
+  enemyId: EnemyId;
+  enemyHp: number;
+  enemyMaxHp: number;
+  spareable: boolean;
+  mood: string;
+  subPhase: BattleSubPhase;
+  mainIdx: number; // 0=FIGHT, 1=ACT, 2=ITEM, 3=MERCY
+  subIdx: number;
+  turnNumber: number;
+  torielSpareCount: number;
+  napstaCheerCount: number;
+  lesserPetCount: number;
+  zackActCount: number;
+  spareProgress?: number;
+  introAt?: number;
+  napstaHat?: boolean;
+  napstaSad?: number;
+  tutorial?: boolean;
+  undying?: boolean;
+  exMode?: boolean;
+  exRatings: number;
+  exBoast?: boolean;
+  exHeel?: boolean;
+  exHit?: boolean;
+  exLimbs?: number;
+  transformKind?: 'ex';
+  greenTurn?: boolean;
+  shield?: 'up' | 'down' | 'left' | 'right';
+  transformTimer?: number;
+  snow?: Record<string, number | boolean>;
+  lastSoulX?: number;
+  lastSoulY?: number;
+  vegDinner?: boolean;
+  dummyTurns?: number;
+  madDummyActCount: number;
+  undyneActCount: number;
+  undyneBlueMentionCount: number;
+  royalGuardsActCount: number;
+  muffetActCount: number;
+  mettatonActCount: number;
+  soulMode: 'red' | 'blue' | 'purple' | 'yellow';
+  soulVy?: number;
+  soulGrounded?: boolean;
+  purpleLane: 0 | 1 | 2;
+  playerShots: { x: number; y: number; vy: number }[];
+  shotCooldown: number;
+  ratings: number;
+  showKind?: 'quiz' | 'cooking' | 'news';
+  quizIndex: number;
+  quizOptionIdx: number;
+  quizScore: number;
+  quizTimer: number;
+  quizFeedback: string;
+  quizFeedbackTimer: number;
+  cookingPlayerX: number;
+  cookingTimer: number;
+  cookingScore: number;
+  cookingSpawnTimer: number;
+  cookingItems: { x: number; y: number; vy: number; good: boolean; label: string }[];
+  newsTimer: number;
+  newsDefusedCount: number;
+  newsBombs: { x: number; y: number; defused: boolean; label: string }[];
+  flavorText: string;
+  messageText: string;
+  enemySpeech: string;
+  targetCursor: number; // 0..1 across attack bar
+  targetDir: number;
+  slashTimer: number;
+  lastDamage: number;
+  hurtTimer: number;
+  dodgeTimer: number;
+  soulX: number;
+  soulY: number;
+  invulnTimer: number;
+  bullets: BattleBullet[];
+  floweyStep: number;
+  blueDodgeCount: number;
+  blueRound: number;
+  blueRoundTimer: number;
+  blueLastSpeechRound: number;
+  blueDeathCount?: number;
+  blueLastIntroIdx?: number;
+  bluePattern: BlueRoundPattern | null;
+  bluePm: BlueProjectileManager | null;
+  blueBox: BlueBox;
+  blueSoulMode: BlueSoulMode;
+  blueSoul: BlueSoulState;
+  blueKarma: number;
+  blueKarmaTimer: number;
+  blueDidFightThisTurn: boolean;
+  blueDodgeOffset: number;
+  blueDodgeTarget: number;
+  blueAttackAnim: number;
+  blueFlashAlpha: number;
+  blueShakeTimer: number;
+  blueLastDodgeQuip: string;
+  blueExpr: string;
+  blueSpeechQueue?: string[];
+  bluePostSpeechAction?: 'dodge' | 'menu';
+  bluePendingActionSpeech?: string | null;
+  blueTalkCount?: number;
+  blueMercyCount?: number;
+  blueFixedAccum?: number;
+  blueFixedStep?: number;
+  mercyDestroyed: boolean;
+  omegaHelpUsed: number;
+  asrielPhase: 1 | 2 | 3 | 4;
+  asrielSavedMask: number;
+  refusedDeathCount: number;
+  asrielHopeStacks: number;
+  asrielDreamUsed: boolean;
+  provoked: boolean;
+  asgoreTalkCount: number;
+  activeGravityPull: { gx: number; gy: number } | null;
+  rewardApplied?: boolean;
+  onWinAction?: string;
+}
+
+type CutsceneKind =
+  | 'asriel_reunion_barrier'
+  | 'asriel_hug'
+  | 'surface_sunset'
+  | 'credits'
+  | 'neutral_epilogue'
+  | 'genocide_chara';
+
+interface CutsceneState {
+  kind: CutsceneKind;
+  step: number;
+  timer: number;
+  choiceIdx: number;
+  scrollY: number;
+  endingRoute: Act5Route;
+}
+
+interface MenuState {
+  tab: 'root' | 'item' | 'stat' | 'cell' | 'box';
+  rootIdx: number; // 0=ITEM, 1=STAT, 2=CELULAR
+  itemIdx: number;
+  itemSubMode: 'list' | 'actions' | 'confirm_drop';
+  itemActionIdx: number;
+  cellIdx: number;
+  boxFocus: 'inv' | 'box';
+  boxIdx: number;
+  noticeText: string;
+}
+
+export class ShatteredtaleEngine {
+  private canvas: HTMLCanvasElement | null = null;
+  private ctx: CanvasRenderingContext2D | null = null;
+  private rafId: number | null = null;
+  private lastTimestamp = 0;
+  private totalTime = 0;
+
+  private mode: GameMode = 'title';
+  private previousModeBeforePause: GameMode = 'overworld';
+  private roomId: RoomId = 'ruins_start';
+  private rooms: Record<RoomId, RoomDef>;
+
+  private playerX = 152;
+  private playerY = 136;
+  private facing: Direction = 'down';
+  private walkPhase = 0;
+  private encounterSteps = 0;
+
+  private torielX = 152;
+  private torielY = 110;
+  private torielFacing: Direction = 'down';
+  private torielWalkPhase = 0;
+
+  private kidX = 128;
+  private kidY = 112;
+  private kidWalkPhase = 0;
+
+  private stats: PlayerStats = createInitialStats();
+  private inventory: string[] = [];
+  private dimensionalBox: string[] = ['glamburger'];
+  private flags: StoryFlags = createInitialFlags();
+  private playTimeSeconds = 0;
+
+  // Intro state
+  private introIndex = 0;
+  private introCharCount = 0;
+
+  // Dialogue state
+  private dialogueQueue: DialogueLine[] = [];
+  private dialogueIdx = 0;
+  private dialogueCharCount = 0;
+  private choiceIdx = 0;
+  private voiceTick = 0;
+
+  // Overworld Menu state
+  private menu: MenuState = {
+    tab: 'root',
+    rootIdx: 0,
+    itemIdx: 0,
+    itemSubMode: 'list',
+    itemActionIdx: 0,
+    cellIdx: 0,
+    boxFocus: 'inv',
+    boxIdx: 0,
+    noticeText: '',
+  };
+
+  // Battle state
+  private battle: BattleState | null = null;
+
+  // Act 5 Cutscene / Credits state
+  private cutscene: CutsceneState | null = null;
+
+  // Transitions & feedback
+  private fadeAlpha = 0;
+  private fadeDir: 'none' | 'in' | 'out' = 'none';
+  private pendingTransition: (() => void) | null = null;
+  private alertFlashTimer = 0;
+  private pendingEncounterEnemy: EnemyId | null = null;
+  private hitSlashSoundTimer = 0;
+  private battleSparkleTimer = 0;
+
+  // Unified input state
+  private heldKeys = new Set<string>();
+  private touchHeld = new Set<'confirm' | 'cancel'>();
+  private justPressed = new Set<string>();
+  private dpadDir: { x: number; y: number } = { x: 0, y: 0 };
+  private navHoldDir: 'up' | 'down' | 'left' | 'right' | null = null;
+  private navHoldTimer = 0;
+
+  private onSnapshot: (snap: EngineSnapshot) => void;
+
+  constructor(onSnapshot: (snap: EngineSnapshot) => void) {
+    this.onSnapshot = onSnapshot;
+    this.rooms = buildAllRooms(this.flags);
+    this.syncBodyState();
+  }
+
+  public attachCanvas(canvas: HTMLCanvasElement): void {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext('2d');
+    if (this.ctx) {
+      this.ctx.imageSmoothingEnabled = false;
+    }
+    this.startLoop();
+    this.emitSnapshot();
+  }
+
+  public detachCanvas(): void {
+    if (this.rafId !== null) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = null;
+    }
+    this.canvas = null;
+    this.ctx = null;
+  }
+
+  public getSnapshot(): EngineSnapshot {
+    const save = loadLocalSave();
+    const reconciledSaveStats = save
+      ? reconcilePlayerProgression(save.stats, { ...createInitialFlags(), ...save.flags })
+      : null;
+    const room = this.rooms[this.roomId];
+    return {
+      mode: this.mode,
+      roomId: this.roomId,
+      roomName: room?.name ?? 'As Ruínas',
+      stats: { ...this.stats },
+      inventoryCount: this.inventory.length,
+      muted: audio.isMuted(),
+      hasSave: save !== null,
+      saveSummary: save
+        ? {
+            roomName: this.rooms[save.roomId]?.name ?? 'As Ruínas',
+            lv: reconciledSaveStats?.lv ?? save.stats.lv,
+            playTimeSeconds: Math.round(save.playTimeSeconds),
+          }
+        : null,
+      endingSummary:
+        this.mode === 'chapter_end'
+          ? {
+              chapter: this.flags.act5Started
+                ? 5
+                : this.flags.hotlandCompleted
+                ? 4
+                : this.flags.waterfallCompleted
+                ? 3
+                : this.flags.snowdinCompleted
+                ? 2
+                : 1,
+              outcome: determineChapterOutcome(this.flags),
+              act5Route: this.flags.act5Started ? classifyAct5Route(this.flags) : undefined,
+              torielOutcome: this.flags.torielOutcome,
+              zackOutcome: this.flags.zackOutcome,
+              undyneOutcome: this.flags.undyneOutcome,
+              mettatonOutcome: this.flags.mettatonOutcome,
+              asgoreOutcome: this.flags.asgoreDefeated ? (this.flags.asrielSaved ? 'spared' : 'killed') : 'none',
+              blueUndyneBond: this.flags.blueUndyneBond,
+              blueUndyneDateDone: this.flags.blueUndyneDateDone,
+              trueLabCompleted: this.flags.trueLabCompleted,
+              barrierBroken: this.flags.barrierBroken,
+              torielStayChoice: this.flags.torielStayChoice,
+              genocideCharaChoice:
+                this.flags.charaEraseChoice === 'erase' || this.flags.charaEraseChoice === 'refuse'
+                  ? this.flags.charaEraseChoice
+                  : 'none',
+              killsCount: this.flags.killsCount,
+              sparesCount: this.flags.sparesCount,
+              lv: this.stats.lv,
+              playTimeSeconds: Math.round(this.playTimeSeconds),
+            }
+          : null,
+    };
+  }
+
+  private emitSnapshot(): void {
+    this.syncBodyState();
+    this.onSnapshot(this.getSnapshot());
+  }
+
+  private syncBodyState(): void {
+    if (typeof document === 'undefined') return;
+    let bodyState = 'playing';
+    if (this.mode === 'title') bodyState = 'title';
+    else if (this.mode === 'paused') bodyState = 'paused';
+    else if (this.mode === 'gameover' || this.mode === 'chapter_end') bodyState = 'gameover';
+    document.body.dataset.state = bodyState;
+    document.body.dataset.mode = this.mode;
+    document.body.dataset.room = this.roomId;
+    document.body.dataset.battle = this.battle
+      ? `${this.battle.subPhase}:${this.battle.mainIdx}:${this.battle.subIdx}:${this.battle.spareable ? 1 : 0}:${this.battle.soulMode}:${Math.round(this.battle.ratings)}`
+      : '';
+    document.body.dataset.choice = String(this.choiceIdx);
+  }
+
+  public startNewGame(skipIntro = false): void {
+    audio.unlock();
+    this.stats = createInitialStats();
+    this.inventory = [];
+    this.dimensionalBox = ['glamburger'];
+    this.flags = createInitialFlags();
+    this.rooms = buildAllRooms(this.flags);
+    this.roomId = 'ruins_start';
+    this.playerX = 152;
+    this.playerY = 148;
+    this.facing = 'up';
+    this.playTimeSeconds = 0;
+    this.battle = null;
+    this.dialogueQueue = [];
+    this.alertFlashTimer = 0;
+    this.pendingEncounterEnemy = null;
+    this.heldKeys.clear();
+    this.justPressed.clear();
+    this.navHoldDir = null;
+    this.navHoldTimer = 0;
+
+    if (skipIntro) {
+      this.flags.introSeen = true;
+      this.mode = 'overworld';
+      audio.playMusic('none');
+    } else {
+      this.mode = 'intro';
+      this.introIndex = 0;
+      this.introCharCount = 0;
+      audio.playMusic('tense');
+    }
+    this.emitSnapshot();
+  }
+
+  public startSnowdinChapter(roomOverride?: RoomId): void {
+    audio.unlock();
+    this.stats = createInitialStats();
+    this.stats.gold = 80;
+    this.inventory = ['spider_donut', 'faded_ribbon'];
+    this.dimensionalBox = ['glamburger'];
+    this.flags = createInitialFlags();
+    this.flags.introSeen = true;
+    this.flags.floweyMet = true;
+    this.flags.torielMet = true;
+    this.flags.torielPhoneReceived = true;
+    this.flags.torielBossDone = true;
+    this.flags.torielOutcome = 'spared';
+    this.flags.ruinsCompleted = true;
+    this.flags.sparesCount = 2;
+    if (roomOverride && roomOverride !== 'snowdin_forest_entry') {
+      this.flags.snowdinTwigBroken = true;
+      this.flags.blueFirstMet = true;
+      this.flags.bridgeBrothersMet = true;
+      if (
+        roomOverride !== 'snowdin_doggo_post' &&
+        roomOverride !== 'snowdin_bridge_path'
+      ) {
+        this.flags.doggoDone = true;
+      }
+      if (
+        roomOverride === 'snowdin_town' ||
+        roomOverride === 'snowdin_shop' ||
+        roomOverride === 'snowdin_inn' ||
+        roomOverride === 'snowdin_grillbys' ||
+        roomOverride === 'snowdin_brothers_house' ||
+        roomOverride === 'snowdin_zack_arena' ||
+        roomOverride === 'snowdin_waterfall_gate'
+      ) {
+        this.flags.snowLever1 = true;
+        this.flags.snowLever2 = true;
+        this.flags.icePuzzleSolved = true;
+        this.flags.dogsCoupleDone = true;
+        this.flags.lesserDogDone = true;
+        this.flags.greaterDogDone = true;
+      }
+      if (roomOverride === 'snowdin_waterfall_gate') {
+        this.flags.zackBossDone = true;
+        this.flags.zackOutcome = 'spared';
+      }
+    }
+    this.rooms = buildAllRooms(this.flags);
+    if (roomOverride && this.rooms[roomOverride]) {
+      this.roomId = roomOverride;
+      const room = this.rooms[roomOverride];
+      const spawnDoor = room.doors[0];
+      if (roomOverride === 'snowdin_town') {
+        this.playerX = 240;
+        this.playerY = 176;
+        this.facing = 'up';
+      } else if (roomOverride === 'snowdin_brothers_house') {
+        this.playerX = 176;
+        this.playerY = 176;
+        this.facing = 'up';
+      } else if (roomOverride === 'snowdin_grillbys') {
+        this.playerX = 104;
+        this.playerY = 112;
+        this.facing = 'up';
+      } else if (roomOverride === 'snowdin_shop') {
+        this.playerX = 136;
+        this.playerY = 104;
+        this.facing = 'up';
+      } else if (roomOverride === 'snowdin_zack_arena') {
+        this.playerX = 160;
+        this.playerY = 112;
+        this.facing = 'right';
+      } else if (roomOverride === 'snowdin_waterfall_gate') {
+        this.playerX = 152;
+        this.playerY = 112;
+        this.facing = 'up';
+      } else if (spawnDoor && this.rooms[spawnDoor.targetRoom]) {
+        const backDoor = this.rooms[spawnDoor.targetRoom].doors.find(
+          (d) => d.targetRoom === roomOverride
+        );
+        this.playerX = backDoor ? backDoor.spawnX : 120;
+        this.playerY = backDoor ? backDoor.spawnY : 112;
+        this.facing = backDoor ? backDoor.spawnFacing : 'right';
+      } else {
+        this.playerX = 120;
+        this.playerY = 112;
+        this.facing = 'right';
+      }
+    } else {
+      this.roomId = 'snowdin_forest_entry';
+      this.playerX = 152;
+      this.playerY = 196;
+      this.facing = 'up';
+    }
+    this.playTimeSeconds = 0;
+    this.battle = null;
+    this.dialogueQueue = [];
+    this.alertFlashTimer = 0;
+    this.pendingEncounterEnemy = null;
+    this.heldKeys.clear();
+    this.justPressed.clear();
+    this.navHoldDir = null;
+    this.navHoldTimer = 0;
+    this.mode = 'overworld';
+    this.updateRoomMusic();
+    this.emitSnapshot();
+  }
+
+  public startAct5Chapter(preset: Act5Route | 'truelab' = 'true_pacifist', roomOverride?: RoomId): void {
+    audio.unlock();
+    this.stats = createInitialStats();
+    this.flags = createInitialFlags();
+    this.flags.introSeen = true;
+    this.flags.floweyMet = true;
+    this.flags.torielMet = true;
+    this.flags.torielPhoneReceived = true;
+    this.flags.torielBossDone = true;
+    this.flags.ruinsCompleted = true;
+    this.flags.snowdinTwigBroken = true;
+    this.flags.blueFirstMet = true;
+    this.flags.bridgeBrothersMet = true;
+    this.flags.doggoDone = true;
+    this.flags.snowLever1 = true;
+    this.flags.snowLever2 = true;
+    this.flags.icePuzzleSolved = true;
+    this.flags.dogsCoupleDone = true;
+    this.flags.lesserDogDone = true;
+    this.flags.greaterDogDone = true;
+    this.flags.zackBossDone = true;
+    this.flags.snowdinCompleted = true;
+    this.flags.waterfallEntered = true;
+    this.flags.kidMet = true;
+    this.flags['kidMetTriggered'] = true;
+    this.flags.seedPuzzleSolved = true;
+    this.flags.undyneAmbushDone = true;
+    this.flags['undyneAmbushTriggered'] = true;
+    this.flags.crystalPuzzleSolved = true;
+    this.flags.kidCliffEventDone = true;
+    this.flags.kidCliffSaved = true;
+    this.flags.undyneBossDone = true;
+    this.flags.waterfallCompleted = true;
+    this.flags.hotlandEntered = true;
+    this.flags.alphysLabVisited = true;
+    this.flags['alphysLabTriggered'] = true;
+    this.flags.phoneUpgraded = true;
+    this.flags.quizShowDone = true;
+    this.flags.ventPuzzleSolved = true;
+    this.flags.hotlandLasersDisabled = true;
+    this.flags.cookingShowDone = true;
+    this.flags.royalGuardsDone = true;
+    this.flags.newsShowDone = true;
+    this.flags.muffetDone = true;
+    this.flags.corePuzzleSolved = true;
+    this.flags.mettatonBossDone = true;
+    this.flags.hotlandCompleted = true;
+    this.flags.act5Started = true;
+
+    if (preset === 'genocide') {
+      this.stats.lv = 19;
+      this.stats.xp = 56000;
+      this.stats.maxHp = 92;
+      this.stats.hp = 92;
+      this.stats.baseAtk = 46;
+      this.stats.baseDef = 14;
+      this.stats.gold = 450;
+      this.stats.weaponId = 'real_knife';
+      this.stats.armorId = 'the_locket';
+      this.inventory = ['butterscotch_pie', 'legendary_hero', 'legendary_hero', 'glamburger', 'starfait'];
+      this.flags.torielOutcome = 'killed';
+      this.flags.doggoOutcome = 'killed';
+      this.flags.dogsCoupleOutcome = 'killed';
+      this.flags.lesserDogOutcome = 'killed';
+      this.flags.greaterDogOutcome = 'killed';
+      this.flags.zackOutcome = 'killed';
+      this.flags.madDummyOutcome = 'killed';
+      this.flags.undyneOutcome = 'killed';
+      this.flags.rgOutcome = 'killed';
+      this.flags.muffetOutcome = 'killed';
+      this.flags.mettatonOutcome = 'killed';
+      this.flags.killsRuins = 20;
+      this.flags.killsSnowdin = 16;
+      this.flags.killsWaterfall = 18;
+      this.flags.killsHotland = 40;
+      this.flags.killsCount = 103;
+      this.flags.snowdinKillsCount = 19;
+      this.flags.waterfallKillsCount = 19;
+      this.flags.hotlandKillsCount = 43;
+    } else if (preset === 'neutral') {
+      this.stats.lv = 3;
+      this.stats.maxHp = 28;
+      this.stats.hp = 28;
+      this.stats.baseAtk = 14;
+      this.stats.baseDef = 10;
+      this.stats.gold = 220;
+      this.stats.weaponId = 'empty_gun';
+      this.stats.armorId = 'cowboy_hat';
+      this.inventory = ['butterscotch_pie', 'legendary_hero', 'glamburger', 'starfait', 'sea_tea'];
+      this.flags.torielOutcome = 'spared';
+      this.flags.zackOutcome = 'spared';
+      this.flags.undyneOutcome = 'spared';
+      this.flags.rgOutcome = 'spared';
+      this.flags.muffetOutcome = 'killed';
+      this.flags.mettatonOutcome = 'spared';
+      this.flags.killsCount = 2;
+      this.flags.hotlandKillsCount = 2;
+      this.flags.sparesCount = 12;
+    } else {
+      // 'truelab' or 'true_pacifist'
+      this.stats.lv = 1;
+      this.stats.maxHp = 20;
+      this.stats.hp = 20;
+      this.stats.gold = 260;
+      this.stats.weaponId = 'empty_gun';
+      this.stats.armorId = 'cowboy_hat';
+      this.inventory = ['butterscotch_pie', 'legendary_hero', 'glamburger', 'starfait', 'last_dream'];
+      this.flags.torielOutcome = 'spared';
+      this.flags.zackOutcome = 'spared';
+      this.flags.undyneOutcome = 'spared';
+      this.flags.rgOutcome = 'spared';
+      this.flags.muffetOutcome = 'spared';
+      this.flags.mettatonOutcome = 'spared';
+      this.flags.blueUndyneBond = 2;
+      this.flags.blueUndyneDateDone = true;
+      this.flags.sparesCount = 16;
+      this.flags.trueLabUnlocked = true;
+      if (preset === 'true_pacifist' && !roomOverride?.startsWith('true_lab_')) {
+        this.flags.trueLabEntered = true;
+        this.flags.amalgamateDone = true;
+        this.flags['amalgamateTriggered'] = true;
+        this.flags.trueLabPowerRestored = true;
+        this.flags.trueLabCompleted = true;
+        this.flags.trueLabVinesBlocked = true;
+      }
+    }
+
+    if (roomOverride === 'judgement_hall' || roomOverride === 'throne_room' || roomOverride === 'barrier_room' || roomOverride === 'surface_overlook') {
+      this.flags.newHomeEntered = true;
+      if (roomOverride !== 'judgement_hall') {
+        this.flags.judgementDone = true;
+      }
+      if (roomOverride === 'surface_overlook') {
+        this.flags.asgoreDefeated = true;
+        this.flags.barrierBroken = true;
+        this.flags.postGameUnlocked = true;
+      }
+    }
+
+    this.rooms = buildAllRooms(this.flags);
+    if (roomOverride && this.rooms[roomOverride]) {
+      this.roomId = roomOverride;
+      if (roomOverride === 'true_lab_entry') {
+        this.playerX = 168;
+        this.playerY = 196;
+        this.facing = 'up';
+      } else if (roomOverride === 'judgement_hall') {
+        this.playerX = 48;
+        this.playerY = 120;
+        this.facing = 'right';
+      } else if (roomOverride === 'throne_room' || roomOverride === 'barrier_room') {
+        this.playerX = 182;
+        this.playerY = 196;
+        this.facing = 'up';
+      } else if (roomOverride === 'surface_overlook') {
+        this.playerX = 184;
+        this.playerY = 192;
+        this.facing = 'up';
+      } else {
+        this.playerX = 56;
+        this.playerY = 112;
+        this.facing = 'right';
+      }
+    } else if (preset === 'truelab') {
+      this.roomId = 'true_lab_entry';
+      this.playerX = 168;
+      this.playerY = 196;
+      this.facing = 'up';
+    } else {
+      this.roomId = 'new_home_entry';
+      this.playerX = 56;
+      this.playerY = 112;
+      this.facing = 'right';
+    }
+
+    this.playTimeSeconds = 0;
+    this.battle = null;
+    this.cutscene = null;
+    this.dialogueQueue = [];
+    this.alertFlashTimer = 0;
+    this.pendingEncounterEnemy = null;
+    this.heldKeys.clear();
+    this.justPressed.clear();
+    this.navHoldDir = null;
+    this.navHoldTimer = 0;
+    this.mode = 'overworld';
+    this.updateRoomMusic();
+    this.emitSnapshot();
+  }
+
+  public startWaterfallChapter(roomOverride?: RoomId): void {
+    audio.unlock();
+    this.stats = createInitialStats();
+    this.stats.maxHp = 24;
+    this.stats.hp = 24;
+    this.stats.gold = 130;
+    this.stats.weaponId = 'tough_glove';
+    this.stats.armorId = 'manly_bandanna';
+    this.inventory = ['cinnamon_bun', 'nice_cream', 'butterscotch_pie'];
+    this.dimensionalBox = ['glamburger'];
+    this.flags = createInitialFlags();
+    this.flags.introSeen = true;
+    this.flags.floweyMet = true;
+    this.flags.torielMet = true;
+    this.flags.torielPhoneReceived = true;
+    this.flags.torielBossDone = true;
+    this.flags.torielOutcome = 'spared';
+    this.flags.ruinsCompleted = true;
+    this.flags.snowdinTwigBroken = true;
+    this.flags.blueFirstMet = true;
+    this.flags.bridgeBrothersMet = true;
+    this.flags.doggoDone = true;
+    this.flags.snowLever1 = true;
+    this.flags.snowLever2 = true;
+    this.flags.icePuzzleSolved = true;
+    this.flags.dogsCoupleDone = true;
+    this.flags.lesserDogDone = true;
+    this.flags.greaterDogDone = true;
+    this.flags.zackBossDone = true;
+    this.flags.zackOutcome = 'spared';
+    this.flags.snowdinCompleted = true;
+    this.flags.sparesCount = 4;
+
+    if (roomOverride && roomOverride !== 'waterfall_entry') {
+      this.flags.waterfallEntered = true;
+      this.flags.kidMet = true;
+      this.flags['kidMetTriggered'] = true;
+      this.flags.kidFollowerActive = true;
+      if (roomOverride !== 'waterfall_caverns' && roomOverride !== 'waterfall_bridge_seeds') {
+        this.flags.seed1Placed = true;
+        this.flags.seed2Placed = true;
+        this.flags.seed3Placed = true;
+        this.flags.seed4Placed = true;
+        this.flags.seedPuzzleSolved = true;
+      }
+      if (
+        roomOverride === 'gaster_limbo' ||
+        roomOverride === 'waterfall_mystery_corridor'
+      ) {
+        this.flags.undyneAmbushDone = true;
+        this.flags['undyneAmbushTriggered'] = true;
+        if (roomOverride === 'gaster_limbo') {
+          this.flags.gasterDoorVisible = true;
+        }
+      }
+      if (
+        roomOverride === 'waterfall_crystal_puzzle' ||
+        roomOverride === 'waterfall_quiet_bridge' ||
+        roomOverride === 'waterfall_undyne_peak' ||
+        roomOverride === 'waterfall_hotland_gate'
+      ) {
+        this.flags.undyneAmbushDone = true;
+        this.flags['undyneAmbushTriggered'] = true;
+        if (roomOverride !== 'waterfall_crystal_puzzle') {
+          this.flags.crystalTone1 = true;
+          this.flags.crystalTone2 = true;
+          this.flags.crystalTone3 = true;
+          this.flags.crystalPuzzleSolved = true;
+        }
+        if (roomOverride === 'waterfall_undyne_peak' || roomOverride === 'waterfall_hotland_gate') {
+          this.flags.kidCliffEventDone = true;
+          this.flags['kidCliffTriggered'] = true;
+          this.flags.kidCliffSaved = true;
+          this.flags.kidFollowerActive = false;
+        }
+        if (roomOverride === 'waterfall_hotland_gate') {
+          this.flags.undyneBossDone = true;
+          this.flags['undynePeakTriggered'] = true;
+          this.flags.undyneOutcome = 'spared';
+          this.flags['undyneSparedPost'] = true;
+        }
+      }
+    }
+
+    this.rooms = buildAllRooms(this.flags);
+    if (roomOverride && this.rooms[roomOverride]) {
+      this.roomId = roomOverride;
+      if (roomOverride === 'waterfall_hub_crossroads') {
+        this.playerX = 198;
+        this.playerY = 166;
+        this.facing = 'down';
+      } else if (roomOverride === 'waterfall_wish_cavern') {
+        this.playerX = 168;
+        this.playerY = 166;
+        this.facing = 'up';
+      } else if (roomOverride === 'gaster_limbo') {
+        this.playerX = 168;
+        this.playerY = 190;
+        this.facing = 'up';
+      } else if (roomOverride === 'waterfall_undyne_peak') {
+        this.playerX = 120;
+        this.playerY = 112;
+        this.facing = 'right';
+      } else if (roomOverride === 'waterfall_hotland_gate') {
+        this.playerX = 148;
+        this.playerY = 112;
+        this.facing = 'right';
+      } else {
+        this.playerX = 48;
+        this.playerY = 112;
+        this.facing = 'right';
+      }
+    } else {
+      this.roomId = 'waterfall_entry';
+      this.playerX = 168;
+      this.playerY = 188;
+      this.facing = 'up';
+    }
+    this.kidX = Math.max(24, this.playerX - 20);
+    this.kidY = this.playerY;
+    this.kidWalkPhase = 0;
+    this.playTimeSeconds = 0;
+    this.battle = null;
+    this.dialogueQueue = [];
+    this.alertFlashTimer = 0;
+    this.pendingEncounterEnemy = null;
+    this.heldKeys.clear();
+    this.justPressed.clear();
+    this.navHoldDir = null;
+    this.navHoldTimer = 0;
+    this.mode = 'overworld';
+    this.updateRoomMusic();
+    this.emitSnapshot();
+  }
+
+  public startHotlandChapter(roomOverride?: RoomId): void {
+    audio.unlock();
+    this.stats = createInitialStats();
+    this.stats.maxHp = 28;
+    this.stats.hp = 28;
+    this.stats.gold = 180;
+    this.stats.weaponId = 'ballet_shoes';
+    this.stats.armorId = 'old_tutu';
+    this.inventory = ['butterscotch_pie', 'sea_tea', 'cinnamon_bun', 'spider_donut'];
+    this.dimensionalBox = ['glamburger'];
+    this.flags = createInitialFlags();
+    this.flags.introSeen = true;
+    this.flags.floweyMet = true;
+    this.flags.torielMet = true;
+    this.flags.torielPhoneReceived = true;
+    this.flags.torielBossDone = true;
+    this.flags.torielOutcome = 'spared';
+    this.flags.ruinsCompleted = true;
+    this.flags.snowdinTwigBroken = true;
+    this.flags.blueFirstMet = true;
+    this.flags.bridgeBrothersMet = true;
+    this.flags.doggoDone = true;
+    this.flags.snowLever1 = true;
+    this.flags.snowLever2 = true;
+    this.flags.icePuzzleSolved = true;
+    this.flags.dogsCoupleDone = true;
+    this.flags.lesserDogDone = true;
+    this.flags.greaterDogDone = true;
+    this.flags.zackBossDone = true;
+    this.flags.zackOutcome = 'spared';
+    this.flags.snowdinCompleted = true;
+    this.flags.waterfallEntered = true;
+    this.flags.kidMet = true;
+    this.flags['kidMetTriggered'] = true;
+    this.flags.seed1Placed = true;
+    this.flags.seed2Placed = true;
+    this.flags.seed3Placed = true;
+    this.flags.seed4Placed = true;
+    this.flags.seedPuzzleSolved = true;
+    this.flags.undyneAmbushDone = true;
+    this.flags['undyneAmbushTriggered'] = true;
+    this.flags.crystalTone1 = true;
+    this.flags.crystalTone2 = true;
+    this.flags.crystalTone3 = true;
+    this.flags.crystalPuzzleSolved = true;
+    this.flags.kidCliffEventDone = true;
+    this.flags.kidCliffSaved = true;
+    this.flags.undyneBossDone = true;
+    this.flags.undyneOutcome = 'spared';
+    this.flags['undyneSparedPost'] = true;
+    this.flags.waterfallCompleted = true;
+    this.flags.blueUndyneBond = 1;
+    this.flags.sparesCount = 8;
+
+    if (roomOverride && roomOverride !== 'hotland_entry') {
+      this.flags.hotlandEntered = true;
+      this.flags['hotlandFloweyDone'] = true;
+      if (roomOverride !== 'hotland_lab') {
+        this.flags.alphysLabVisited = true;
+        this.flags['alphysLabTriggered'] = true;
+        this.flags.phoneUpgraded = true;
+        this.flags.quizShowDone = true;
+      }
+      if (roomOverride !== 'hotland_lab' && roomOverride !== 'hotland_vent_corridor') {
+        this.flags.ventSwitch1 = true;
+        this.flags.ventSwitch2 = true;
+        this.flags.ventPuzzleSolved = true;
+        this.flags.hotlandLasersDisabled = true;
+      }
+      if (
+        roomOverride === 'hotland_guards_bridge' ||
+        roomOverride === 'hotland_news_studio' ||
+        roomOverride === 'hotland_muffet_lair' ||
+        roomOverride === 'mtt_resort_lobby' ||
+        roomOverride === 'hotland_date_terrace' ||
+        roomOverride.startsWith('core_') ||
+        roomOverride === 'hotland_end_threshold'
+      ) {
+        this.flags.cookingShowDone = true;
+        this.flags['cookingShowTriggered'] = true;
+      }
+      if (
+        roomOverride === 'hotland_news_studio' ||
+        roomOverride === 'hotland_muffet_lair' ||
+        roomOverride === 'mtt_resort_lobby' ||
+        roomOverride === 'hotland_date_terrace' ||
+        roomOverride.startsWith('core_') ||
+        roomOverride === 'hotland_end_threshold'
+      ) {
+        this.flags.royalGuardsDone = true;
+        this.flags['royalGuardsTriggered'] = true;
+        this.flags.rgOutcome = 'spared';
+        this.flags['rgSparedPost'] = true;
+      }
+      if (
+        roomOverride === 'hotland_muffet_lair' ||
+        roomOverride === 'mtt_resort_lobby' ||
+        roomOverride === 'hotland_date_terrace' ||
+        roomOverride.startsWith('core_') ||
+        roomOverride === 'hotland_end_threshold'
+      ) {
+        this.flags.newsShowDone = true;
+        this.flags['newsShowTriggered'] = true;
+      }
+      if (
+        roomOverride === 'mtt_resort_lobby' ||
+        roomOverride === 'hotland_date_terrace' ||
+        roomOverride.startsWith('core_') ||
+        roomOverride === 'hotland_end_threshold'
+      ) {
+        this.flags.muffetDone = true;
+        this.flags['muffetTriggered'] = true;
+        this.flags.muffetOutcome = 'spared';
+        this.flags['muffetSparedPost'] = true;
+      }
+      if (roomOverride === 'core_final_corridor' || roomOverride === 'hotland_end_threshold') {
+        this.flags['coreEnteredTriggered'] = true;
+        this.flags.coreWestNode = true;
+        this.flags.coreEastNode = true;
+        this.flags['coreWestSwitch'] = true;
+        this.flags['coreEastSwitch'] = true;
+        this.flags.corePuzzleSolved = true;
+      }
+      if (roomOverride === 'hotland_end_threshold') {
+        this.flags.mettatonBossDone = true;
+        this.flags['mettatonBossTriggered'] = true;
+        this.flags.mettatonOutcome = 'spared';
+      }
+      if (roomOverride === 'gaster_limbo') {
+        this.flags.hotlandGasterDoorVisible = true;
+        this.flags.gasterReturnRoom = 'hotland_vent_corridor';
+      }
+    }
+
+    this.rooms = buildAllRooms(this.flags);
+    if (roomOverride && this.rooms[roomOverride]) {
+      this.roomId = roomOverride;
+      if (roomOverride === 'hotland_lab') {
+        this.playerX = 48;
+        this.playerY = 144;
+        this.facing = 'right';
+      } else if (roomOverride === 'mtt_resort_lobby') {
+        this.playerX = 136;
+        this.playerY = 176;
+        this.facing = 'up';
+      } else if (roomOverride === 'hotland_date_terrace') {
+        this.playerX = 160;
+        this.playerY = 172;
+        this.facing = 'up';
+      } else if (roomOverride === 'core_entrance') {
+        this.playerX = 48;
+        this.playerY = 128;
+        this.facing = 'right';
+      } else if (roomOverride === 'core_branch_west' || roomOverride === 'core_branch_east') {
+        this.playerX = 152;
+        this.playerY = 180;
+        this.facing = 'up';
+      } else if (roomOverride === 'core_puzzle_nexus') {
+        this.playerX = 48;
+        this.playerY = 128;
+        this.facing = 'right';
+      } else if (roomOverride === 'gaster_limbo') {
+        this.playerX = 168;
+        this.playerY = 190;
+        this.facing = 'up';
+      } else {
+        this.playerX = 48;
+        this.playerY = 112;
+        this.facing = 'right';
+      }
+    } else {
+      this.roomId = 'hotland_entry';
+      this.playerX = 46;
+      this.playerY = 112;
+      this.facing = 'right';
+    }
+    this.playTimeSeconds = 0;
+    this.battle = null;
+    this.dialogueQueue = [];
+    this.alertFlashTimer = 0;
+    this.pendingEncounterEnemy = null;
+    this.heldKeys.clear();
+    this.justPressed.clear();
+    this.navHoldDir = null;
+    this.navHoldTimer = 0;
+    this.mode = 'overworld';
+    this.updateRoomMusic();
+    this.emitSnapshot();
+  }
+
+  public continueGame(): boolean {
+    const save = loadLocalSave();
+    if (!save) return false;
+    audio.unlock();
+    this.loadFromSave(save);
+    this.emitSnapshot();
+    return true;
+  }
+
+  private loadFromSave(save: SaveData): void {
+    this.inventory = [...save.inventory];
+    this.dimensionalBox = Array.isArray(save.dimensionalBox) ? [...save.dimensionalBox] : ['glamburger'];
+    this.flags = { ...createInitialFlags(), ...save.flags };
+    this.stats = reconcilePlayerProgression({ ...save.stats }, this.flags);
+    this.rooms = buildAllRooms(this.flags);
+    this.roomId = this.rooms[save.roomId] ? save.roomId : 'ruins_entrance';
+    this.playerX = save.x;
+    this.playerY = save.y;
+    this.facing = save.facing;
+    this.playTimeSeconds = save.playTimeSeconds;
+    this.torielX = this.playerX;
+    this.torielY = this.playerY + 18;
+    this.kidX = Math.max(20, this.playerX - 18);
+    this.kidY = this.playerY;
+    this.battle = null;
+    this.dialogueQueue = [];
+    this.alertFlashTimer = 0;
+    this.pendingEncounterEnemy = null;
+    this.navHoldDir = null;
+    this.mode = 'overworld';
+    this.updateRoomMusic();
+  }
+
+  public retryAfterGameOver(): void {
+    const save = loadLocalSave();
+    if (save) {
+      this.loadFromSave(save);
+    } else {
+      this.startNewGame(true);
+    }
+    this.emitSnapshot();
+  }
+
+  public returnToTitle(): void {
+    this.battle = null;
+    this.cutscene = null;
+    this.dialogueQueue = [];
+    this.alertFlashTimer = 0;
+    this.pendingEncounterEnemy = null;
+    this.mode = 'title';
+    audio.playMusic('none');
+    this.emitSnapshot();
+  }
+
+  public togglePause(): void {
+    if (this.mode === 'title' || this.mode === 'gameover' || this.mode === 'chapter_end') return;
+    if (this.mode === 'paused') {
+      this.mode = this.previousModeBeforePause;
+      this.updateRoomMusic();
+    } else {
+      this.previousModeBeforePause = this.mode;
+      this.mode = 'paused';
+      audio.playMusic('none');
+    }
+    this.heldKeys.clear();
+    this.justPressed.clear();
+    this.navHoldDir = null;
+    this.emitSnapshot();
+  }
+
+  public toggleMute(): void {
+    audio.toggleMute();
+    this.emitSnapshot();
+  }
+
+  // Input handlers
+  public onKeyDown(code: string): void {
+    audio.unlock();
+    const normalized = this.normalizeKey(code);
+    if (!normalized) return;
+
+    if (normalized === 'mute') {
+      this.toggleMute();
+      return;
+    }
+
+    if (normalized === 'escape') {
+      if (this.mode === 'overworld' || this.mode === 'paused') {
+        this.togglePause();
+        return;
+      }
+      if (!this.heldKeys.has('escape')) {
+        this.justPressed.add('cancel');
+      }
+      this.heldKeys.add('escape');
+      return;
+    }
+
+    if (normalized === 'pause') {
+      if (this.mode === 'menu') {
+        this.mode = 'overworld';
+        audio.playCancel();
+        this.emitSnapshot();
+        return;
+      }
+      if (this.mode === 'overworld' || this.mode === 'paused') {
+        this.togglePause();
+        return;
+      }
+    }
+
+    if (!this.heldKeys.has(normalized)) {
+      this.justPressed.add(normalized);
+      if (
+        normalized === 'up' ||
+        normalized === 'down' ||
+        normalized === 'left' ||
+        normalized === 'right'
+      ) {
+        this.navHoldDir = normalized;
+        this.navHoldTimer = 0.28;
+      }
+    }
+    this.heldKeys.add(normalized);
+  }
+
+  public onKeyUp(code: string): void {
+    const normalized = this.normalizeKey(code);
+    if (!normalized) return;
+    this.heldKeys.delete(normalized);
+    if (this.navHoldDir === normalized) {
+      this.navHoldDir = null;
+    }
+  }
+
+  public clearInputs(): void {
+    this.heldKeys.clear();
+    this.touchHeld.clear();
+    this.justPressed.clear();
+    this.dpadDir = { x: 0, y: 0 };
+    this.navHoldDir = null;
+  }
+
+  public setTouchDpad(x: number, y: number): void {
+    this.dpadDir = { x, y };
+  }
+
+  public triggerTouchDirection(dir: 'up' | 'down' | 'left' | 'right'): void {
+    audio.unlock();
+    this.justPressed.add(dir);
+  }
+
+  public triggerTouchButton(btn: 'confirm' | 'cancel' | 'menu'): void {
+    audio.unlock();
+    if (btn === 'confirm') this.justPressed.add('confirm');
+    if (btn === 'cancel') this.justPressed.add('cancel');
+    if (btn === 'menu') this.justPressed.add('menu');
+  }
+
+  public setTouchButtonHeld(btn: 'confirm' | 'cancel', held: boolean): void {
+    if (held) {
+      audio.unlock();
+      this.touchHeld.add(btn);
+    } else {
+      this.touchHeld.delete(btn);
+    }
+  }
+
+  public onCanvasTap(lx: number, ly: number): void {
+    audio.unlock();
+    if (this.fadeDir !== 'none' || this.alertFlashTimer > 0) return;
+
+    if (this.mode === 'intro' || this.mode === 'cutscene') {
+      if (this.mode === 'cutscene' && this.cutscene) {
+        if (this.cutscene.kind === 'surface_sunset' && this.cutscene.step === 1) {
+          if (ly >= 156 && ly <= 184) {
+            this.cutscene.choiceIdx = 0;
+          } else if (ly >= 186 && ly <= 214) {
+            this.cutscene.choiceIdx = 1;
+          }
+        } else if (this.cutscene.kind === 'genocide_chara' && this.cutscene.step === 2) {
+          this.cutscene.choiceIdx = lx < 160 ? 0 : 1;
+        }
+      }
+      this.justPressed.add('confirm');
+      return;
+    }
+
+    if (this.mode === 'dialogue') {
+      const line = this.dialogueQueue[this.dialogueIdx];
+      if (!line) return;
+      if (this.dialogueCharCount < line.text.length) {
+        this.dialogueCharCount = line.text.length;
+        return;
+      }
+      if (line.choices && line.choices.length > 0) {
+        const layout = this.getDialogueLayout(line);
+        for (let i = 0; i < layout.choiceRects.length; i++) {
+          const r = layout.choiceRects[i];
+          if (lx >= r.x && lx <= r.x + r.w && ly >= r.y && ly <= r.y + r.h) {
+            this.choiceIdx = i;
+            this.justPressed.add('confirm');
+            return;
+          }
+        }
+        return;
+      }
+      this.justPressed.add('confirm');
+      return;
+    }
+
+    if (this.mode === 'menu') {
+      const cmdsCount = this.flags.torielPhoneReceived ? 3 : 2;
+      if (lx >= 14 && lx <= 98 && ly >= 80 && ly <= 152) {
+        for (let i = 0; i < cmdsCount; i++) {
+          const cy = 98 + i * 18;
+          if (ly >= cy - 11 && ly <= cy + 6) {
+            this.menu.tab = 'root';
+            this.menu.rootIdx = i;
+            this.justPressed.add('confirm');
+            return;
+          }
+        }
+      }
+      if (this.menu.tab === 'item' && lx >= 108 && lx <= 306 && ly >= 16 && ly <= 184) {
+        if (this.menu.itemSubMode === 'confirm_drop') {
+          if (lx >= 134 && lx <= 196 && ly >= 152 && ly <= 176) {
+            this.menu.itemActionIdx = 0;
+            this.justPressed.add('confirm');
+            return;
+          }
+          if (lx >= 204 && lx <= 268 && ly >= 152 && ly <= 176) {
+            this.menu.itemActionIdx = 1;
+            this.justPressed.add('confirm');
+            return;
+          }
+          return;
+        }
+        if (this.menu.itemSubMode === 'actions') {
+          if (ly >= 138 && ly <= 162) {
+            if (lx >= 114 && lx <= 182) {
+              this.menu.itemActionIdx = 0;
+              this.justPressed.add('confirm');
+              return;
+            }
+            if (lx >= 184 && lx <= 252) {
+              this.menu.itemActionIdx = 1;
+              this.justPressed.add('confirm');
+              return;
+            }
+            if (lx >= 254 && lx <= 302) {
+              this.menu.itemActionIdx = 2;
+              this.justPressed.add('confirm');
+              return;
+            }
+          }
+        }
+        for (let i = 0; i < this.inventory.length; i++) {
+          const iy = 28 + i * 14;
+          if (ly >= iy - 9 && ly <= iy + 5) {
+            this.menu.itemIdx = i;
+            this.menu.itemSubMode = 'actions';
+            this.menu.itemActionIdx = 0;
+            this.menu.noticeText = '';
+            audio.playConfirm();
+            return;
+          }
+        }
+      }
+      if (this.menu.tab === 'cell' && lx >= 108 && lx <= 306 && ly >= 16 && ly <= 184) {
+        for (let i = 0; i < 5; i++) {
+          const cy = 50 + i * 20;
+          if (ly >= cy - 11 && ly <= cy + 6) {
+            this.menu.cellIdx = i;
+            this.justPressed.add('confirm');
+            return;
+          }
+        }
+      }
+      if (this.menu.tab === 'box' && lx >= 108 && lx <= 306 && ly >= 16 && ly <= 184) {
+        const isBoxSide = lx >= 208;
+        this.menu.boxFocus = isBoxSide ? 'box' : 'inv';
+        const listLen = isBoxSide ? this.dimensionalBox.length : this.inventory.length;
+        for (let i = 0; i < listLen; i++) {
+          const by = 44 + i * 14;
+          if (ly >= by - 9 && ly <= by + 5) {
+            this.menu.boxIdx = i;
+            this.justPressed.add('confirm');
+            return;
+          }
+        }
+      }
+      return;
+    }
+
+    if (this.mode === 'battle' && this.battle) {
+      const b = this.battle;
+      const def = ENEMIES[b.enemyId];
+
+      // Allow tapping the 4 battle action buttons directly in menu or any command submenu (including fight_target)
+      if (
+        b.subPhase === 'menu' ||
+        b.subPhase === 'fight_target' ||
+        b.subPhase === 'act_list' ||
+        b.subPhase === 'item_list' ||
+        b.subPhase === 'mercy_list'
+      ) {
+        for (let idx = 0; idx < 4; idx++) {
+          const bx = 20 + idx * 72;
+          const by = 210;
+          if (lx >= bx && lx <= bx + 64 && ly >= by && ly <= by + 22) {
+            audio.playConfirm();
+            b.mainIdx = idx;
+            this.enterBattleAction(idx);
+            return;
+          }
+        }
+      }
+
+      if (b.subPhase === 'fight_target' && lx >= 20 && lx <= 300 && ly >= 106 && ly <= 184) {
+        this.justPressed.add('confirm');
+        return;
+      }
+
+      if (b.subPhase === 'act_list') {
+        const box = { x: 20, y: 106, w: 280, h: 78 };
+        const visibleActs = this.getVisibleBattleActs(b);
+        for (let idx = 0; idx < visibleActs.length; idx++) {
+          const ax = box.x + 12 + (idx % 2) * 130;
+          const ay = box.y + 12 + Math.floor(idx / 2) * 20;
+          if (lx >= ax && lx <= ax + 126 && ly >= ay && ly <= ay + 18) {
+            b.subIdx = idx;
+            this.justPressed.add('confirm');
+            return;
+          }
+        }
+      }
+
+      if (b.subPhase === 'item_list') {
+        if (this.inventory.length === 0) {
+          this.justPressed.add('cancel');
+          return;
+        }
+        const box = { x: 20, y: 106, w: 280, h: 78 };
+        const visibleCount = Math.min(8, this.inventory.length);
+        for (let idx = 0; idx < visibleCount; idx++) {
+          const ix = box.x + 12 + (idx % 2) * 134;
+          const iy = box.y + 8 + Math.floor(idx / 2) * 14;
+          if (lx >= ix && lx <= ix + 130 && ly >= iy && ly <= iy + 13) {
+            b.subIdx = idx;
+            this.justPressed.add('confirm');
+            return;
+          }
+        }
+      }
+
+      if (b.subPhase === 'mercy_list') {
+        const box = { x: 20, y: 106, w: 280, h: 78 };
+        if (lx >= box.x + 10 && lx <= box.x + 260 && ly >= box.y + 12 && ly <= box.y + 32) {
+          b.subIdx = 0;
+          this.justPressed.add('confirm');
+          return;
+        }
+        if (def.fleeable && lx >= box.x + 10 && lx <= box.x + 260 && ly >= box.y + 34 && ly <= box.y + 56) {
+          b.subIdx = 1;
+          this.justPressed.add('confirm');
+          return;
+        }
+      }
+
+      if (b.subPhase === 'show_quiz' && b.quizFeedbackTimer <= 0) {
+        const box = { x: 20, y: 106, w: 280, h: 78 };
+        for (let idx = 0; idx < 4; idx++) {
+          const qx = box.x + 12 + (idx % 2) * 136;
+          const qy = box.y + 44 + Math.floor(idx / 2) * 16;
+          if (lx >= qx && lx <= qx + 132 && ly >= qy - 10 && ly <= qy + 5) {
+            b.quizOptionIdx = idx;
+            this.justPressed.add('confirm');
+            return;
+          }
+        }
+      }
+
+      if (b.subPhase === 'show_cooking') {
+        b.cookingPlayerX = Math.max(54, Math.min(266, lx));
+        return;
+      }
+
+      if (b.subPhase === 'show_news') {
+        for (const bomb of b.newsBombs) {
+          if (!bomb.defused && Math.hypot(lx - bomb.x, ly - bomb.y) <= 22) {
+            b.soulX = bomb.x;
+            b.soulY = bomb.y;
+            this.justPressed.add('confirm');
+            return;
+          }
+        }
+      }
+
+      if (b.subPhase === 'dodge' && b.soulMode === 'yellow') {
+        this.justPressed.add('confirm');
+        return;
+      }
+
+      if (b.subPhase === 'message' || b.subPhase === 'enemy_speech' || b.subPhase === 'end_wait') {
+        this.justPressed.add('confirm');
+      }
+    }
+  }
+
+  private normalizeKey(code: string): string | null {
+    switch (code) {
+      case 'ArrowUp':
+      case 'KeyW':
+        return 'up';
+      case 'ArrowDown':
+      case 'KeyS':
+        return 'down';
+      case 'ArrowLeft':
+      case 'KeyA':
+        return 'left';
+      case 'ArrowRight':
+      case 'KeyD':
+        return 'right';
+      case 'KeyZ':
+      case 'Enter':
+      case 'Space':
+        return 'confirm';
+      case 'KeyX':
+      case 'Backspace':
+      case 'ShiftLeft':
+      case 'ShiftRight':
+        return 'cancel';
+      case 'KeyC':
+      case 'Tab':
+        return 'menu';
+      case 'Escape':
+        return 'escape';
+      case 'KeyP':
+        return 'pause';
+      case 'KeyM':
+        return 'mute';
+      default:
+        return null;
+    }
+  }
+
+  private updateNavHoldRepeat(dt: number): void {
+    const inNavScreen =
+      this.mode === 'menu' ||
+      this.mode === 'dialogue' ||
+      (this.mode === 'battle' &&
+        this.battle?.subPhase !== 'dodge' &&
+        this.battle?.subPhase !== 'show_cooking' &&
+        this.battle?.subPhase !== 'show_news');
+    if (!inNavScreen || !this.navHoldDir || !this.heldKeys.has(this.navHoldDir)) {
+      return;
+    }
+    this.navHoldTimer -= dt;
+    if (this.navHoldTimer <= 0) {
+      this.justPressed.add(this.navHoldDir);
+      this.navHoldTimer = 0.13;
+    }
+  }
+
+  private consumePress(action: string): boolean {
+    if (this.justPressed.has(action)) {
+      this.justPressed.delete(action);
+      return true;
+    }
+    return false;
+  }
+
+  private isHeld(action: string): boolean {
+    if (this.heldKeys.has(action)) return true;
+    if (action === 'confirm' && this.touchHeld.has('confirm')) return true;
+    if (action === 'cancel' && this.touchHeld.has('cancel')) return true;
+    if (action === 'left' && this.dpadDir.x < -0.3) return true;
+    if (action === 'right' && this.dpadDir.x > 0.3) return true;
+    if (action === 'up' && this.dpadDir.y < -0.3) return true;
+    if (action === 'down' && this.dpadDir.y > 0.3) return true;
+    return false;
+  }
+
+  /** Continuous analog movement vector combining keyboard and virtual joystick (magnitude <= 1) */
+  private getMoveAxis(): { x: number; y: number } {
+    let kx = 0;
+    let ky = 0;
+    if (this.heldKeys.has('left')) kx -= 1;
+    if (this.heldKeys.has('right')) kx += 1;
+    if (this.heldKeys.has('up')) ky -= 1;
+    if (this.heldKeys.has('down')) ky += 1;
+    if (kx !== 0 || ky !== 0) {
+      const len = Math.hypot(kx, ky);
+      return len > 1 ? { x: kx / len, y: ky / len } : { x: kx, y: ky };
+    }
+    const len = Math.hypot(this.dpadDir.x, this.dpadDir.y);
+    if (len < 0.001) return { x: 0, y: 0 };
+    if (len > 1) return { x: this.dpadDir.x / len, y: this.dpadDir.y / len };
+    return { x: this.dpadDir.x, y: this.dpadDir.y };
+  }
+
+  public step(dt: number): void {
+    const safeDt = Math.min(Math.max(dt, 0), 0.05);
+    this.update(safeDt);
+    this.syncBodyState();
+    this.justPressed.clear();
+  }
+
+  // Loop
+  private startLoop(): void {
+    if (this.rafId !== null) return;
+    this.lastTimestamp = performance.now();
+    const tick = (now: number) => {
+      const rawDt = (now - this.lastTimestamp) / 1000;
+      this.lastTimestamp = now;
+      const dt = Math.min(Math.max(rawDt, 0), 0.05);
+      this.update(dt);
+      this.render();
+      this.syncBodyState();
+      this.justPressed.clear();
+      this.rafId = requestAnimationFrame(tick);
+    };
+    this.rafId = requestAnimationFrame(tick);
+  }
+
+  private update(dt: number): void {
+    this.totalTime += dt;
+    if (this.battleSparkleTimer > 0) {
+      this.battleSparkleTimer = Math.max(0, this.battleSparkleTimer - dt);
+    }
+
+    if (this.mode !== 'title' && this.mode !== 'paused' && this.mode !== 'gameover' && this.mode !== 'chapter_end') {
+      this.playTimeSeconds += dt;
+    }
+
+    // Room fade transition
+    if (this.fadeDir === 'out') {
+      this.fadeAlpha = Math.min(1, this.fadeAlpha + dt * 5);
+      if (this.fadeAlpha >= 1 && this.pendingTransition) {
+        const fn = this.pendingTransition;
+        this.pendingTransition = null;
+        fn();
+        this.fadeDir = 'in';
+      }
+      return;
+    } else if (this.fadeDir === 'in') {
+      this.fadeAlpha = Math.max(0, this.fadeAlpha - dt * 5);
+      if (this.fadeAlpha <= 0) {
+        this.fadeDir = 'none';
+      }
+    }
+
+    if (this.alertFlashTimer > 0) {
+      this.alertFlashTimer -= dt;
+      if (this.alertFlashTimer <= 0) {
+        this.alertFlashTimer = 0;
+        if (this.pendingEncounterEnemy && this.mode === 'overworld') {
+          const enemy = this.pendingEncounterEnemy;
+          this.pendingEncounterEnemy = null;
+          this.startBattle(enemy);
+        }
+      }
+      return;
+    }
+
+    this.updateNavHoldRepeat(dt);
+
+    switch (this.mode) {
+      case 'intro':
+        this.updateIntro(dt);
+        break;
+      case 'overworld':
+        this.updateOverworld(dt);
+        break;
+      case 'dialogue':
+        this.updateDialogue(dt);
+        break;
+      case 'menu':
+        this.updateMenu();
+        break;
+      case 'battle':
+        this.updateBattle(dt);
+        break;
+      case 'cutscene':
+        this.updateCutscene(dt);
+        break;
+      default:
+        break;
+    }
+  }
+
+  private updateIntro(dt: number): void {
+    const slide = INTRO_SLIDES[this.introIndex];
+    if (!slide) {
+      this.finishIntro();
+      return;
+    }
+
+    if (this.introCharCount < slide.caption.length) {
+      this.introCharCount = Math.min(slide.caption.length, this.introCharCount + dt * 28);
+      if (Math.floor(this.introCharCount) % 3 === 0) {
+        this.voiceTick += dt;
+        if (this.voiceTick > 0.06) {
+          this.voiceTick = 0;
+          audio.playVoiceBlip('narrator');
+        }
+      }
+    }
+
+    if (this.consumePress('cancel')) {
+      this.finishIntro();
+      return;
+    }
+
+    if (this.consumePress('confirm')) {
+      if (this.introCharCount < slide.caption.length) {
+        this.introCharCount = slide.caption.length;
+      } else {
+        this.introIndex++;
+        this.introCharCount = 0;
+        if (this.introIndex >= INTRO_SLIDES.length) {
+          this.finishIntro();
+        }
+      }
+    }
+  }
+
+  private finishIntro(): void {
+    this.mode = 'overworld';
+    audio.playMusic('none');
+    this.emitSnapshot();
+  }
+
+  private updateOverworld(dt: number): void {
+    if (this.consumePress('menu')) {
+      this.mode = 'menu';
+      this.menu = {
+        tab: 'root',
+        rootIdx: 0,
+        itemIdx: 0,
+        itemSubMode: 'list',
+        itemActionIdx: 0,
+        cellIdx: 0,
+        boxFocus: 'inv',
+        boxIdx: 0,
+        noticeText: '',
+      };
+      audio.playConfirm();
+      this.emitSnapshot();
+      return;
+    }
+
+    const room = this.rooms[this.roomId];
+    const moveAxis = this.getMoveAxis();
+    const dx = moveAxis.x;
+    const dy = moveAxis.y;
+
+    const speed = 80;
+    if (dx !== 0 || dy !== 0) {
+      if (Math.abs(dx) > Math.abs(dy)) {
+        this.facing = dx < 0 ? 'left' : 'right';
+      } else {
+        this.facing = dy < 0 ? 'up' : 'down';
+      }
+
+      const nextX = this.playerX + dx * speed * dt;
+      if (!checkCollisionAt(room, this.flags, nextX + 2, this.playerY + 6, 12, 9)) {
+        this.playerX = nextX;
+      }
+      const nextY = this.playerY + dy * speed * dt;
+      if (!checkCollisionAt(room, this.flags, this.playerX + 2, nextY + 6, 12, 9)) {
+        this.playerY = nextY;
+      }
+
+      this.walkPhase += dt;
+
+      // Update Toriel follower if active
+      if (room.hasTorielFollower) {
+        const targetX =
+          this.facing === 'left'
+            ? this.playerX + 24
+            : this.facing === 'right'
+            ? this.playerX - 24
+            : this.playerX;
+        const targetY =
+          this.facing === 'up'
+            ? this.playerY + 24
+            : this.facing === 'down'
+            ? this.playerY - 24
+            : this.playerY - 2;
+        const tdx = targetX - this.torielX;
+        const tdy = targetY - this.torielY;
+        const dist = Math.hypot(tdx, tdy);
+        if (dist > 6) {
+          const stepX = (tdx / dist) * 70 * dt;
+          const stepY = (tdy / dist) * 70 * dt;
+          const nextTX = this.torielX + stepX;
+          const nextTY = this.torielY + stepY;
+          if (!checkCollisionAt(room, this.flags, nextTX + 2, this.torielY + 6, 14, 10)) {
+            this.torielX = nextTX;
+          }
+          if (!checkCollisionAt(room, this.flags, this.torielX + 2, nextTY + 6, 14, 10)) {
+            this.torielY = nextTY;
+          }
+          this.torielWalkPhase += dt;
+          this.torielFacing =
+            Math.abs(tdx) > Math.abs(tdy)
+              ? tdx < 0
+                ? 'left'
+                : 'right'
+              : tdy < 0
+              ? 'up'
+              : 'down';
+        } else {
+          this.torielWalkPhase = 0;
+        }
+      }
+
+      // Update Kid Monster follower if active
+      if (room.hasKidFollower && this.flags.kidFollowerActive) {
+        const kTargetX =
+          this.facing === 'left'
+            ? this.playerX + 20
+            : this.facing === 'right'
+            ? this.playerX - 20
+            : this.playerX;
+        const kTargetY =
+          this.facing === 'up'
+            ? this.playerY + 20
+            : this.facing === 'down'
+            ? this.playerY - 20
+            : this.playerY;
+        const kdx = kTargetX - this.kidX;
+        const kdy = kTargetY - this.kidY;
+        const kdist = Math.hypot(kdx, kdy);
+        if (kdist > 5) {
+          const nextKX = this.kidX + (kdx / kdist) * 72 * dt;
+          const nextKY = this.kidY + (kdy / kdist) * 72 * dt;
+          if (!checkCollisionAt(room, this.flags, nextKX + 2, this.kidY + 6, 12, 9)) {
+            this.kidX = nextKX;
+          }
+          if (!checkCollisionAt(room, this.flags, this.kidX + 2, nextKY + 6, 12, 9)) {
+            this.kidY = nextKY;
+          }
+          this.kidWalkPhase += dt;
+        } else {
+          this.kidWalkPhase = 0;
+        }
+      }
+
+      // Random encounters
+      const ruinsQuotaDone = this.flags.sparesCount === 0 && (this.flags.killsRuins ?? 0) >= QUOTA.ruins && !this.flags.torielBossDone && /^ruins/.test(this.roomId);
+      const snowQuotaDone = this.flags.sparesCount === 0 && (this.flags.killsSnowdin ?? 0) >= QUOTA.snowdin && !this.flags.zackBossDone && /^snowdin/.test(this.roomId);
+      const wfQuotaDone = this.flags.sparesCount === 0 && (this.flags.killsWaterfall ?? 0) >= QUOTA.waterfall && !this.flags.undyneBossDone && /^waterfall/.test(this.roomId);
+      const hotQuotaDone = this.flags.sparesCount === 0 && (this.flags.killsHotland ?? 0) >= QUOTA.hotland && !this.flags.hotlandCompleted && /^(hotland|core)/.test(this.roomId);
+      if (hotQuotaDone && !(this.flags.seenScenes ?? '').includes('hotquota')) {
+        this.flags.seenScenes = `${this.flags.seenScenes ?? ''},hotquota`;
+        this.startDialogue([{ text: '* O calor sobe, mas ninguém aparece. A região está deserta.', voice: 'narrator' }]);
+      }
+      if (snowQuotaDone && !(this.flags.seenScenes ?? '').includes('snowquota')) {
+        this.flags.seenScenes = `${this.flags.seenScenes ?? ''},snowquota`;
+        this.startDialogue([{ text: '* A floresta está silenciosa. Ninguém mais aparece.', voice: 'narrator' }]);
+      }
+      if (wfQuotaDone && !(this.flags.seenScenes ?? '').includes('wfquota')) {
+        this.flags.seenScenes = `${this.flags.seenScenes ?? ''},wfquota`;
+        this.startDialogue([{ text: '* As cavernas estão em silêncio. Nada mais se move por aqui.', voice: 'narrator' }]);
+      }
+      if (ruinsQuotaDone && !(this.flags.seenScenes ?? '').includes('quota')) {
+        this.flags.seenScenes = `${this.flags.seenScenes ?? ''},quota`;
+        this.startDialogue([{ text: '* Não há mais ninguém por aqui. Só o eco dos seus passos.', voice: 'narrator' }]);
+      }
+      if (!ruinsQuotaDone && !snowQuotaDone && !wfQuotaDone && !hotQuotaDone && room.encounterPool && room.encounterPool.length > 0 && room.encounterRate) {
+        this.encounterSteps += dt * 60;
+        if (this.encounterSteps > 140 && Math.random() < room.encounterRate) {
+          this.encounterSteps = 0;
+          const pool = room.encounterPool;
+          const chosen = pool[Math.floor(Math.random() * pool.length)] as EnemyId;
+          this.triggerEncounterWithFlash(chosen);
+          return;
+        }
+      }
+    } else {
+      this.walkPhase = 0;
+      this.torielWalkPhase = 0;
+      this.kidWalkPhase = 0;
+    }
+
+    // Check doors
+    const px = this.playerX + 8;
+    const py = this.playerY + 10;
+    for (const door of room.doors) {
+      if (px >= door.x && px <= door.x + door.w && py >= door.y && py <= door.y + door.h) {
+        if (door.requiredFlag && !this.flags[door.requiredFlag]) {
+          // Nudge player slightly back inside room
+          if (this.facing === 'up') this.playerY += 8;
+          else if (this.facing === 'down') this.playerY -= 8;
+          else if (this.facing === 'left') this.playerX += 8;
+          else if (this.facing === 'right') this.playerX -= 8;
+          this.startDialogue([{ text: `* ${door.lockedMessage ?? 'Caminho bloqueado.'}`, voice: 'narrator' }]);
+          return;
+        }
+        this.transitionToRoom(door.targetRoom, door.spawnX, door.spawnY, door.spawnFacing);
+        return;
+      }
+    }
+
+    // Check trigger zones
+    for (const trig of room.triggers) {
+      if (trig.onceFlag && this.flags[trig.onceFlag]) continue;
+      if (px >= trig.x && px <= trig.x + trig.w && py >= trig.y && py <= trig.y + trig.h) {
+        if (trig.onceFlag) {
+          this.flags[trig.onceFlag] = true;
+        }
+        this.startEventDialogue(trig.eventId);
+        return;
+      }
+    }
+
+    // Interaction check (objects + active Toriel follower)
+    if (this.consumePress('confirm')) {
+      const target = this.getNearbyInteractTarget(room);
+      if (target) {
+        audio.playConfirm();
+        this.startEventDialogue(target.onInteractId);
+        return;
+      }
+    }
+  }
+
+  private getNearbyInteractTarget(
+    room: RoomDef
+  ): { x: number; y: number; w: number; h: number; onInteractId: string } | null {
+    const probe = this.getInteractionProbe();
+    const feet = { x: this.playerX + 2, y: this.playerY + 4, w: 12, h: 12 };
+    for (const obj of room.objects) {
+      if (!isObjectVisible(obj, this.flags)) continue;
+      const hitProbe =
+        probe.x < obj.x + obj.w &&
+        probe.x + probe.w > obj.x &&
+        probe.y < obj.y + obj.h &&
+        probe.y + probe.h > obj.y;
+      const hitFeet =
+        !obj.solid &&
+        feet.x < obj.x + obj.w &&
+        feet.x + feet.w > obj.x &&
+        feet.y < obj.y + obj.h &&
+        feet.y + feet.h > obj.y;
+      if (hitProbe || hitFeet) {
+        return { x: obj.x, y: obj.y, w: obj.w, h: obj.h, onInteractId: obj.onInteractId };
+      }
+    }
+    if (room.hasTorielFollower) {
+      if (
+        probe.x < this.torielX + 18 &&
+        probe.x + probe.w > this.torielX &&
+        probe.y < this.torielY + 20 &&
+        probe.y + probe.h > this.torielY
+      ) {
+        const talkId =
+          this.roomId === 'ruins_switches'
+            ? 'talk_toriel_switches'
+            : this.roomId === 'ruins_dummy'
+            ? 'talk_toriel_dummy'
+            : 'talk_toriel_entrance';
+        return { x: this.torielX, y: this.torielY, w: 18, h: 20, onInteractId: talkId };
+      }
+    }
+    if (room.hasKidFollower && this.flags.kidFollowerActive) {
+      if (
+        probe.x < this.kidX + 16 &&
+        probe.x + probe.w > this.kidX &&
+        probe.y < this.kidY + 18 &&
+        probe.y + probe.h > this.kidY
+      ) {
+        return { x: this.kidX, y: this.kidY, w: 16, h: 18, onInteractId: 'kid_follower_chat' };
+      }
+    }
+    return null;
+  }
+
+  private getInteractionProbe(): { x: number; y: number; w: number; h: number } {
+    const cx = this.playerX + 2;
+    const cy = this.playerY + 4;
+    switch (this.facing) {
+      case 'up':
+        return { x: cx, y: cy - 12, w: 12, h: 14 };
+      case 'down':
+        return { x: cx, y: cy + 10, w: 12, h: 14 };
+      case 'left':
+        return { x: cx - 12, y: cy, w: 14, h: 12 };
+      case 'right':
+        return { x: cx + 10, y: cy, w: 14, h: 12 };
+    }
+  }
+
+  private transitionToRoom(
+    targetRoom: RoomId,
+    spawnX: number,
+    spawnY: number,
+    spawnFacing: Direction
+  ): void {
+    this.fadeDir = 'out';
+    this.pendingTransition = () => {
+      if (targetRoom === 'gaster_limbo') {
+        this.flags.gasterReturnRoom = this.roomId;
+      }
+      this.rooms = buildAllRooms(this.flags);
+      this.roomId = targetRoom;
+      this.playerX = spawnX;
+      this.playerY = spawnY;
+      this.facing = spawnFacing;
+      const destRoom = this.rooms[targetRoom];
+      let tx = spawnX;
+      let ty = spawnY;
+      if (spawnFacing === 'up') ty = spawnY + 24;
+      else if (spawnFacing === 'down') ty = spawnY - 24;
+      else if (spawnFacing === 'left') tx = spawnX + 24;
+      else if (spawnFacing === 'right') tx = spawnX - 24;
+      if (destRoom) {
+        const maxX = destRoom.width * 16 - 36;
+        const maxY = destRoom.height * 16 - 38;
+        if (ty > maxY || ty < 18) {
+          ty = Math.max(18, Math.min(maxY, spawnY));
+          tx = spawnX + 22 <= maxX ? spawnX + 22 : spawnX - 22;
+        }
+        tx = Math.max(18, Math.min(maxX, tx));
+        ty = Math.max(18, Math.min(maxY, ty));
+      }
+      this.torielX = tx;
+      this.torielY = ty;
+      this.torielFacing = spawnFacing;
+      this.torielWalkPhase = 0;
+      this.kidX = tx;
+      this.kidY = ty;
+      this.kidWalkPhase = 0;
+      this.encounterSteps = 0;
+      this.updateRoomMusic();
+      this.emitSnapshot();
+    };
+  }
+
+  private updateRoomMusic(): void {
+    const room = this.rooms[this.roomId];
+    if (!room) return;
+    if (this.mode === 'cutscene' && this.cutscene) {
+      if (this.cutscene.kind === 'asriel_hug' || this.cutscene.kind === 'asriel_reunion_barrier') {
+        audio.playMusic('his_theme');
+      } else if (this.cutscene.kind === 'surface_sunset') {
+        audio.playMusic('surface_sunset');
+      } else if (this.cutscene.kind === 'credits') {
+        audio.playMusic('credits');
+      } else if (this.cutscene.kind === 'genocide_chara') {
+        audio.playMusic('chara_void');
+      } else {
+        audio.playMusic('tense');
+      }
+      return;
+    }
+    if (this.mode === 'battle') {
+      if (this.battle?.showKind) audio.playMusic('mettaton');
+      else if (this.battle?.enemyId === 'toriel_boss') audio.playMusic('boss');
+      else if (this.battle?.enemyId === 'zack_boss') audio.playMusic('zack');
+      else if (this.battle?.enemyId === 'undyne_boss') audio.playMusic('undyne');
+      else if (this.battle?.enemyId === 'royal_guards' || this.battle?.enemyId === 'mettaton_boss')
+        audio.playMusic('mettaton');
+      else if (this.battle?.enemyId === 'muffet_boss') audio.playMusic('muffet');
+      else if (this.battle?.enemyId === 'blue_boss') audio.playMusic('blue_boss');
+      else if (this.battle?.enemyId === 'asgore_boss') audio.playMusic('asgore');
+      else if (this.battle?.enemyId === 'omega_flowey_boss') audio.playMusic('omega_flowey');
+      else if (this.battle?.enemyId === 'asriel_boss') audio.playMusic('asriel_hopes');
+      else if (this.battle?.enemyId === 'amalgamate_endogeny') audio.playMusic('true_lab');
+      else if (this.battle?.enemyId === 'flowey_tutorial') audio.playMusic('flowey');
+      else audio.playMusic('battle');
+      return;
+    }
+    audio.playMusic(room.music);
+  }
+
+  // Dialogue system
+  private startEventDialogue(eventId: string): void {
+    const lines = getEventDialogue(eventId, this.flags);
+    const seenKey = `seen_${eventId}`;
+    this.flags[seenKey] = Number(this.flags[seenKey] ?? 0) + 1;
+    this.startDialogue(lines);
+  }
+
+  private startDialogue(lines: DialogueLine[]): void {
+    if (!lines.length) return;
+    this.dialogueQueue = lines;
+    this.dialogueIdx = 0;
+    this.dialogueCharCount = 0;
+    this.choiceIdx = 0;
+    this.mode = 'dialogue';
+    this.emitSnapshot();
+  }
+
+  private updateDialogue(dt: number): void {
+    const line = this.dialogueQueue[this.dialogueIdx];
+    if (!line) {
+      this.mode = 'overworld';
+      this.emitSnapshot();
+      return;
+    }
+
+    if (this.dialogueCharCount < line.text.length) {
+      this.dialogueCharCount = Math.min(line.text.length, this.dialogueCharCount + dt * 42);
+      this.voiceTick += dt;
+      if (this.voiceTick > 0.055) {
+        this.voiceTick = 0;
+        audio.playVoiceBlip(line.voice ?? 'narrator');
+      }
+      if (this.consumePress('cancel')) {
+        this.dialogueCharCount = line.text.length;
+        return;
+      }
+    }
+
+    const fullyTyped = this.dialogueCharCount >= line.text.length;
+    if (fullyTyped && line.choices && line.choices.length > 0) {
+      if (this.consumePress('up') || this.consumePress('left')) {
+        this.choiceIdx = navigateLinearIndex(this.choiceIdx, line.choices.length, -1);
+        audio.playMoveCursor();
+      }
+      if (this.consumePress('down') || this.consumePress('right')) {
+        this.choiceIdx = navigateLinearIndex(this.choiceIdx, line.choices.length, 1);
+        audio.playMoveCursor();
+      }
+      if (this.consumePress('cancel')) {
+        const cancelChoiceIndex = line.choices.findIndex((c) =>
+          /sair|deixar|ainda não|não/i.test(c.label)
+        );
+        if (cancelChoiceIndex >= 0) {
+          this.choiceIdx = cancelChoiceIndex;
+          audio.playCancel();
+        }
+      }
+    } else if (fullyTyped && this.consumePress('cancel')) {
+      if (line.onCompleteAction) {
+        this.executeAction(line.onCompleteAction);
+        if (this.mode !== 'dialogue') return;
+      }
+      this.advanceDialogue();
+      return;
+    }
+
+    if (this.consumePress('confirm')) {
+      if (!fullyTyped) {
+        this.dialogueCharCount = line.text.length;
+        return;
+      }
+
+      if (line.choices && line.choices.length > 0) {
+        const chosen = line.choices[this.choiceIdx];
+        audio.playConfirm();
+        if (chosen.reply && chosen.reply.length > 0) {
+          this.dialogueQueue = chosen.reply;
+          this.dialogueIdx = 0;
+          this.dialogueCharCount = 0;
+          this.choiceIdx = 0;
+          return;
+        }
+        if (chosen.triggerAction) {
+          this.executeAction(chosen.triggerAction);
+          return;
+        }
+        this.advanceDialogue();
+        return;
+      }
+
+      if (line.onCompleteAction) {
+        this.executeAction(line.onCompleteAction);
+        if (this.mode !== 'dialogue') return;
+      }
+      this.advanceDialogue();
+    }
+  }
+
+  private advanceDialogue(): void {
+    this.dialogueIdx++;
+    this.dialogueCharCount = 0;
+    this.choiceIdx = 0;
+    if (this.dialogueIdx >= this.dialogueQueue.length) {
+      this.dialogueQueue = [];
+      if (this.mode === 'dialogue') {
+        this.mode = 'overworld';
+        this.emitSnapshot();
+      }
+    }
+  }
+
+  private executeAction(action: string): void {
+    switch (action) {
+      case 'mark_intro_seen':
+        this.flags.introSeen = true;
+        break;
+      case 'start_flowey_tutorial_battle':
+        this.flags.floweyMet = true;
+        this.startBattle('flowey_tutorial', 'flowey_after_tutorial_rescue');
+        break;
+      case 'reveal_toriel_rescue':
+        audio.playHeal();
+        break;
+      case 'complete_toriel_rescue':
+        this.flags.torielMet = true;
+        this.flags.torielWalkActive = true;
+        this.stats.hp = this.stats.maxHp;
+        this.rooms = buildAllRooms(this.flags);
+        this.updateRoomMusic();
+        break;
+      case 'save_game':
+        this.stats.hp = Math.max(this.stats.hp, this.stats.maxHp);
+        this.saveNow();
+        audio.playSave();
+        this.emitSnapshot();
+        break;
+      case 'activate_switch_1':
+        this.flags.switch1Pressed = true;
+        audio.playPuzzleClick();
+        if (this.flags.switch1Pressed && this.flags.switch2Pressed && !this.flags.switchesSolved) {
+          this.flags.switchesSolved = true;
+          this.dialogueQueue.push({
+            text: '* Os espinhos recuaram completamente! O caminho para o leste está livre.',
+            voice: 'narrator',
+          });
+        }
+        this.rooms = buildAllRooms(this.flags);
+        break;
+      case 'activate_switch_2':
+        this.flags.switch2Pressed = true;
+        audio.playPuzzleClick();
+        if (this.flags.switch1Pressed && this.flags.switch2Pressed && !this.flags.switchesSolved) {
+          this.flags.switchesSolved = true;
+          this.dialogueQueue.push({
+            text: '* Os espinhos recuaram completamente! O caminho para o leste está livre.',
+            voice: 'narrator',
+          });
+        }
+        this.rooms = buildAllRooms(this.flags);
+        break;
+      case 'start_dummy_battle':
+        this.startBattle('dummy', 'dummy_complete');
+        break;
+      case 'take_monster_candy':
+        if (this.inventory.length >= 8) {
+          this.startDialogue([{ text: '* Seu inventário está cheio demais.', voice: 'narrator' }]);
+          return;
+        }
+        this.inventory.push('monster_candy');
+        this.flags.candyTaken += 1;
+        audio.playHeal();
+        this.startDialogue([{ text: '* Você pegou um Doce de Monstro.', voice: 'narrator' }]);
+        break;
+      case 'start_scripted_froggit':
+        this.flags.froggitHallDone = true;
+        this.startBattle('froggit');
+        break;
+      case 'give_toriel_phone':
+        this.flags.torielPhoneReceived = true;
+        this.flags.torielWalkActive = false;
+        this.rooms = buildAllRooms(this.flags);
+        break;
+      case 'buy_spider_donut':
+        this.purchaseShopItem('spider_donut', 7);
+        this.flags.spiderBought = true;
+        break;
+      case 'buy_spider_cider':
+        this.purchaseShopItem('spider_cider', 18);
+        this.flags.spiderBought = true;
+        break;
+      case 'collect_faded_ribbon':
+        this.flags.ribbonTaken = true;
+        this.inventory.push('faded_ribbon');
+        audio.playHeal();
+        this.rooms = buildAllRooms(this.flags);
+        break;
+      case 'collect_toy_knife':
+        this.flags.knifeTaken = true;
+        this.inventory.push('toy_knife');
+        audio.playHeal();
+        this.rooms = buildAllRooms(this.flags);
+        break;
+      case 'push_rock_aside':
+        this.flags.rockPushed = true;
+        audio.playPuzzleClick();
+        this.rooms = buildAllRooms(this.flags);
+        this.startDialogue([{ text: '* Você empurrou a pedra para o lado com firmeza.', voice: 'narrator' }]);
+        break;
+      case 'start_napstablook_battle':
+        if (this.flags.sparesCount === 0 && (this.flags.killsRuins ?? 0) >= QUOTA.ruins) { // cota das Ruínas completa: ele já sumiu
+          this.startDialogue([{ text: '* O fantasma que estava aqui desapareceu. Só sobrou silêncio.', voice: 'narrator' }]);
+          break;
+        }
+        this.startBattle('napstablook', 'napstablook_complete');
+        break;
+      case 'activate_lever_a':
+        this.flags.perspectiveLeverA = true;
+        audio.playPuzzleClick();
+        if (
+          this.flags.perspectiveLeverA &&
+          this.flags.perspectiveLeverB &&
+          !this.flags.perspectiveSolved
+        ) {
+          this.flags.perspectiveSolved = true;
+          this.dialogueQueue.push({
+            text: '* Ambas as alavancas estão ativadas! A passagem ao norte foi aberta.',
+            voice: 'narrator',
+          });
+        }
+        this.rooms = buildAllRooms(this.flags);
+        break;
+      case 'activate_lever_b':
+        this.flags.perspectiveLeverB = true;
+        audio.playPuzzleClick();
+        if (
+          this.flags.perspectiveLeverA &&
+          this.flags.perspectiveLeverB &&
+          !this.flags.perspectiveSolved
+        ) {
+          this.flags.perspectiveSolved = true;
+          this.dialogueQueue.push({
+            text: '* Ambas as alavancas estão ativadas! A passagem ao norte foi aberta.',
+            voice: 'narrator',
+          });
+        }
+        this.rooms = buildAllRooms(this.flags);
+        break;
+      case 'mark_courtyard_arrived':
+        this.flags.torielHomeArrived = true;
+        this.rooms = buildAllRooms(this.flags);
+        break;
+      case 'sleep_in_bed':
+        this.stats.hp = Math.max(this.stats.hp, this.stats.maxHp);
+        this.flags.sleptInBed = true;
+        audio.playHeal();
+        if (!this.flags.gotPie) {
+          this.flags.gotPie = true;
+          this.inventory.push('butterscotch_pie');
+          this.startDialogue([
+            { text: '* Você dorme profundamente... Seu HP foi restaurado.', voice: 'narrator' },
+            { text: '* Ao acordar, há uma fatia de Torta de Caramelo e Canela ao lado da cama!', voice: 'narrator' },
+          ]);
+        } else {
+          this.startDialogue([
+            { text: '* Você descansa por alguns minutos. HP restaurado.', voice: 'narrator' },
+          ]);
+        }
+        break;
+      case 'toriel_leave_to_basement':
+        this.flags.askedToLeave = true;
+        this.rooms = buildAllRooms(this.flags);
+        break;
+      case 'start_toriel_boss_battle':
+        this.startBattle('toriel_boss', 'toriel_boss_complete');
+        break;
+      case 'finish_chapter_1':
+        this.flags.ruinsCompleted = true;
+        this.rooms = buildAllRooms(this.flags);
+        this.saveNow();
+        this.startDialogue([
+          {
+            text: '* Flowey afunda de volta no chão. Ao norte, uma brisa gelada entra por um novo caminho coberto de neve...',
+            voice: 'narrator',
+          },
+        ]);
+        break;
+      // --- SNOWDIN ACTIONS ---
+      case 'mark_twig_broken':
+        this.flags.snowdinTwigBroken = true;
+        audio.playPuzzleClick();
+        this.rooms = buildAllRooms(this.flags);
+        break;
+      case 'mark_blue_first_met':
+        this.flags.blueFirstMet = true;
+        this.rooms = buildAllRooms(this.flags);
+        break;
+      case 'mark_bridge_brothers_met':
+        this.flags.bridgeBrothersMet = true;
+        this.rooms = buildAllRooms(this.flags);
+        break;
+      case 'start_doggo_battle':
+        this.startBattle('doggo', 'doggo_complete');
+        break;
+      case 'zp_a': case 'zp_b': case 'zp_l': case 'zp_1': case 'zp_2': case 'zp_3':
+        audio.playPuzzleClick();
+        this.dialogueQueue.push(...applyZack(this.flags, action));
+        this.rooms = buildAllRooms(this.flags);
+        break;
+      case 'activate_snow_lever_1':
+        this.flags.snowLever1 = true;
+        audio.playPuzzleClick();
+        if (this.flags.snowLever1 && this.flags.snowLever2 && !this.flags.icePuzzleSolved) {
+          this.flags.icePuzzleSolved = true;
+          this.dialogueQueue.push({
+            text: '* As duas alavancas geladas se alinharam! As lanças do puzzle recuaram ao leste!',
+            voice: 'narrator',
+          });
+        }
+        this.rooms = buildAllRooms(this.flags);
+        break;
+      case 'activate_snow_lever_2':
+        this.flags.snowLever2 = true;
+        audio.playPuzzleClick();
+        if (this.flags.snowLever1 && this.flags.snowLever2 && !this.flags.icePuzzleSolved) {
+          this.flags.icePuzzleSolved = true;
+          this.dialogueQueue.push({
+            text: '* As duas alavancas geladas se alinharam! As lanças do puzzle recuaram ao leste!',
+            voice: 'narrator',
+          });
+        }
+        this.rooms = buildAllRooms(this.flags);
+        break;
+      case 'take_snowman_piece':
+        if (this.inventory.length >= 8) {
+          this.startDialogue([{ text: '* Seu inventário está cheio demais.', voice: 'narrator' }]);
+          return;
+        }
+        this.flags.snowmanPieceTaken = true;
+        this.inventory.push('snowman_piece');
+        audio.playHeal();
+        this.startDialogue([{ text: '* Você pegou um Pedaço de Boneco de Neve (+45 HP)!', voice: 'narrator' }]);
+        break;
+      case 'start_dogs_couple_battle':
+        this.startBattle('dogamy_dogaressa', 'dogs_couple_complete');
+        break;
+      case 'start_lesser_dog_battle':
+        this.startBattle('lesser_dog', 'lesser_dog_complete');
+        break;
+      case 'start_greater_dog_battle':
+        this.startBattle('greater_dog', 'greater_dog_complete');
+        break;
+      case 'buy_nice_cream':
+        this.purchaseShopItem('nice_cream', 15);
+        break;
+      case 'buy_cinnamon_bun':
+        this.purchaseShopItem('cinnamon_bun', 25);
+        break;
+      case 'buy_tough_glove':
+        this.purchaseShopItem('tough_glove', 50);
+        break;
+      case 'buy_manly_bandanna':
+        this.purchaseShopItem('manly_bandanna', 50);
+        break;
+      case 'sleep_snowdin_inn':
+        this.flags.innSlept = true;
+        this.stats.hp = Math.max(this.stats.hp, this.stats.maxHp + 6);
+        audio.playHeal();
+        this.emitSnapshot();
+        this.startDialogue([
+          {
+            text: '* Você tira um cochilo quentinho na Pousada Nevado! Seu HP subiu além do máximo (' + this.stats.hp + ' HP)!',
+            voice: 'narrator',
+          },
+        ]);
+        break;
+      case 'grillbys_order_burg':
+        this.flags.grillbysFood = 'burg';
+        this.stats.hp = Math.min(Math.max(this.stats.maxHp, this.stats.hp), this.stats.hp + 20);
+        audio.playHeal();
+        this.emitSnapshot();
+        this.startDialogue([
+          {
+            text: '* Grillby desliza um hambúrguer quentinho no balcão... e o frasco de ketchup de Blue solta uma avalanche vermelha no prato.',
+            voice: 'narrator',
+          },
+          ...getEventDialogue('blue_grillbys_part2', this.flags),
+        ]);
+        break;
+      case 'grillbys_order_fries':
+        this.flags.grillbysFood = 'fries';
+        this.stats.hp = Math.min(Math.max(this.stats.maxHp, this.stats.hp), this.stats.hp + 20);
+        audio.playHeal();
+        this.emitSnapshot();
+        this.startDialogue([
+          {
+            text: '* Batatas fritas crocantes saem da chapa... e o vidro de ketchup de Blue desaba bem no meio delas.',
+            voice: 'narrator',
+          },
+          ...getEventDialogue('blue_grillbys_part2', this.flags),
+        ]);
+        break;
+      case 'mark_grillbys_visited':
+        this.flags.grillbysVisited = true;
+        break;
+      case 'start_zack_boss_battle':
+        this.startBattle('zack_boss', 'zack_boss_complete');
+        break;
+      case 'finish_chapter_2':
+        this.flags.snowdinCompleted = true;
+        this.rooms = buildAllRooms(this.flags);
+        this.saveNow();
+        this.emitSnapshot();
+        break;
+      // --- SNOWDIN HOUSE & COOKING ACTIONS ---
+      case 'cook_step_classic':
+        this.startEventDialogue('cooking_stage_2_classic');
+        break;
+      case 'cook_step_chaos':
+        this.startEventDialogue('cooking_stage_2_chaos');
+        break;
+      case 'finish_cooking_perfect':
+      case 'finish_cooking_chaotic': {
+        const isPerfect = action === 'finish_cooking_perfect';
+        this.flags.cookingEventDone = true;
+        this.flags.cookingQuality = isPerfect ? 'perfect' : 'chaotic';
+        if (this.inventory.length < 8) {
+          this.inventory.push('zack_pasta');
+        }
+        audio.playHeal();
+        this.rooms = buildAllRooms(this.flags);
+        this.emitSnapshot();
+        this.startEventDialogue(isPerfect ? 'cooking_finale_perfect' : 'cooking_finale_chaotic');
+        break;
+      }
+      // --- ACT 3: WATERFALL & GASTER LIMBO ACTIONS ---
+      case 'mark_waterfall_entered':
+        this.flags.waterfallEntered = true;
+        break;
+      case 'complete_kid_meeting':
+        this.flags.kidMet = true;
+        this.flags['kidMetTriggered'] = true;
+        this.flags.kidFollowerActive = true;
+        this.kidX = Math.max(20, this.playerX - 18);
+        this.kidY = this.playerY;
+        this.rooms = buildAllRooms(this.flags);
+        this.emitSnapshot();
+        break;
+      case 'collect_bridge_seed_1':
+      case 'collect_bridge_seed_2':
+      case 'collect_bridge_seed_3':
+      case 'collect_bridge_seed_4': {
+        if (action === 'collect_bridge_seed_1') this.flags.seed1Placed = true;
+        if (action === 'collect_bridge_seed_2') this.flags.seed2Placed = true;
+        if (action === 'collect_bridge_seed_3') this.flags.seed3Placed = true;
+        if (action === 'collect_bridge_seed_4') this.flags.seed4Placed = true;
+        audio.playPuzzleClick();
+        if (
+          this.flags.seed1Placed &&
+          this.flags.seed2Placed &&
+          this.flags.seed3Placed &&
+          this.flags.seed4Placed &&
+          !this.flags.seedPuzzleSolved
+        ) {
+          this.flags.seedPuzzleSolved = true;
+          audio.playSave();
+          this.dialogueQueue.push({
+            text: '* As 4 Sementes-Ponte desabrocham em fila sobre a correnteza! Uma ponte luminosa se formou ao leste!',
+            voice: 'narrator',
+          });
+        }
+        this.rooms = buildAllRooms(this.flags);
+        break;
+      }
+      case 'collect_ballet_shoes':
+        this.flags['balletShoesTaken'] = true;
+        if (this.inventory.length < 8) this.inventory.push('ballet_shoes');
+        audio.playHeal();
+        this.rooms = buildAllRooms(this.flags);
+        this.emitSnapshot();
+        break;
+      case 'complete_undyne_ambush':
+        this.flags.undyneAmbushDone = true;
+        this.flags['undyneAmbushTriggered'] = true;
+        this.rooms = buildAllRooms(this.flags);
+        this.updateRoomMusic();
+        break;
+      case 'buy_temmie_flakes':
+        this.purchaseShopItem('temmie_flakes', 5);
+        break;
+      case 'buy_sea_tea':
+        this.purchaseShopItem('sea_tea', 18);
+        break;
+      case 'buy_cloudy_glasses':
+        this.purchaseShopItem('cloudy_glasses', 30);
+        break;
+      case 'mark_blue_waterfall_talked':
+        this.flags.blueWaterfallTalked = true;
+        break;
+      case 'collect_astronaut_food':
+        this.flags['astronautFoodTaken'] = true;
+        if (this.inventory.length < 8) this.inventory.push('astronaut_food');
+        audio.playHeal();
+        this.rooms = buildAllRooms(this.flags);
+        this.emitSnapshot();
+        break;
+      case 'collect_old_tutu':
+        this.flags['oldTutuTaken'] = true;
+        if (this.inventory.length < 8) this.inventory.push('old_tutu');
+        audio.playHeal();
+        this.rooms = buildAllRooms(this.flags);
+        this.emitSnapshot();
+        break;
+      case 'start_mad_dummy_battle':
+        this.startBattle('mad_dummy', 'mad_dummy_complete');
+        break;
+      case 'complete_flowey_shore':
+        this.flags['floweyShoreDone'] = true;
+        this.rooms = buildAllRooms(this.flags);
+        break;
+      case 'open_gaster_door':
+        this.flags.gasterDoorVisible = true;
+        audio.playPuzzleClick();
+        this.rooms = buildAllRooms(this.flags);
+        this.updateRoomMusic();
+        break;
+      case 'complete_gaster_chess_scene':
+        this.flags.gasterChessSeen = true;
+        this.flags.gasterLimboVisited = true;
+        this.rooms = buildAllRooms(this.flags);
+        break;
+      case 'trigger_crystal_1':
+      case 'trigger_crystal_2':
+      case 'trigger_crystal_3': {
+        if (action === 'trigger_crystal_1') this.flags.crystalTone1 = true;
+        if (action === 'trigger_crystal_2') this.flags.crystalTone2 = true;
+        if (action === 'trigger_crystal_3') this.flags.crystalTone3 = true;
+        audio.playPuzzleClick();
+        if (
+          this.flags.crystalTone1 &&
+          this.flags.crystalTone2 &&
+          this.flags.crystalTone3 &&
+          !this.flags.crystalPuzzleSolved
+        ) {
+          this.flags.crystalPuzzleSolved = true;
+          audio.playSave();
+          this.dialogueQueue.push({
+            text: '* Os 3 cristais vibram em harmonia! A barreira de quartzo recuou ao leste!',
+            voice: 'narrator',
+          });
+        }
+        this.rooms = buildAllRooms(this.flags);
+        break;
+      }
+      case 'save_kid_from_cliff':
+        this.flags.kidCliffEventDone = true;
+        this.flags.kidCliffSaved = true;
+        this.flags.kidFollowerActive = false;
+        audio.playHeal();
+        this.rooms = buildAllRooms(this.flags);
+        this.startEventDialogue('kid_cliff_saved_followup');
+        break;
+      case 'ignore_kid_at_cliff':
+        this.flags.kidCliffEventDone = true;
+        this.flags.kidCliffSaved = false;
+        this.flags.kidFollowerActive = false;
+        this.rooms = buildAllRooms(this.flags);
+        this.startEventDialogue('kid_cliff_ignored_followup');
+        break;
+      case 'start_undyne_boss_battle':
+        this.startBattle('undyne_boss', 'undyne_boss_complete');
+        break;
+      case 'finish_chapter_3':
+        this.flags.waterfallCompleted = true;
+        this.mode = 'chapter_end';
+        audio.playMusic('waterfall');
+        this.saveNow();
+        this.emitSnapshot();
+        break;
+      // --- ACT 4: HOTLAND & CORE ACTIONS ---
+      case 'mark_waterfall_completed':
+        this.flags.waterfallCompleted = true;
+        this.rooms = buildAllRooms(this.flags);
+        break;
+      case 'mark_hotland_entered':
+        this.flags.hotlandEntered = true;
+        break;
+      case 'complete_flowey_hotland':
+        this.flags['hotlandFloweyDone'] = true;
+        this.rooms = buildAllRooms(this.flags);
+        break;
+      case 'upgrade_alphys_phone':
+        this.flags.alphysLabVisited = true;
+        this.flags.phoneUpgraded = true;
+        audio.playSave();
+        this.emitSnapshot();
+        break;
+      case 'start_quiz_show':
+        this.startQuizShow();
+        break;
+      case 'activate_vent_switch_1':
+      case 'activate_vent_switch_2': {
+        if (action === 'activate_vent_switch_1') this.flags.ventSwitch1 = true;
+        if (action === 'activate_vent_switch_2') this.flags.ventSwitch2 = true;
+        audio.playPuzzleClick();
+        if (this.flags.ventSwitch1 && this.flags.ventSwitch2 && !this.flags.ventPuzzleSolved) {
+          this.flags.ventPuzzleSolved = true;
+          this.flags.hotlandLasersDisabled = true;
+          audio.playSave();
+          this.dialogueQueue.push({
+            text: '* Ambos os relés de vapor responderam! A barreira laser ao leste foi desligada.',
+            voice: 'narrator',
+          });
+        }
+        this.rooms = buildAllRooms(this.flags);
+        break;
+      }
+      case 'disable_hotland_lasers_now':
+        this.flags.hotlandLasersDisabled = true;
+        this.flags.ventPuzzleSolved = true;
+        audio.playSave();
+        this.rooms = buildAllRooms(this.flags);
+        this.startDialogue([
+          {
+            text: '* Módulo Tático conectado! As barreiras laser do corredor recuaram.',
+            voice: 'narrator',
+          },
+        ]);
+        break;
+      case 'open_hotland_gaster_door':
+        this.flags.hotlandGasterDoorVisible = true;
+        audio.playPuzzleClick();
+        this.rooms = buildAllRooms(this.flags);
+        break;
+      case 'purchase_hot_dog':
+        this.purchaseShopItem('hot_dog', 30);
+        break;
+      case 'purchase_hot_cat':
+        this.purchaseShopItem('hot_cat', 30);
+        break;
+      case 'buy_spider_donut_hotland':
+        this.flags.muffetDonutBought = true;
+        this.flags.spiderBought = true;
+        this.purchaseShopItem('spider_donut', 20);
+        break;
+      case 'buy_spider_cider_hotland':
+        this.flags.muffetDonutBought = true;
+        this.flags.spiderBought = true;
+        this.purchaseShopItem('spider_cider', 35);
+        break;
+      case 'purchase_glamburger':
+        this.purchaseShopItem('glamburger', 60);
+        break;
+      case 'purchase_starfait':
+        this.purchaseShopItem('starfait', 65);
+        break;
+      case 'purchase_legendary_hero':
+        this.purchaseShopItem('legendary_hero', 90);
+        break;
+      case 'purchase_empty_gun':
+        this.purchaseShopItem('empty_gun', 85);
+        break;
+      case 'purchase_cowboy_hat':
+        this.purchaseShopItem('cowboy_hat', 85);
+        break;
+      case 'rest_resort_inn':
+        this.flags.resortInnSlept = true;
+        this.stats.hp = Math.max(this.stats.hp, this.stats.maxHp + 8);
+        audio.playHeal();
+        this.emitSnapshot();
+        this.startDialogue([
+          {
+            text: `* Você descansa na suíte confortável do MTT Resort! Seu HP subiu para ${this.stats.hp} HP.`,
+            voice: 'narrator',
+          },
+        ]);
+        break;
+      case 'start_cooking_show':
+        this.startCookingShow();
+        break;
+      case 'collect_burnt_pan':
+        this.flags['burntPanTaken'] = true;
+        if (this.inventory.length < 8) this.inventory.push('burnt_pan');
+        audio.playHeal();
+        this.rooms = buildAllRooms(this.flags);
+        this.emitSnapshot();
+        break;
+      case 'start_royal_guards_battle':
+        this.startBattle('royal_guards', 'royal_guards_complete');
+        break;
+      case 'start_news_show':
+        this.startNewsShow();
+        break;
+      case 'collect_stained_apron':
+        this.flags['stainedApronTaken'] = true;
+        if (this.inventory.length < 8) this.inventory.push('stained_apron');
+        audio.playHeal();
+        this.rooms = buildAllRooms(this.flags);
+        this.emitSnapshot();
+        break;
+      case 'start_muffet_battle':
+        this.startBattle('muffet_boss', 'muffet_complete');
+        break;
+      case 'recruit_alphys_for_date':
+        this.flags.alphysDateRecruited = true;
+        this.flags.blueUndyneBond = Math.max(this.flags.blueUndyneBond, 1);
+        break;
+      case 'set_date_decor_waterfall':
+        this.flags['datePrepDecor'] = 'waterfall';
+        this.flags.dateDecorChoice = 'lanterns';
+        this.startEventDialogue('interact_date_terrace_main');
+        break;
+      case 'set_date_decor_neon':
+        this.flags['datePrepDecor'] = 'neon';
+        this.flags.dateDecorChoice = 'neon';
+        this.startEventDialogue('interact_date_terrace_main');
+        break;
+      case 'set_date_activity_tea':
+        this.flags['datePrepActivity'] = 'tea';
+        this.flags.dateActivityChoice = 'tea_duel';
+        this.startEventDialogue('blue_undyne_date_scene');
+        break;
+      case 'set_date_activity_spaghetti':
+        this.flags['datePrepActivity'] = 'spaghetti';
+        this.flags.dateActivityChoice = 'pasta';
+        this.startEventDialogue('blue_undyne_date_scene');
+        break;
+      case 'set_date_activity_mettaton':
+        this.flags['datePrepActivity'] = 'mettaton';
+        this.flags.dateMettatonAssist = true;
+        this.startEventDialogue('blue_undyne_date_scene');
+        break;
+      case 'complete_blue_undyne_date':
+        this.flags.blueUndyneDateDone = true;
+        this.flags.blueUndyneBond += 3;
+        if (this.inventory.length < 8) this.inventory.push('starfait');
+        audio.playSave();
+        this.rooms = buildAllRooms(this.flags);
+        this.emitSnapshot();
+        break;
+      case 'mark_core_entered':
+        this.flags['coreEntered'] = true;
+        break;
+      case 'activate_core_west_node':
+        this.flags.coreWestNode = true;
+        this.flags['coreWestSwitch'] = true;
+        audio.playPuzzleClick();
+        this.rooms = buildAllRooms(this.flags);
+        break;
+      case 'activate_core_east_node':
+        this.flags.coreEastNode = true;
+        this.flags['coreEastSwitch'] = true;
+        audio.playPuzzleClick();
+        this.rooms = buildAllRooms(this.flags);
+        break;
+      case 'collect_core_glamburger':
+        this.flags['coreWestLootTaken'] = true;
+        if (this.inventory.length < 8) this.inventory.push('glamburger');
+        audio.playHeal();
+        this.rooms = buildAllRooms(this.flags);
+        this.emitSnapshot();
+        break;
+      case 'collect_core_starfait':
+        this.flags['coreEastLootTaken'] = true;
+        if (this.inventory.length < 8) this.inventory.push('starfait');
+        audio.playHeal();
+        this.rooms = buildAllRooms(this.flags);
+        this.emitSnapshot();
+        break;
+      case 'unlock_core_nexus':
+        this.flags.corePuzzleSolved = true;
+        audio.playSave();
+        this.rooms = buildAllRooms(this.flags);
+        this.startDialogue([
+          {
+            text: '* A trava laser do CORE foi desligada! O elevador para o palco final está aberto!',
+            voice: 'narrator',
+          },
+        ]);
+        break;
+      case 'start_mettaton_ex_battle':
+        this.startBattle('mettaton_boss', 'mettaton_boss_complete');
+        if (this.battle) { // transformação: preparação, pausa, revelação, fala e entrada
+          this.battle.exMode = true;
+          this.battle.exRatings = 2000;
+          this.battle.subPhase = 'transform';
+          this.battle.transformKind = 'ex';
+          this.battle.transformTimer = 0;
+        }
+        break;
+      case 'finish_chapter_4':
+        this.flags.hotlandCompleted = true;
+        this.mode = 'chapter_end';
+        audio.playMusic('core');
+        this.saveNow();
+        this.emitSnapshot();
+        break;
+      case 'enter_true_lab_from_core':
+        this.flags.hotlandCompleted = true;
+        this.flags.trueLabUnlocked = true;
+        this.flags.act5Started = true;
+        this.rooms = buildAllRooms(this.flags);
+        this.transitionToRoom('true_lab_entry', 168, 196, 'up');
+        break;
+      case 'enter_new_home_from_core':
+        this.flags.hotlandCompleted = true;
+        this.flags.act5Started = true;
+        this.rooms = buildAllRooms(this.flags);
+        this.transitionToRoom('new_home_entry', 48, 112, 'right');
+        break;
+      case 'mark_true_lab_entered':
+        this.flags.trueLabEntered = true;
+        break;
+      case 'collect_popato_chisps':
+        this.flags['popatoChispsTaken'] = true;
+        if (this.inventory.length < 8) this.inventory.push('popato_chisps');
+        audio.playHeal();
+        this.emitSnapshot();
+        break;
+      case 'start_amalgamate_battle':
+        this.flags['amalgamateTriggered'] = true;
+        this.startBattle('amalgamate_endogeny', 'amalgamate_complete');
+        break;
+      case 'restore_true_lab_power':
+        this.flags.trueLabPowerRestored = true;
+        this.flags.trueLabCompleted = true;
+        audio.playSave();
+        this.rooms = buildAllRooms(this.flags);
+        this.emitSnapshot();
+        break;
+      case 'ride_true_lab_to_new_home':
+        this.flags.trueLabCompleted = true;
+        this.flags.trueLabVinesBlocked = true;
+        this.flags.act5Started = true;
+        this.rooms = buildAllRooms(this.flags);
+        this.transitionToRoom('new_home_entry', 56, 112, 'right');
+        break;
+      case 'mark_new_home_entered':
+        this.flags.newHomeEntered = true;
+        break;
+      case 'collect_new_home_gear':
+        this.flags['newHomeGearTaken'] = true;
+        if (classifyAct5Route(this.flags) === 'genocide') {
+          this.stats.weaponId = 'real_knife';
+          this.stats.armorId = 'the_locket';
+        } else {
+          this.stats.weaponId = 'worn_dagger';
+          this.stats.armorId = 'heart_locket';
+        }
+        audio.playSave();
+        this.rooms = buildAllRooms(this.flags);
+        this.emitSnapshot();
+        break;
+      case 'complete_judgement_pass':
+        this.flags.judgementDone = true;
+        this.rooms = buildAllRooms(this.flags);
+        this.saveNow();
+        this.emitSnapshot();
+        break;
+      case 'start_blue_boss_battle':
+        this.startBattle('blue_boss', 'blue_boss_complete');
+        if (this.battle?.enemyId === 'blue_boss' && (this.battle.blueDeathCount ?? 0) === 0) {
+          // judgement_hall_confrontation already played introSequence + choiceQuestion + preBattleSpeech verbatim
+          this.startDodgePhase();
+        }
+        break;
+      case 'start_asgore_battle':
+        this.flags['asgoreBossTriggered'] = true;
+        this.startBattle('asgore_boss', 'asgore_boss_complete');
+        break;
+      case 'neutral_flowey_ambush':
+        this.startEventDialogue('neutral_flowey_ambush_dialogue');
+        break;
+      case 'start_omega_flowey_battle':
+        this.startBattle('omega_flowey_boss', 'omega_flowey_complete');
+        break;
+      case 'finish_neutral_spare_flowey':
+        this.flags.floweyEndChoice = 'spared';
+        this.startCutscene('neutral_epilogue', 'neutral');
+        break;
+      case 'finish_neutral_kill_flowey':
+        this.flags.floweyEndChoice = 'killed';
+        this.startCutscene('neutral_epilogue', 'neutral');
+        break;
+      case 'start_asriel_boss_battle':
+        this.startBattle('asriel_boss', 'asriel_boss_complete');
+        break;
+      case 'start_genocide_chara_cutscene':
+        this.flags.asgoreDefeated = true;
+        this.startCutscene('genocide_chara', 'genocide');
+        break;
+      case 'start_surface_sunset_cutscene':
+        this.flags.surfaceSunsetDone = true;
+        this.startCutscene('surface_sunset', 'true_pacifist');
+        break;
+    }
+  }
+
+  private purchaseShopItem(itemId: string, price: number): void {
+    const item = ITEMS[itemId];
+    if (this.stats.gold < price) {
+      this.startDialogue([{ text: `* Você não tem Ouro suficiente (${price}G). Seu Ouro atual: ${this.stats.gold}G.`, voice: 'narrator' }]);
+      return;
+    }
+    if (this.inventory.length >= 8) {
+      this.startDialogue([{ text: '* Seu inventário está cheio.', voice: 'narrator' }]);
+      return;
+    }
+    this.stats.gold -= price;
+    this.inventory.push(itemId);
+    audio.playHeal();
+    this.emitSnapshot();
+    this.startDialogue([{ text: `* Você comprou ${item?.name ?? itemId}! (Ouro restante: ${this.stats.gold}G)`, voice: 'narrator' }]);
+  }
+
+  private saveNow(): void {
+    const save: SaveData = {
+      version: 1,
+      roomId: this.roomId,
+      x: Math.round(this.playerX),
+      y: Math.round(this.playerY),
+      facing: this.facing,
+      stats: { ...this.stats },
+      inventory: [...this.inventory],
+      dimensionalBox: [...this.dimensionalBox],
+      flags: { ...this.flags },
+      playTimeSeconds: this.playTimeSeconds,
+      savedAtIso: new Date().toISOString(),
+    };
+    writeLocalSave(save);
+  }
+
+  // Overworld Menu
+  private updateMenu(): void {
+    if (this.consumePress('cancel') || this.consumePress('menu')) {
+      if (this.menu.tab === 'item' && this.menu.itemSubMode === 'confirm_drop') {
+        this.menu.itemSubMode = 'actions';
+        this.menu.itemActionIdx = 1;
+        audio.playCancel();
+      } else if (this.menu.tab === 'item' && this.menu.itemSubMode === 'actions') {
+        this.menu.itemSubMode = 'list';
+        this.menu.itemActionIdx = 0;
+        audio.playCancel();
+      } else if (this.menu.tab === 'box') {
+        this.menu.tab = 'cell';
+        this.menu.noticeText = '';
+        audio.playCancel();
+      } else if (this.menu.tab !== 'root') {
+        this.menu.tab = 'root';
+        this.menu.noticeText = '';
+        audio.playCancel();
+      } else {
+        this.mode = 'overworld';
+        audio.playCancel();
+        this.emitSnapshot();
+      }
+      return;
+    }
+
+    if (this.menu.tab === 'root') {
+      const maxRoot = this.flags.torielPhoneReceived ? 3 : 2;
+      if (this.consumePress('up')) {
+        this.menu.rootIdx = (this.menu.rootIdx - 1 + maxRoot) % maxRoot;
+        audio.playMoveCursor();
+      }
+      if (this.consumePress('down')) {
+        this.menu.rootIdx = (this.menu.rootIdx + 1) % maxRoot;
+        audio.playMoveCursor();
+      }
+      if (this.consumePress('confirm')) {
+        audio.playConfirm();
+        if (this.menu.rootIdx === 0) {
+          this.menu.tab = 'item';
+          this.menu.itemIdx = 0;
+          this.menu.itemSubMode = 'list';
+          this.menu.itemActionIdx = 0;
+          this.menu.noticeText = '';
+        } else if (this.menu.rootIdx === 1) {
+          this.menu.tab = 'stat';
+        } else if (this.flags.phoneUpgraded) {
+          this.menu.tab = 'cell';
+          this.menu.cellIdx = 0;
+          this.menu.noticeText = '';
+        } else {
+          this.callTorielOnPhone();
+        }
+      }
+    } else if (this.menu.tab === 'item') {
+      if (this.inventory.length === 0) {
+        this.menu.itemSubMode = 'list';
+        return;
+      }
+      if (this.menu.itemSubMode === 'confirm_drop') {
+        if (
+          this.consumePress('left') ||
+          this.consumePress('right') ||
+          this.consumePress('up') ||
+          this.consumePress('down')
+        ) {
+          this.menu.itemActionIdx = this.menu.itemActionIdx === 0 ? 1 : 0;
+          audio.playMoveCursor();
+        }
+        if (this.consumePress('confirm')) {
+          if (this.menu.itemActionIdx === 0) {
+            const dropRes = discardInventoryItem(this.inventory, this.menu.itemIdx);
+            this.inventory = dropRes.nextInventory;
+            this.menu.noticeText = dropRes.message;
+            if (this.menu.itemIdx >= this.inventory.length) {
+              this.menu.itemIdx = Math.max(0, this.inventory.length - 1);
+            }
+            this.menu.itemSubMode = 'list';
+            this.menu.itemActionIdx = 0;
+            audio.playPuzzleClick();
+            this.emitSnapshot();
+          } else {
+            this.menu.itemSubMode = 'actions';
+            this.menu.itemActionIdx = 1;
+            audio.playCancel();
+          }
+        }
+        return;
+      }
+
+      if (this.menu.itemSubMode === 'actions') {
+        if (this.consumePress('left') || this.consumePress('up')) {
+          this.menu.itemActionIdx = (this.menu.itemActionIdx - 1 + 3) % 3;
+          audio.playMoveCursor();
+        }
+        if (this.consumePress('right') || this.consumePress('down')) {
+          this.menu.itemActionIdx = (this.menu.itemActionIdx + 1) % 3;
+          audio.playMoveCursor();
+        }
+        if (this.consumePress('confirm')) {
+          if (this.menu.itemActionIdx === 0) {
+            const usedItemId = this.inventory[this.menu.itemIdx];
+            const res = useInventoryItem(this.stats, this.inventory, this.menu.itemIdx);
+            this.stats = res.nextStats;
+            this.inventory = res.nextInventory;
+            let msg = res.message;
+            if (
+              res.used &&
+              ITEMS[usedItemId]?.type === 'heal' &&
+              this.stats.weaponId === 'burnt_pan'
+            ) {
+              const boosted = Math.min(this.stats.maxHp, this.stats.hp + 4);
+              if (boosted > this.stats.hp) {
+                this.stats.hp = boosted;
+                msg += ' (+4 HP Frigideira!)';
+              }
+            }
+            this.menu.noticeText = msg;
+            if (this.menu.itemIdx >= this.inventory.length) {
+              this.menu.itemIdx = Math.max(0, this.inventory.length - 1);
+            }
+            this.menu.itemSubMode = 'list';
+            this.menu.itemActionIdx = 0;
+            audio.playHeal();
+            this.emitSnapshot();
+          } else if (this.menu.itemActionIdx === 1) {
+            this.menu.itemSubMode = 'confirm_drop';
+            this.menu.itemActionIdx = 1; // Default to NÃO to prevent accidental drops
+            audio.playConfirm();
+          } else {
+            this.menu.itemSubMode = 'list';
+            this.menu.itemActionIdx = 0;
+            audio.playCancel();
+          }
+        }
+        return;
+      }
+
+      if (this.consumePress('up')) {
+        this.menu.itemIdx = (this.menu.itemIdx - 1 + this.inventory.length) % this.inventory.length;
+        this.menu.noticeText = '';
+        audio.playMoveCursor();
+      }
+      if (this.consumePress('down')) {
+        this.menu.itemIdx = (this.menu.itemIdx + 1) % this.inventory.length;
+        this.menu.noticeText = '';
+        audio.playMoveCursor();
+      }
+      if (this.consumePress('confirm')) {
+        this.menu.itemSubMode = 'actions';
+        this.menu.itemActionIdx = 0;
+        this.menu.noticeText = '';
+        audio.playConfirm();
+      }
+    } else if (this.menu.tab === 'cell') {
+      const cellCount = 5;
+      if (this.consumePress('up')) {
+        this.menu.cellIdx = (this.menu.cellIdx - 1 + cellCount) % cellCount;
+        audio.playMoveCursor();
+      }
+      if (this.consumePress('down')) {
+        this.menu.cellIdx = (this.menu.cellIdx + 1) % cellCount;
+        audio.playMoveCursor();
+      }
+      if (this.consumePress('confirm')) {
+        audio.playConfirm();
+        if (this.menu.cellIdx === 0) {
+          this.callAlphysOnPhone();
+        } else if (this.menu.cellIdx === 1) {
+          this.callBlueOnPhone();
+        } else if (this.menu.cellIdx === 2) {
+          this.callTorielOnPhone();
+        } else if (this.menu.cellIdx === 3) {
+          this.menu.tab = 'box';
+          this.menu.boxFocus = 'inv';
+          this.menu.boxIdx = 0;
+          this.menu.noticeText = '';
+        } else {
+          this.activateTacticalPhoneModule();
+        }
+      }
+    } else if (this.menu.tab === 'box') {
+      if (this.consumePress('left') || this.consumePress('right')) {
+        this.menu.boxFocus = this.menu.boxFocus === 'inv' ? 'box' : 'inv';
+        const nextLen =
+          this.menu.boxFocus === 'inv' ? this.inventory.length : this.dimensionalBox.length;
+        this.menu.boxIdx = Math.max(0, Math.min(this.menu.boxIdx, Math.max(0, nextLen - 1)));
+        audio.playMoveCursor();
+      }
+      const listLen =
+        this.menu.boxFocus === 'inv' ? this.inventory.length : this.dimensionalBox.length;
+      if (listLen > 0) {
+        if (this.consumePress('up')) {
+          this.menu.boxIdx = (this.menu.boxIdx - 1 + listLen) % listLen;
+          audio.playMoveCursor();
+        }
+        if (this.consumePress('down')) {
+          this.menu.boxIdx = (this.menu.boxIdx + 1) % listLen;
+          audio.playMoveCursor();
+        }
+        if (this.consumePress('confirm')) {
+          const swap = swapWithDimensionalBox(
+            this.inventory,
+            this.dimensionalBox,
+            this.menu.boxFocus,
+            this.menu.boxIdx
+          );
+          this.inventory = swap.nextInventory;
+          this.dimensionalBox = swap.nextBox;
+          this.menu.noticeText = swap.message;
+          const updatedLen =
+            this.menu.boxFocus === 'inv' ? this.inventory.length : this.dimensionalBox.length;
+          if (this.menu.boxIdx >= updatedLen) {
+            this.menu.boxIdx = Math.max(0, updatedLen - 1);
+          }
+          if (swap.moved) audio.playPuzzleClick();
+          else audio.playCancel();
+          this.emitSnapshot();
+        }
+      }
+    }
+  }
+
+  private callAlphysOnPhone(): void {
+    this.mode = 'dialogue';
+    const tone = getStoryRouteTone(this.flags);
+    if (this.roomId === 'gaster_limbo') {
+      this.startDialogue([
+        {
+          text: '* ...F-Frisk?! O sinal sumiu em código binário puro! N-não consigo ler sua posição!',
+          speaker: 'Alphys',
+          portrait: 'alphys_nervous',
+          voice: 'alphys',
+          glitch: true,
+        },
+      ]);
+      return;
+    }
+    if (tone === 'genocide') {
+      if (this.roomId.startsWith('core_')) {
+        this.startDialogue([
+          {
+            text: '* A linha chia por um segundo... "P-para de ligar pra mim... eu só tô tentando tirar o resto de Hotland pro abrigo! As travas do CORE vão segurar você!"',
+            speaker: 'Alphys',
+            portrait: 'alphys_nervous',
+            voice: 'alphys',
+          },
+        ]);
+      } else {
+        this.startDialogue([
+          {
+            text: '* *CLIQUE*... Uma gravação automática de evacuação toca baixinho ao fundo, seguida pela respiração trêmula da Alphys antes da chamada cair.',
+            voice: 'narrator',
+          },
+        ]);
+      }
+      return;
+    }
+    if (this.roomId === 'mtt_resort_lobby' || this.roomId === 'hotland_date_terrace') {
+      if (this.flags.blueUndyneDateDone) {
+        this.startDialogue([
+          {
+            text: '* S-sério, eu juro que nunca fiquei tão feliz vendo duas pessoas brigando por uma panela de espaguete no terraço!',
+            speaker: 'Alphys',
+            portrait: 'alphys_blush',
+            voice: 'alphys',
+          },
+        ]);
+      } else if (tone === 'pacifist') {
+        this.startDialogue([
+          {
+            text: '* Ei! Se todos estiverem bem, passe lá no Terraço Estrelado ao norte do saguão! Eu... eu deixei tudo preparado pra Undyne e pro Blue!',
+            speaker: 'Alphys',
+            portrait: 'alphys_excited',
+            voice: 'alphys',
+          },
+        ]);
+      } else {
+        this.startDialogue([
+          {
+            text: '* F-Frisk... o terraço lá em cima está vazio hoje. Toma cuidado no caminho até o CORE, por favor.',
+            speaker: 'Alphys',
+            portrait: 'alphys_nervous',
+            voice: 'alphys',
+          },
+        ]);
+      }
+      return;
+    }
+    if (this.roomId.startsWith('core_')) {
+      this.startDialogue([
+        {
+          text: '* Os mapas do CORE estão trocados de propósito! Visite as alas Oeste e Leste para liberar o Núcleo de Controle— ou use o Módulo Tático se precisar!',
+          speaker: 'Alphys',
+          portrait: 'alphys_nervous',
+          voice: 'alphys',
+        },
+      ]);
+      return;
+    }
+    this.startDialogue([
+      {
+        text: '* O-oi Frisk! O celular aprimorado está funcionando direitinho! Se encontrar lasers travados, lembre do Módulo Tático no menu do celular!',
+        speaker: 'Alphys',
+        portrait: 'alphys_excited',
+        voice: 'alphys',
+      },
+    ]);
+  }
+
+  private callBlueOnPhone(): void {
+    this.mode = 'dialogue';
+    if (this.roomId === 'gaster_limbo') {
+      this.startDialogue([
+        {
+          text: '* ...ei, pirralha. esse chiado aí não é de hotland. sai dessa sala cinza antes que ele te dê outro sermão.',
+          speaker: 'Blue Natsuki',
+          portrait: 'blue_serious',
+          voice: 'blue',
+          glitch: true,
+        },
+      ]);
+      return;
+    }
+    if (this.flags.zackOutcome === 'killed') {
+      this.startDialogue([{ text: '* A chamada toca até cair na caixa postal silenciosa.', voice: 'narrator' }]);
+      return;
+    }
+    if (this.flags.blueUndyneDateDone) {
+      this.startDialogue([
+        {
+          text: '* valeu de novo por aquela noite no terraço, pirralha. a undyne já me mandou quatro áudios me desafiando pra treinar amanhã.',
+          speaker: 'Blue Natsuki',
+          portrait: 'blue_smirk',
+          voice: 'blue',
+        },
+        {
+          text: '* ah, e aquela minha ex-assistente mandou bem demais nos upgrades desse telefone aí.',
+          speaker: 'Blue Natsuki',
+          portrait: 'blue_calm',
+          voice: 'blue',
+        },
+      ]);
+      return;
+    }
+    this.startDialogue([
+      {
+        text: '* alô? então a alphys colocou meu número nesse aparelho aí? típico dela guardar tudo nos arquivos.',
+        speaker: 'Blue Natsuki',
+        portrait: 'blue_calm',
+        voice: 'blue',
+      },
+      {
+        text: '* fica de olho nos estúdios daquela torradeira falante e... se vir a undyne ou a alphys, diz que eu ainda tô de folga.',
+        speaker: 'Blue Natsuki',
+        portrait: 'blue_smirk',
+        voice: 'blue',
+      },
+    ]);
+  }
+
+  private activateTacticalPhoneModule(): void {
+    this.mode = 'dialogue';
+    const isGeno = getStoryRouteTone(this.flags) === 'genocide';
+    if (this.roomId === 'hotland_vent_corridor' && !this.flags.hotlandLasersDisabled) {
+      this.flags.hotlandLasersDisabled = true;
+      this.flags.ventPuzzleSolved = true;
+      audio.playSave();
+      this.rooms = buildAllRooms(this.flags);
+      this.startDialogue([
+        {
+          text: isGeno
+            ? '* [MÓDULO DE EMERGÊNCIA]: Subsistema forçado com sucesso! As barreiras laser do corredor apagaram.'
+            : '* [MÓDULO TÁTICO]: Frequência de Blue sincronizada! Os lasers do corredor foram desativados remotamente!',
+          voice: 'narrator',
+        },
+      ]);
+      return;
+    }
+    if (this.roomId === 'core_puzzle_nexus' && !this.flags.corePuzzleSolved) {
+      this.flags.corePuzzleSolved = true;
+      audio.playSave();
+      this.rooms = buildAllRooms(this.flags);
+      this.startDialogue([
+        {
+          text: isGeno
+            ? '* [MÓDULO DE EMERGÊNCIA]: Protocolo de bloqueio forçado! A trava laser do CORE foi rompida.'
+            : '* [MÓDULO TÁTICO]: Código de Alphys + circuito de Blue aceitos! A trava laser do CORE foi liberada!',
+          voice: 'narrator',
+        },
+      ]);
+      return;
+    }
+    this.startDialogue([
+      {
+        text: '* [MÓDULO TÁTICO]: Varredura concluída — nenhum bloqueio remoto ativo nesta sala. (Use perto de barreiras laser em Hotland ou no Núcleo do CORE.)',
+        voice: 'narrator',
+      },
+    ]);
+  }
+
+  private callTorielOnPhone(): void {
+    this.mode = 'dialogue';
+    if (this.roomId === 'gaster_limbo') {
+      this.startDialogue([{ text: '* Apenas um chiado vazio ecoa... o sinal não alcança fora do código.', voice: 'narrator', glitch: true }]);
+      return;
+    }
+    if (this.roomId.startsWith('waterfall_')) {
+      if (this.flags.torielOutcome === 'spared') {
+        this.startDialogue([
+          {
+            text: '* ...Alô? Esse som ao fundo é uma cachoeira?! Você desceu até Waterfall?!',
+            speaker: 'Toriel',
+            portrait: 'toriel_worried',
+            voice: 'toriel',
+          },
+          {
+            text: '* Mantenha o celular seco e não entre em poças fundas sozinha, minha criança. Estou torcendo por você.',
+            speaker: 'Toriel',
+            portrait: 'toriel_warm',
+            voice: 'toriel',
+          },
+        ]);
+      } else {
+        this.startDialogue([{ text: '* Apenas o eco das gotas d\'água responde na linha muda.', voice: 'narrator' }]);
+      }
+      return;
+    }
+    if (this.roomId.startsWith('snowdin_')) {
+      if (this.flags.torielOutcome === 'spared') {
+        this.startDialogue([
+          {
+            text: '* ...Alô? Minha criança! Que vento forte é esse? Você chegou na floresta nevada?!',
+            speaker: 'Toriel',
+            portrait: 'toriel_worried',
+            voice: 'toriel',
+          },
+          {
+            text: '* Agasalhe-se bem... o sinal está sumindo aqui nas Ruínas, mas... fique segura, sim?',
+            speaker: 'Toriel',
+            portrait: 'toriel_warm',
+            voice: 'toriel',
+          },
+        ]);
+      } else {
+        this.startDialogue([{ text: '* Apenas estática gelada responde do outro lado da linha.', voice: 'narrator' }]);
+      }
+      return;
+    }
+    if (this.flags.askedToLeave) {
+      this.startDialogue([{ text: '* Ninguém atende do outro lado.', voice: 'narrator' }]);
+      return;
+    }
+    this.flags.talkedTorielCount += 1;
+    if (this.roomId === 'ruins_plaza') {
+      this.startDialogue([
+        {
+          text: '* Alô? Minha criança! Você está na praça das folhas? Tome muito cuidado perto das paredes rachadas, sim?',
+          speaker: 'Toriel',
+          portrait: 'toriel_worried',
+          voice: 'toriel',
+        },
+        {
+          text: '* E... se comprar algo das aranhas, não coma rápido demais! Estou terminando sua torta.',
+          speaker: 'Toriel',
+          portrait: 'toriel_warm',
+          voice: 'toriel',
+        },
+      ]);
+    } else {
+      this.startDialogue([
+        {
+          text: '* Alô? Ah, que alívio ouvir sua voz! Fiquei com medo que o sinal não funcionasse entre esses corredores.',
+          speaker: 'Toriel',
+          portrait: 'toriel_anxious',
+          voice: 'toriel',
+        },
+        {
+          text: '* Continue seguindo em frente com calma. Estou esperando você em casa.',
+          speaker: 'Toriel',
+          portrait: 'toriel_warm',
+          voice: 'toriel',
+        },
+      ]);
+    }
+  }
+
+  // Battle System
+  private triggerEncounterWithFlash(enemyId: EnemyId): void {
+    audio.playEncounterAlert();
+    this.alertFlashTimer = 0.45;
+    this.pendingEncounterEnemy = enemyId;
+  }
+
+  private getVisibleBattleActs(b: BattleState): { id: string; name: string }[] {
+    const def = ENEMIES[b.enemyId];
+    if (b.enemyId !== 'asriel_boss') return def.acts;
+    if (b.asrielPhase <= 2) {
+      return def.acts.filter((a) => a.id === 'hope' || a.id === 'dream');
+    }
+    if (b.asrielPhase === 3) {
+      const bitFor: Record<string, number> = {
+        save_toriel_asgore: 1,
+        save_undyne: 2,
+        save_alphys: 4,
+        save_blue_zack: 8,
+      };
+      return def.acts
+        .filter((a) => a.id.startsWith('save_') && a.id !== 'save_asriel')
+        .map((a) => {
+          const saved = (b.asrielSavedMask & (bitFor[a.id] ?? 0)) !== 0;
+          return {
+            id: a.id,
+            name: saved ? `${a.name} [SALVO]` : a.name,
+          };
+        });
+    }
+    return [
+      { id: 'save_asriel', name: 'SALVAR: Asriel Dreemurr' },
+      { id: 'dream', name: 'SONHAR (+HP)' },
+    ];
+  }
+
+  private enterBattleAction(mainIdx: number): void {
+    const b = this.battle;
+    if (!b) return;
+    this.justPressed.clear();
+    this.navHoldDir = null;
+    this.navHoldTimer = 0;
+    b.mainIdx = mainIdx;
+    b.subIdx = 0;
+    if (mainIdx === 0) {
+      b.subPhase = 'fight_target';
+      b.targetCursor = 0;
+      b.targetDir = 1;
+    } else if (mainIdx === 1) {
+      b.subPhase = 'act_list';
+    } else if (mainIdx === 2) {
+      b.subPhase = 'item_list';
+    } else {
+      b.subPhase = 'mercy_list';
+    }
+  }
+
+  private startBattle(enemyId: EnemyId, onWinAction?: string): void {
+    const def = ENEMIES[enemyId];
+    this.mode = 'battle';
+    this.justPressed.clear();
+    this.navHoldDir = null;
+    this.navHoldTimer = 0;
+    this.hitSlashSoundTimer = 0;
+    this.battleSparkleTimer = 0;
+    const isBlue = enemyId === 'blue_boss';
+    const isGenoZack = enemyId === 'zack_boss' && routeTone(this.flags) === 'genocide';
+    const soulMode =
+      enemyId === 'muffet_boss'
+        ? 'purple'
+        : enemyId === 'mettaton_boss'
+        ? 'yellow'
+        : isGenoZack
+        ? 'blue'
+        : 'red';
+    const blueMem = isBlue ? loadBlueMemory() : null;
+    const blueDeathSeq =
+      isBlue && (blueMem?.deaths ?? 0) >= 1
+        ? getBlueDeathSequence(blueMem!.deaths, blueMem!.lastIntroIdx)
+        : null;
+    const blueInitLines = isBlue
+      ? blueDeathSeq
+        ? blueDeathSeq.map((l) => l.text)
+        : [BLUE_DIALOGUES.preBattleSpeech[BLUE_DIALOGUES.preBattleSpeech.length - 1].text]
+      : [];
+    const initBlueBox = scaleBlueBox(230, 165);
+    this.battle = {
+      enemyId,
+      enemyHp: def.hp,
+      enemyMaxHp: def.maxHp,
+      spareable: enemyId === 'dummy',
+      mood: isBlue ? 'angry' : 'normal',
+      subPhase: enemyId === 'flowey_tutorial' || isBlue ? 'enemy_speech' : 'menu',
+      mainIdx: 0,
+      subIdx: 0,
+      turnNumber: 0,
+      torielSpareCount: 0,
+      napstaCheerCount: 0,
+      lesserPetCount: 0,
+      zackActCount: 0,
+      madDummyActCount: 0,
+      undyneActCount: 0,
+      undyneBlueMentionCount: 0,
+      royalGuardsActCount: 0,
+      muffetActCount: 0,
+      mettatonActCount: 0,
+      soulMode,
+      soulVy: 0,
+      soulGrounded: isGenoZack,
+      purpleLane: 1,
+      playerShots: [],
+      shotCooldown: 0,
+      ratings: 20,
+      exRatings: 0,
+      quizIndex: 0,
+      quizOptionIdx: 0,
+      quizScore: 0,
+      quizTimer: 0,
+      quizFeedback: '',
+      quizFeedbackTimer: 0,
+      cookingPlayerX: 160,
+      cookingTimer: 0,
+      cookingScore: 0,
+      cookingSpawnTimer: 0,
+      cookingItems: [],
+      newsTimer: 0,
+      newsDefusedCount: 0,
+      newsBombs: [],
+      flavorText: isBlue
+        ? getBlueFlavorText(0, blueMem?.deaths ?? 0)
+        : def.flavorTexts[0] ?? `* ${def.name} bloqueia o caminho!`,
+      messageText: '',
+      enemySpeech:
+        enemyId === 'flowey_tutorial'
+          ? 'Veja esse coração? É a sua ALMA! Pegue as minhas "pétalas da amizade"!'
+          : isBlue
+          ? blueInitLines[0] ?? ''
+          : '',
+      targetCursor: 0,
+      targetDir: 1,
+      slashTimer: 0,
+      lastDamage: 0,
+      hurtTimer: 0,
+      dodgeTimer: 0,
+      soulX: 160,
+      soulY: isGenoZack ? 182 : 146,
+      invulnTimer: 0,
+      bullets: [],
+      floweyStep: 0,
+      blueDodgeCount: 0,
+      blueRound: 0,
+      blueRoundTimer: 0,
+      blueLastSpeechRound: isBlue ? 0 : -1,
+      blueDeathCount: blueMem?.deaths ?? 0,
+      blueLastIntroIdx: blueMem?.lastIntroIdx ?? -1,
+      bluePattern: null,
+      bluePm: isBlue ? new BlueProjectileManager() : null,
+      blueBox: initBlueBox,
+      blueSoulMode: 'red',
+      blueSoul: {
+        x: initBlueBox.x + initBlueBox.w / 2,
+        y: initBlueBox.y + initBlueBox.h / 2,
+        vy: 0,
+        grounded: false,
+        moving: false,
+      },
+      blueKarma: 0,
+      blueKarmaTimer: 0,
+      blueDidFightThisTurn: false,
+      blueDodgeOffset: 0,
+      blueDodgeTarget: 0,
+      blueAttackAnim: 0,
+      blueFlashAlpha: 0,
+      blueShakeTimer: 0,
+      blueLastDodgeQuip: '',
+      blueExpr: blueDeathSeq?.[0]?.expr ?? 'normal',
+      blueSpeechQueue: isBlue ? blueInitLines.slice(1) : [],
+      bluePostSpeechAction: 'dodge',
+      bluePendingActionSpeech: null,
+      blueTalkCount: 0,
+      blueMercyCount: 0,
+      blueFixedAccum: 0,
+      blueFixedStep: 0,
+      mercyDestroyed: enemyId === 'asgore_boss',
+      omegaHelpUsed: 0,
+      asrielPhase: 1,
+      asrielSavedMask: 0,
+      refusedDeathCount: 0,
+      asrielHopeStacks: 0,
+      asrielDreamUsed: false,
+      provoked: false,
+      asgoreTalkCount: 0,
+      activeGravityPull: null,
+      onWinAction,
+    };
+    if (enemyId === 'moldsmal' && this.battle) this.battle.spareable = true;
+    if (enemyId === 'froggit' && this.battle && !(this.flags.seenScenes ?? '').includes('froggit1')) { // primeiro Froggit: tutorial de 20 HP
+      this.flags.seenScenes = `${this.flags.seenScenes ?? ''},froggit1`;
+      this.battle.enemyHp = 20;
+      this.battle.tutorial = true;
+    } // pode ser poupado desde o início
+    this.updateRoomMusic();
+    this.emitSnapshot();
+  }
+
+  private startQuizShow(): void {
+    this.startBattle('mettaton_boss');
+    if (!this.battle) return;
+    this.battle.showKind = 'quiz';
+    this.battle.subPhase = 'show_quiz';
+    this.battle.soulMode = 'red';
+    this.battle.ratings = 25;
+    this.battle.quizIndex = 0;
+    this.battle.quizOptionIdx = 0;
+    this.battle.quizScore = 0;
+    this.battle.quizTimer = 18;
+    this.battle.quizFeedback = '';
+    this.battle.quizFeedbackTimer = 0;
+    this.updateRoomMusic();
+    this.emitSnapshot();
+  }
+
+  private startCookingShow(): void {
+    this.startBattle('mettaton_boss');
+    if (!this.battle) return;
+    this.battle.showKind = 'cooking';
+    this.battle.subPhase = 'show_cooking';
+    this.battle.soulMode = 'red';
+    this.battle.ratings = 35;
+    this.battle.cookingPlayerX = 160;
+    this.battle.cookingTimer = 11.5;
+    this.battle.cookingScore = 0;
+    this.battle.cookingSpawnTimer = 0.15;
+    this.battle.cookingItems = [
+      { x: 112, y: 110, vy: 52, good: true, label: 'OVO' },
+      { x: 208, y: 98, vy: 48, good: true, label: 'MTT' },
+    ];
+    this.updateRoomMusic();
+    this.emitSnapshot();
+  }
+
+  private startNewsShow(): void {
+    this.startBattle('mettaton_boss');
+    if (!this.battle) return;
+    this.battle.showKind = 'news';
+    this.battle.subPhase = 'show_news';
+    this.battle.soulMode = 'red';
+    this.battle.ratings = 45;
+    this.battle.soulX = 160;
+    this.battle.soulY = 148;
+    this.battle.newsTimer = 14;
+    this.battle.newsDefusedCount = 0;
+    this.battle.newsBombs = [
+      { x: 82, y: 122, defused: false, label: 'B1' },
+      { x: 238, y: 122, defused: false, label: 'B2' },
+      { x: 96, y: 168, defused: false, label: 'B3' },
+      { x: 224, y: 168, defused: false, label: 'B4' },
+    ];
+    this.updateRoomMusic();
+    this.emitSnapshot();
+  }
+
+  private updateBattle(dt: number): void {
+    const b = this.battle;
+    if (!b) return;
+    const def = ENEMIES[b.enemyId];
+
+    if (b.hurtTimer > 0) b.hurtTimer = Math.max(0, b.hurtTimer - dt);
+    if (b.invulnTimer > 0) b.invulnTimer = Math.max(0, b.invulnTimer - dt);
+    if (b.enemyId === 'blue_boss') {
+      if (b.blueAttackAnim > 0) b.blueAttackAnim = Math.max(0, b.blueAttackAnim - dt);
+      if (b.blueFlashAlpha > 0) b.blueFlashAlpha = Math.max(0, b.blueFlashAlpha - dt * 1.9);
+      if (b.blueShakeTimer > 0) b.blueShakeTimer = Math.max(0, b.blueShakeTimer - dt);
+      const dodgeGoal = b.subPhase === 'fight_anim' ? b.blueDodgeTarget : 0;
+      b.blueDodgeOffset += (dodgeGoal - b.blueDodgeOffset) * Math.min(1, dt * 16);
+      if (Math.abs(b.blueDodgeOffset) < 0.15 && dodgeGoal === 0) b.blueDodgeOffset = 0;
+    }
+
+    switch (b.subPhase) {
+      case 'menu': {
+        if (this.consumePress('left')) {
+          b.mainIdx = navigateLinearIndex(b.mainIdx, 4, -1);
+          audio.playMoveCursor();
+        } else if (this.consumePress('right')) {
+          b.mainIdx = navigateLinearIndex(b.mainIdx, 4, 1);
+          audio.playMoveCursor();
+        }
+        if (this.consumePress('confirm')) {
+          audio.playConfirm();
+          this.enterBattleAction(b.mainIdx);
+        }
+        break;
+      }
+
+      case 'fight_target': {
+        if (this.consumePress('cancel')) {
+          b.subPhase = 'menu';
+          audio.playCancel();
+          return;
+        }
+        b.targetCursor += b.targetDir * dt * 1.45;
+        if (b.targetCursor > 1) {
+          b.lastDamage = 0;
+          if (b.enemyId === 'blue_boss') {
+            b.blueDidFightThisTurn = true;
+          }
+          b.messageText = '* Errou!';
+          b.subPhase = 'message';
+          return;
+        }
+        if (this.consumePress('confirm')) {
+          const distFromCenter = Math.abs(b.targetCursor - 0.5) * 2;
+          const accuracy = Math.max(0.05, 1 - distFromCenter);
+          let dmg = calculateFightDamage(this.stats, def.def, accuracy);
+          if (b.enemyId === 'toriel_boss' && b.torielSpareCount >= 6) {
+            dmg = b.enemyHp;
+          } else if (b.enemyId === 'blue_boss') {
+            b.blueDidFightThisTurn = true;
+            if (b.blueRound <= BLUE_TOTAL_ROUNDS) {
+              dmg = 0;
+              b.blueDodgeTarget = b.blueRound % 2 === 1 ? -32 : 32;
+              const quip = getBlueDodgeQuip(
+                b.blueRound,
+                b.blueLastDodgeQuip,
+                b.blueDeathCount ?? 0
+              );
+              b.blueLastDodgeQuip = quip;
+              b.flavorText = quip;
+              b.mood = b.blueRound >= 17 ? 'tired' : 'angry';
+            } else {
+              dmg = 999999;
+              b.blueDodgeTarget = 0;
+            }
+          } else if (b.enemyId === 'asgore_boss' && classifyAct5Route(this.flags) === 'genocide') {
+            dmg = b.enemyHp;
+          } else if (b.enemyId === 'omega_flowey_boss' && b.omegaHelpUsed >= 3) {
+            dmg = Math.max(dmg, 165);
+          } else if (b.enemyId === 'asriel_boss') {
+            dmg = 0;
+          }
+          b.lastDamage = dmg;
+          b.enemyHp = Math.max(0, b.enemyHp - dmg);
+          b.hurtTimer = dmg > 0 ? 0.55 : 0;
+          b.slashTimer = 0.45;
+          this.hitSlashSoundTimer = dmg > 0 ? 0.12 : 0;
+          audio.playAttackSlash();
+          b.subPhase = 'fight_anim';
+        }
+        break;
+      }
+
+      case 'fight_anim': {
+        if (this.hitSlashSoundTimer > 0) {
+          this.hitSlashSoundTimer -= dt;
+          if (this.hitSlashSoundTimer <= 0) {
+            audio.playEnemyHit();
+          }
+        }
+        b.slashTimer -= dt;
+        if (b.slashTimer <= 0) {
+          if (b.enemyHp <= 0 && b.enemyId === 'undyne_boss' && !b.undying && routeTone(this.flags) === 'genocide') {
+            b.subPhase = 'transform'; // Undyne se recusa a cair
+            b.transformTimer = 0;
+            audio.playMusic('tense');
+          } else if (b.enemyHp <= 0) {
+            this.resolveBattleVictory('killed');
+          } else if (
+            b.enemyId === 'asgore_boss' &&
+            classifyAct5Route(this.flags) === 'true_pacifist' &&
+            (b.enemyHp <= 180 || b.turnNumber >= 6)
+          ) {
+            this.battle = null;
+            this.startEventDialogue('true_pacifist_toriel_interrupt');
+            return;
+          } else {
+            this.beginEnemyTurn();
+          }
+        }
+        break;
+      }
+
+      case 'act_list': {
+        const acts = this.getVisibleBattleActs(b);
+        if (b.subIdx >= acts.length) b.subIdx = Math.max(0, acts.length - 1);
+        if (this.consumePress('cancel')) {
+          b.subPhase = 'menu';
+          audio.playCancel();
+          return;
+        }
+        for (const dir of ['left', 'right', 'up', 'down'] as const) {
+          if (this.consumePress(dir)) {
+            b.subIdx = navigateGridIndex(b.subIdx, acts.length, 2, dir);
+            audio.playMoveCursor();
+          }
+        }
+        if (this.consumePress('confirm') && acts[b.subIdx]) {
+          audio.playConfirm();
+          const wasSpareable = b.spareable;
+          this.handleBattleAct(acts[b.subIdx].id);
+          gateSpare(b, wasSpareable, distrusts(this.flags, routeTone(this.flags)));
+        }
+        break;
+      }
+
+      case 'item_list': {
+        if (this.consumePress('cancel')) {
+          b.subPhase = 'menu';
+          audio.playCancel();
+          return;
+        }
+        if (this.inventory.length === 0) {
+          if (this.consumePress('confirm')) {
+            b.subPhase = 'menu';
+          }
+          return;
+        }
+        const visibleCount = Math.min(8, this.inventory.length);
+        for (const dir of ['left', 'right', 'up', 'down'] as const) {
+          if (this.consumePress(dir)) {
+            b.subIdx = navigateGridIndex(b.subIdx, visibleCount, 2, dir);
+            audio.playMoveCursor();
+          }
+        }
+        if (this.consumePress('confirm')) {
+          const usedItemId = this.inventory[b.subIdx];
+          const res = useInventoryItem(this.stats, this.inventory, b.subIdx);
+          this.stats = res.nextStats;
+          this.inventory = res.nextInventory;
+          if (b.enemyId === 'blue_boss') {
+            // Consuming healing food advances the turn/round normally instead of replaying the exact same attack
+            const usedHeal = res.used && ITEMS[usedItemId]?.type === 'heal';
+            b.blueDidFightThisTurn = usedHeal;
+            if (usedHeal) b.bluePendingActionSpeech = BLUE_ITEM_REPLY;
+          }
+          let msg = res.message;
+          if (
+            res.used &&
+            ITEMS[usedItemId]?.type === 'heal' &&
+            this.stats.weaponId === 'burnt_pan'
+          ) {
+            const boosted = Math.min(this.stats.maxHp, this.stats.hp + 4);
+            if (boosted > this.stats.hp) {
+              this.stats.hp = boosted;
+              msg += ' (+4 HP Frigideira!)';
+            }
+          }
+          if (
+            res.used &&
+            b.enemyId === 'blue_boss' &&
+            usedItemId === 'sea_tea' &&
+            b.blueKarma > 0
+          ) {
+            b.blueKarma = Math.floor(b.blueKarma / 2);
+            msg += ' O chá alivia metade do KARMA!';
+          }
+          if (
+            res.used &&
+            b.enemyId === 'muffet_boss' &&
+            (usedItemId === 'spider_donut' || usedItemId === 'spider_cider')
+          ) {
+            if (routeTone(this.flags) === 'genocide') {
+              msg += ' Muffet ri frio: no seu rastro de poeira, doces não compram misericórdia!';
+            } else {
+              b.spareable = true;
+              msg += ' Muffet recebe o telegrama das aranhas e para imediatamente!';
+            }
+          }
+          if (res.used && b.enemyId === 'asgore_boss' && usedItemId === 'butterscotch_pie') {
+            b.asgoreTalkCount += 2;
+            msg += ' O aroma da torta faz Asgore hesitar profundamente... o ATK dele diminuiu!';
+          }
+          if (b.subIdx >= this.inventory.length) {
+            b.subIdx = Math.max(0, this.inventory.length - 1);
+          }
+          b.messageText = `* ${msg}`;
+          b.subPhase = 'message';
+          this.battleSparkleTimer = 0.55;
+          audio.playHeal();
+          this.emitSnapshot();
+        }
+        break;
+      }
+
+      case 'mercy_list': {
+        const options = def.fleeable ? 2 : 1;
+        if (this.consumePress('cancel')) {
+          b.subPhase = 'menu';
+          audio.playCancel();
+          return;
+        }
+        if (this.consumePress('up') || this.consumePress('left')) {
+          b.subIdx = navigateLinearIndex(b.subIdx, options, -1);
+          audio.playMoveCursor();
+        }
+        if (this.consumePress('down') || this.consumePress('right')) {
+          b.subIdx = navigateLinearIndex(b.subIdx, options, 1);
+          audio.playMoveCursor();
+        }
+        if (this.consumePress('confirm')) {
+          if (b.subIdx === 0) {
+            if (b.mercyDestroyed) {
+              b.messageText = '* O botão POUPAR foi destruído pelo tridente de Asgore! Não há volta agora.';
+              b.subPhase = 'message';
+              audio.playCancel();
+            } else if (b.enemyId === 'toriel_boss' && routeTone(this.flags) === 'genocide') {
+              // Genocida: Toriel não baixa a guarda enquanto houver quem proteger lá fora.
+              b.messageText = '* Toriel balança a cabeça: "Não. Eu não vou deixar você chegar até eles."';
+              b.subPhase = 'message';
+              audio.playConfirm();
+            } else if (b.enemyId === 'toriel_boss') {
+              b.torielSpareCount += 1;
+              if (b.torielSpareCount >= 12) {
+                this.resolveBattleVictory('spared');
+                return;
+              }
+              b.messageText = this.getTorielSpareLine(b.torielSpareCount);
+              b.subPhase = 'message';
+              audio.playConfirm();
+            } else if (b.spareable) {
+              this.battleSparkleTimer = 0.65;
+              this.resolveBattleVictory('spared');
+            } else if (b.enemyId === 'blue_boss') {
+              b.blueDidFightThisTurn = false;
+              const mCount = b.blueMercyCount ?? 0;
+              const mEntry = BLUE_DIALOGUES.mercyReactions[mCount % BLUE_DIALOGUES.mercyReactions.length];
+              b.blueMercyCount = mCount + 1;
+              b.messageText = mEntry.flavor;
+              b.bluePendingActionSpeech = mEntry.bossReply;
+              b.subPhase = 'message';
+              audio.playConfirm();
+            } else {
+              b.messageText = `* Você tentou poupar ${def.name}, mas ele ainda não quer desistir.`;
+              b.subPhase = 'message';
+              audio.playConfirm();
+            }
+          } else if (def.fleeable) {
+            audio.playSpare();
+            b.messageText = '* Você fugiu rapidamente da batalha!';
+            b.subPhase = 'end_wait';
+            b.onWinAction = 'fled';
+          }
+        }
+        break;
+      }
+
+      case 'transform': {
+        b.transformTimer = (b.transformTimer ?? 0) + dt;
+        if (b.transformKind === 'ex') {
+          if (b.transformTimer >= 5.5) { b.transformKind = undefined; b.messageText = '* METTATON EX entra em cena! A audiência está ligada.'; b.subPhase = 'menu'; }
+          break;
+        }
+        if (b.transformTimer >= 6) {
+          b.undying = true;
+          b.enemyMaxHp = 520;
+          b.enemyHp = 520;
+          b.mood = 'normal';
+          b.messageText = '* UNDYNE THE UNDYING bloqueia o caminho. Ela não vai cair.';
+          this.flags.seenScenes = `${this.flags.seenScenes ?? ''},undying`;
+          audio.playMusic('undyne');
+          b.subPhase = 'menu';
+        }
+        break;
+      }
+
+      case 'message': {
+        if (this.consumePress('confirm') || this.consumePress('cancel')) {
+          this.beginEnemyTurn();
+        }
+        break;
+      }
+
+      case 'enemy_speech': {
+        if (this.consumePress('confirm') || this.consumePress('cancel')) {
+          if (b.enemyId === 'flowey_tutorial') {
+            if (b.floweyStep === 0) {
+              b.floweyStep = 1;
+              b.mood = 'wicked';
+              b.subPhase = 'dodge';
+              b.dodgeTimer = 3.2;
+              b.soulX = 160;
+              b.soulY = 146;
+              b.bullets = spawnEnemyBullets(
+                'flowey_tutorial',
+                { x: 102, y: 104, w: 116, h: 84 },
+                0,
+                this.stats.hp,
+                0
+              );
+            }
+          } else if (b.enemyId === 'blue_boss' && b.blueSpeechQueue && b.blueSpeechQueue.length > 0) {
+            b.enemySpeech = b.blueSpeechQueue.shift()!;
+            this.justPressed.clear();
+          } else if (b.enemyId === 'blue_boss' && b.bluePostSpeechAction === 'menu') {
+            b.bluePostSpeechAction = 'dodge';
+            b.subPhase = 'menu';
+            this.justPressed.clear();
+            this.navHoldDir = null;
+            this.navHoldTimer = 0;
+            this.emitSnapshot();
+          } else {
+            this.startDodgePhase();
+          }
+        }
+        break;
+      }
+
+      case 'dodge': {
+        if (b.enemyId === 'blue_boss' && b.bluePm && b.bluePattern) {
+          const box = b.blueBox;
+          const moveAxis = this.getMoveAxis();
+          const jumpHeld = this.isHeld('up') || this.isHeld('confirm') || this.dpadDir.y < -0.35;
+          const focusing = this.isHeld('cancel');
+          const slowMult =
+            this.stats.armorId === 'cloudy_glasses' || this.stats.weaponId === 'torn_notebook' ? 1.25 : 1;
+          const armorInvBonus =
+            this.stats.armorId === 'cloudy_glasses' || this.stats.weaponId === 'torn_notebook' ? 0.025 : 0;
+
+          // Fixed-timestep accumulator guarantees identical timing/spawns/physics across 30, 60, 75, and 120 FPS
+          b.blueFixedAccum = Math.min(0.1, (b.blueFixedAccum ?? 0) + dt);
+          let finishedRound = false;
+          let invulnLeft = b.invulnTimer;
+
+          while (b.blueFixedAccum >= BLUE_FIXED_DT - 1e-9) {
+            b.blueFixedAccum -= BLUE_FIXED_DT;
+            const stepDt = BLUE_FIXED_DT;
+            const stepIdx = b.blueFixedStep ?? 0;
+            const prevT = stepIdx * stepDt;
+            b.blueFixedStep = stepIdx + 1;
+            b.blueRoundTimer = (stepIdx + 1) * stepDt;
+            if (invulnLeft > 0) invulnLeft = Math.max(0, invulnLeft - stepDt);
+
+            b.bluePattern.update(stepDt, prevT, box, b.bluePm, b.blueSoul, {
+              setSoulMode: (mode) => {
+                if (b.blueSoulMode !== mode) {
+                  b.blueSoulMode = mode;
+                  b.blueSoul.vy = 0;
+                  b.blueSoul.grounded = false;
+                }
+              },
+              onFlash: (alpha) => {
+                b.blueFlashAlpha = Math.max(b.blueFlashAlpha, alpha);
+              },
+              onShake: (dur) => {
+                b.blueShakeTimer = Math.max(b.blueShakeTimer, dur);
+              },
+              onAttackAnim: (dur) => {
+                b.blueAttackAnim = Math.max(b.blueAttackAnim, dur);
+              },
+              onExpr: (expr) => {
+                b.blueExpr = expr;
+              },
+              playAudio: true,
+            });
+
+            b.bluePm.update(stepDt, box, b.blueSoul, {
+              onShake: (dur) => {
+                b.blueShakeTimer = Math.max(b.blueShakeTimer, dur);
+              },
+              onFlash: (alpha) => {
+                b.blueFlashAlpha = Math.max(b.blueFlashAlpha, alpha);
+              },
+              playAudio: true,
+            });
+
+            stepBlueSoulWithManager(stepDt, box, b.blueSoul, b.blueSoulMode, b.bluePm, {
+              moveX: moveAxis.x,
+              moveY: moveAxis.y,
+              jumpHeld,
+              focusing,
+            });
+            b.soulX = b.blueSoul.x;
+            b.soulY = b.blueSoul.y;
+
+            const rawHit = b.bluePm.checkCollisions(b.blueSoul, box);
+            if (rawHit > 0 && invulnLeft <= 0) {
+              invulnLeft = BLUE_INVULN_DURATION + armorInvBonus;
+              b.invulnTimer = invulnLeft;
+              const res = computeBlueKarmaHit(this.stats.hp, this.stats.maxHp, b.blueKarma, b.bluePm.lastHit);
+              this.stats.hp = res.nextHp;
+              b.blueKarma = res.nextKarma;
+              b.hurtTimer = 0.14;
+              audio.playHurt();
+              this.emitSnapshot();
+              if (this.stats.hp <= 0) {
+                recordBlueDeath();
+                this.mode = 'gameover';
+                audio.playMusic('none');
+                this.emitSnapshot();
+                return;
+              }
+            }
+
+            if (b.blueKarma > 0 && this.stats.hp > 1) {
+              b.blueKarmaTimer += stepDt;
+              if (b.blueKarmaTimer >= BLUE_KARMA_TICK_INTERVAL * slowMult) {
+                b.blueKarmaTimer -= BLUE_KARMA_TICK_INTERVAL * slowMult;
+                b.blueKarma = Math.max(0, b.blueKarma - 1);
+                this.stats.hp = Math.max(1, this.stats.hp - 1);
+                this.emitSnapshot();
+              }
+            } else if (this.stats.hp <= 1 && b.blueKarma > 0) {
+              b.blueKarma = 0;
+            }
+
+            if (b.blueRoundTimer >= b.bluePattern.duration) {
+              finishedRound = true;
+              break;
+            }
+          }
+
+          b.invulnTimer = invulnLeft;
+          b.dodgeTimer = Math.max(0, b.bluePattern.duration - b.blueRoundTimer);
+
+          if (finishedRound) {
+            const wasIntroRound = b.blueRound === 0;
+            if (this.stats.armorId === 'stained_apron' && this.stats.hp > 0 && this.stats.hp < this.stats.maxHp) {
+              this.stats.hp = Math.min(this.stats.maxHp, this.stats.hp + 1);
+              this.battleSparkleTimer = 0.45;
+              this.emitSnapshot();
+            }
+            if (wasIntroRound) {
+              b.blueRound = 1;
+            } else if (b.blueDidFightThisTurn) {
+              b.blueRound = Math.min(BLUE_TOTAL_ROUNDS + 1, b.blueRound + 1);
+            }
+            b.blueDidFightThisTurn = false;
+            b.blueDodgeCount = b.blueRound;
+            b.turnNumber += 1;
+            b.bluePm.clear();
+            b.bluePattern = null;
+            b.blueSoulMode = 'red';
+            b.blueFixedAccum = 0;
+            b.blueFixedStep = 0;
+            b.blueExpr = b.blueRound > BLUE_TOTAL_ROUNDS ? 'tired' : 'normal';
+            b.mood = b.blueRound >= 17 ? 'tired' : 'angry';
+            b.flavorText = getBlueFlavorText(b.blueRound, b.blueDeathCount ?? 0);
+            if (wasIntroRound && BLUE_DIALOGUES.postIntroAttack.length > 0) {
+              b.enemySpeech = BLUE_DIALOGUES.postIntroAttack[0].text;
+              b.blueExpr = BLUE_DIALOGUES.postIntroAttack[0].expr;
+              b.blueSpeechQueue = BLUE_DIALOGUES.postIntroAttack.slice(1).map((l) => l.text);
+              b.bluePostSpeechAction = 'menu';
+              b.subPhase = 'enemy_speech';
+            } else {
+              b.subPhase = 'menu';
+            }
+            this.justPressed.clear();
+            this.navHoldDir = null;
+            this.navHoldTimer = 0;
+            this.emitSnapshot();
+          }
+          break;
+        }
+
+        const arena = { x: 102, y: 104, w: 116, h: 84 };
+        const lanes = [arena.y + 18, arena.y + arena.h / 2, arena.y + arena.h - 18];
+        const moveAxis = this.getMoveAxis();
+        let sx = moveAxis.x;
+        let sy = moveAxis.y;
+        if (b.greenTurn) { // alma verde: a alma fica parada e o escudo aponta para onde você pressiona
+          b.shield =
+            Math.abs(sy) >= Math.abs(sx)
+              ? sy < -0.25 ? 'up' : sy > 0.25 ? 'down' : (b.shield ?? 'up')
+              : sx < -0.25 ? 'left' : sx > 0.25 ? 'right' : (b.shield ?? 'up');
+          sx = 0; sy = 0;
+        }
+        const focusing = this.isHeld('cancel');
+        const soulSpeed = focusing
+          ? (b.soulMode === 'purple' ? 52 : b.soulMode === 'blue' ? 48 : 46)
+          : b.soulMode === 'purple'
+          ? 84
+          : b.soulMode === 'blue'
+          ? 82
+          : 74;
+        let soulMoved = false;
+
+        if (b.soulMode === 'purple') {
+          if (this.consumePress('up')) {
+            b.purpleLane = Math.max(0, b.purpleLane - 1) as 0 | 1 | 2;
+            audio.playMoveCursor();
+            soulMoved = true;
+          }
+          if (this.consumePress('down')) {
+            b.purpleLane = Math.min(2, b.purpleLane + 1) as 0 | 1 | 2;
+            audio.playMoveCursor();
+            soulMoved = true;
+          }
+          b.soulX = Math.max(arena.x + 8, Math.min(arena.x + arena.w - 8, b.soulX + sx * soulSpeed * dt));
+          b.soulY = lanes[b.purpleLane];
+          if (Math.abs(sx) > 0.01) soulMoved = true;
+        } else if (b.soulMode === 'blue') {
+          // Blue Soul gravity & jump physics (reusing BLB gravity constants scaled for standard arena)
+          const grav = BLUE_GRAVITY * 0.9;
+          const jumpVel = BLUE_JUMP_VEL * 0.92;
+          const jumpCut = BLUE_JUMP_CUT * 0.92;
+          const jumpHeld = this.isHeld('up') || this.isHeld('confirm');
+          b.soulX = Math.max(arena.x + 6, Math.min(arena.x + arena.w - 6, b.soulX + sx * soulSpeed * dt));
+          if (jumpHeld && b.soulGrounded) {
+            b.soulVy = jumpVel;
+            b.soulGrounded = false;
+            audio.playMoveCursor();
+          }
+          if (!jumpHeld && (b.soulVy ?? 0) < jumpCut) {
+            b.soulVy = jumpCut;
+          }
+          b.soulVy = (b.soulVy ?? 0) + grav * dt;
+          b.soulY += b.soulVy * dt;
+          const floorY = arena.y + arena.h - 6;
+          const ceilY = arena.y + 6;
+          if (b.soulY >= floorY) {
+            b.soulY = floorY;
+            b.soulVy = 0;
+            b.soulGrounded = true;
+          } else {
+            b.soulGrounded = false;
+          }
+          if (b.soulY <= ceilY) {
+            b.soulY = ceilY;
+            if ((b.soulVy ?? 0) < 0) b.soulVy = 0;
+          }
+          soulMoved = Math.abs(sx) > 0.01 || !b.soulGrounded || Math.abs(b.soulVy ?? 0) > 1;
+        } else {
+          if (sx !== 0 && sy !== 0) {
+            sx *= 0.7071;
+            sy *= 0.7071;
+          }
+          soulMoved = Math.abs(sx) > 0.01 || Math.abs(sy) > 0.01;
+          b.soulX = Math.max(arena.x + 6, Math.min(arena.x + arena.w - 6, b.soulX + sx * soulSpeed * dt));
+          b.soulY = Math.max(arena.y + 6, Math.min(arena.y + arena.h - 6, b.soulY + sy * soulSpeed * dt));
+        }
+
+        if (b.soulMode === 'yellow') {
+          b.shotCooldown = Math.max(0, b.shotCooldown - dt);
+          if ((this.consumePress('confirm') || this.isHeld('confirm')) && b.shotCooldown <= 0) {
+            b.playerShots.push({ x: b.soulX, y: b.soulY - 7, vy: -195 });
+            b.shotCooldown = 0.22;
+            audio.playPuzzleClick();
+          }
+          for (const shot of b.playerShots) {
+            shot.y += shot.vy * dt;
+            for (const bul of b.bullets) {
+              if (bul.shootable && bul.age < bul.maxAge) {
+                if (Math.hypot(shot.x - bul.x, shot.y - bul.y) <= bul.radius + 5.5) {
+                  bul.age = bul.maxAge + 1;
+                  shot.y = -999;
+                  b.ratings = Math.min(100, b.ratings + 12);
+                  if (b.exMode) b.exRatings = Math.min(12000, b.exRatings + 150);
+                  this.battleSparkleTimer = 0.35;
+                  audio.playEnemyHit();
+                  if (b.enemyId === 'mettaton_boss' && b.ratings >= 100) {
+                    b.spareable = true;
+                  }
+                  break;
+                }
+              }
+            }
+          }
+          b.playerShots = b.playerShots.filter((s) => s.y > arena.y - 6);
+        }
+
+        // Check if any active bullet exerts Blue's telekinetic gravity pull
+        let activePull: { gx: number; gy: number } | null = null;
+        for (const bul of b.bullets) {
+          const delay = bul.delay ?? 0;
+          if (bul.gravityPull && bul.age >= delay && bul.age < bul.maxAge) {
+            activePull = bul.gravityPull;
+            break;
+          }
+        }
+        b.activeGravityPull = activePull;
+        if (activePull && b.soulMode !== 'purple') {
+          b.soulX = Math.max(arena.x + 6, Math.min(arena.x + arena.w - 6, b.soulX + activePull.gx * dt));
+          b.soulY = Math.max(arena.y + 6, Math.min(arena.y + arena.h - 6, b.soulY + activePull.gy * dt));
+        }
+
+        // Snowdin: detecta movimento da alma (Doggo e Greater Dog reagem a ele).
+        if (b.enemyId === 'doggo' || b.enemyId === 'greater_dog') {
+          if (trackSoul(b, b.soulX, b.soulY)) {
+            if (b.enemyId === 'greater_dog' && !b.snow?.barked) { // acordou: BARK na direção da alma
+              b.snow!.barked = true;
+              for (let k = 0; k < 3; k++) b.bullets.push({ kind: 'note', x: 160, y: 182, vx: (b.soulX - 160) * 0.9 + (k - 1) * 14, vy: (b.soulY - 182) * 0.9, radius: 4, damage: 5, delay: k * 0.15, age: 0, maxAge: 2.5 } as any);
+            }
+          }
+        }
+
+        // Alma verde: seta que chega ao centro é bloqueada se o escudo estiver no lado de onde ela vem.
+        if (b.greenTurn) {
+          for (const bul of b.bullets) {
+            if (!(bul as any).green || bul.age < (bul.delay ?? 0)) continue;
+            if (Math.hypot(bul.x - b.soulX, bul.y - b.soulY) > 18) continue;
+            const side = Math.abs(bul.vx) > Math.abs(bul.vy) ? (bul.vx > 0 ? 'left' : 'right') : (bul.vy > 0 ? 'up' : 'down');
+            if (b.shield === side) { bul.age = bul.maxAge + 1; audio.playMoveCursor(); }
+          }
+        }
+
+        // Update bullets
+        for (const bul of b.bullets) {
+          bul.age += dt;
+          const delay = bul.delay ?? 0;
+          if (bul.age < delay) {
+            // Telegraphing warm-up: do not move or hurt SOUL yet
+            continue;
+          }
+          const activeAge = bul.age - delay;
+          if (bul.homing && activeAge < 1.2) {
+            const hx = b.soulX - bul.x;
+            const hy = b.soulY - bul.y;
+            const hdist = Math.hypot(hx, hy) || 1;
+            bul.vx += (hx / hdist) * 48 * dt;
+            bul.vy += (hy / hdist) * 48 * dt;
+          }
+          if (bul.accelX) bul.vx += bul.accelX * dt;
+          if (bul.accelY) bul.vy += bul.accelY * dt;
+          if (bul.gravity) {
+            bul.vy += bul.gravity * dt;
+          }
+          let waveDx = 0;
+          let waveDy = 0;
+          if (bul.waveAmp && bul.waveFreq) {
+            const waveVel = Math.cos(activeAge * bul.waveFreq) * bul.waveAmp;
+            if (bul.waveAxis === 'y') waveDy = waveVel;
+            else waveDx = waveVel;
+          }
+          bul.x += (bul.vx + waveDx) * dt;
+          bul.y += (bul.vy + waveDy) * dt;
+
+          if (bul.bounce) {
+            if (bul.x < arena.x + 4) {
+              bul.x = arena.x + 4;
+              bul.vx = Math.abs(bul.vx);
+            } else if (bul.x > arena.x + arena.w - 4) {
+              bul.x = arena.x + arena.w - 4;
+              bul.vx = -Math.abs(bul.vx);
+            }
+            if (bul.y > arena.y + arena.h - 4) {
+              bul.y = arena.y + arena.h - 4;
+              bul.vy = -Math.abs(bul.vy) * 0.9;
+            }
+            if (bul.y < arena.y + 4) {
+              bul.y = arena.y + 4;
+              bul.vy = Math.abs(bul.vy);
+            }
+          }
+
+          // Hit test with SOUL (respecting green heal pellets + blue=stay still / orange=keep moving rules!)
+          if (bul.age < bul.maxAge && checkBulletOverlapSoul(bul, b.soulX, b.soulY)) {
+            if (bul.kind === 'heal_pellet') {
+              bul.age = bul.maxAge + 1;
+              this.stats.hp = Math.min(this.stats.maxHp, this.stats.hp + (pelletHeal(b) >= 0 ? pelletHeal(b) : vegetoidPellet(b)));
+              this.battleSparkleTimer = 0.45;
+              audio.playHeal();
+              this.emitSnapshot();
+              continue;
+            }
+            if (b.invulnTimer <= 0 && doesBulletHurtSoul(bul.rule, soulMoved)) {
+              audio.playHurt();
+              if (b.enemyId === 'flowey_tutorial') {
+                this.stats.hp = 1;
+                b.bullets = [];
+                b.dodgeTimer = 0.05;
+                break;
+              }
+              const reducedRaw =
+                b.enemyId === 'asriel_boss' && b.asrielHopeStacks > 0
+                  ? Math.max(3, bul.damage - b.asrielHopeStacks * 2)
+                  : bul.damage;
+              const dmg = calculateEnemyDamage(reducedRaw, this.stats);
+              this.stats.hp = Math.max(0, this.stats.hp - dmg);
+              b.exHit = true;
+              b.invulnTimer = 0.95;
+              this.emitSnapshot();
+              if (this.stats.hp <= 0) {
+                if (b.enemyId === 'asriel_boss') {
+                  this.stats.hp = this.stats.maxHp;
+                  b.refusedDeathCount += 1;
+                  b.exHit = true;
+              b.invulnTimer = 1.6;
+                  this.battleSparkleTimer = 0.7;
+                  b.flavorText = '* MAS ELA RECUSOU. Sua ALMA se recusa a quebrar enquanto seus amigos acreditam em você!';
+                  audio.playSave();
+                  this.emitSnapshot();
+                } else {
+                  this.mode = 'gameover';
+                  audio.playMusic('none');
+                  this.emitSnapshot();
+                  return;
+                }
+              }
+            }
+          }
+        }
+
+        b.bullets = b.bullets.filter((bul) => bul.age < bul.maxAge);
+        b.dodgeTimer -= dt;
+        if (b.dodgeTimer <= 0) {
+          if (b.enemyId === 'flowey_tutorial') {
+            this.battle = null;
+            this.mode = 'dialogue';
+            this.startEventDialogue('flowey_after_tutorial_rescue');
+            return;
+          }
+          if (this.stats.armorId === 'stained_apron' && this.stats.hp > 0 && this.stats.hp < this.stats.maxHp) {
+            this.stats.hp = Math.min(this.stats.maxHp, this.stats.hp + 1);
+            this.battleSparkleTimer = 0.45;
+            this.emitSnapshot();
+          }
+          b.playerShots = [];
+          b.turnNumber += 1;
+          if (
+            b.enemyId === 'asgore_boss' &&
+            classifyAct5Route(this.flags) === 'true_pacifist' &&
+            (b.turnNumber >= 6 || b.enemyHp <= 180 || b.torielSpareCount >= 2)
+          ) {
+            this.battle = null;
+            this.startEventDialogue('true_pacifist_toriel_interrupt');
+            return;
+          }
+          if (b.enemyId === 'asriel_boss') {
+            if (b.asrielPhase === 1 && b.turnNumber >= 1) {
+              b.asrielPhase = 2;
+              b.mood = 'god';
+              b.flavorText = '* O poder de Hipermorte de Asriel cresce! As asas de luz tomam o céu!';
+            } else if (b.asrielPhase === 2 && b.turnNumber >= 2) {
+              b.asrielPhase = 3;
+              b.mood = 'god';
+              b.flavorText = '* O botão AGIR brilha em ouro: agora ele é SALVAR! Alcance as almas perdidas dentro de Asriel!';
+            } else if ((b.asrielSavedMask & 15) === 15 && b.asrielPhase < 4) {
+              b.asrielPhase = 4;
+              b.mood = 'god';
+              b.flavorText = '* Todos os amigos responderam! Agora só resta SALVAR Asriel Dreemurr.';
+            } else {
+              const flavors = def.flavorTexts;
+              b.flavorText = flavors[b.turnNumber % flavors.length] ?? b.flavorText;
+            }
+          } else {
+            b.mood = b.enemyId === 'lesser_dog' ? b.mood : 'normal';
+            const flavors = def.flavorTexts;
+            b.flavorText = flavors[b.turnNumber % flavors.length] ?? b.flavorText;
+          }
+          b.activeGravityPull = null;
+          b.subPhase = 'menu';
+          this.justPressed.clear();
+          this.navHoldDir = null;
+          this.navHoldTimer = 0;
+        }
+        break;
+      }
+
+      case 'show_quiz': {
+        if (b.quizFeedbackTimer > 0) {
+          b.quizFeedbackTimer -= dt;
+          if (b.quizFeedbackTimer <= 0) {
+            b.quizFeedback = '';
+            b.quizIndex += 1;
+            b.quizOptionIdx = 0;
+            b.quizTimer = 18;
+            if (b.quizIndex >= QUIZ_QUESTIONS.length) {
+              this.flags.quizShowDone = true;
+              this.flags.quizScore = b.quizScore;
+              this.battle = null;
+              this.rooms = buildAllRooms(this.flags);
+              this.mode = 'overworld';
+              this.updateRoomMusic();
+              this.startEventDialogue('post_quiz_show_dialogue');
+              return;
+            }
+          }
+          break;
+        }
+        b.quizTimer = Math.max(0, b.quizTimer - dt);
+        for (const dir of ['left', 'right', 'up', 'down'] as const) {
+          if (this.consumePress(dir)) {
+            b.quizOptionIdx = navigateGridIndex(b.quizOptionIdx, 4, 2, dir);
+            audio.playMoveCursor();
+          }
+        }
+        if (this.consumePress('confirm') || b.quizTimer <= 0) {
+          const q = QUIZ_QUESTIONS[b.quizIndex];
+          const isCorrect = b.quizTimer > 0 && b.quizOptionIdx === q.correctIdx;
+          if (isCorrect) {
+            b.quizScore += 1;
+            b.ratings = Math.min(100, b.ratings + 20);
+            b.quizFeedback = 'CORRETO!! Fabuloso, querida!! (+20 IBOPE)';
+            this.battleSparkleTimer = 0.5;
+            audio.playSpare();
+          } else {
+            this.stats.hp = Math.max(1, this.stats.hp - 2);
+            b.quizFeedback = 'ERROU!! Choque dramático ao vivo! (-2 HP)';
+            audio.playHurt();
+            this.emitSnapshot();
+          }
+          b.quizFeedbackTimer = 1.05;
+        }
+        break;
+      }
+
+      case 'show_cooking': {
+        const minX = 48;
+        const maxX = 272;
+        let move = 0;
+        if (this.isHeld('left')) move -= 1;
+        if (this.isHeld('right')) move += 1;
+        b.cookingPlayerX = Math.max(minX, Math.min(maxX, b.cookingPlayerX + move * 124 * dt));
+
+        b.cookingSpawnTimer -= dt;
+        if (b.cookingSpawnTimer <= 0) {
+          b.cookingSpawnTimer = 0.58;
+          const isGood = Math.random() > 0.28;
+          const labels = isGood ? ['OVO', 'SAL', 'MTT', 'DOCE'] : ['FAÍSCA', 'RAIO'];
+          b.cookingItems.push({
+            x: 52 + Math.random() * 216,
+            y: 100,
+            vy: isGood ? 52 + Math.random() * 18 : 60 + Math.random() * 18,
+            good: isGood,
+            label: labels[Math.floor(Math.random() * labels.length)],
+          });
+        }
+
+        const plateY = 172;
+        for (const item of b.cookingItems) {
+          item.y += item.vy * dt;
+          if (Math.abs(item.y - plateY) <= 11 && Math.abs(item.x - b.cookingPlayerX) <= 17) {
+            item.y = 999;
+            if (item.good) {
+              b.cookingScore += 1;
+              b.ratings = Math.min(100, b.ratings + 8);
+              this.battleSparkleTimer = 0.3;
+              audio.playPuzzleClick();
+            } else {
+              this.stats.hp = Math.max(1, this.stats.hp - 2);
+              audio.playHurt();
+              this.emitSnapshot();
+            }
+          }
+        }
+        b.cookingItems = b.cookingItems.filter((it) => it.y < 186);
+        b.cookingTimer = Math.max(0, b.cookingTimer - dt);
+        if (b.cookingTimer <= 0 || b.cookingScore >= 10) {
+          this.flags.cookingShowDone = true;
+          this.flags.cookingShowScore = b.cookingScore;
+          this.battle = null;
+          this.rooms = buildAllRooms(this.flags);
+          this.mode = 'overworld';
+          this.updateRoomMusic();
+          audio.playSpare();
+          this.startEventDialogue('post_cooking_show_dialogue');
+          return;
+        }
+        break;
+      }
+
+      case 'show_news': {
+        const arena = { x: 40, y: 102, w: 240, h: 86 };
+        let sx = 0;
+        let sy = 0;
+        if (this.isHeld('left')) sx -= 1;
+        if (this.isHeld('right')) sx += 1;
+        if (this.isHeld('up')) sy -= 1;
+        if (this.isHeld('down')) sy += 1;
+        if (sx !== 0 && sy !== 0) {
+          sx *= 0.7071;
+          sy *= 0.7071;
+        }
+        b.soulX = Math.max(arena.x + 8, Math.min(arena.x + arena.w - 8, b.soulX + sx * 96 * dt));
+        b.soulY = Math.max(arena.y + 8, Math.min(arena.y + arena.h - 8, b.soulY + sy * 96 * dt));
+
+        if (this.consumePress('confirm')) {
+          let defusedAny = false;
+          for (const bomb of b.newsBombs) {
+            if (!bomb.defused && Math.hypot(b.soulX - bomb.x, b.soulY - bomb.y) <= 22) {
+              bomb.defused = true;
+              b.newsDefusedCount += 1;
+              b.ratings = Math.min(100, b.ratings + 14);
+              this.battleSparkleTimer = 0.35;
+              audio.playPuzzleClick();
+              defusedAny = true;
+              break;
+            }
+          }
+          if (!defusedAny) {
+            audio.playMoveCursor();
+          }
+        }
+
+        b.newsTimer = Math.max(0, b.newsTimer - dt);
+        if (b.newsDefusedCount >= b.newsBombs.length || b.newsTimer <= 0) {
+          this.flags.newsShowDone = true;
+          this.flags.newsShowScore = b.newsDefusedCount;
+          this.battle = null;
+          this.rooms = buildAllRooms(this.flags);
+          this.mode = 'overworld';
+          this.updateRoomMusic();
+          audio.playSpare();
+          this.startEventDialogue('post_news_show_dialogue');
+          return;
+        }
+        break;
+      }
+
+      case 'end_wait': {
+        if (this.consumePress('confirm') || this.consumePress('cancel')) {
+          const action = b.onWinAction;
+          this.battle = null;
+          this.mode = 'overworld';
+          this.updateRoomMusic();
+          if (action === 'dummy_complete') {
+            this.flags.dummyDone = true;
+          } else if (action === 'napstablook_complete') {
+            this.flags.napstablookDone = true;
+          } else if (action === 'toriel_boss_complete') {
+            this.flags.torielBossDone = true;
+            this.rooms = buildAllRooms(this.flags);
+            this.showPostTorielDialogue();
+            return;
+          } else if (action === 'doggo_complete') {
+            this.flags.doggoDone = true;
+          } else if (action === 'dogs_couple_complete') {
+            this.flags.dogsCoupleDone = true;
+          } else if (action === 'lesser_dog_complete') {
+            this.flags.lesserDogDone = true;
+          } else if (action === 'greater_dog_complete') {
+            this.flags.greaterDogDone = true;
+          } else if (action === 'zack_boss_complete') {
+            this.flags.zackBossDone = true;
+            this.rooms = buildAllRooms(this.flags);
+            this.showPostZackDialogue();
+            return;
+          } else if (action === 'mad_dummy_complete') {
+            this.flags.madDummyDone = true;
+          } else if (action === 'undyne_boss_complete') {
+            this.flags.undyneBossDone = true;
+            this.rooms = buildAllRooms(this.flags);
+            this.showPostUndyneDialogue();
+            return;
+          } else if (action === 'royal_guards_complete') {
+            this.flags.royalGuardsDone = true;
+            this.rooms = buildAllRooms(this.flags);
+            this.showPostRoyalGuardsDialogue();
+            return;
+          } else if (action === 'muffet_complete') {
+            this.flags.muffetDone = true;
+            this.rooms = buildAllRooms(this.flags);
+            this.showPostMuffetDialogue();
+            return;
+          } else if (action === 'mettaton_boss_complete') {
+            this.flags.mettatonBossDone = true;
+            this.rooms = buildAllRooms(this.flags);
+            this.startEventDialogue('post_mettaton_ex_dialogue');
+            return;
+          } else if (action === 'amalgamate_complete') {
+            this.flags.amalgamateDone = true;
+            this.rooms = buildAllRooms(this.flags);
+            this.startEventDialogue('post_amalgamate_pacify');
+            return;
+          } else if (action === 'blue_boss_complete') {
+            recordBlueClear();
+            this.flags.blueBossKilled = true;
+            this.flags.judgementDone = true;
+            this.rooms = buildAllRooms(this.flags);
+            this.startEventDialogue('post_blue_genocide_dialogue');
+            return;
+          } else if (action === 'asgore_boss_complete') {
+            this.flags.asgoreDefeated = true;
+            this.rooms = buildAllRooms(this.flags);
+            if (classifyAct5Route(this.flags) === 'genocide') {
+              this.startEventDialogue('post_asgore_genocide_flowey');
+            } else {
+              this.startEventDialogue('post_asgore_neutral_choice');
+            }
+            return;
+          } else if (action === 'omega_flowey_complete') {
+            this.flags.omegaFloweyDefeated = true;
+            this.rooms = buildAllRooms(this.flags);
+            this.startEventDialogue('post_omega_flowey_choice');
+            return;
+          } else if (action === 'asriel_boss_complete') {
+            this.flags.asrielSaved = true;
+            this.flags.barrierBroken = true;
+            this.flags.postGameUnlocked = true;
+            this.rooms = buildAllRooms(this.flags);
+            this.startCutscene('asriel_reunion_barrier', 'true_pacifist');
+            return;
+          }
+          this.rooms = buildAllRooms(this.flags);
+          this.emitSnapshot();
+        }
+        break;
+      }
+    }
+  }
+
+  private handleBattleAct(actId: string): void {
+    const b = this.battle;
+    if (!b) return;
+    if (b.enemyId === 'blue_boss') {
+      b.blueDidFightThisTurn = false;
+    }
+    const def = ENEMIES[b.enemyId];
+
+    if (actId === 'check') {
+      if (b.enemyId === 'blue_boss') {
+        b.messageText = getBlueCheckDescription(b.blueRound);
+        b.bluePendingActionSpeech = BLUE_CHECK_REPLY;
+      } else {
+        b.messageText = def.checkText;
+      }
+      b.subPhase = 'message';
+      return;
+    }
+
+    if (['vulkin', 'tsunderplane', 'pyrope', 'royal_guards', 'muffet_boss'].includes(b.enemyId)) {
+      const wallet = { gold: this.stats.gold };
+      const handled = hotlandAct(b, actId, routeTone(this.flags), wallet);
+      this.stats.gold = wallet.gold;
+      if (handled) return;
+    }
+    if (ruinsAct(b, actId) || waterfallAct(b, actId, routeTone(this.flags)) || snowdinAct(b, actId, routeTone(this.flags), this.flags.killsCount)) return;
+
+    switch (b.enemyId) {
+      case 'dummy':
+        b.spareable = true;
+        b.messageText =
+          actId === 'talk'
+            ? '* Você conversa gentilmente com o boneco. Ele não responde, mas parece gostar.'
+            : '* Você dá um abraço rápido no boneco. Toriel sorri ao longe.';
+        break;
+      case 'froggit':
+        if (actId === 'compliment') {
+          b.spareable = true;
+          b.messageText = '* Você elogia a postura de Froggit. Ele cora e parece hesitante em lutar.';
+        } else {
+          b.spareable = true;
+          b.messageText = '* Você faz uma cara séria. Froggit treme e não quer mais brigar.';
+        }
+        break;
+      case 'whimsun':
+        b.spareable = true;
+        b.messageText =
+          actId === 'console'
+            ? '* Você diz que tudo vai ficar bem. Whimsun seca as lágrimas.'
+            : '* Você ergue as mãos de repente. Whimsun quer ir para casa agora.';
+        break;
+      case 'moldsmal':
+        b.spareable = true;
+        b.messageText =
+          actId === 'imitate'
+            ? '* Você balança igual uma gelatina. Moldsmal se sente compreendido.'
+            : '* Você pisca para Moldsmal. Nada muda, mas o clima fica amigável.';
+        break;
+      case 'loox':
+        if (actId === 'dont_pick_on') {
+          b.spareable = true;
+          b.provoked = false;
+          b.messageText = '* Você decide não fazer piadas sobre o olho de Loox. Ele relaxa e abaixa a guarda.';
+        } else {
+          b.provoked = true;
+          b.messageText = '* Você provoca Loox! Ele fica irritado e acelera os anéis de ataque!';
+        }
+        break;
+      case 'vegetoid':
+        b.spareable = true;
+        b.messageText = '* Você elogia uma alimentação saudável. Vegetoid oferece um sorriso orgulhoso.';
+        break;
+      case 'napstablook':
+        if (actId === 'cheer') {
+          b.napstaCheerCount += 1;
+          if (b.napstaCheerCount >= 99) {
+            b.spareable = true;
+            b.messageText = '* Napstablook coloca uma cartola estilosa feita de ectoplasma! ("olhe... estou elegante...")';
+          } else {
+            b.messageText = '* Você conta uma piada leve. Napstablook solta um sorriso tímido.';
+          }
+        } else if (actId === 'flirt') {
+          b.messageText = '* Você elogia o gosto musical dele. ("ah... obrigado... não mereço...")';
+        } else {
+          b.messageText = '* Você tenta ameaçar o fantasma. ("...você não pode bater em um fantasma, mas tudo bem...")';
+        }
+        break;
+      case 'toriel_boss':
+        if (actId === 'talk') {
+          b.torielSpareCount += 1;
+          b.messageText = '* Você tenta dizer que precisa seguir seu caminho. Toriel abaixa o olhar em silêncio.';
+        } else {
+          b.torielSpareCount += 1;
+          b.messageText = '* Você pede com calma para ela respirar. As mãos de Toriel param de tremer por um instante.';
+        }
+        break;
+      case 'snowdrake':
+        if (actId === 'laugh') {
+          b.spareable = true;
+          b.provoked = false;
+          b.messageText = '* Você dá uma risada sincera da piada de Snowdrake! Ele fica radiante e sem vontade de lutar.';
+        } else {
+          b.provoked = true;
+          b.messageText = '* Você vaia a piada! Snowdrake faz cara feia e lança lâminas de gelo com raiva!';
+        }
+        break;
+      case 'icecap':
+        if (actId === 'ignore') {
+          b.spareable = true;
+          b.provoked = false;
+          b.messageText = '* Você finge não notar o chapéu pontudo. Ice Cap perde a pose e suspira derrotado.';
+        } else {
+          b.provoked = true;
+          b.messageText = '* Você puxa o chapéu dele — ele segura firme e dispara cristais mais rápidos!';
+        }
+        break;
+      case 'chilldrake':
+        if (actId === 'agree') {
+          b.spareable = true;
+          b.provoked = false;
+          b.messageText = '* Você concorda que os óculos escuros ficam muito legais no frio. Chilldrake acena respeitosamente.';
+        } else {
+          b.provoked = true;
+          b.messageText = '* Você zomba dos óculos escuros no meio da floresta. Chilldrake acelera indignado!';
+        }
+        break;
+      case 'doggo':
+        if (actId === 'stay_still' || actId === 'pet') {
+          b.spareable = true;
+          b.messageText =
+            actId === 'stay_still'
+              ? '* Você fica perfeitamente imóvel. Doggo coça a orelha: "Ué... sumiu? Deve ser só o vento!"'
+              : '* Você aproveita quando ele olha para o lado e faz carinho atrás da orelha! Doggo adora!';
+        }
+        break;
+      case 'lesser_dog':
+        if (actId === 'pet') {
+          b.lesserPetCount += 1;
+          b.spareable = true;
+          if (b.lesserPetCount === 1) {
+            b.mood = 'pet_1';
+            b.messageText = '* Você acaricia Lesser Dog. O pescoço dele estica alguns centímetros de alegria!';
+          } else if (b.lesserPetCount === 2) {
+            b.mood = 'pet_2';
+            b.messageText = '* Você acaricia mais! O pescoço de Lesser Dog já passa por cima da caixa de diálogo!';
+          } else {
+            b.mood = 'pet_3';
+            b.messageText = '* Carinho máximo! Lesser Dog atinge alturas épicas e não quer mais parar!';
+          }
+        } else {
+          b.messageText = '* Você ignora Lesser Dog. Ele abaixa as orelhas esperando atenção.';
+        }
+        break;
+      case 'dogamy_dogaressa':
+        if (actId === 'roll') {
+          b.spareable = true;
+          b.messageText = '* Você rola na neve e agora cheira a... cachorro molhado! O casal decide que você é amigável!';
+        } else {
+          b.spareable = true;
+          b.messageText = '* Você faz carinho nos dois ao mesmo tempo! Eles abanam os rabos em perfeita sincronia.';
+        }
+        break;
+      case 'greater_dog':
+        if (actId === 'beckon' || actId === 'play') {
+          b.spareable = true;
+          b.messageText = '* Você joga um graveto imaginário e coça a barriga da armadura gigante! Greater Dog ronrona feliz!';
+        }
+        break;
+      case 'zack_boss': {
+        b.zackActCount += 1;
+        const routeTone = getStoryRouteTone(this.flags);
+        if (actId === 'talk') {
+          if (routeTone === 'genocide') {
+            b.messageText =
+              '* Você fala baixo enquanto ele empunha os ossos. Zack trinca os dentes: "Eu vi as ruas vazias de Snowdin... mas ainda acredito que você pode baixar essa arma!"';
+          } else if (routeTone === 'neutral') {
+            b.messageText =
+              '* Você conversa com Zack sobre a Guarda Real. Ele respira fundo: "Mesmo com gente machucada lá atrás, eu não desisto fácil de ninguém. Me mostra que você quer mudar!"';
+          } else {
+            b.messageText =
+              '* Você conversa com Zack sobre as duas semanas na Guarda Real. Ele sorri orgulhoso: "Eu quero proteger todo mundo com justiça — não com medo!"';
+          }
+        } else if (actId === 'flirt') {
+          if (routeTone === 'genocide') {
+            b.messageText =
+              '* Você tenta elogiar o cachecol vermelho. Zack não sorri desta vez: "Não brinca comigo agora, humana. O meu irmão também tá olhando."';
+          } else {
+            b.messageText =
+              '* Você elogia o cachecol vermelho e a criatividade dos ossos azuis e laranjas! Zack tenta disfarçar o sorriso animado!';
+          }
+        } else {
+          b.messageText =
+            routeTone === 'genocide'
+              ? '* Você encara Zack sem recuar. Ele firma a postura de guarda: "Se você não vai ouvir, então vou lutar com tudo pelo pessoal desta vila!"'
+              : '* Você aceita o duelo com respeito! Os olhos de Zack brilham: "Aí sim! Prepara o ritmo — azul pra parar, laranja pra se mexer!"';
+        }
+        if (b.zackActCount >= 3) {
+          b.spareable = true;
+          b.messageText +=
+            routeTone === 'genocide'
+              ? ' (Zack abaixa a guarda um centímetro, ainda esperando que você escolha POUPAR!)'
+              : ' (Zack reconhece sua determinação justa! Agora você pode POUPAR!)';
+        }
+        break;
+      }
+      case 'aaron':
+        if (actId === 'flex') {
+          b.spareable = true;
+          b.provoked = false;
+          b.messageText = '* Você flexiona os braços também! Aaron pisca impressionado e vai procurar um espelho!';
+        } else {
+          b.provoked = true;
+          b.messageText = '* Você tenta dispensar Aaron. Ele flexiona ainda mais forte e lança halteres mais rápidos!';
+        }
+        break;
+      case 'woshua':
+        if (actId === 'clean') {
+          b.spareable = true;
+          b.provoked = false;
+          b.messageText = '* Você esfrega uma poça com cuidado! Woshua fica satisfeito com tanta higiene!';
+        } else {
+          b.provoked = true;
+          b.messageText = '* Você encosta com a mão suja! Woshua fica horrorizado e dispara jatos furiosos!';
+        }
+        break;
+      case 'moldbygg':
+        b.spareable = true;
+        b.messageText =
+          actId === 'hug'
+            ? '* Você abraça a torre gelatinosa. Moldbygg balança feliz como pudim brilhante.'
+            : '* Você se afasta respeitosamente. Moldbygg entende o recado.';
+        break;
+      case 'shyren':
+        b.spareable = true;
+        b.messageText =
+          actId === 'hum'
+            ? '* Você cantarola uma melodia suave junto com Shyren! Ela sorri radiante e afina a melodia!'
+            : '* Você aplaude baixinho! Shyren cora e termina o recital.';
+        break;
+      case 'mad_dummy':
+        b.madDummyActCount += 1;
+        if (actId === 'calm') {
+          b.messageText = '* Você elogia a costura firme no braço do boneco. ("M-MEUS PONTOS?! ORA, EU-- Hmph...")';
+        } else {
+          b.messageText = '* Você tenta conversar enquanto ele gira. ("CONVERSAR?! QUEM PRECISA DISSO?!")';
+        }
+        if (b.madDummyActCount >= 2) {
+          b.spareable = true;
+          b.messageText += ' (O Boneco Furioso está cansado demais para continuar gritando!)';
+        }
+        break;
+      case 'undyne_boss': {
+        b.undyneActCount += 1;
+        const routeTone = getStoryRouteTone(this.flags);
+        const zackKilled = this.flags.zackOutcome === 'killed';
+        if (actId === 'mention_blue') {
+          b.undyneBlueMentionCount += 1;
+          this.flags.undyneMentionedBlue += 1;
+          if (routeTone === 'pacifist' && !zackKilled) {
+            this.flags.blueUndyneBond += 1;
+            b.mood = 'blush';
+            if (b.undyneBlueMentionCount === 1) {
+              b.messageText =
+                '* Você menciona que viu o Blue descansando mais cedo. Undyne congela por meio segundo: "O-O Blue?! Aquele folgado devia estar treinando em vez de dormir nas pedras! ...N-não muda de assunto!"';
+            } else if (b.undyneBlueMentionCount === 2) {
+              b.messageText =
+                '* Você pergunta se ela e Blue se conhecem há muito tempo. Um leve rubor surge no rosto de Undyne: "E-eu e o Zack crescemos no mesmo parque que ele, só isso! Se ele não fosse tão teimoso, não precisaria de treino extra!"';
+            } else {
+              b.messageText =
+                '* Você cita Blue de novo. Undyne desvia o olhar rapidamente e bate a lança no chão: "NGAHH! Chega desse assunto no meio do combate! ...Quando isso acabar, vou cobrar cinco voltas dele!"';
+            }
+          } else if (routeTone === 'genocide' || zackKilled) {
+            b.mood = 'attacking';
+            b.messageText = zackKilled
+              ? '* Você pronuncia o nome de Blue. Os olhos de Undyne brilham em fúria contida: "NÃO OUSE FALAR O NOME DELE DEPOIS DO QUE VOCÊ FEZ COM O ZACK!"'
+              : '* Você menciona Blue. Undyne crava a lança no chão: "Ele me avisou pra não subestimar você. E eu NÃO vou deixar você passar por aqui!"';
+          } else {
+            b.messageText =
+              '* Você menciona Blue. Undyne aperta o cabo da lança, séria: "Ele já carrega peso demais nas costas pra ter que lidar com mais gente machucada. Foca na luta!"';
+          }
+        } else if (actId === 'plead') {
+          if (routeTone === 'genocide') {
+            b.messageText =
+              '* Você tenta pedir calma. Undyne ergue uma lança dourada: "Calma?! Enquanto você deixar poeira para trás, eu sou a muralha entre você e todos os inocentes!"';
+          } else {
+            b.messageText =
+              this.flags.kidCliffSaved
+                ? '* Você lembra que só quer seguir em frente sem ferir ninguém. Undyne aperta o cabo da lança: "Eu vi você salvar aquele garoto... por isso mesmo preciso testar sua força!"'
+                : '* Você tenta explicar suas intenções. Undyne estreita o olhar: "Palavras bonitas não apagam o que vi na ponte, humana!"';
+          }
+        } else {
+          b.messageText =
+            routeTone === 'genocide'
+              ? '* Você encara Undyne de frente. Ela ruge com determinação inabalável: "VEM ENTÃO! Pelo Subterrâneo inteiro, eu não recuo um milímetro!"'
+              : '* Você ergue o queixo e encara Undyne sem recuar! Ela solta um sorriso feroz: "ISSO! É assim que se enfrenta uma capitã!"';
+        }
+        if (b.undyneActCount >= 3 || (b.enemyHp <= 140 && b.undyneActCount >= 1)) {
+          b.spareable = true;
+          b.messageText += ' (Undyne reconhece sua determinação! Agora você pode POUPAR!)';
+        }
+        break;
+      }
+      case 'vulkin':
+        b.spareable = true;
+        b.messageText =
+          actId === 'encourage'
+            ? '* Você diz que Vulkin está fazendo um trabalho maravilhoso! Ele solta vapor cor-de-rosa feliz!'
+            : '* Você dá um abraço rápido aguentando o calorzinho. Vulkin fica radiante!';
+        break;
+      case 'tsunderplane':
+        b.spareable = true;
+        b.messageText =
+          actId === 'flirt'
+            ? '* Você elogia a aerodinâmica impecável das asas! ("N-não foi por você, baka!!")'
+            : '* Você se aproxima devagar sem assustar. Tsunderplane desvia o olhar corada.';
+        break;
+      case 'pyrope':
+        if (actId === 'cool_down') {
+          b.spareable = true;
+          b.provoked = false;
+          b.messageText = '* Você sopra um vento fresco nas faíscas de Pyrope! Ele desacelera satisfeito.';
+        } else {
+          b.provoked = true;
+          b.messageText = '* Você aumenta ainda mais a temperatura! Pyrope pula animado demais e acelera as bombas!';
+        }
+        break;
+      case 'royal_guards':
+        b.royalGuardsActCount += 1;
+        if (actId === 'clean_armor') {
+          b.messageText = '* Você limpa o elmo de RG 01. A armadura brilha e ele troca olhares nervosos com RG 02!';
+        } else if (actId === 'whisper') {
+          b.messageText = '* Você sussurra para RG 01 dizer o que sente logo antes do turno acabar. RG 02 fica corado sob o elmo!';
+        } else {
+          b.messageText = '* Você comenta que Zack mandou lembranças de Snowdin! ("O Zack é gente boa demais...")';
+        }
+        if (b.royalGuardsActCount >= 2) {
+          b.spareable = true;
+          b.messageText += ' (Os dois preferem sair para tomar sorvete juntos! Você pode POUPAR!)';
+        }
+        break;
+      case 'muffet_boss':
+        b.muffetActCount += 1;
+        if (actId === 'pay') {
+          if (this.flags.spiderBought || this.flags.muffetDonutBought) {
+            b.spareable = true;
+            b.messageText = '* Uma aranha traz um bilhete confirmando sua compra no abrigo! ("Ahuhu~ Você é uma cliente VIP, querida!")';
+          } else if (this.stats.gold >= 20) {
+            this.stats.gold -= 20;
+            this.emitSnapshot();
+            b.muffetActCount += 1;
+            b.messageText = '* Você entrega 20G para a campanha das aranhas! Muffet conta as moedas encantada.';
+          } else {
+            b.messageText = '* Você mostra os bolsos vazios. Muffet sorri desconfiada.';
+          }
+        } else {
+          b.messageText = '* Você puxa os fios roxos mantendo o equilíbrio nas três linhas!';
+        }
+        if (b.muffetActCount >= 3 || this.flags.spiderBought || this.flags.muffetDonutBought) {
+          b.spareable = true;
+          b.messageText += ' (As aranhas batem palmas! Agora você pode POUPAR Muffet!)';
+        }
+        break;
+      case 'final_froggit':
+        b.spareable = true;
+        b.messageText =
+          actId === 'compliment'
+            ? '* Você reconhece a sabedoria veterana de Final Froggit. Ele acena com solenidade.'
+            : '* Você adota uma postura enigmática. Final Froggit aprova seu foco!';
+        break;
+      case 'knight_knight':
+        if (actId === 'sing') {
+          b.spareable = true;
+          b.messageText = '* Você canta uma melodia calma das Ruínas... Knight Knight boceja e abaixa a maça!';
+        } else {
+          b.messageText = '* Você sussurra gentilmente. Knight Knight parece quase caindo no sono...';
+        }
+        break;
+      case 'madjick':
+        b.spareable = true;
+        b.messageText =
+          actId === 'stare'
+            ? '* Você olha fixamente para os orbes brilhantes sem piscar! Madjick se sente verdadeiramente admirado!'
+            : '* Você limpa a mente de ruídos. As magias ao redor se acalmam.';
+        break;
+      case 'mettaton_boss':
+        b.mettatonActCount += 1;
+        if (b.exMode) {
+          b.messageText = exAct(b as any, actId, this.stats.hp / this.stats.maxHp, routeTone(this.flags));
+          break;
+        }
+        if (actId === 'pose') {
+          b.ratings = Math.min(100, b.ratings + 25);
+          b.messageText = `* Você faz uma pose dramática perfeita sob os holofotes! A plateia vai ao delírio! (IBOPE: ${b.ratings}%)`;
+        } else if (actId === 'boast') {
+          b.ratings = Math.min(100, b.ratings + 20);
+          b.messageText = `* Você promete zero arranhões e drama máximo! Os índices disparam! (IBOPE: ${b.ratings}%)`;
+        } else {
+          b.ratings = Math.min(100, b.ratings + 30);
+          b.messageText = `* Você aperta o botão de retorno da Alphys no celular! Ela torce por vocês no telão do estúdio! (IBOPE: ${b.ratings}%)`;
+        }
+        if (b.ratings >= 100) {
+          b.spareable = true;
+          b.messageText += ' (IBOPE MÁXIMO ATINGIDO! Agora você pode POUPAR Mettaton EX!)';
+        }
+        break;
+      case 'amalgamate_endogeny':
+        b.madDummyActCount += 1;
+        if (actId === 'beckon') {
+          b.messageText = '* Você estala os dedos baixinho e chama Endogeny. As sombras derretidas se aproximam farejando.';
+        } else if (actId === 'pet') {
+          b.messageText = '* Você faz carinho com extrema delicadeza no rosto derretido. Endogeny parece reconhecer amor!';
+        } else {
+          b.messageText = '* Você joga um graveto de papel! Endogeny corre em círculos derretidos e devolve todo feliz!';
+        }
+        if (b.madDummyActCount >= 2) {
+          b.spareable = true;
+          b.messageText += ' (Endogeny deita satisfeito! Agora você pode POUPAR!)';
+        }
+        break;
+      case 'blue_boss':
+        b.blueDidFightThisTurn = false;
+        if (actId === 'observe') {
+          const shownRound = Math.min(BLUE_TOTAL_ROUNDS, b.blueRound);
+          b.messageText =
+            b.blueRound > BLUE_TOTAL_ROUNDS
+              ? `${BLUE_DIALOGUES.checkDescriptions.late} (Turno ${shownRound}/${BLUE_TOTAL_ROUNDS})`
+              : `${getBlueCheckDescription(b.blueRound)} (Turno ${shownRound}/${BLUE_TOTAL_ROUNDS})`;
+        } else {
+          const tCount = b.blueTalkCount ?? 0;
+          const entry = BLUE_DIALOGUES.talkDialogues[tCount % BLUE_DIALOGUES.talkDialogues.length];
+          b.blueTalkCount = tCount + 1;
+          b.messageText = entry.flavor;
+          b.bluePendingActionSpeech = entry.bossReply;
+        }
+        break;
+      case 'asgore_boss':
+        b.torielSpareCount += 1;
+        b.asgoreTalkCount += 1;
+        if (classifyAct5Route(this.flags) === 'true_pacifist') {
+          b.messageText =
+            b.torielSpareCount === 1
+              ? '* Você diz a Asgore que não precisa derramar sangue para haver paz. Ele fecha os olhos em tristeza silenciosa.'
+              : '* Você insiste com firmeza que não vai erguer uma arma contra ele! Algo familiar ecoa pelo corredor...';
+        } else if (b.asgoreTalkCount === 2) {
+          b.messageText = '* Você lembra que nenhum dos dois realmente quer essa luta. Os ombros do Rei cedem... o ATK de Asgore caiu!';
+        } else {
+          b.messageText = '* Você tenta explicar que só quer voltar para casa. Asgore suspira: "Eu também queria que houvesse outro jeito..."';
+        }
+        break;
+      case 'omega_flowey_boss': {
+        b.omegaHelpUsed += 1;
+        this.stats.hp = Math.min(this.stats.maxHp, this.stats.hp + 8);
+        b.enemyHp = Math.max(1, b.enemyHp - 95);
+        this.battleSparkleTimer = 0.65;
+        audio.playHeal();
+        const helpMessages = [
+          '* Você pede ajuda! A ALMA Ciano envia facas leves que curam você (+8 HP) e enfraquecem Flowey!',
+          '* Você grita pelas almas! A ALMA Laranja envia luvas douradas em chamas (+8 HP)!',
+          '* Você chama mais forte! A ALMA Azul e a Roxa rompem as vinhas metálicas! Flowey entra em pânico!',
+          '* As SEIS ALMAS se voltam completamente contra Omega Flowey! (+8 HP e dano massivo!)',
+        ];
+        b.messageText = helpMessages[Math.min(b.omegaHelpUsed - 1, helpMessages.length - 1)];
+        this.emitSnapshot();
+        break;
+      }
+      case 'asriel_boss': {
+        if (actId === 'hope') {
+          b.asrielHopeStacks = Math.min(4, b.asrielHopeStacks + 1);
+          b.messageText = `* Você respira fundo e acredita no bem que ainda resta neste mundo! (Dano recebido reduzido!)`;
+        } else if (actId === 'dream') {
+          this.stats.hp = Math.min(this.stats.maxHp, this.stats.hp + 10);
+          if (!b.asrielDreamUsed && this.inventory.length < 8) {
+            this.inventory.push('last_dream');
+            b.asrielDreamUsed = true;
+            b.messageText = '* Através dos seus sonhos, a esperança toma forma no bolso! (+10 HP e Último Sonho obtido!)';
+          } else {
+            b.messageText = '* Você fecha os olhos e sonha com a luz do dia além da Barreira! (+10 HP!)';
+          }
+          this.battleSparkleTimer = 0.55;
+          audio.playHeal();
+          this.emitSnapshot();
+        } else if (actId === 'save_toriel_asgore') {
+          b.asrielSavedMask |= 1;
+          b.messageText = '* Você chama Toriel e Asgore! Chamas gentis lembram o calor de um lar antigo...';
+          audio.playSave();
+        } else if (actId === 'save_undyne') {
+          b.asrielSavedMask |= 2;
+          b.messageText = '* Você grita por Undyne! O som de uma lança e uma gargalhada feroz rompem o vazio!';
+          audio.playSave();
+        } else if (actId === 'save_alphys') {
+          b.asrielSavedMask |= 4;
+          b.messageText = '* Você lembra Alphys que ela não está sozinha! Os medos dela recuam diante da amizade.';
+          audio.playSave();
+        } else if (actId === 'save_blue_zack') {
+          b.asrielSavedMask |= 8;
+          b.messageText = '* Você segura o capuz do Blue e o cachecol do Zack! Os dois irmãos puxam sua ALMA de volta à luz!';
+          audio.playSave();
+        } else if (actId === 'save_asriel') {
+          b.asrielSavedMask |= 16;
+          b.spareable = true;
+          b.mood = 'saved';
+          b.enemyHp = 1;
+          this.battleSparkleTimer = 0.85;
+          audio.playSpare();
+          b.messageText =
+            '* Você estende a mão entre estrelas cadentes e chama: "ASRIEL DREEMURR!" ...As memórias de flores douradas e do melhor amigo voltam de uma só vez!';
+          b.subPhase = 'end_wait';
+          b.onWinAction = 'asriel_boss_complete';
+          this.emitSnapshot();
+          return;
+        }
+        if ((b.asrielSavedMask & 15) === 15 && b.asrielPhase < 4) {
+          b.asrielPhase = 4;
+          b.messageText += ' ...Todas as vozes se unem! Falta apenas SALVAR Asriel!';
+        }
+        break;
+      }
+    }
+    b.subPhase = 'message';
+  }
+
+  private getTorielSpareLine(count: number): string {
+    const lines = [
+      '* ...Você não vai revidar?',
+      '* Pare de me olhar assim. Eu estou tentando manter você viva.',
+      '* O que você pensa que vai encontrar depois daquela porta?!',
+      '* Eu já enterrei crianças demais. Não vou suportar perder você também.',
+      '* ...Por que continua poupando uma velha teimosa?',
+      '* Minhas mãos estão cansadas... mas não posso ceder...',
+      '* ...Você realmente tem a determinação de partir, não é?',
+      '* Meus ataques... não querem mais acertar você.',
+      '* Eu só queria que a porta ficasse fechada. Por você.',
+      '* Se você precisa ir... prometa que vai se cuidar.',
+      '* Vá... antes que eu mude de ideia. Eu te amo, meu filho.',
+      '* Eu não consigo mais levantar a mão contra você.',
+    ];
+    return lines[Math.min(count - 1, lines.length - 1)];
+  }
+
+  private getBossTurnSpeech(b: BattleState): string | null {
+    const route = getStoryRouteTone(this.flags);
+    if (b.enemyId === 'zack_boss') {
+      if (b.turnNumber === 0) {
+        return route === 'genocide'
+          ? 'Eu vi Snowdin vazia... mas ainda dá tempo de parar!'
+          : 'Prepara o ritmo! Azul pra parar, laranja pra se mexer!';
+      }
+      if (b.turnNumber === 2) {
+        return route === 'genocide'
+          ? 'Se você não quer ouvir, eu seguro essa linha pelo pessoal!'
+          : 'Ei, você pega o jeito rápido! Tenta essa armadilha aqui!';
+      }
+      if (b.turnNumber === 4) {
+        return route === 'pacifist'
+          ? 'Uau! Duas semanas na Guarda e já encontrei uma rival justa!'
+          : 'Mesmo com tudo errado, eu ainda acredito que dá pra mudar!';
+      }
+    }
+    if (b.enemyId === 'undyne_boss') {
+      if (b.turnNumber === 0) {
+        return route === 'genocide'
+          ? 'Ninguém passa por mim pra ferir mais gente! NGAHHH!'
+          : 'Mostra do que você é feita, humana! Sem baixar a guarda!';
+      }
+      if (b.turnNumber === 2) {
+        return route === 'genocide'
+          ? 'As minhas lanças não vão tremer! Pelo Subterrâneo inteiro!'
+          : 'Nada mal! Vamos acelerar o ritmo da Guarda Real!';
+      }
+      if (b.turnNumber === 4) {
+        return route === 'pacifist'
+          ? 'Heh... você tem coragem mesmo, pirralha!'
+          : 'Cada golpe aqui é por quem não pôde fugir de você!';
+      }
+    }
+    if (b.enemyId === 'blue_boss') {
+      if (b.bluePendingActionSpeech) {
+        const reply = b.bluePendingActionSpeech;
+        b.bluePendingActionSpeech = null;
+        return reply;
+      }
+      if (b.blueRound !== b.blueLastSpeechRound) {
+        const line = getBlueRoundSpeech(
+          b.blueRound,
+          this.flags.zackOutcome === 'killed',
+          b.blueDeathCount ?? 0,
+          b.blueLastIntroIdx ?? -1
+        );
+        if (line) {
+          b.blueLastSpeechRound = b.blueRound;
+          return line;
+        }
+      }
+      return null;
+    }
+    if (b.enemyId === 'asgore_boss') {
+      if (b.turnNumber === 0) {
+        return 'Perdoe-me, criança... não há mais botão de misericórdia aqui.';
+      }
+      if (b.turnNumber === 2) {
+        return b.asgoreTalkCount >= 2
+          ? '...O aroma da paz quase me faz esquecer meu dever...'
+          : 'Pelo futuro dos monstros, eu devo carregar este fardo.';
+      }
+    }
+    if (b.enemyId === 'asriel_boss') {
+      if (b.turnNumber === 0) {
+        return 'Com todas essas almas... eu finalmente não vou ficar sozinho!';
+      }
+      if (b.asrielPhase === 2 && b.turnNumber === 1) {
+        return 'Veja o verdadeiro poder da Hipermorte!';
+      }
+      if (b.asrielPhase === 3 && b.turnNumber === 2) {
+        return 'Por que... por que você ainda continua chamando por eles?!';
+      }
+    }
+    return null;
+  }
+
+  private beginEnemyTurn(): void {
+    const b = this.battle;
+    if (!b) return;
+    if (b.enemyId === 'dummy') {
+      b.turnNumber += 1;
+      b.subPhase = 'menu';
+      this.justPressed.clear();
+      this.navHoldDir = null;
+      this.navHoldTimer = 0;
+      return;
+    }
+    const speech = this.getBossTurnSpeech(b);
+    if (speech) {
+      b.enemySpeech = speech;
+      b.subPhase = 'enemy_speech';
+      this.justPressed.clear();
+      return;
+    }
+    this.startDodgePhase();
+  }
+
+  private startDodgePhase(): void {
+    const b = this.battle;
+    if (!b) return;
+    b.mood =
+      b.enemyId === 'lesser_dog' || b.enemyId === 'undyne_boss' || b.enemyId === 'asriel_boss' || b.enemyId === 'blue_boss'
+        ? b.mood
+        : 'attacking';
+    if (muffetTelegram(b, routeTone(this.flags))) return;
+    if (b.tutorial && b.turnNumber >= 3) { // Toriel afasta o Froggit com um olhar
+      b.messageText = '* Toriel surge e lança um olhar severo. Froggit sai pulando, apavorado.';
+      b.subPhase = 'end_wait';
+      b.onWinAction = 'fled';
+      return;
+    }
+    if (b.enemyId === 'blue_boss') {
+      const round = Math.min(BLUE_TOTAL_ROUNDS, Math.max(0, b.blueRound));
+      const pat = createBlueRoundPattern(round);
+      const pm = b.bluePm ?? new BlueProjectileManager();
+      pm.clear();
+      const box = scaleBlueBox(pat.boxSize.w, pat.boxSize.h);
+      const soulMode = pat.soulMode;
+      const soul: BlueSoulState = {
+        x: box.x + box.w / 2,
+        y: soulMode === 'blue' ? box.y + box.h - 5 : box.y + box.h / 2,
+        vy: 0,
+        grounded: soulMode === 'blue',
+        moving: false,
+      };
+      pat.init?.(box, pm, soul);
+      b.bluePm = pm;
+      b.bluePattern = pat;
+      b.blueBox = box;
+      b.blueSoulMode = soulMode;
+      b.blueSoul = soul;
+      b.blueRoundTimer = 0;
+      b.blueFixedAccum = 0;
+      b.blueFixedStep = 0;
+      b.blueSpeechQueue = [];
+      b.bluePostSpeechAction = 'dodge';
+      b.blueExpr = round >= 17 ? 'tired' : 'normal';
+      b.mood = round >= 17 ? 'tired' : 'attacking';
+      b.subPhase = 'dodge';
+      b.dodgeTimer = pat.duration;
+      b.soulX = soul.x;
+      b.soulY = soul.y;
+      b.bullets = [];
+      b.playerShots = [];
+      b.activeGravityPull = null;
+      return;
+    }
+
+    b.subPhase = 'dodge';
+    b.dodgeTimer =
+      b.enemyId === 'toriel_boss' ||
+      b.enemyId === 'zack_boss' ||
+      b.enemyId === 'undyne_boss' ||
+      b.enemyId === 'muffet_boss' ||
+      b.enemyId === 'mettaton_boss' ||
+      b.enemyId === 'asgore_boss' ||
+      b.enemyId === 'omega_flowey_boss' ||
+      b.enemyId === 'asriel_boss'
+        ? 3.85
+        : 3.2;
+    b.soulX = 160;
+    b.lastSoulX = undefined; // sem isso, o reposicionamento da alma contava como movimento
+    b.lastSoulY = undefined;
+    patienceSpare(b);
+    b.purpleLane = 1;
+    if (b.enemyId === 'zack_boss' && routeTone(this.flags) === 'genocide') {
+      b.soulMode = 'blue';
+      b.soulY = 182;
+      b.soulVy = 0;
+      b.soulGrounded = true;
+    } else {
+      b.soulY = b.soulMode === 'yellow' ? 168 : 146;
+      b.soulVy = 0;
+      b.soulGrounded = false;
+    }
+    b.playerShots = [];
+    b.shotCooldown = 0;
+    b.activeGravityPull = null;
+    const spawnCtx: BulletSpawnContext = {
+      route: getStoryRouteTone(this.flags),
+      mood: b.mood,
+      blueDodgeCount: b.blueDodgeCount,
+      asrielPhase: b.asrielPhase,
+      spareable: b.spareable,
+      provoked: b.provoked,
+      asgoreTalkCount: b.asgoreTalkCount,
+    };
+    b.bullets = spawnEnemyBullets(
+      b.enemyId,
+      { x: 102, y: 104, w: 116, h: 84 },
+      // Turnos alternados: os padrões originais avançam em ordem, sem pular nenhum.
+      arsenal(b.enemyId, 1, 'neutral') ? Math.floor(b.turnNumber / 2) : b.turnNumber,
+      this.stats.hp,
+      b.torielSpareCount,
+      spawnCtx
+    );
+    const greenTurn = b.enemyId === 'undyne_boss' && b.turnNumber % 4 === 3;
+    b.greenTurn = greenTurn;
+    b.shield = 'up';
+    const own = (greenTurn ? greenArrows(b.turnNumber, b.undying ? 105 : 88, b.undying ? 11 : 8) : null) ?? (b.undying ? undyingPatterns(b.turnNumber, routeTone(this.flags)) : null) ?? waterfallPatterns(b.enemyId, b.turnNumber, { cleaned: !!b.snow?.cleaned }) ?? hotlandPatterns(b.enemyId, b.turnNumber) ?? (b.enemyId === 'zack_boss' ? zackBattle(b.turnNumber, routeTone(this.flags), this.flags.killsCount) : null) ?? ruinsPatterns(b.enemyId, b.turnNumber, { provoked: b.provoked, dinner: b.vegDinner }) ?? snowdinPatterns(b.enemyId, b.turnNumber, { provoked: b.provoked }) ?? arsenal(b.enemyId, b.turnNumber, routeTone(this.flags));
+    b.bullets = own ?? addVariation(b.bullets, b.enemyId, b.turnNumber, routeTone(this.flags));
+    if (b.enemyId === 'toriel_boss') {
+      if (routeTone(this.flags) === 'genocide') { // Genocida: mais rápida, mais dura, mas ainda legível
+        b.bullets.forEach((s) => { s.vx *= 1.25; s.vy *= 1.25; s.damage = (s.damage ?? 5) + 1; });
+      } else if (b.torielSpareCount >= 6) { // ela parou de atacar
+        b.bullets = [];
+        b.dodgeTimer = 1.2;
+      } else if (b.torielSpareCount >= 4) { // ataques que erram de propósito
+        b.bullets.forEach((s) => { s.damage = 0; s.vx += s.vx >= 0 ? 24 : -24; });
+      }
+    }
+    if (b.enemyId === 'napstablook' && (b.napstaSad ?? 0) > 0) { // deprimido: o dobro de lágrimas
+      const t = b.bullets[0];
+      if (t) for (let i = 0; i < (b.napstaCheerCount >= 8 ? 0 : b.napstaCheerCount >= 6 ? 2 : 4); i++) b.bullets.push({ ...t, x: t.x + (i - 1.5) * 24, delay: (t.delay ?? 0) + 0.25 * (i + 1), maxAge: (t.maxAge ?? 3) + 1.5 });
+      b.napstaSad = (b.napstaSad ?? 0) - 1;
+    }
+    if (b.enemyId === 'vegetoid') b.bullets = b.bullets.filter((s) => s.kind !== 'heal_pellet' || b.vegDinner);
+    if (b.enemyId === 'woshua') b.bullets = b.bullets.filter((s) => s.kind !== 'heal_pellet' || b.snow?.cleaned);
+    if (b.enemyId === 'napstablook' && b.napstaHat && !b.spareable) { b.bullets = []; b.dodgeTimer = 1; } // espera a resposta
+    // Muffet: Pay reduz o dano do próximo ataque pela metade.
+    if (b.enemyId === 'muffet_boss' && b.snow?.paid) { b.bullets.forEach((s) => { s.damage = Math.max(1, Math.round(s.damage / 2)); }); b.snow.paid = false; }
+    // Muffet: o que era 'lâmina' vira aranha (identidade da chefe).
+    if (b.enemyId === 'muffet_boss') b.bullets = b.bullets.map((s) => (s.kind === 'blade' ? { ...s, kind: 'spider' } as typeof s : s));
+    // Mettaton EX: espetáculo de discos e bombas, sem ossos de outros personagens.
+    if (b.enemyId === 'mettaton_boss') b.bullets = b.bullets.map((s) => (s.kind === 'bone' ? { ...s, kind: 'bomb', shape: undefined, rule: undefined, w: undefined, h: undefined, radius: 5 } as typeof s : s));
+    // Dificuldade: +velocidade e regra contra ficar parado (Ruínas e Snowdin).
+    b.bullets = toughen(b.bullets, b.enemyId, b.turnNumber, {
+      redSoul: b.soulMode === 'red',
+      harmless: (b.enemyId === 'napstablook' && !!b.napstaHat && !b.spareable) || (b.enemyId === 'toriel_boss' && this.flags.killsCount < 20 && b.torielSpareCount >= 4),
+      route: routeTone(this.flags),
+    });
+    // O turno só acaba depois que o último ataque teve tempo de atravessar a arena.
+    if (b.bullets.length > 0) {
+      b.dodgeTimer = Math.min(
+        5.4,
+        Math.max(b.dodgeTimer, ...b.bullets.map((s) => Math.min(s.maxAge, (s.delay ?? 0) + 1.8)))
+      );
+    }
+  }
+
+  private resolveBattleVictory(outcome: 'spared' | 'killed'): void {
+    const b = this.battle;
+    if (!b || b.rewardApplied) return;
+    b.rewardApplied = true;
+    const def = ENEMIES[b.enemyId];
+
+    if (b.enemyId === 'dummy') {
+      this.flags.dummyOutcome = outcome === 'killed' ? 'fought' : 'spared';
+    }
+    if (b.enemyId === 'napstablook') {
+      this.flags.napstablookOutcome = outcome === 'killed' ? 'fought' : 'spared';
+    }
+    if (b.enemyId === 'toriel_boss') {
+      this.flags.torielOutcome = outcome;
+    }
+    if (b.enemyId === 'doggo') this.flags.doggoOutcome = outcome;
+    if (b.enemyId === 'dogamy_dogaressa') this.flags.dogsCoupleOutcome = outcome;
+    if (b.enemyId === 'lesser_dog') this.flags.lesserDogOutcome = outcome;
+    if (b.enemyId === 'greater_dog') this.flags.greaterDogOutcome = outcome;
+    if (b.enemyId === 'zack_boss') this.flags.zackOutcome = outcome;
+    if (b.enemyId === 'mad_dummy') this.flags.madDummyOutcome = outcome;
+    if (b.enemyId === 'undyne_boss') {
+      this.flags.undyneOutcome = outcome;
+      if (outcome === 'spared') {
+        this.flags['undyneSparedPost'] = true;
+      }
+    }
+    if (b.enemyId === 'royal_guards') {
+      this.flags.rgOutcome = outcome;
+      if (outcome === 'spared') this.flags['rgSparedPost'] = true;
+    }
+    if (b.enemyId === 'muffet_boss') {
+      this.flags.muffetOutcome = outcome;
+      if (outcome === 'spared') this.flags['muffetSparedPost'] = true;
+    }
+    if (b.enemyId === 'mettaton_boss') {
+      this.flags.mettatonOutcome = outcome;
+    }
+
+    const isSnowdinEnemy =
+      b.enemyId === 'snowdrake' ||
+      b.enemyId === 'icecap' ||
+      b.enemyId === 'chilldrake' ||
+      b.enemyId === 'doggo' ||
+      b.enemyId === 'lesser_dog' ||
+      b.enemyId === 'dogamy_dogaressa' ||
+      b.enemyId === 'greater_dog' ||
+      b.enemyId === 'zack_boss';
+
+    const isWaterfallEnemy =
+      b.enemyId === 'aaron' ||
+      b.enemyId === 'woshua' ||
+      b.enemyId === 'moldbygg' ||
+      b.enemyId === 'shyren' ||
+      b.enemyId === 'mad_dummy' ||
+      b.enemyId === 'undyne_boss';
+
+    const isHotlandEnemy =
+      b.enemyId === 'vulkin' ||
+      b.enemyId === 'tsunderplane' ||
+      b.enemyId === 'pyrope' ||
+      b.enemyId === 'royal_guards' ||
+      b.enemyId === 'muffet_boss' ||
+      b.enemyId === 'final_froggit' ||
+      b.enemyId === 'knight_knight' ||
+      b.enemyId === 'madjick' ||
+      b.enemyId === 'mettaton_boss';
+
+    if (outcome === 'spared') {
+      audio.playSpare();
+      this.flags.sparesCount += 1;
+      recordFate(this.flags, b.enemyId, 'spared');
+      if (isSnowdinEnemy) this.flags.snowdinSparesCount += 1;
+      if (isWaterfallEnemy) this.flags.waterfallSparesCount += 1;
+      if (isHotlandEnemy) this.flags.hotlandSparesCount += 1;
+      const goldGain = def.goldReward;
+      this.stats.gold += goldGain;
+      b.messageText =
+        b.enemyId === 'toriel_boss'
+          ? '* Toriel apaga as chamas e recua lentamente...'
+          : b.enemyId === 'zack_boss'
+          ? `* Zack abaixa os ossos com um sorriso orgulhoso! Ganhou ${goldGain} OURO.`
+          : b.enemyId === 'undyne_boss'
+          ? `* Undyne crava a lança na rocha e respira fundo! Ganhou ${goldGain} OURO.`
+          : b.enemyId === 'muffet_boss'
+          ? `* Muffet recolhe as teias com uma reverência elegante! Ganhou ${goldGain} OURO.`
+          : b.enemyId === 'mettaton_boss'
+          ? `* Mettaton EX alcança 100% de audiência sob aplausos ensurdecedores! Ganhou ${goldGain} OURO.`
+          : `* Você poupou ${def.name}! Ganhou ${goldGain} OURO.`;
+    } else {
+      audio.playEnemyHit();
+      if (b.enemyId !== 'dummy' && b.enemyId !== 'napstablook') { // fantasma: não conta como morte
+        this.flags.killsCount += 1;
+        recordFate(this.flags, b.enemyId, 'killed');
+        // Cota da Genocida: só encontros comuns aleatórios contam (chefes, roteirizados e o Froggit tutorial ficam de fora).
+        if (!SCRIPTED.has(b.enemyId) && !b.tutorial) {
+          if (/^ruins/.test(this.roomId)) this.flags.killsRuins = (this.flags.killsRuins ?? 0) + 1;
+          else if (/^snowdin/.test(this.roomId)) this.flags.killsSnowdin = (this.flags.killsSnowdin ?? 0) + 1;
+          else if (/^waterfall/.test(this.roomId)) this.flags.killsWaterfall = (this.flags.killsWaterfall ?? 0) + 1;
+          else if (/^(hotland|core)/.test(this.roomId) && b.enemyId !== 'royal_guards' && b.enemyId !== 'muffet_boss' && b.enemyId !== 'mettaton_boss') this.flags.killsHotland = (this.flags.killsHotland ?? 0) + 1;
+        }
+        if (isSnowdinEnemy) this.flags.snowdinKillsCount += 1;
+        if (isWaterfallEnemy) this.flags.waterfallKillsCount += 1;
+        if (isHotlandEnemy) this.flags.hotlandKillsCount += 1;
+      }
+      const xpGain =
+        b.enemyId === 'napstablook' || b.enemyId === 'dummy'
+          ? 0
+          : b.enemyId === 'undyne_boss' && b.undying
+          ? 1500
+          : b.enemyId === 'mettaton_boss' && routeTone(this.flags) === 'genocide'
+          ? 50000
+          : def.xpReward;
+      const goldGain = b.enemyId === 'napstablook' || b.enemyId === 'dummy' ? 0 : def.goldReward;
+      const lvl = applyXpAndLevelUp(this.stats, xpGain);
+      this.stats = lvl.nextStats;
+      this.stats.gold += goldGain;
+      b.messageText = `* VOCÊ VENCEU! Ganhou ${xpGain} XP e ${goldGain} OURO.${
+        lvl.leveledUp ? ' Seu LV subiu!' : ''
+      }`;
+      if (b.enemyId === 'napstablook') b.messageText = '* Napstablook: "oh... eu estava diminuindo meu HP pra não ser rude." Ele desaparece. (Sem EXP, sem OURO.)';
+    }
+
+    b.subPhase = 'end_wait';
+    this.emitSnapshot();
+  }
+
+  private showPostRoyalGuardsDialogue(): void {
+    this.mode = 'dialogue';
+    if (this.flags.rgOutcome === 'spared') {
+      this.startDialogue([
+        {
+          text: '* Cara... obrigado mesmo! A gente devia ter falado sobre aquele sorvete faz meses!',
+          speaker: 'RG 01',
+          portrait: 'rg01',
+          voice: 'guard',
+        },
+        {
+          text: '* E... pode ir tranquila pelo estúdio de notícias, humana! Você ganhou nossa palavra!',
+          speaker: 'RG 02',
+          portrait: 'rg02',
+          voice: 'guard',
+        },
+      ]);
+    } else {
+      this.startDialogue([
+        {
+          text: '* ...A ponte metálica fica em silêncio sobre o magma quente.',
+          voice: 'narrator',
+        },
+      ]);
+    }
+  }
+
+  private showPostMuffetDialogue(): void {
+    this.mode = 'dialogue';
+    if (this.flags.muffetOutcome === 'spared') {
+      this.startDialogue([
+        {
+          text: '* Ahuhu~ Parece que você realmente apoia nossas pequenas lojas! Pode seguir até o MTT Resort como convidada de honra~',
+          speaker: 'Muffet',
+          portrait: 'muffet',
+          voice: 'muffet',
+        },
+      ]);
+    } else {
+      this.startDialogue([
+        {
+          text: '* ...Uma pequena aranha deposita uma flor murcha junto às teias rompidas antes de desaparecer nas sombras.',
+          voice: 'narrator',
+        },
+      ]);
+    }
+  }
+
+  private showPostUndyneDialogue(): void {
+    this.mode = 'dialogue';
+    const route = getStoryRouteTone(this.flags);
+    const zackKilled = this.flags.zackOutcome === 'killed';
+    if (this.flags.undyneOutcome === 'spared') {
+      const lastLine: DialogueLine =
+        route === 'pacifist' && this.flags.undyneMentionedBlue > 0
+          ? {
+              text: '* E sobre o Blue... não ousa contar pra ele que eu fiquei desconcentrada! Ele já se acha esperto demais pra alguém que dorme em serviço!',
+              speaker: 'Undyne',
+              portrait: 'undyne_blush',
+              voice: 'undyne',
+            }
+          : zackKilled
+            ? {
+                text: '* ...Eu não esqueço o que aconteceu com o Zack em Snowdin. Passe para Hotland, mas saiba que eu vou continuar de olho em cada passo seu.',
+                speaker: 'Undyne',
+                portrait: 'undyne_fierce',
+                voice: 'undyne',
+              }
+            : {
+                text:
+                  route === 'pacifist'
+                    ? '* O Zack ficaria orgulhoso dessa luta. A passagem para Hotland está aberta, humana — não decepcione ninguém lá dentro!'
+                    : '* Você ganhou passagem para Hotland. Tente não machucar mais ninguém adiante.',
+                speaker: 'Undyne',
+                portrait: 'undyne_confident',
+                voice: 'undyne',
+              };
+      this.startDialogue([
+        {
+          text: '* ...Arf... Tá certo! Chega por hoje! Você não desviou só das minhas lanças—você não recuou nem por um segundo!',
+          speaker: 'Undyne',
+          portrait: 'undyne_confident',
+          voice: 'undyne',
+        },
+        {
+          text:
+            this.flags.kidCliffSaved
+              ? '* Além do mais... alguém que salva uma criança na beira de um abismo não é o monstro que eu esperava enfrentar.'
+              : '* ...Mesmo tendo me irritado lá na ponte, você provou que tem coragem e honra de verdade.',
+          speaker: 'Undyne',
+          portrait: 'undyne_empathetic',
+          voice: 'undyne',
+        },
+        lastLine,
+      ]);
+    } else {
+      const killedList = getKilledKeyCharacters(this.flags);
+      this.startDialogue([
+        {
+          text:
+            route === 'genocide'
+              ? '* ...Nghh... Alphys... avisa todo mundo pra evacuar... Eu não... não vou deixar isso acabar sem luta...'
+              : '* ...Nghh... mesmo assim... enquanto alguém ainda acreditar nesse mundo... ninguém vai...',
+          speaker: 'Undyne',
+          portrait: 'undyne_fierce',
+          voice: 'undyne',
+        },
+        {
+          text:
+            killedList.length >= 2
+              ? '* ...A lança luminosa se desfaz no ar úmido. O peso de mais uma queda ecoa pelo túnel de Hotland.'
+              : '* ...A lança luminosa se desfaz no ar úmido, deixando apenas o som da cachoeira diante da fronteira de Hotland.',
+          voice: 'narrator',
+        },
+      ]);
+    }
+  }
+
+  private showPostZackDialogue(): void {
+    this.mode = 'dialogue';
+    const route = getStoryRouteTone(this.flags);
+    if (this.flags.zackOutcome === 'spared') {
+      if (route === 'pacifist') {
+        this.startDialogue([
+          {
+            text: '* UAU!! Você aguentou firme cada golpe e ainda manteve a cabeça fria! Isso foi digno dos treinos da Guarda Real!',
+            speaker: 'Zack',
+            portrait: 'zack_happy',
+            voice: 'zack',
+          },
+          {
+            text: '* Sabe... eu achava que proteger Snowdin significava deter qualquer humana na hora. Mas você me mostrou que dá para confiar nas pessoas.',
+            speaker: 'Zack',
+            portrait: 'zack_proud',
+            voice: 'zack',
+          },
+          {
+            text: '* ...bem falado, mano. tô vendo que aquelas duas semanas na guarda já renderam algum juízo.',
+            speaker: 'Blue Natsuki',
+            portrait: 'blue_smirk',
+            voice: 'blue',
+          },
+          {
+            text: '* BLUE?! Você estava assistindo escondido atrás do pinheiro todo esse tempo?!',
+            speaker: 'Zack',
+            portrait: 'zack_shocked',
+            voice: 'zack',
+          },
+          {
+            text: '* relaxa, eu só vim garantir que você não exagerasse na dose. boa viagem pra frente, pirralha — a fronteira de Waterfall tá logo a leste.',
+            speaker: 'Blue Natsuki',
+            portrait: 'blue_calm',
+            voice: 'blue',
+          },
+        ]);
+      } else {
+        this.startDialogue([
+          {
+            text: '* ...Você me poupou mesmo depois de tudo o que aconteceu lá atrás. Eu sabia! Eu sabia que você podia escolher melhor!',
+            speaker: 'Zack',
+            portrait: 'zack_proud',
+            voice: 'zack',
+          },
+          {
+            text: '* Por favor, Frisk... continua tentando fazer diferente em Waterfall. Eu vou torcer por você daqui!',
+            speaker: 'Zack',
+            portrait: 'zack_happy',
+            voice: 'zack',
+          },
+          {
+            text: '* ...valeu por não quebrar o coração dele, humana. mas não acha que eu esqueci o resto do caminho, tá?',
+            speaker: 'Blue Natsuki',
+            portrait: 'blue_serious',
+            voice: 'blue',
+          },
+        ]);
+      }
+    } else {
+      this.startDialogue([
+        {
+          text:
+            route === 'genocide'
+              ? '* ...Eu... ainda achava que você podia... mudar... Blue... desculpa...'
+              : '* ...Você... é realmente mais dura do que parece... Só não esqueça... que ainda dá tempo de escolher outro jeito...',
+          speaker: 'Zack',
+          portrait: 'zack_shocked',
+          voice: 'zack',
+        },
+        {
+          text: '* ...O cachecol vermelho cai sobre a neve fria. Ao longe, um par de olhos azuis observa em silêncio absoluto antes de desaparecer.',
+          voice: 'narrator',
+        },
+      ]);
+    }
+  }
+
+  private showPostTorielDialogue(): void {
+    this.mode = 'dialogue';
+    if (this.flags.torielOutcome === 'spared') {
+      this.startDialogue([
+        {
+          text: '* ...Eu entendo. Se mantiver você trancada aqui para sempre, não serei melhor do que aqueles que temo.',
+          speaker: 'Toriel',
+          portrait: 'toriel_sad',
+          voice: 'toriel',
+        },
+        {
+          text: '* Tome cuidado lá fora, minha criança. Há pessoas boas... e coisas quebradas que nem eu compreendo.',
+          speaker: 'Toriel',
+          portrait: 'toriel_worried',
+          voice: 'toriel',
+        },
+        {
+          text: '* Toriel envolve você em um abraço quente e demorado antes de voltar pelo corredor.',
+          voice: 'narrator',
+        },
+      ]);
+    } else {
+      this.startDialogue([
+        {
+          text: '* ...Você... é mesmo tão forte assim...?',
+          speaker: 'Toriel',
+          portrait: 'toriel_shocked',
+          voice: 'toriel',
+        },
+        {
+          text: '* Pois bem... você escolheu o mesmo pó de antes. Vamos ver o que o outro lado do portão acha disso.',
+          speaker: 'Chara',
+          portrait: 'chara_cold',
+          voice: 'chara',
+        },
+      ]);
+    }
+  }
+
+  private startCutscene(kind: CutsceneKind, endingRoute: Act5Route): void {
+    this.flags.act5Started = true;
+    this.mode = 'cutscene';
+    this.cutscene = {
+      kind,
+      step: 0,
+      timer: 0,
+      choiceIdx: 0,
+      scrollY: 0,
+      endingRoute,
+    };
+    this.updateRoomMusic();
+    this.emitSnapshot();
+  }
+
+  private updateCutscene(dt: number): void {
+    const c = this.cutscene;
+    if (!c) {
+      this.mode = 'overworld';
+      this.emitSnapshot();
+      return;
+    }
+    c.timer += dt;
+
+    if (c.kind === 'asriel_reunion_barrier') {
+      if (this.consumePress('confirm') || this.consumePress('cancel')) {
+        audio.playConfirm();
+        c.step += 1;
+        c.timer = 0;
+        if (c.step >= 2) {
+          this.startCutscene('asriel_hug', 'true_pacifist');
+        }
+      }
+      return;
+    }
+
+    if (c.kind === 'asriel_hug') {
+      if (c.step === 0 && c.timer > 2.2) {
+        c.step = 1;
+        c.timer = 0;
+        audio.playSave();
+      }
+      if (this.consumePress('confirm') || this.consumePress('cancel')) {
+        audio.playConfirm();
+        c.step += 1;
+        c.timer = 0;
+        if (c.step >= 3) {
+          this.cutscene = null;
+          this.flags.asrielSaved = true;
+          this.flags.barrierBroken = true;
+          this.flags.postGameUnlocked = true;
+          this.rooms = buildAllRooms(this.flags);
+          this.roomId = 'throne_room';
+          this.playerX = 152;
+          this.playerY = 124;
+          this.facing = 'down';
+          this.mode = 'overworld';
+          this.updateRoomMusic();
+          this.saveNow();
+          this.startDialogue([
+            {
+              text: '* ...A Barreira não existe mais. Você acorda na Sala do Trono entre flores douradas.',
+              voice: 'narrator',
+            },
+            {
+              text: '* Todos estão vivos e esperando rumo à saída ao norte — mas você pode caminhar pelo Subsolo inteiro para se despedir de quem quiser antes de subir ao pôr do sol.',
+              voice: 'narrator',
+            },
+          ]);
+        }
+      }
+      return;
+    }
+
+    if (c.kind === 'surface_sunset') {
+      if (c.step === 1) {
+        if (this.consumePress('up') || this.consumePress('left')) {
+          c.choiceIdx = 0;
+          audio.playMoveCursor();
+        }
+        if (this.consumePress('down') || this.consumePress('right')) {
+          c.choiceIdx = 1;
+          audio.playMoveCursor();
+        }
+        if (this.consumePress('confirm')) {
+          audio.playConfirm();
+          this.flags.torielStayChoice = c.choiceIdx === 0 ? 'stay' : 'leave';
+          this.startCutscene('credits', 'true_pacifist');
+        }
+      } else if (this.consumePress('confirm') || this.consumePress('cancel')) {
+        audio.playConfirm();
+        c.step = 1;
+        c.timer = 0;
+      }
+      return;
+    }
+
+    if (c.kind === 'credits') {
+      c.scrollY += dt * 16;
+      if (c.scrollY > 380 || (c.timer > 1.0 && (this.consumePress('confirm') || this.consumePress('cancel')))) {
+        if (c.step < 4) {
+          c.step += 1;
+          c.timer = 0;
+          audio.playConfirm();
+        } else {
+          this.cutscene = null;
+          this.mode = 'chapter_end';
+          this.saveNow();
+          this.emitSnapshot();
+        }
+      }
+      return;
+    }
+
+    if (c.kind === 'neutral_epilogue') {
+      if (this.consumePress('confirm') || this.consumePress('cancel')) {
+        audio.playConfirm();
+        c.step += 1;
+        c.timer = 0;
+        if (c.step >= 4) {
+          this.cutscene = null;
+          this.mode = 'chapter_end';
+          this.saveNow();
+          this.emitSnapshot();
+        }
+      }
+      return;
+    }
+
+    if (c.kind === 'genocide_chara') {
+      if (c.step === 2) {
+        if (this.consumePress('left') || this.consumePress('up')) {
+          c.choiceIdx = 0;
+          audio.playMoveCursor();
+        }
+        if (this.consumePress('right') || this.consumePress('down')) {
+          c.choiceIdx = 1;
+          audio.playMoveCursor();
+        }
+        if (this.consumePress('confirm')) {
+          audio.playAttackSlash();
+          this.flags.charaEraseChoice = c.choiceIdx === 0 ? 'erase' : 'refuse';
+          c.step = 3;
+          c.timer = 0;
+        }
+      } else if (this.consumePress('confirm') || this.consumePress('cancel')) {
+        audio.playConfirm();
+        c.step += 1;
+        c.timer = 0;
+        if (c.step >= 4) {
+          this.flags.genocideCompleted = true;
+          this.cutscene = null;
+          this.mode = 'chapter_end';
+          this.saveNow();
+          this.emitSnapshot();
+        }
+      }
+    }
+  }
+
+  private renderCutscene(ctx: CanvasRenderingContext2D): void {
+    const c = this.cutscene;
+    if (!c) return;
+    ctx.save();
+    this.resetCanvasBaseline(ctx);
+    try {
+      ctx.fillStyle = '#08060c';
+      ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+    if (c.kind === 'asriel_reunion_barrier') {
+      const pulse = Math.sin(this.totalTime * 4) * 8;
+      if (c.step === 0) {
+        ctx.fillStyle = '#18102a';
+        ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+        const soulCols = ['#5cf2ff', '#ff9632', '#38b6ff', '#c84bff', '#44e064', '#ffe44d', '#ff2233'];
+        soulCols.forEach((col, i) => {
+          const ang = this.totalTime * 1.6 + (i / soulCols.length) * Math.PI * 2;
+          drawSoul(ctx, 160 + Math.cos(ang) * (54 + pulse * 0.4), 76 + Math.sin(ang) * 26, col);
+        });
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(160, 12);
+        ctx.lineTo(148, 74);
+        ctx.lineTo(168, 124);
+        ctx.stroke();
+      } else {
+        drawPortrait(ctx, 'asriel_kid', 132, 34, 56);
+      }
+      ctx.fillStyle = '#08060c';
+      ctx.fillRect(14, 146, 292, 82);
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(14, 146, 292, 82);
+      const txt =
+        c.step === 0
+          ? '* Sete almas humanas e todos os corações do Subsolo brilham juntos. A Barreira milenar estilhaça em luz pura!'
+          : '* "...Frisk... Eu devolvi todas as almas... Eu nem merecia olhar para você depois de tudo..."';
+      this.drawWrappedText(ctx, txt, 24, 166, 272, 13, '#ffffff', 9);
+      ctx.fillStyle = '#ffe44d';
+      ctx.font = '8px monospace';
+      ctx.fillText('[Z / Clique] Continuar ▼', 174, 218);
+      return;
+    }
+
+    if (c.kind === 'asriel_hug') {
+      ctx.fillStyle = '#141022';
+      ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+      for (let i = 0; i < 16; i++) {
+        ctx.fillStyle = i % 2 === 0 ? '#ffe44d' : '#ffffff';
+        ctx.fillRect((i * 37 + Math.floor(this.totalTime * 14)) % 320, (i * 23) % 134, 2, 2);
+      }
+      const walkCloser = c.step === 0 ? Math.min(1, c.timer / 2.0) : 1;
+      const fx = Math.round(126 + walkCloser * 22);
+      const ax = Math.round(176 - walkCloser * 16);
+      drawFrisk(ctx, fx, 78, 'right', c.step === 0 && walkCloser < 1 ? this.totalTime * 6 : 0);
+      if (c.step < 2) {
+        drawPortrait(ctx, 'asriel_kid', ax - 8, 62, 36);
+      } else {
+        drawRoomObject(
+          ctx,
+          { id: 'flowey_end', x: ax, y: 78, w: 16, h: 16, solid: false, sprite: 'flowey', onInteractId: '' },
+          this.totalTime
+        );
+      }
+      ctx.fillStyle = '#08060c';
+      ctx.fillRect(14, 146, 292, 82);
+      ctx.strokeStyle = '#ffe44d';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(14, 146, 292, 82);
+      const lines = [
+        '* Você dá um passo lento para frente... e envolve Asriel Dreemurr em um abraço apertado.',
+        '* Asriel chora no seu ombro até não restar mais magia emprestada: "...Cuida da mamãe e do papai por mim, Frisk."',
+        '* Antes que a transformação termine de vez, Flowey olha para trás: "...Só não espera eu virar sentimental lá fora. Adeus, Frisk."',
+      ];
+      this.drawWrappedText(ctx, lines[Math.min(c.step, 2)], 24, 166, 272, 13, '#ffffff', 9);
+      ctx.fillStyle = '#ffe44d';
+      ctx.font = '8px monospace';
+      ctx.fillText('[Z / Clique] Continuar ▼', 174, 218);
+      return;
+    }
+
+    if (c.kind === 'surface_sunset') {
+      // Golden sunset sky gradient bands
+      const skyColors = ['#2d1b4e', '#692a5c', '#b84550', '#eb7a3c', '#ffbc42'];
+      skyColors.forEach((col, i) => {
+        ctx.fillStyle = col;
+        ctx.fillRect(0, i * 24, LOGICAL_WIDTH, 24);
+      });
+      ctx.fillStyle = '#ffe994';
+      ctx.beginPath();
+      ctx.arc(240, 86, 24, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#241528';
+      ctx.fillRect(0, 110, LOGICAL_WIDTH, 38);
+      // Silhouettes along cliff
+      drawFrisk(ctx, 148, 92, 'right', 0);
+      drawToriel(ctx, 114, 80, 'right', 0);
+      drawRoomObject(ctx, { id: 's_blue', x: 194, y: 90, w: 16, h: 20, solid: false, sprite: 'blue_npc', onInteractId: '' }, this.totalTime);
+      drawRoomObject(ctx, { id: 's_zack', x: 220, y: 88, w: 16, h: 22, solid: false, sprite: 'zack_npc', onInteractId: '' }, this.totalTime);
+      drawRoomObject(ctx, { id: 's_undyne', x: 246, y: 86, w: 18, h: 24, solid: false, sprite: 'undyne_npc', onInteractId: '' }, this.totalTime);
+      drawRoomObject(ctx, { id: 's_alphys', x: 82, y: 90, w: 18, h: 20, solid: false, sprite: 'alphys_npc', onInteractId: '' }, this.totalTime);
+
+      ctx.fillStyle = '#08060c';
+      ctx.fillRect(14, 146, 292, 84);
+      ctx.strokeStyle = '#ffbc42';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(14, 146, 292, 84);
+
+      if (c.step === 0) {
+        this.drawWrappedText(
+          ctx,
+          '* O pôr do sol dourado aquece o rosto de cada monstro livre. O futuro inteiro está à frente.',
+          24,
+          166,
+          272,
+          13,
+          '#ffffff',
+          9
+        );
+        ctx.fillStyle = '#ffe44d';
+        ctx.font = '8px monospace';
+        ctx.fillText('[Z / Clique] Continuar ▼', 174, 218);
+      } else {
+        this.drawWrappedText(ctx, '* Toriel: "Frisk... você gostaria de ficar comigo?"', 24, 158, 272, 11, '#ffffff', 8);
+        const opts = ['Ficar com Toriel e os amigos', 'Seguir meu próprio caminho'];
+        opts.forEach((opt, i) => {
+          const oy = 178 + i * 24;
+          if (c.choiceIdx === i) drawSoul(ctx, 32, oy - 3, '#ff2233');
+          ctx.fillStyle = c.choiceIdx === i ? '#ffe44d' : '#ffffff';
+          ctx.font = 'bold 9px monospace';
+          ctx.fillText(opt, 44, oy);
+        });
+      }
+      return;
+    }
+
+    if (c.kind === 'credits') {
+      ctx.fillStyle = '#0d0916';
+      ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+      const cards = [
+        {
+          title: 'TORIEL & ASGORE',
+          body:
+            this.flags.torielStayChoice === 'stay'
+              ? 'Abriram uma pequena escola ao sol, com torta de canela e Frisk por perto.'
+              : 'Recomeçaram na superfície celebrando a paz conquistada juntos.',
+          portrait: 'toriel_warm' as const,
+        },
+        {
+          title: 'UNDYNE & BLUE NATSUKI',
+          body: this.flags.blueUndyneDateDone
+            ? 'Depois daquele encontro em Hotland, os dois treinam juntos toda tarde — sempre com calma.'
+            : 'Blue continua preguiçoso na superfície, mas nunca sai de perto de Undyne.',
+          portrait: 'undyne_blush' as const,
+        },
+        {
+          title: 'ZACK, ALPHYS & METTATON',
+          body: 'Zack virou guarda honorário de trânsito humano; Alphys enfim respira aliviada sob o céu aberto.',
+          portrait: 'zack_proud' as const,
+        },
+        {
+          title: 'SHATTEREDTALE — ATO FINAL',
+          body: 'Obrigado por caminhar pelas Ruínas, Snowdin, Waterfall, Hotland e New Home!',
+          portrait: 'frisk' as const,
+        },
+      ];
+      const idx = Math.min(cards.length - 1, Math.floor(c.step));
+      const card = cards[idx];
+      drawPortrait(ctx, card.portrait, 132, 34, 56);
+      ctx.fillStyle = '#ffe44d';
+      ctx.font = 'bold 10px monospace';
+      ctx.fillText(card.title, 40, 118);
+      this.drawWrappedText(ctx, card.body, 40, 140, 240, 13, '#ffffff', 9);
+      ctx.fillStyle = '#8b7ea8';
+      ctx.font = '8px monospace';
+      ctx.fillText(`CRÉDITOS (${idx + 1}/${cards.length})  [Z / Clique] Próximo ▼`, 40, 214);
+      return;
+    }
+
+    if (c.kind === 'neutral_epilogue') {
+      ctx.fillStyle = '#120d1e';
+      ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+      drawPortrait(ctx, 'blue_serious', 132, 30, 56);
+      ctx.fillStyle = '#08060c';
+      ctx.fillRect(14, 134, 292, 94);
+      ctx.strokeStyle = '#38b6ff';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(14, 134, 292, 94);
+      const messages = [
+        `* [CHAMADA DE BLUE] "...ei, pirralha. tô ligando só pra avisar como ficaram as coisas depois que você cruzou a Barreira."`,
+        `* "Toriel: ${this.flags.torielOutcome === 'spared' ? 'segura nas Ruínas' : 'ausente'}. Zack: ${
+          this.flags.zackOutcome === 'spared' ? 'tentando manter o povo unido' : 'perdido na neve'
+        }. Undyne: ${this.flags.undyneOutcome === 'spared' ? 'furiosa, mas inteira' : 'caída'}."`,
+        `* "Você ${this.flags.floweyEndChoice === 'killed' ? 'acabou com Flowey' : 'poupou aquela flor maluca'}. Talvez em outra linha do tempo você tente de verdade."`,
+        creditsCard(this.flags, 'neutral'),
+      ];
+      this.drawWrappedText(ctx, messages[Math.min(c.step, 3)], 24, 154, 272, 13, '#ffffff', 9);
+      ctx.fillStyle = '#ffe44d';
+      ctx.font = '8px monospace';
+      ctx.fillText('[Z / Clique] Encerrar Rota Neutra ▼', 138, 218);
+      return;
+    }
+
+    if (c.kind === 'genocide_chara') {
+      ctx.fillStyle = '#040206';
+      ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+      ctx.fillStyle = '#d92638';
+      ctx.font = '7px monospace';
+      ctx.fillText(creditsCard(this.flags, 'genocide'), 14, 14);
+      drawPortrait(ctx, 'chara_cold', 132, 30, 56);
+      ctx.fillStyle = '#08040a';
+      ctx.fillRect(14, 134, 292, 94);
+      ctx.strokeStyle = '#ff2233';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(14, 134, 292, 94);
+      if (c.step === 2) {
+        this.drawWrappedText(ctx, '* Vamos APAGAR este mundo sem propósito agora?', 24, 152, 272, 12, '#ffffff', 9);
+        const opts = ['APAGAR', 'RECUSAR'];
+        opts.forEach((opt, i) => {
+          const ox = 60 + i * 130;
+          if (c.choiceIdx === i) drawSoul(ctx, ox - 12, 194, '#ff2233');
+          ctx.fillStyle = c.choiceIdx === i ? '#ff4d5e' : '#ffffff';
+          ctx.font = 'bold 10px monospace';
+          ctx.fillText(opt, ox, 198);
+        });
+      } else {
+        const lines = [
+          '* "Saudações. Eu sou Chara."',
+          '* "Você foi até o fim desta rota de pó e aço. Não há mais nada vivo aqui."',
+          '',
+          this.flags.charaEraseChoice === 'erase'
+            ? '* "Correto. Este mundo pertence ao vazio agora." [GOLPE FINAL]'
+            : '* "...Desde quando você achava que estava no controle?" [GOLPE FINAL]',
+        ];
+        this.drawWrappedText(ctx, lines[Math.min(c.step, 3)], 24, 154, 272, 13, '#ff4d5e', 9);
+        ctx.fillStyle = '#ffe44d';
+        ctx.font = '8px monospace';
+        ctx.fillText('[Z / Clique] Continuar ▼', 174, 218);
+      }
+    }
+    } finally {
+      ctx.restore();
+    }
+  }
+
+  private resetCanvasBaseline(ctx: CanvasRenderingContext2D): void {
+    ctx.setTransform?.(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.lineWidth = 1;
+    ctx.setLineDash?.([]);
+  }
+
+  // Rendering on 320x240 logical pixel canvas
+  private render(): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+
+    ctx.save();
+    this.resetCanvasBaseline(ctx);
+    try {
+      ctx.fillStyle = COLORS.bgVoid;
+      ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+      if (this.mode === 'intro') {
+        this.renderIntro(ctx);
+      } else if (this.mode === 'cutscene') {
+        this.renderCutscene(ctx);
+      } else if (this.mode === 'battle' && this.battle) {
+        this.renderBattle(ctx, this.battle);
+      } else if (this.mode !== 'title') {
+        this.renderOverworld(ctx);
+        if (this.mode === 'dialogue') {
+          this.renderDialogueBox(ctx);
+        } else if (this.mode === 'menu') {
+          this.renderOverworldMenu(ctx);
+        }
+      }
+
+      this.resetCanvasBaseline(ctx);
+      if (this.alertFlashTimer > 0) {
+        ctx.fillStyle = '#ff2233';
+        ctx.fillRect(Math.round(this.playerX + 4), Math.round(this.playerY - 12), 8, 10);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 9px monospace';
+        ctx.fillText('!', Math.round(this.playerX + 6), Math.round(this.playerY - 4));
+      }
+
+      if (this.fadeAlpha > 0) {
+        ctx.fillStyle = `rgba(8, 6, 12, ${this.fadeAlpha})`;
+        ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+      }
+    } finally {
+      ctx.restore();
+      this.resetCanvasBaseline(ctx);
+    }
+  }
+
+  private renderIntro(ctx: CanvasRenderingContext2D): void {
+    const slide = INTRO_SLIDES[this.introIndex];
+    if (!slide) return;
+
+    // Illustration panel (top half)
+    ctx.strokeStyle = '#c49b5c';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(56, 18, 208, 108);
+    ctx.fillStyle = '#181024';
+    ctx.fillRect(58, 20, 204, 104);
+
+    if (slide.theme === 'war') {
+      // Sunset horizon & mountain silhouette
+      ctx.fillStyle = '#331c2e';
+      ctx.fillRect(58, 86, 204, 38);
+      // Human warrior silhouette (left)
+      ctx.fillStyle = '#e09b52';
+      ctx.fillRect(102, 60, 12, 12); // head
+      ctx.fillRect(98, 72, 20, 22); // torso
+      ctx.fillRect(100, 94, 6, 14); // leg L
+      ctx.fillRect(110, 94, 6, 14); // leg R
+      ctx.fillStyle = '#f5dfb8';
+      ctx.fillRect(120, 48, 3, 28); // sword blade
+      ctx.fillRect(116, 72, 11, 3); // hilt
+      // Monster king silhouette (right)
+      ctx.fillStyle = '#d4743b';
+      ctx.fillRect(194, 52, 22, 18); // head
+      ctx.fillRect(190, 46, 5, 7); // horn L
+      ctx.fillRect(215, 46, 5, 7); // horn R
+      ctx.fillRect(186, 70, 38, 38); // cloak
+      ctx.fillStyle = '#f2c17e';
+      ctx.fillRect(178, 54, 3, 52); // trident staff
+      ctx.fillRect(174, 50, 11, 4); // trident prongs
+    } else if (slide.theme === 'fall') {
+      // Mt. Ebott cliff & dark chasm
+      ctx.fillStyle = '#251738';
+      ctx.fillRect(58, 20, 204, 104);
+      ctx.fillStyle = '#3c2559';
+      ctx.fillRect(58, 84, 70, 40);
+      ctx.fillRect(192, 84, 70, 40);
+      ctx.fillStyle = '#08060c';
+      ctx.fillRect(128, 84, 64, 40);
+      drawFrisk(ctx, 152, 54 + Math.sin(this.totalTime * 3) * 4, 'down', 0);
+    } else if (slide.theme === 'resets') {
+      // SAVE star & Crimson SOUL memories
+      ctx.fillStyle = '#1b1128';
+      ctx.fillRect(58, 20, 204, 104);
+      ctx.strokeStyle = '#ffe44d';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(116, 46, 88, 52);
+      drawSoul(ctx, 160, 72, '#ff2233');
+      ctx.fillStyle = '#ffe44d';
+      ctx.font = '8px monospace';
+      ctx.fillText('RESET', 147, 60);
+    } else if (slide.theme === 'crack') {
+      // Universal Fracture & purple static anomaly
+      ctx.fillStyle = '#120a1c';
+      ctx.fillRect(58, 20, 204, 104);
+      ctx.strokeStyle = '#c47dff';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(160, 22);
+      ctx.lineTo(144, 52);
+      ctx.lineTo(172, 78);
+      ctx.lineTo(150, 102);
+      ctx.lineTo(164, 122);
+      ctx.stroke();
+      ctx.strokeStyle = '#e5b8ff';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(144, 52);
+      ctx.lineTo(122, 64);
+      ctx.moveTo(172, 78);
+      ctx.lineTo(196, 68);
+      ctx.stroke();
+      drawSoul(ctx, 160 + (Math.sin(this.totalTime * 32) > 0.7 ? 1 : 0), 72, '#ff2233');
+    } else {
+      ctx.fillStyle = '#233b24';
+      ctx.fillRect(96, 84, 128, 24);
+      ctx.fillStyle = '#f4c842';
+      for (let fx = 104; fx < 216; fx += 14) {
+        ctx.fillRect(fx, 88 + (fx % 3) * 3, 5, 5);
+      }
+      drawFrisk(ctx, 152, 70, 'down', 0);
+    }
+
+    // Caption text
+    const visible = slide.caption.slice(0, Math.floor(this.introCharCount));
+    this.drawWrappedText(ctx, visible, 36, 144, 248, 13, '#ffffff', 9);
+
+    ctx.fillStyle = '#8a8296';
+    ctx.font = '8px monospace';
+    ctx.fillText('[Z/Enter] Avançar   [X] Pular', 82, 224);
+  }
+
+  private renderOverworld(ctx: CanvasRenderingContext2D): void {
+    const room = this.rooms[this.roomId];
+    if (!room) return;
+
+    const mapW = room.width * 16;
+    const mapH = room.height * 16;
+    let camX = Math.round(this.playerX + 8 - LOGICAL_WIDTH / 2);
+    let camY = Math.round(this.playerY + 8 - LOGICAL_HEIGHT / 2);
+    if (mapW <= LOGICAL_WIDTH) {
+      camX = Math.round((mapW - LOGICAL_WIDTH) / 2);
+    } else {
+      camX = Math.max(0, Math.min(mapW - LOGICAL_WIDTH, camX));
+    }
+    if (mapH <= LOGICAL_HEIGHT) {
+      camY = Math.round((mapH - LOGICAL_HEIGHT) / 2);
+    } else {
+      camY = Math.max(0, Math.min(mapH - LOGICAL_HEIGHT, camY));
+    }
+
+    ctx.save();
+    ctx.translate(-camX, -camY);
+
+    for (let ty = 0; ty < room.height; ty++) {
+      for (let tx = 0; tx < room.width; tx++) {
+        drawTile(ctx, room.tiles[ty][tx], tx, ty, this.totalTime);
+      }
+    }
+
+    drawWallShadowsAndDoors(ctx, room.tiles, room.width, room.height, room.doors);
+
+    for (const obj of room.objects) {
+      if (!isObjectVisible(obj, this.flags)) continue;
+      // Genocida: moradores somem das ruas e deixam um aviso no lugar.
+      const gone = ['town_bunny', 'town_kid', 'resort_npc'].includes(obj.sprite as string) && routeTone(this.flags) === 'genocide';
+      drawRoomObject(ctx, gone ? { ...obj, sprite: 'zp_sign' } : obj, this.totalTime);
+    }
+
+    // Draw Toriel / Kid Monster followers above/below Frisk by Y depth
+    const drawActors = () => {
+      if (room.hasTorielFollower && this.torielY < this.playerY) {
+        drawToriel(ctx, this.torielX, this.torielY, this.torielFacing, this.torielWalkPhase, true);
+        drawFrisk(ctx, this.playerX, this.playerY, this.facing, this.walkPhase);
+      } else if (room.hasKidFollower && this.flags.kidFollowerActive && this.kidY < this.playerY) {
+        drawKidMonster(ctx, this.kidX, this.kidY, this.kidWalkPhase);
+        drawFrisk(ctx, this.playerX, this.playerY, this.facing, this.walkPhase);
+      } else {
+        drawFrisk(ctx, this.playerX, this.playerY, this.facing, this.walkPhase);
+        if (room.hasTorielFollower) {
+          drawToriel(ctx, this.torielX, this.torielY, this.torielFacing, this.torielWalkPhase, true);
+        }
+        if (room.hasKidFollower && this.flags.kidFollowerActive) {
+          drawKidMonster(ctx, this.kidX, this.kidY, this.kidWalkPhase);
+        }
+      }
+    };
+    drawActors();
+
+    // If Flowey epilogue room, keep Flowey rendered clearly
+    if (this.roomId === 'ruins_end_flowey') {
+      drawFlowey(ctx, 152, 100, this.totalTime, 'hesitant');
+    }
+
+    drawAmbientParticles(ctx, this.roomId, room.width, room.height, room.tiles, this.totalTime);
+
+    // Subtle contextual [Z] prompt above interactive target in overworld
+    if (this.mode === 'overworld' && this.fadeDir === 'none') {
+      const target = this.getNearbyInteractTarget(room);
+      if (target) {
+        drawInteractionHint(ctx, target.x + target.w / 2, target.y, this.totalTime);
+      }
+    }
+
+    ctx.restore();
+  }
+
+  private getDialogueLayout(line: DialogueLine): {
+    bx: number;
+    by: number;
+    bw: number;
+    bh: number;
+    hasPortrait: boolean;
+    textX: number;
+    textW: number;
+    choiceRects: { x: number; y: number; w: number; h: number }[];
+  } {
+    const room = this.rooms[this.roomId];
+    const mapH = room ? room.height * 16 : LOGICAL_HEIGHT;
+    const camY =
+      mapH <= LOGICAL_HEIGHT
+        ? Math.round((mapH - LOGICAL_HEIGHT) / 2)
+        : Math.max(0, Math.min(mapH - LOGICAL_HEIGHT, Math.round(this.playerY + 8 - LOGICAL_HEIGHT / 2)));
+    const playerScreenY = this.playerY - camY;
+    const placeAtTop = playerScreenY > 130;
+
+    const hasPortrait = Boolean(line.portrait && line.portrait !== 'none');
+    const choices = line.choices ?? [];
+    const longestChoice = choices.reduce((m, c) => Math.max(m, c.label.length), 0);
+    const sideBySide = choices.length === 2 && longestChoice <= 16;
+
+    const bx = 14;
+    const bw = 292;
+    const textX = hasPortrait ? bx + 56 : bx + 12;
+    const textW = hasPortrait ? bw - 66 : bw - 24;
+    const wrappedLineCount = this.computeWrappedLines(this.ctx, line.text, textW, 9).length;
+
+    let bh = 72;
+    if (choices.length > 0 && !sideBySide) {
+      bh = Math.min(108, 56 + choices.length * 14);
+    } else if (wrappedLineCount > 4) {
+      bh = Math.min(120, Math.max(72, 24 + wrappedLineCount * 12));
+    }
+    if (choices.length > 0) {
+      const choiceAreaH = sideBySide ? 24 : choices.length * 14 + 8;
+      bh = Math.min(132, Math.max(bh, 22 + wrappedLineCount * 12 + choiceAreaH));
+    }
+
+    const by = placeAtTop ? 8 : LOGICAL_HEIGHT - bh - 8;
+
+    const choiceRects: { x: number; y: number; w: number; h: number }[] = [];
+    if (choices.length > 0) {
+      if (sideBySide) {
+        const colW = Math.floor(textW / 2);
+        choices.forEach((_, idx) => {
+          choiceRects.push({
+            x: textX + idx * colW,
+            y: by + bh - 22,
+            w: colW - 4,
+            h: 16,
+          });
+        });
+      } else {
+        const startY = by + bh - choices.length * 14 - 4;
+        choices.forEach((_, idx) => {
+          choiceRects.push({
+            x: textX,
+            y: startY + idx * 14,
+            w: textW,
+            h: 13,
+          });
+        });
+      }
+    }
+
+    return { bx, by, bw, bh, hasPortrait, textX, textW, choiceRects };
+  }
+
+  private renderDialogueBox(ctx: CanvasRenderingContext2D): void {
+    const line = this.dialogueQueue[this.dialogueIdx];
+    if (!line) return;
+    ctx.save();
+    this.resetCanvasBaseline(ctx);
+    try {
+      // A interrupção da Toriel: moldura de fogo enquanto ela grita.
+      if (line.text.includes('CHEGA')) {
+        ctx.strokeStyle = Math.floor(this.totalTime * 10) % 2 ? '#ff8a3a' : '#ffe44d';
+        ctx.lineWidth = 6;
+        ctx.strokeRect(3, 3, 314, 234);
+        ctx.lineWidth = 1;
+      }
+
+      const { bx, by, bw, bh, hasPortrait, textX, textW, choiceRects } =
+        this.getDialogueLayout(line);
+
+      ctx.fillStyle = '#08060c';
+      ctx.fillRect(bx, by, bw, bh);
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(bx + 1, by + 1, bw - 2, bh - 2);
+
+      if (hasPortrait && line.portrait) {
+        drawPortrait(ctx, line.portrait, bx + 10, by + 16, this.totalTime, Boolean(line.glitch));
+      }
+
+      const shown = line.text.slice(0, Math.floor(this.dialogueCharCount));
+      this.drawWrappedText(ctx, shown, textX, by + 18, textW, 12, '#ffffff', 9);
+
+      const fullyTyped = this.dialogueCharCount >= line.text.length;
+      if (fullyTyped && line.choices && line.choices.length > 0) {
+        line.choices.forEach((choice, idx) => {
+          const r = choiceRects[idx];
+          const baselineY = r.y + 10;
+          if (idx === this.choiceIdx) {
+            drawSoul(ctx, r.x + 4, baselineY - 3, '#ff2233');
+          }
+          ctx.fillStyle = idx === this.choiceIdx ? '#ffe44d' : '#ffffff';
+          ctx.font = '8px monospace';
+          ctx.fillText(choice.label, r.x + 13, baselineY);
+        });
+      } else if (fullyTyped && Math.sin(this.totalTime * 6) > -0.2) {
+        ctx.fillStyle = '#ffe44d';
+        ctx.font = '8px monospace';
+        ctx.fillText('▼', bx + bw - 14, by + bh - 8);
+      }
+    } finally {
+      ctx.restore();
+    }
+  }
+
+  private renderOverworldMenu(ctx: CanvasRenderingContext2D): void {
+    ctx.save();
+    this.resetCanvasBaseline(ctx);
+    try {
+      // Left stats card
+      ctx.fillStyle = '#08060c';
+      ctx.fillRect(14, 16, 84, 58);
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(15, 17, 82, 56);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 9px monospace';
+    ctx.fillText(this.stats.name, 22, 31);
+    ctx.font = '8px monospace';
+    ctx.fillText(`LV  ${this.stats.lv}`, 22, 43);
+    ctx.fillText(`HP  ${this.stats.hp}/${this.stats.maxHp}`, 22, 55);
+    ctx.fillText(`G   ${this.stats.gold}`, 22, 67);
+
+    // Left command list
+    ctx.fillStyle = '#08060c';
+    ctx.fillRect(14, 80, 84, 72);
+    ctx.strokeRect(15, 81, 82, 70);
+
+    const cmds = ['ITEM', 'STATUS'];
+    if (this.flags.torielPhoneReceived) {
+      cmds.push(this.flags.phoneUpgraded ? 'CELULAR+' : 'CELULAR');
+    }
+    cmds.forEach((label, idx) => {
+      const y = 98 + idx * 18;
+      if (this.menu.tab === 'root' && this.menu.rootIdx === idx) {
+        drawSoul(ctx, 25, y - 3, '#ff2233');
+      }
+      ctx.fillStyle = this.menu.rootIdx === idx ? '#ffe44d' : '#ffffff';
+      ctx.font = '8px monospace';
+      ctx.fillText(label, 34, y);
+    });
+
+    // Right sub-panel if ITEM, STAT, CELL, or BOX active
+    if (this.menu.tab === 'item') {
+      ctx.fillStyle = '#08060c';
+      ctx.fillRect(108, 16, 198, 170);
+      ctx.strokeRect(109, 17, 196, 168);
+
+      if (this.inventory.length === 0) {
+        ctx.fillStyle = '#8a8296';
+        ctx.font = '8px monospace';
+        ctx.fillText('(Inventário vazio)', 124, 40);
+      } else {
+        this.inventory.forEach((itemId, idx) => {
+          const item = ITEMS[itemId];
+          const y = 28 + idx * 14;
+          const active = idx === this.menu.itemIdx;
+          if (active && this.menu.itemSubMode === 'list') {
+            drawSoul(ctx, 120, y - 3, '#ff2233');
+          }
+          ctx.fillStyle = active ? '#ffe44d' : '#ffffff';
+          ctx.font = '8px monospace';
+          ctx.fillText(item?.name ?? itemId, 130, y);
+        });
+      }
+
+      const selId = this.inventory[this.menu.itemIdx];
+      const selItem = selId ? ITEMS[selId] : undefined;
+
+      if (this.menu.itemSubMode === 'confirm_drop' && selItem) {
+        ctx.fillStyle = '#140b18';
+        ctx.fillRect(114, 134, 186, 46);
+        ctx.strokeStyle = '#ff6677';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(114, 134, 186, 46);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '7px monospace';
+        ctx.fillText(`Descartar ${selItem.shortName}?`, 122, 146);
+
+        const simActive = this.menu.itemActionIdx === 0;
+        const naoActive = this.menu.itemActionIdx === 1;
+        if (simActive) drawSoul(ctx, 142, 162, '#ff2233');
+        ctx.fillStyle = simActive ? '#ff6677' : '#c8bdd9';
+        ctx.fillText('[SIM]', 150, 165);
+
+        if (naoActive) drawSoul(ctx, 212, 162, '#ff2233');
+        ctx.fillStyle = naoActive ? '#ffe44d' : '#c8bdd9';
+        ctx.fillText('[NÃO]', 220, 165);
+        ctx.lineWidth = 2;
+      } else if (this.menu.itemSubMode === 'actions' && selItem) {
+        ctx.fillStyle = '#120d1a';
+        ctx.fillRect(114, 136, 186, 44);
+        ctx.strokeStyle = '#706a7a';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(114, 136, 186, 44);
+
+        const useLabel = selItem.type === 'heal' ? 'USAR' : 'EQUIP';
+        const actions = [
+          { label: useLabel, x: 120 },
+          { label: 'DESCARTAR', x: 186 },
+          { label: 'VOLTAR', x: 256 },
+        ];
+        actions.forEach((act, idx) => {
+          const active = this.menu.itemActionIdx === idx;
+          if (active) drawSoul(ctx, act.x, 150, '#ff2233');
+          ctx.fillStyle = active
+            ? idx === 1
+              ? '#ff6677'
+              : '#ffe44d'
+            : '#ffffff';
+          ctx.font = '7px monospace';
+          ctx.fillText(act.label, act.x + 8, 153);
+        });
+        this.drawWrappedText(ctx, selItem.description, 118, 167, 178, 9, '#c8bdd9', 6.5);
+        ctx.lineWidth = 2;
+      } else if (this.menu.noticeText) {
+        this.drawWrappedText(ctx, this.menu.noticeText, 118, 148, 178, 10, '#44e064', 8);
+      } else if (selItem) {
+        this.drawWrappedText(ctx, selItem.description, 118, 146, 178, 9, '#c8bdd9', 7);
+        ctx.fillStyle = '#9990aa';
+        ctx.font = '6.5px monospace';
+        ctx.fillText('[Z] Usar ou Descartar   [X] Voltar', 118, 177);
+      }
+    } else if (this.menu.tab === 'stat') {
+      ctx.fillStyle = '#08060c';
+      ctx.fillRect(108, 16, 198, 146);
+      ctx.strokeRect(109, 17, 196, 144);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '9px monospace';
+      ctx.fillText(`"${this.stats.name}"`, 120, 36);
+      ctx.fillText(`LV ${this.stats.lv}   XP: ${this.stats.xp}`, 120, 54);
+      ctx.fillText(`HP ${this.stats.hp} / ${this.stats.maxHp}`, 120, 70);
+      ctx.fillText(`ARMA: ${ITEMS[this.stats.weaponId]?.name ?? '-'}`, 120, 92);
+      ctx.fillText(`ARMADURA: ${ITEMS[this.stats.armorId]?.name ?? '-'}`, 120, 108);
+      ctx.fillText(`POUPADOS: ${this.flags.sparesCount}   ABATES: ${this.flags.killsCount}`, 120, 130);
+    } else if (this.menu.tab === 'cell') {
+      ctx.fillStyle = '#08060c';
+      ctx.fillRect(108, 16, 198, 168);
+      ctx.strokeRect(109, 17, 196, 166);
+      ctx.fillStyle = '#5cf2ff';
+      ctx.font = 'bold 8px monospace';
+      ctx.fillText('REDE CELULAR ALPHYS v2.0', 120, 30);
+
+      const cellOpts = [
+        'Ligar: Dra. Alphys',
+        'Ligar: Blue Natsuki',
+        'Ligar: Toriel',
+        `Caixa Dimensional (${this.dimensionalBox.length}/8)`,
+        'Módulo Tático (Lasers)',
+      ];
+      cellOpts.forEach((lbl, idx) => {
+        const cy = 50 + idx * 20;
+        if (idx === this.menu.cellIdx) {
+          drawSoul(ctx, 120, cy - 3, '#ff2233');
+        }
+        ctx.fillStyle = idx === this.menu.cellIdx ? '#ffe44d' : '#ffffff';
+        ctx.font = '8px monospace';
+        ctx.fillText(lbl, 130, cy);
+      });
+      ctx.fillStyle = '#9990aa';
+      ctx.font = '7px monospace';
+      ctx.fillText('[Z] Selecionar   [X] Voltar', 120, 170);
+    } else if (this.menu.tab === 'box') {
+      ctx.fillStyle = '#08060c';
+      ctx.fillRect(108, 16, 198, 174);
+      ctx.strokeRect(109, 17, 196, 172);
+      ctx.fillStyle = this.menu.boxFocus === 'inv' ? '#ffe44d' : '#8a8296';
+      ctx.font = 'bold 7px monospace';
+      ctx.fillText(`MOCHILA (${this.inventory.length}/8)`, 116, 29);
+      ctx.fillStyle = this.menu.boxFocus === 'box' ? '#ffe44d' : '#8a8296';
+      ctx.fillText(`CAIXA (${this.dimensionalBox.length}/8)`, 214, 29);
+
+      for (let i = 0; i < this.inventory.length; i++) {
+        const y = 44 + i * 14;
+        const active = this.menu.boxFocus === 'inv' && this.menu.boxIdx === i;
+        if (active) drawSoul(ctx, 117, y - 3, '#ff2233');
+        ctx.fillStyle = active ? '#ffe44d' : '#ffffff';
+        ctx.font = '7px monospace';
+        ctx.fillText(ITEMS[this.inventory[i]]?.shortName ?? this.inventory[i], 125, y);
+      }
+      for (let i = 0; i < this.dimensionalBox.length; i++) {
+        const y = 44 + i * 14;
+        const active = this.menu.boxFocus === 'box' && this.menu.boxIdx === i;
+        if (active) drawSoul(ctx, 215, y - 3, '#ff2233');
+        ctx.fillStyle = active ? '#ffe44d' : '#c8bdd9';
+        ctx.font = '7px monospace';
+        ctx.fillText(ITEMS[this.dimensionalBox[i]]?.shortName ?? this.dimensionalBox[i], 223, y);
+      }
+      if (this.menu.noticeText) {
+        this.drawWrappedText(ctx, this.menu.noticeText, 116, 164, 182, 9, '#44e064', 7);
+      } else {
+        ctx.fillStyle = '#9990aa';
+        ctx.font = '7px monospace';
+        ctx.fillText('[◀/▶] Trocar lado  [Z] Mover', 116, 178);
+      }
+    }
+    } finally {
+      ctx.restore();
+    }
+  }
+
+  private renderBattle(ctx: CanvasRenderingContext2D, b: BattleState): void {
+    ctx.save();
+    this.resetCanvasBaseline(ctx);
+    const isBlueShake = b.enemyId === 'blue_boss' && b.blueShakeTimer > 0;
+    try {
+      const def = ENEMIES[b.enemyId];
+      const isSpareable = b.spareable || b.torielSpareCount >= 7;
+      if (isBlueShake) {
+        ctx.save();
+        ctx.translate(Math.round((Math.random() - 0.5) * 6), Math.round((Math.random() - 0.5) * 6));
+      }
+
+    // Subtle battle grid background
+    ctx.strokeStyle = '#1b1126';
+    ctx.lineWidth = 1;
+    for (let x = 0; x < LOGICAL_WIDTH; x += 24) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, 120);
+      ctx.stroke();
+    }
+
+    // Enemy sprite (or Mettaton Box presenter during live TV shows)
+    if (b.showKind) {
+      drawRoomObject(
+        ctx,
+        {
+          id: 'show_presenter',
+          x: 150,
+          y: 34,
+          w: 20,
+          h: 24,
+          solid: false,
+          sprite: 'mettaton_npc',
+          onInteractId: '',
+        },
+        this.totalTime
+      );
+      ctx.fillStyle = '#ff66b2';
+      ctx.font = 'bold 8px monospace';
+      const showTitle =
+        b.showKind === 'quiz'
+          ? 'MTT QUIZ AO VIVO'
+          : b.showKind === 'cooking'
+          ? 'MTT COZINHA RELÂMPAGO'
+          : 'MTT PLANTÃO URGENTE';
+      ctx.fillText(showTitle, 20, 16);
+      ctx.fillStyle = '#ffe44d';
+      ctx.fillText(`IBOPE: ${b.exMode ? b.exRatings : b.ratings + '%'}`, 234, 16);
+    } else {
+      // Entrada: o inimigo desce e surge em meio segundo (chefes, com clarão).
+      const intro = Math.min(1, (this.totalTime - (b.introAt ??= this.totalTime)) / 0.5);
+      ctx.save();
+      ctx.globalAlpha = b.subPhase === 'transform' && b.transformKind === 'ex' ? Math.min(1, (b.transformTimer ?? 0) / 3.5) : intro;
+      ctx.translate(0, -(1 - intro) * 24);
+      const spriteX = b.enemyId === 'blue_boss' ? 160 + Math.round(b.blueDodgeOffset) : 160;
+      const spriteHurt = b.enemyId === 'blue_boss' && b.lastDamage === 0 ? 0 : b.hurtTimer;
+      const resolvedMood =
+        b.enemyId === 'blue_boss'
+          ? b.blueRound > BLUE_TOTAL_ROUNDS || b.blueRound >= 17
+            ? 'tired'
+            : b.blueAttackAnim > 0 || b.subPhase === 'dodge'
+            ? 'attacking'
+            : b.blueExpr === 'glow' || b.mood === 'angry'
+            ? 'angry'
+            : b.mood
+          : b.undying
+          ? b.subPhase === 'dodge'
+            ? 'undying_attack'
+            : 'undying'
+          : b.subPhase === 'transform'
+          ? (b.transformTimer ?? 0) < 3.6
+            ? 'tired'
+            : 'undying'
+          : b.subPhase === 'dodge'
+          ? 'attacking'
+          : b.mood === 'normal' && routeTone(this.flags) === 'genocide'
+          ? 'angry'
+          : b.mood;
+      drawBattleSprite(ctx, b.enemyId, spriteX, 50, this.totalTime, spriteHurt, b.spareable, resolvedMood);
+      ctx.restore();
+      if (intro < 1 && b.enemyId.endsWith('_boss')) {
+        ctx.fillStyle = `rgba(255,255,255,${(1 - intro) * 0.5})`;
+        ctx.fillRect(0, 0, 320, 100);
+      }
+
+      // Escudo da alma verde.
+      if (b.greenTurn && b.subPhase === 'dodge') {
+        ctx.save();
+        ctx.fillStyle = '#4cff6a';
+        const sd = b.shield ?? 'up';
+        if (sd === 'up' || sd === 'down') ctx.fillRect(b.soulX - 9, b.soulY + (sd === 'up' ? -14 : 12), 18, 3);
+        else ctx.fillRect(b.soulX + (sd === 'left' ? -14 : 12), b.soulY - 9, 3, 18);
+        ctx.font = '7px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#4cff6a';
+        ctx.fillText('ALMA VERDE: bloqueie com o escudo', 160, 99);
+        ctx.restore();
+      }
+
+      // Transformação de Mettaton EX: luzes, câmera, ação, clarão rosa e apresentação.
+      if (b.subPhase === 'transform' && b.transformKind === 'ex') {
+        const t = b.transformTimer ?? 0;
+        ctx.save();
+        ctx.fillStyle = `rgba(20,0,30,${Math.min(0.75, t * 0.5)})`;
+        ctx.fillRect(0, 0, 320, 100);
+        if (t > 2.2 && t < 3.5) { ctx.fillStyle = `rgba(255,79,168,${(t - 2.2) * 0.3})`; ctx.fillRect(0, 0, 320, 100); }
+        if (t >= 3.5 && t < 4.1) { ctx.fillStyle = `rgba(255,255,255,${1 - (t - 3.5) / 0.6})`; ctx.fillRect(0, 0, 320, 240); }
+        for (let k = 0; k < 12; k++) { ctx.fillStyle = '#ffe04a'; ctx.fillRect(20 + ((k * 27 + t * 60) % 280), 8 + ((k * 13 + t * 30) % 70), 2, 2); }
+        ctx.font = '8px monospace'; ctx.textAlign = 'center';
+        const line = t < 0.8 ? '' : t < 1.6 ? '"Querida plateia... a hora chegou!"' : t < 2.6 ? '"LUZES!"' : t < 3.5 ? '"CÂMERA!"' : t < 4.6 ? 'METTATON EX' : '"AÇÃO! Entretenha-me, humana!"';
+        ctx.fillStyle = t >= 3.5 ? '#ff4fa8' : '#ffffff';
+        ctx.fillText(line, 160, 94);
+        ctx.restore();
+      }
+
+      // Mini cutscene de transformação: pausa, falas, clarão dourado e revelação.
+      if (b.subPhase === 'transform' && b.transformKind !== 'ex') {
+        const t = b.transformTimer ?? 0;
+        ctx.save();
+        ctx.fillStyle = `rgba(0,0,0,${Math.min(0.7, t * 0.4)})`;
+        ctx.fillRect(0, 0, 320, 100);
+        if (t > 2.2 && t < 3.6) { ctx.fillStyle = `rgba(255,210,58,${(t - 2.2) * 0.25})`; ctx.fillRect(0, 0, 320, 100); }
+        if (t >= 3.6 && t < 4.3) { ctx.fillStyle = `rgba(255,255,255,${1 - (t - 3.6) / 0.7})`; ctx.fillRect(0, 0, 320, 240); }
+        ctx.font = '8px monospace';
+        ctx.textAlign = 'center';
+        const line = t < 1 ? '' : t < 2.2 ? '"Não... eu não posso cair aqui."' : t < 3.6 ? '"Se eu cair, eles serão os próximos!"' : t < 4.6 ? 'UNDYNE THE UNDYING' : '"Essa luta ainda NÃO terminou, humana!"';
+        ctx.fillStyle = t >= 3.6 ? '#ffd23a' : '#ffffff';
+        ctx.fillText(line, 160, 94);
+        if (t >= 1) drawFighterPortrait(ctx, t >= 3.6 ? 'undyne_undying' : 'undyne_determined', 14, 28);
+        ctx.restore();
+      }
+
+      // Abertura do confronto conforme a rota.
+      const opening = b.subPhase === 'menu' && !b.turnNumber ? encounterLine(b.enemyId, this.flags, routeTone(this.flags)) : null;
+      if (opening) {
+        ctx.save();
+        ctx.font = '7px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = 'rgba(0,0,0,0.85)';
+        ctx.fillRect(160 - ctx.measureText(opening).width / 2 - 4, 92, ctx.measureText(opening).width + 8, 10);
+        ctx.fillStyle = '#ffe44d';
+        ctx.fillText(opening, 160, 99);
+        ctx.restore();
+      }
+
+      // Enemy nameplate + Spareable / Act 5 status indicator
+      if (b.enemyId !== 'flowey_tutorial') {
+        ctx.font = 'bold 8px monospace';
+        const label = isSpareable ? `${def.name} [POUPÁVEL]` : def.name;
+        ctx.fillStyle = isSpareable ? '#ffe44d' : '#c8bdd9';
+        ctx.fillText(label, 20, 16);
+      }
+      if (b.enemyId === 'blue_boss') {
+        ctx.fillStyle = b.blueRound > BLUE_TOTAL_ROUNDS ? '#ffe44d' : '#38b6ff';
+        ctx.font = 'bold 7px monospace';
+        ctx.fillText(
+          b.blueRound > BLUE_TOTAL_ROUNDS ? 'EXAUSTO!' : `TURNO: ${b.blueRound}/${BLUE_TOTAL_ROUNDS}`,
+          228,
+          16
+        );
+      } else if (b.enemyId === 'omega_flowey_boss') {
+        ctx.fillStyle = '#44e064';
+        ctx.font = 'bold 7px monospace';
+        ctx.fillText(`ALMAS: ${b.omegaHelpUsed}/4`, 238, 16);
+      } else if (b.enemyId === 'asriel_boss') {
+        ctx.fillStyle = '#ffe44d';
+        ctx.font = 'bold 7px monospace';
+        ctx.fillText(
+          b.asrielPhase >= 3 ? `SALVOS: ${[1, 2, 4, 8].filter((m) => (b.asrielSavedMask & m) !== 0).length}/4` : `FASE ${b.asrielPhase}`,
+          236,
+          16
+        );
+      }
+      if (b.enemyId === 'mettaton_boss') {
+        ctx.fillStyle = '#ff66b2';
+        ctx.font = 'bold 8px monospace';
+        ctx.fillText(`IBOPE: ${b.exMode ? b.exRatings : b.ratings + '%'}`, 230, 16);
+        ctx.fillStyle = '#2b1929';
+        ctx.fillRect(230, 20, 70, 5);
+        ctx.fillStyle = (b.exMode ? b.exRatings >= 10000 : b.ratings >= 100) ? '#ffe44d' : '#ff66b2';
+        ctx.fillRect(230, 20, Math.round((b.exMode ? Math.min(1, b.exRatings / 10000) : Math.min(100, b.ratings) / 100) * 70), 5);
+      }
+    }
+
+    // Enemy HP bar when hurt
+    if (b.enemyHp < b.enemyMaxHp && b.enemyId !== 'flowey_tutorial') {
+      const barW = 84;
+      ctx.fillStyle = '#333';
+      ctx.fillRect(160 - barW / 2, 86, barW, 5);
+      ctx.fillStyle = '#44e064';
+      ctx.fillRect(160 - barW / 2, 86, Math.round((b.enemyHp / b.enemyMaxHp) * barW), 5);
+    }
+
+    // Soft heal/spare sparkles
+    if (this.battleSparkleTimer > 0) {
+      const p = 1 - this.battleSparkleTimer / 0.65;
+      for (let i = 0; i < 6; i++) {
+        const sx = 144 + i * 8 + Math.sin(this.totalTime * 10 + i) * 3;
+        const sy = 194 - Math.round(p * 22) - (i % 2) * 5;
+        ctx.fillStyle = i % 2 === 0 ? '#44e064' : '#ffe44d';
+        ctx.fillRect(sx, sy, 2, 2);
+      }
+    }
+
+    // Enemy speech bubble
+    if (b.subPhase === 'enemy_speech' && b.enemySpeech) {
+      const bubbleX = 194;
+      const bubbleW = 116;
+      const fontSize = 7;
+      const lineH = 9;
+      const lines = this.computeWrappedLines(ctx, b.enemySpeech, bubbleW - 12, fontSize);
+      const bubbleH = Math.max(46, Math.min(84, 12 + lines.length * lineH));
+      const bubbleY = Math.max(12, Math.min(22, 100 - bubbleH));
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(bubbleX, bubbleY, bubbleW, bubbleH);
+      ctx.fillStyle = '#08060c';
+      this.drawWrappedText(
+        ctx,
+        b.enemySpeech,
+        bubbleX + 6,
+        bubbleY + 11,
+        bubbleW - 12,
+        lineH,
+        '#08060c',
+        fontSize
+      );
+    }
+
+    // Battle Box
+    const isDodge = b.subPhase === 'dodge';
+    const isWideShow = b.subPhase === 'show_cooking' || b.subPhase === 'show_news';
+    const box = isDodge
+      ? b.enemyId === 'blue_boss'
+        ? b.blueBox
+        : { x: 102, y: 104, w: 116, h: 84 }
+      : isWideShow
+      ? { x: 40, y: 102, w: 240, h: 86 }
+      : { x: 20, y: 106, w: 280, h: 78 };
+
+    ctx.fillStyle = '#08060c';
+    ctx.fillRect(box.x, box.y, box.w, box.h);
+    ctx.strokeStyle =
+      b.soulMode === 'purple' && isDodge
+        ? '#c84bff'
+        : ((b.enemyId === 'blue_boss' && b.blueSoulMode === 'blue') || b.soulMode === 'blue') && isDodge
+        ? '#2f5bff'
+        : '#ffffff';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(box.x, box.y, box.w, box.h);
+
+    if (b.subPhase === 'menu') {
+      this.drawWrappedText(ctx, b.flavorText, box.x + 12, box.y + 22, box.w - 24, 12, '#ffffff', 9);
+    } else if (b.subPhase === 'message' || b.subPhase === 'end_wait') {
+      this.drawWrappedText(ctx, b.messageText, box.x + 12, box.y + 22, box.w - 24, 12, '#ffffff', 9);
+      if (Math.sin(this.totalTime * 6) > -0.2) {
+        ctx.fillStyle = '#ffe44d';
+        ctx.font = '8px monospace';
+        ctx.fillText('▼', box.x + box.w - 14, box.y + box.h - 8);
+      }
+    } else if (b.subPhase === 'show_quiz') {
+      const q = QUIZ_QUESTIONS[b.quizIndex] ?? QUIZ_QUESTIONS[0];
+      if (b.quizFeedbackTimer > 0) {
+        this.drawWrappedText(ctx, b.quizFeedback, box.x + 14, box.y + 28, box.w - 28, 12, '#ffe44d', 9);
+      } else {
+        this.drawWrappedText(ctx, q.prompt, box.x + 10, box.y + 15, box.w - 50, 10, '#ffffff', 8);
+        ctx.fillStyle = '#ff66b2';
+        ctx.font = 'bold 8px monospace';
+        ctx.fillText(`${Math.ceil(b.quizTimer)}s`, box.x + box.w - 30, box.y + 16);
+        q.options.forEach((opt, idx) => {
+          const qx = box.x + 12 + (idx % 2) * 136;
+          const qy = box.y + 44 + Math.floor(idx / 2) * 16;
+          if (idx === b.quizOptionIdx) drawSoul(ctx, qx, qy - 3, '#ff2233');
+          ctx.fillStyle = idx === b.quizOptionIdx ? '#ffe44d' : '#ffffff';
+          ctx.font = '8px monospace';
+          ctx.fillText(opt, qx + 10, qy);
+        });
+        const isGenoQuiz = routeTone(this.flags) === 'genocide';
+        ctx.fillStyle = isGenoQuiz ? '#ff6677' : '#5cf2ff';
+        ctx.font = '7px monospace';
+        ctx.fillText(
+          isGenoQuiz ? '[SINAL DE AJUDA DA ALPHYS INTERROMPIDO]' : q.hint,
+          box.x + 12,
+          box.y + box.h - 6
+        );
+      }
+    } else if (b.subPhase === 'show_cooking') {
+      ctx.fillStyle = '#ffe44d';
+      ctx.font = 'bold 7px monospace';
+      ctx.fillText(`INGREDIENTES: ${b.cookingScore}/10`, box.x + 8, box.y + 12);
+      ctx.fillText(`${b.cookingTimer.toFixed(1)}s`, box.x + box.w - 30, box.y + 12);
+      // Player catcher tray + mini heart
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(Math.round(b.cookingPlayerX - 16), 174, 32, 4);
+      drawSoul(ctx, b.cookingPlayerX, 169, '#ff2233');
+      // Falling ingredients & sparks
+      for (const item of b.cookingItems) {
+        ctx.fillStyle = item.good ? '#ffe44d' : '#ff4444';
+        ctx.fillRect(Math.round(item.x - 5), Math.round(item.y - 5), 10, 10);
+        ctx.fillStyle = '#08060c';
+        ctx.font = 'bold 6px monospace';
+        ctx.fillText(item.good ? '+' : '!', Math.round(item.x - 2), Math.round(item.y + 2));
+      }
+    } else if (b.subPhase === 'show_news') {
+      ctx.fillStyle = '#ff66b2';
+      ctx.font = 'bold 7px monospace';
+      ctx.fillText(`DESARMADAS: ${b.newsDefusedCount}/4  [Z perto da bomba]`, box.x + 8, box.y + 12);
+      ctx.fillStyle = '#ffe44d';
+      ctx.fillText(`${b.newsTimer.toFixed(1)}s`, box.x + box.w - 30, box.y + 12);
+      for (const bomb of b.newsBombs) {
+        ctx.fillStyle = bomb.defused ? '#44e064' : Math.sin(this.totalTime * 14) > 0 ? '#ff3344' : '#ff9632';
+        ctx.fillRect(Math.round(bomb.x - 8), Math.round(bomb.y - 8), 16, 16);
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(Math.round(bomb.x - 8), Math.round(bomb.y - 8), 16, 16);
+        ctx.fillStyle = '#08060c';
+        ctx.font = 'bold 7px monospace';
+        ctx.fillText(bomb.defused ? 'OK' : bomb.label, Math.round(bomb.x - 6), Math.round(bomb.y + 3));
+      }
+      drawSoul(ctx, b.soulX, b.soulY, '#ff2233');
+    } else if (b.subPhase === 'fight_target') {
+      ctx.strokeStyle = '#706a7a';
+      ctx.strokeRect(box.x + 16, box.y + 12, box.w - 32, box.h - 24);
+      ctx.fillStyle = '#2e2638';
+      ctx.fillRect(box.x + box.w / 2 - 14, box.y + 14, 28, box.h - 28);
+      const cursorX = box.x + 18 + b.targetCursor * (box.w - 36);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(Math.round(cursorX) - 2, box.y + 10, 4, box.h - 20);
+    } else if (b.subPhase === 'fight_anim') {
+      drawBattleSlashEffect(
+        ctx,
+        160,
+        56,
+        b.slashTimer,
+        b.lastDamage,
+        b.enemyId === 'blue_boss' && b.lastDamage === 0 ? 'ERROU' : undefined
+      );
+    } else if (b.subPhase === 'act_list') {
+      const visibleActs = this.getVisibleBattleActs(b);
+      visibleActs.forEach((act, idx) => {
+        const ax = box.x + 14 + (idx % 2) * 136;
+        const ay = box.y + 22 + Math.floor(idx / 2) * 18;
+        if (idx === b.subIdx) drawSoul(ctx, ax, ay - 3, '#ff2233');
+        ctx.fillStyle = idx === b.subIdx ? '#ffe44d' : '#ffffff';
+        ctx.font = '8px monospace';
+        ctx.fillText(`* ${act.name}`, ax + 9, ay);
+      });
+    } else if (b.subPhase === 'item_list') {
+      if (this.inventory.length === 0) {
+        ctx.fillStyle = '#8a8296';
+        ctx.font = '9px monospace';
+        ctx.fillText('* Você não possui itens no momento.', box.x + 16, box.y + 26);
+      } else {
+        this.inventory.slice(0, 8).forEach((itemId, idx) => {
+          const item = ITEMS[itemId];
+          const ix = box.x + 18 + (idx % 2) * 134;
+          const iy = box.y + 18 + Math.floor(idx / 2) * 14;
+          if (idx === b.subIdx) drawSoul(ctx, ix, iy - 3, '#ff2233');
+          ctx.fillStyle = idx === b.subIdx ? '#ffe44d' : '#ffffff';
+          ctx.font = '8px monospace';
+          ctx.fillText(item?.shortName ?? itemId, ix + 10, iy);
+        });
+        const sel = ITEMS[this.inventory[b.subIdx]];
+        if (sel) {
+          const effectLabel =
+            sel.type === 'heal'
+              ? `+${sel.healAmount ?? 0} HP`
+              : sel.type === 'weapon'
+              ? `ATK +${sel.atkBonus ?? 0}`
+              : `DEF +${sel.defBonus ?? 0}`;
+          ctx.fillStyle = '#c8bdd9';
+          ctx.font = '7px monospace';
+          ctx.fillText(effectLabel, box.x + box.w - 50, box.y + box.h - 6);
+        }
+      }
+    } else if (b.subPhase === 'mercy_list') {
+      const spareColor = b.mercyDestroyed ? '#662832' : isSpareable ? '#ffe44d' : '#ffffff';
+      if (b.subIdx === 0) drawSoul(ctx, box.x + 20, box.y + 22, '#ff2233');
+      ctx.fillStyle = spareColor;
+      ctx.font = '9px monospace';
+      ctx.fillText(b.mercyDestroyed ? '* [POUPAR DESTRUÍDO]' : `* Poupar (${def.name})`, box.x + 30, box.y + 25);
+
+      if (def.fleeable) {
+        if (b.subIdx === 1) drawSoul(ctx, box.x + 20, box.y + 44, '#ff2233');
+        ctx.fillStyle = b.subIdx === 1 ? '#ffe44d' : '#ffffff';
+        ctx.fillText('* Fugir', box.x + 30, box.y + 47);
+      }
+    } else if (isDodge) {
+      if (b.enemyId === 'blue_boss' && b.bluePm) {
+        ctx.font = 'bold 7px monospace';
+        if (b.blueSoulMode === 'blue') {
+          ctx.fillStyle = '#38b6ff';
+          ctx.fillText('ALMA AZUL: ▲/Z PULA', 216, 26);
+        } else {
+          ctx.fillStyle = '#c8bdd9';
+          ctx.fillText('X/SHIFT: FOCO', 228, 26);
+        }
+        b.bluePm.draw(ctx, box);
+        const blinkHideBlue = b.invulnTimer > 0 && Math.floor(b.invulnTimer * 36) % 2 === 0;
+        if (!blinkHideBlue) {
+          drawSoul(ctx, b.blueSoul.x, b.blueSoul.y, b.blueSoulMode === 'blue' ? '#2f5bff' : '#ff2233');
+        }
+        if (b.blueFlashAlpha > 0) {
+          ctx.fillStyle = `rgba(255,255,255,${Math.min(0.6, b.blueFlashAlpha * 0.5)})`;
+          ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+        }
+      } else {
+        if (
+          b.enemyId === 'zack_boss' ||
+          b.enemyId === 'doggo' ||
+          b.enemyId === 'undyne_boss' ||
+          b.enemyId === 'royal_guards' ||
+          b.enemyId === 'asgore_boss'
+        ) {
+          ctx.font = 'bold 7px monospace';
+          ctx.fillStyle = '#38b6ff';
+          ctx.fillText('AZUL = PARE', 238, 16);
+          if (b.enemyId === 'zack_boss' || b.enemyId === 'royal_guards' || b.enemyId === 'asgore_boss') {
+            ctx.fillStyle = '#ff9632';
+            ctx.fillText('LARANJA = MOVA', 238, 26);
+          }
+          if (b.soulMode === 'blue') {
+            ctx.fillStyle = '#2f5bff';
+            ctx.fillText('▲/Z: PULA', 238, 36);
+          }
+        } else if (b.soulMode === 'purple') {
+          ctx.font = 'bold 7px monospace';
+          ctx.fillStyle = '#c84bff';
+          ctx.fillText('TEIAS: ▲/▼ TROCA LINHA', 216, 16);
+          if (b.enemyId === 'muffet_boss') {
+            const signLabels = ['ARANHAS!', 'CROISSANTS!', 'HORA DO MASCOTE!', 'ROSQUINHAS!', 'ENXAME DE TEIA!'];
+            const signText = signLabels[b.turnNumber % 5];
+            ctx.fillStyle = b.turnNumber % 5 === 2 ? '#ff52b8' : '#ffe44d';
+            ctx.fillText(signText, 216, 26);
+          }
+        } else if (b.soulMode === 'yellow') {
+          ctx.font = 'bold 7px monospace';
+          ctx.fillStyle = '#ffe44d';
+          ctx.fillText('[Z] ATIRA NAS BOMBAS', 216, 36);
+        }
+      if (b.activeGravityPull) {
+        ctx.font = 'bold 7px monospace';
+        ctx.fillStyle = '#5cf2ff';
+        const gLabel = b.activeGravityPull.gy > 0 ? 'GRAVIDADE ▼' : 'GRAVIDADE ◄';
+        ctx.fillText(gLabel, 234, 28);
+      }
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(box.x + 1, box.y + 1, box.w - 2, box.h - 2);
+      ctx.clip();
+
+      if (b.activeGravityPull) {
+        ctx.fillStyle = 'rgba(56, 182, 255, 0.08)';
+        ctx.fillRect(box.x, box.y, box.w, box.h);
+        ctx.fillStyle = 'rgba(92, 242, 255, 0.35)';
+        ctx.font = 'bold 9px monospace';
+        const arrow = b.activeGravityPull.gy > 0 ? '↓' : '←';
+        ctx.fillText(arrow, box.x + 8, box.y + 16);
+        ctx.fillText(arrow, box.x + box.w - 16, box.y + box.h - 8);
+      }
+
+      if (b.soulMode === 'purple') {
+        ctx.strokeStyle = '#73299e';
+        ctx.lineWidth = 1.5;
+        for (const ly of [box.y + 18, box.y + box.h / 2, box.y + box.h - 18]) {
+          ctx.beginPath();
+          ctx.moveTo(box.x, ly);
+          ctx.lineTo(box.x + box.w, ly);
+          ctx.stroke();
+        }
+      }
+
+      for (const shot of b.playerShots) {
+        ctx.fillStyle = '#ffe44d';
+        ctx.fillRect(Math.round(shot.x - 1), Math.round(shot.y - 4), 3, 7);
+      }
+
+      // Fala de fase do chefe, só no começo do turno para não disputar atenção com os ataques.
+      const said = bossLine(b.enemyId, b.turnNumber, routeTone(this.flags));
+      if (said && b.subPhase === 'dodge' && b.dodgeTimer > 2) {
+        ctx.save();
+        ctx.font = '7px monospace';
+        ctx.textAlign = 'center';
+        const width = ctx.measureText(said.text).width + 8;
+        ctx.fillStyle = 'rgba(0,0,0,0.85)';
+        ctx.fillRect(160 - width / 2, 92, width, 10);
+        ctx.fillStyle = ['#ffffff', '#ffe44d', '#ff7a6b'][said.phase];
+        ctx.fillText(said.text, 160, 99);
+        ctx.restore();
+      }
+
+      // Mudança de fase do chefe: moldura na cor da nova fala.
+      if (said && said.phase > 0 && b.turnNumber % 3 === 0 && b.subPhase === 'dodge' && b.dodgeTimer > 3.3) {
+        ctx.strokeStyle = said.phase === 1 ? '#ffe44d' : '#ff7a6b';
+        ctx.lineWidth = 1 + (b.dodgeTimer - 3.3) * 8;
+        ctx.strokeRect(4, 4, 312, 232);
+        ctx.lineWidth = 1;
+      }
+      // Anel fino ao surgir e ao sumir cada projétil; faíscas na alma quando há dano.
+      for (const bul of b.bullets) {
+        const born = bul.age - (bul.delay ?? 0);
+        const left = bul.maxAge - bul.age;
+        const size = born >= 0 && born < 0.18 ? 4 + born * 40 : left > 0 && left < 0.15 ? left * 40 : 0;
+        if (!size) continue;
+        ctx.strokeStyle = bul.color ?? '#ffffff';
+        ctx.beginPath();
+        ctx.arc(bul.x, bul.y, size, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      if (b.invulnTimer > 0.75) {
+        ctx.fillStyle = '#ffe44d';
+        const d = 6 + (1 - Math.min(1, b.invulnTimer)) * 30;
+        for (let k = 0; k < 6; k++) ctx.fillRect(b.soulX + Math.cos(k) * d, b.soulY + Math.sin(k) * d, 2, 2);
+      }
+      // Gravidade ativa: traços caindo na direção do puxão.
+      if (b.activeGravityPull) {
+        ctx.fillStyle = 'rgba(95,240,255,0.5)';
+        for (let k = 0; k < 8; k++) ctx.fillRect(108 + k * 14, 108 + ((this.totalTime * 60 + k * 23) % 72), 1, 6);
+      }
+
+      // Rastro das lanças já lançadas.
+      for (const bul of b.bullets) {
+        if (bul.kind !== 'spear' || bul.age < (bul.delay ?? 0)) continue;
+        const len = Math.hypot(bul.vx, bul.vy) || 1;
+        ctx.strokeStyle = 'rgba(56,224,255,0.35)';
+        ctx.beginPath();
+        ctx.moveTo(bul.x, bul.y);
+        ctx.lineTo(bul.x - (bul.vx / len) * 14, bul.y - (bul.vy / len) * 14);
+        ctx.stroke();
+      }
+
+      // Draw bullets (including fair telegraph previews, knives, soul-shields, spears, blasters & bones)
+      for (const bul of b.bullets) {
+        const col = bul.color ?? '#ffffff';
+        const delay = bul.delay ?? 0;
+
+        // Fair telegraph warning before delayed projectile launches
+        if (bul.age < delay) {
+          const pulse = 0.35 + 0.45 * Math.abs(Math.sin(this.totalTime * 16));
+          ctx.save();
+          ctx.globalAlpha = pulse;
+          ctx.strokeStyle = col;
+          ctx.lineWidth = 1;
+          const clampedX = Math.max(box.x + 4, Math.min(box.x + box.w - 4, bul.x));
+          const clampedY = Math.max(box.y + 4, Math.min(box.y + box.h - 4, bul.y));
+          if (bul.kind === 'gaster_blaster' || bul.kind === 'lightning') {
+            ctx.setLineDash([3, 3]);
+            ctx.beginPath();
+            if (Math.abs(bul.vx) >= Math.abs(bul.vy)) {
+              ctx.moveTo(box.x, clampedY);
+              ctx.lineTo(box.x + box.w, clampedY);
+            } else {
+              ctx.moveTo(clampedX, box.y);
+              ctx.lineTo(clampedX, box.y + box.h);
+            }
+            ctx.stroke();
+            ctx.setLineDash([]);
+          } else {
+            ctx.beginPath();
+            ctx.arc(Math.round(clampedX), Math.round(clampedY), 4, 0, Math.PI * 2);
+            // Traço curto mostrando para onde o ataque vai.
+            const len = Math.hypot(bul.vx, bul.vy);
+            if (len > 0) {
+              ctx.moveTo(clampedX, clampedY);
+              ctx.lineTo(clampedX + (bul.vx / len) * 10, clampedY + (bul.vy / len) * 10);
+            }
+            ctx.stroke();
+          }
+          ctx.restore();
+          continue;
+        }
+
+        ctx.fillStyle = col;
+        if (bul.kind === 'shield_wall' && bul.w && bul.h) {
+          const sx = Math.round(bul.x - bul.w / 2);
+          const sy = Math.round(bul.y - bul.h / 2);
+          ctx.fillStyle = 'rgba(56, 182, 255, 0.35)';
+          ctx.fillRect(sx, sy, Math.round(bul.w), Math.round(bul.h));
+          ctx.strokeStyle = col;
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(sx, sy, Math.round(bul.w), Math.round(bul.h));
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(Math.round(bul.x - 1), Math.round(bul.y - 4), 2, 8);
+        } else if (bul.shape === 'bone' && bul.w && bul.h) {
+          const bx = Math.round(bul.x - bul.w / 2);
+          const by = Math.round(bul.y - bul.h / 2);
+          ctx.fillRect(bx, by, Math.round(bul.w), Math.round(bul.h));
+          if (bul.h >= bul.w) {
+            ctx.fillRect(bx - 1, by, Math.round(bul.w) + 2, 2);
+            ctx.fillRect(bx - 1, by + Math.round(bul.h) - 2, Math.round(bul.w) + 2, 2);
+          } else {
+            ctx.fillRect(bx, by - 1, 2, Math.round(bul.h) + 2);
+            ctx.fillRect(bx + Math.round(bul.w) - 2, by - 1, 2, Math.round(bul.h) + 2);
+          }
+        } else if (bul.kind === 'knife') {
+          const ang = Math.atan2(bul.vy, bul.vx);
+          ctx.save();
+          ctx.translate(Math.round(bul.x), Math.round(bul.y));
+          ctx.rotate(ang);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(-5, -1, 4, 2);
+          ctx.fillStyle = col;
+          ctx.beginPath();
+          ctx.moveTo(7, 0);
+          ctx.lineTo(-1, -3);
+          ctx.lineTo(-1, 3);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        } else if (bul.kind === 'spear' || bul.kind === 'trident_sweep') {
+          const ang = Math.atan2(bul.vy, bul.vx);
+          ctx.save();
+          ctx.translate(Math.round(bul.x), Math.round(bul.y));
+          ctx.rotate(ang);
+          ctx.fillRect(-7, -1, 11, 2);
+          ctx.beginPath();
+          ctx.moveTo(7, 0);
+          ctx.lineTo(2, -3);
+          ctx.lineTo(2, 3);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        } else if (bul.kind === 'disco_bomb') {
+          ctx.fillStyle = col;
+          ctx.fillRect(Math.round(bul.x - 5), Math.round(bul.y - 5), 10, 10);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(Math.round(bul.x - 2), Math.round(bul.y - 2), 4, 4);
+        } else if (bul.kind === 'heal_pellet') {
+          ctx.fillStyle = '#44e064';
+          ctx.beginPath();
+          ctx.arc(Math.round(bul.x), Math.round(bul.y), bul.radius + 1, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(Math.round(bul.x - 1), Math.round(bul.y - 3), 2, 6);
+          ctx.fillRect(Math.round(bul.x - 3), Math.round(bul.y - 1), 6, 2);
+        } else if (bul.kind === 'gaster_blaster' || bul.kind === 'lightning') {
+          ctx.fillStyle = bul.kind === 'lightning' ? '#ffe44d' : '#5cf2ff';
+          ctx.fillRect(Math.round(bul.x - (bul.w ?? 10) / 2), Math.round(bul.y - (bul.h ?? 10) / 2), bul.w ?? 10, bul.h ?? 10);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(Math.round(bul.x - 2), Math.round(bul.y - 2), 4, 4);
+        } else if (bul.kind === 'star_blazing' || bul.kind === 'sword_slash') {
+          ctx.fillStyle = bul.kind === 'star_blazing' ? col : '#e0aaff';
+          ctx.fillRect(Math.round(bul.x - 4), Math.round(bul.y - 1), 8, 2);
+          ctx.fillRect(Math.round(bul.x - 1), Math.round(bul.y - 4), 2, 8);
+        } else {
+          ctx.beginPath();
+          ctx.arc(Math.round(bul.x), Math.round(bul.y), bul.radius, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      // Draw SOUL
+      const blinkHide = b.invulnTimer > 0 && Math.floor(b.invulnTimer * 18) % 2 === 0;
+      if (!blinkHide) {
+        if (b.soulMode === 'yellow') {
+          ctx.save();
+          ctx.translate(Math.round(b.soulX), Math.round(b.soulY));
+          ctx.scale(1, -1);
+          drawSoul(ctx, 0, 0, '#ffe44d');
+          ctx.restore();
+        } else {
+          drawSoul(
+            ctx,
+            b.soulX,
+            b.soulY,
+            b.soulMode === 'purple' ? '#c84bff' : b.soulMode === 'blue' ? '#2f5bff' : '#ff2233'
+          );
+        }
+      }
+      ctx.restore();
+      }
+    }
+
+    // Player stats strip (+ Magenta KARMA bar during Blue Boss)
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 9px monospace';
+    ctx.fillText(`${this.stats.name}   LV ${this.stats.lv}`, 20, 200);
+    ctx.fillText('HP', 132, 200);
+    ctx.fillStyle = '#802020';
+    ctx.fillRect(150, 192, 48, 9);
+    const activeKr = b.enemyId === 'blue_boss' ? Math.min(b.blueKarma, Math.max(0, this.stats.hp - 1)) : 0;
+    const baseHpW = Math.round((Math.max(0, this.stats.hp - activeKr) / this.stats.maxHp) * 48);
+    const totalHpW = Math.round((this.stats.hp / this.stats.maxHp) * 48);
+    ctx.fillStyle = '#ffe44d';
+    ctx.fillRect(150, 192, baseHpW, 9);
+    if (activeKr > 0 && totalHpW > baseHpW) {
+      ctx.fillStyle = '#d946ef';
+      ctx.fillRect(150 + baseHpW, 192, totalHpW - baseHpW, 9);
+    }
+    if (b.enemyId === 'blue_boss') {
+      ctx.fillStyle = activeKr > 0 ? '#e879f9' : '#c8bdd9';
+      ctx.font = 'bold 7px monospace';
+      ctx.fillText('KR', 202, 199);
+      ctx.font = 'bold 9px monospace';
+      ctx.fillStyle = activeKr > 0 ? '#f0abfc' : '#ffffff';
+      ctx.fillText(`${this.stats.hp} / ${this.stats.maxHp}`, 216, 200);
+    } else {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(`${this.stats.hp} / ${this.stats.maxHp}`, 206, 200);
+    }
+
+    // 4 Action Buttons
+    const actLabel = b.enemyId === 'asriel_boss' && b.asrielPhase >= 3 ? 'SALVAR' : 'AGIR';
+    const labels = ['LUTAR', actLabel, 'ITEM', 'POUPAR'];
+    labels.forEach((lbl, idx) => {
+      const bx = 20 + idx * 72;
+      const by = 210;
+      const bw = 64;
+      const bh = 22;
+      const isBrokenMercy = idx === 3 && b.mercyDestroyed;
+      const isHighlighted =
+        (b.subPhase === 'menu' && b.mainIdx === idx) ||
+        (idx === 0 && b.subPhase === 'fight_target') ||
+        (idx === 1 && b.subPhase === 'act_list') ||
+        (idx === 2 && b.subPhase === 'item_list') ||
+        (idx === 3 && b.subPhase === 'mercy_list');
+      ctx.strokeStyle = isBrokenMercy ? '#662832' : isHighlighted ? '#ffe44d' : '#ff9632';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(bx, by, bw, bh);
+      if (isHighlighted) {
+        drawSoul(ctx, bx + 10, by + 11, '#ff2233');
+      }
+      ctx.fillStyle = isBrokenMercy ? '#662832' : isHighlighted ? '#ffe44d' : '#ff9632';
+      ctx.font = 'bold 8px monospace';
+      ctx.fillText(lbl, bx + 18, by + 14);
+      if (isBrokenMercy) {
+        ctx.strokeStyle = '#ff2233';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(bx + 4, by + 4);
+        ctx.lineTo(bx + bw - 4, by + bh - 4);
+        ctx.moveTo(bx + bw - 4, by + 4);
+        ctx.lineTo(bx + 4, by + bh - 4);
+        ctx.stroke();
+      }
+    });
+    if (isBlueShake) {
+      ctx.restore();
+    }
+    } finally {
+      ctx.restore();
+    }
+  }
+
+  private computeWrappedLines(
+    ctx: CanvasRenderingContext2D | null,
+    text: string,
+    maxW: number,
+    fontSize: number
+  ): string[] {
+    const measure = (s: string): number => {
+      if (ctx) {
+        ctx.font = `${fontSize}px monospace`;
+        return ctx.measureText(s).width;
+      }
+      return s.length * fontSize * 0.6;
+    };
+    const result: string[] = [];
+    for (const paragraph of text.split('\n')) {
+      const words = paragraph.split(' ');
+      let line = '';
+      for (const word of words) {
+        const test = line ? `${line} ${word}` : word;
+        if (measure(test) > maxW && line) {
+          result.push(line);
+          line = word;
+        } else {
+          line = test;
+        }
+      }
+      if (line) {
+        result.push(line);
+      } else if (paragraph === '') {
+        result.push('');
+      }
+    }
+    return result;
+  }
+
+  private drawWrappedText(
+    ctx: CanvasRenderingContext2D,
+    text: string,
+    x: number,
+    y: number,
+    maxW: number,
+    lineH: number,
+    color: string,
+    fontSize: number
+  ): void {
+    ctx.save();
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = color;
+    ctx.font = `${fontSize}px monospace`;
+    const lines = this.computeWrappedLines(ctx, text, maxW, fontSize);
+    let curY = y;
+    for (const line of lines) {
+      if (line) {
+        ctx.fillText(line, x, curY);
+      }
+      curY += lineH;
+    }
+    ctx.restore();
+  }
+}

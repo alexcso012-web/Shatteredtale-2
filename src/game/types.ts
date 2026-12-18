@@ -1,0 +1,786 @@
+export type Direction = 'up' | 'down' | 'left' | 'right';
+
+export type GameMode =
+  | 'title'
+  | 'intro'
+  | 'overworld'
+  | 'dialogue'
+  | 'battle'
+  | 'menu'
+  | 'cutscene'
+  | 'paused'
+  | 'gameover'
+  | 'chapter_end';
+
+export type RoomId =
+  | 'ruins_start'
+  | 'ruins_flowey'
+  | 'ruins_entrance'
+  | 'ruins_switches'
+  | 'ruins_dummy'
+  | 'ruins_froggit_hall'
+  | 'ruins_plaza'
+  | 'ruins_napstablook'
+  | 'ruins_perspective'
+  | 'ruins_side_alcove'
+  | 'ruins_tree_courtyard'
+  | 'toriel_home_foyer'
+  | 'toriel_home_kitchen'
+  | 'toriel_home_bedroom'
+  | 'ruins_basement'
+  | 'ruins_exit_gate'
+  | 'ruins_end_flowey'
+  | 'snowdin_forest_entry'
+  | 'snowdin_bridge_path'
+  | 'snowdin_doggo_post'
+  | 'snowdin_ice_puzzle'
+  | 'snowdin_dogs_trail'
+  | 'snowdin_greater_bridge'
+  | 'snowdin_town'
+  | 'snowdin_shop'
+  | 'snowdin_inn'
+  | 'snowdin_grillbys'
+  | 'snowdin_zack_arena'
+  | 'snowdin_waterfall_gate'
+  | 'snowdin_brothers_house'
+  | 'waterfall_entry'
+  | 'waterfall_caverns'
+  | 'waterfall_bridge_seeds'
+  | 'waterfall_tall_grass'
+  | 'waterfall_hub_crossroads'
+  | 'waterfall_wish_cavern'
+  | 'waterfall_mystery_corridor'
+  | 'gaster_limbo'
+  | 'waterfall_garbage_shore'
+  | 'waterfall_crystal_puzzle'
+  | 'waterfall_quiet_bridge'
+  | 'waterfall_undyne_peak'
+  | 'waterfall_hotland_gate'
+  | 'hotland_entry'
+  | 'hotland_lab'
+  | 'hotland_vent_corridor'
+  | 'hotland_cooking_studio'
+  | 'hotland_guards_bridge'
+  | 'hotland_news_studio'
+  | 'hotland_muffet_lair'
+  | 'mtt_resort_lobby'
+  | 'hotland_date_terrace'
+  | 'core_entrance'
+  | 'core_branch_west'
+  | 'core_branch_east'
+  | 'core_puzzle_nexus'
+  | 'core_final_corridor'
+  | 'hotland_end_threshold'
+  | 'true_lab_entry'
+  | 'true_lab_corridor'
+  | 'true_lab_power'
+  | 'new_home_entry'
+  | 'new_home_house'
+  | 'new_home_basement_coffins'
+  | 'judgement_hall'
+  | 'throne_room'
+  | 'barrier_room'
+  | 'surface_overlook';
+
+export type PortraitId =
+  | 'none'
+  | 'flowey_smug'
+  | 'flowey_wicked'
+  | 'flowey_hesitant'
+  | 'flowey_shocked'
+  | 'toriel_warm'
+  | 'toriel_worried'
+  | 'toriel_anxious'
+  | 'toriel_shocked'
+  | 'toriel_sad'
+  | 'toriel_determined'
+  | 'chara_neutral'
+  | 'chara_amused'
+  | 'chara_cold'
+  | 'napstablook'
+  | 'froggit'
+  | 'blue_calm'
+  | 'blue_smirk'
+  | 'blue_anxious'
+  | 'blue_serious'
+  | 'blue_flustered'
+  | 'zack_proud'
+  | 'zack_happy'
+  | 'zack_shocked'
+  | 'zack_determined'
+  | 'doggo'
+  | 'lesser_dog'
+  | 'dog_couple'
+  | 'greater_dog'
+  | 'grillby'
+  | 'snowdin_shop'
+  | 'snowdin_npc'
+  | 'undyne_fierce'
+  | 'undyne_confident'
+  | 'undyne_blush'
+  | 'undyne_empathetic'
+  | 'kid_excited'
+  | 'kid_worried'
+  | 'gaster_calm'
+  | 'gaster_smirk'
+  | 'waterfall_npc'
+  | 'alphys_shy'
+  | 'alphys_excited'
+  | 'alphys_nervous'
+  | 'alphys_blush'
+  | 'mettaton_box'
+  | 'mettaton_ex'
+  | 'muffet'
+  | 'rg01'
+  | 'rg02'
+  | 'hotland_npc'
+  | 'asgore_sad'
+  | 'asgore_determined'
+  | 'asgore_warm'
+  | 'asgore_calm'
+  | 'asgore_fierce'
+  | 'asriel_kid'
+  | 'asriel_god'
+  | 'omega_flowey'
+  | 'amalgamate'
+  | 'town_npc'
+  | 'frisk';
+
+export type SpeakerVoice =
+  | 'narrator'
+  | 'flowey'
+  | 'toriel'
+  | 'chara'
+  | 'napstablook'
+  | 'monster'
+  | 'blue'
+  | 'zack'
+  | 'grillby'
+  | 'dog'
+  | 'undyne'
+  | 'kid'
+  | 'gaster'
+  | 'alphys'
+  | 'mettaton'
+  | 'muffet'
+  | 'guard'
+  | 'asgore'
+  | 'asriel'
+  | 'amalgamate';
+
+export interface DialogueChoice {
+  label: string;
+  nextIndex?: number;
+  setFlag?: string;
+  triggerAction?: string;
+  reply?: DialogueLine[];
+}
+
+export interface DialogueLine {
+  text: string;
+  speaker?: string;
+  portrait?: PortraitId;
+  voice?: SpeakerVoice;
+  choices?: DialogueChoice[];
+  onCompleteAction?: string;
+  /** Optional glitch effect on text/portrait for universal crack moments */
+  glitch?: boolean;
+}
+
+export interface ItemDef {
+  id: string;
+  name: string;
+  shortName: string;
+  type: 'heal' | 'weapon' | 'armor';
+  healAmount?: number;
+  atkBonus?: number;
+  defBonus?: number;
+  description: string;
+  price?: number;
+}
+
+export interface PlayerStats {
+  name: string;
+  lv: number;
+  hp: number;
+  maxHp: number;
+  baseAtk: number;
+  baseDef: number;
+  xp: number;
+  gold: number;
+  weaponId: string;
+  armorId: string;
+}
+
+export interface StoryFlags {
+  introSeen: boolean;
+  floweyMet: boolean;
+  torielMet: boolean;
+  torielWalkActive: boolean;
+  switch1Pressed: boolean;
+  switch2Pressed: boolean;
+  switchesSolved: boolean;
+  dummyDone: boolean;
+  dummyOutcome: 'none' | 'spared' | 'fought';
+  torielPhoneReceived: boolean;
+  froggitHallDone: boolean;
+  candyTaken: number;
+  rockPushed: boolean;
+  napstablookDone: boolean;
+  napstablookOutcome: 'none' | 'spared' | 'fought';
+  perspectiveLeverA: boolean;
+  perspectiveLeverB: boolean;
+  perspectiveSolved: boolean;
+  ribbonTaken: boolean;
+  knifeTaken: boolean;
+  torielHomeArrived: boolean;
+  sleptInBed: boolean;
+  gotPie: boolean;
+  askedToLeave: boolean;
+  basementWarn1: boolean;
+  basementWarn2: boolean;
+  basementWarn3: boolean;
+  torielBossDone: boolean;
+  torielOutcome: 'none' | 'spared' | 'killed';
+  killsCount: number;
+  sparesCount: number;
+  killedLog: string;
+  killsWaterfall: number;
+  killsRuins: number;
+  killsHotland: number;
+  killsSnowdin: number;
+  seenScenes: string;
+  sparedLog: string;
+  talkedTorielCount: number;
+  spiderBought: boolean;
+  // Act 2: Snowdin flags
+  ruinsCompleted: boolean;
+  snowdinTwigBroken: boolean;
+  blueFirstMet: boolean;
+  bridgeBrothersMet: boolean;
+  doggoDone: boolean;
+  doggoOutcome: 'none' | 'spared' | 'killed';
+  snowLever1: boolean;
+  snowLever2: boolean;
+  zackSeqStep: number;
+  zackSeqSolved: boolean;
+  zackLamps: number;
+  zackLampsSolved: boolean;
+  icePuzzleSolved: boolean;
+  dogsCoupleDone: boolean;
+  dogsCoupleOutcome: 'none' | 'spared' | 'killed';
+  lesserDogDone: boolean;
+  lesserDogOutcome: 'none' | 'spared' | 'killed';
+  snowmanPieceTaken: boolean;
+  greaterDogDone: boolean;
+  greaterDogOutcome: 'none' | 'spared' | 'killed';
+  grillbysVisited: boolean;
+  grillbysFood: 'none' | 'burg' | 'fries';
+  innSlept: boolean;
+  zackBossDone: boolean;
+  zackOutcome: 'none' | 'spared' | 'killed';
+  snowdinCompleted: boolean;
+  snowdinKillsCount: number;
+  snowdinSparesCount: number;
+  // Snowdin House & Cooking Event
+  brothersHouseVisited: boolean;
+  cookingEventDone: boolean;
+  cookingQuality: 'none' | 'perfect' | 'chaotic';
+  // Act 3: Waterfall flags
+  waterfallEntered: boolean;
+  kidMet: boolean;
+  kidFollowerActive: boolean;
+  seed1Placed: boolean;
+  seed2Placed: boolean;
+  seed3Placed: boolean;
+  seed4Placed: boolean;
+  seedPuzzleSolved: boolean;
+  undyneAmbushDone: boolean;
+  blueWaterfallTalked: boolean;
+  crystalTone1: boolean;
+  crystalTone2: boolean;
+  crystalTone3: boolean;
+  crystalPuzzleSolved: boolean;
+  madDummyDone: boolean;
+  madDummyOutcome: 'none' | 'spared' | 'killed';
+  kidCliffEventDone: boolean;
+  kidCliffSaved: boolean;
+  undyneMentionedBlue: number;
+  gasterDoorVisible: boolean;
+  gasterLimboVisited: boolean;
+  gasterChessSeen: boolean;
+  undyneBossDone: boolean;
+  undyneOutcome: 'none' | 'spared' | 'killed';
+  waterfallCompleted: boolean;
+  waterfallKillsCount: number;
+  waterfallSparesCount: number;
+  blueUndyneBond: number;
+  // Act 4: Hotland & CORE flags
+  hotlandEntered: boolean;
+  alphysLabVisited: boolean;
+  phoneUpgraded: boolean;
+  alphysFanficRead: boolean;
+  blueLabNotesRead: boolean;
+  quizShowDone: boolean;
+  quizScore: number;
+  hotlandLasersDisabled: boolean;
+  ventSwitch1: boolean;
+  ventSwitch2: boolean;
+  ventPuzzleSolved: boolean;
+  cookingShowDone: boolean;
+  cookingShowScore: number;
+  royalGuardsDone: boolean;
+  rgOutcome: 'none' | 'spared' | 'killed';
+  newsShowDone: boolean;
+  newsShowScore: number;
+  muffetDone: boolean;
+  muffetOutcome: 'none' | 'spared' | 'killed';
+  muffetDonutBought: boolean;
+  resortInnSlept: boolean;
+  alphysDateRecruited: boolean;
+  dateDecorChoice: 'none' | 'lanterns' | 'neon';
+  dateActivityChoice: 'none' | 'tea_duel' | 'pasta';
+  dateMettatonAssist: boolean;
+  blueUndyneDateDone: boolean;
+  coreWestNode: boolean;
+  coreEastNode: boolean;
+  corePuzzleSolved: boolean;
+  mettatonBossDone: boolean;
+  mettatonOutcome: 'none' | 'spared' | 'killed';
+  hotlandGasterDoorVisible: boolean;
+  gasterReturnRoom: string;
+  hotlandCompleted: boolean;
+  hotlandKillsCount: number;
+  hotlandSparesCount: number;
+  // Act 5: True Lab, New Home, Judgement, Asgore & Endings
+  trueLabUnlocked: boolean;
+  trueLabEntered: boolean;
+  trueLabPowerRestored: boolean;
+  amalgamateDone: boolean;
+  trueLabCompleted: boolean;
+  trueLabVinesBlocked: boolean;
+  newHomeEntered: boolean;
+  newHomeStoryStage: number;
+  wornDaggerTaken: boolean;
+  heartLocketTaken: boolean;
+  coffinsInspected: boolean;
+  judgementDone: boolean;
+  blueBossDone: boolean;
+  blueBossDefeated: boolean;
+  asgoreIntroSeen: boolean;
+  asgoreBattleDone: boolean;
+  asgoreOutcome: 'none' | 'spared' | 'killed';
+  omegaFloweyDone: boolean;
+  omegaFloweyOutcome: 'none' | 'spared' | 'killed';
+  asrielBattleDone: boolean;
+  barrierBroken: boolean;
+  postGameUnlocked: boolean;
+  torielStayChoice: 'none' | 'stay' | 'leave';
+  genocideCharaChoice: 'none' | 'erase' | 'refuse';
+  act5Route: 'none' | 'true_pacifist' | 'neutral' | 'genocide';
+  act5Completed: boolean;
+  [key: string]: boolean | number | string;
+}
+
+export interface SaveData {
+  version: number;
+  roomId: RoomId;
+  x: number;
+  y: number;
+  facing: Direction;
+  stats: PlayerStats;
+  inventory: string[];
+  dimensionalBox?: string[];
+  flags: StoryFlags;
+  playTimeSeconds: number;
+  savedAtIso: string;
+}
+
+export type TileType =
+  | 0 // Floor (Ruins stone)
+  | 1 // Wall (Purple Ruins brick)
+  | 2 // Grass / Mossy stone
+  | 3 // Golden flowers bed
+  | 4 // Dark void / chasm
+  | 5 // Water / puddle
+  | 6 // Spikes (active)
+  | 7 // Spikes (retracted)
+  | 8 // Home wood floor
+  | 9 // Home wall
+  | 10 // Home rug / carpet
+  | 11 // Cracked reality tile (subtle purple/static fissure)
+  | 12 // Exit grand floor
+  | 13 // Snowdin snow floor
+  | 14 // Snowdin packed snow trail
+  | 15 // Frozen reflective ice floor
+  | 16 // Snow-covered dense pine wall
+  | 17 // Frozen river / icy gorge
+  | 18 // Wooden Snowdin bridge planks
+  | 19 // Snowdin wooden cabin wall
+  | 20 // Grillby's / Inn warm wooden floor
+  | 21 // Waterfall dark slate cavern floor
+  | 22 // Waterfall glowing deep cavern wall
+  | 23 // Waterfall animated bioluminescent shallow water / stream
+  | 24 // Waterfall rushing chasm / waterfall basin (solid)
+  | 25 // Waterfall damp wooden boardwalk
+  | 26 // Waterfall tall glowing reeds (walkable, dense)
+  | 27 // Waterfall luminous lotus bridge (from Bridge Seeds)
+  | 28 // Gaster Limbo monochrome void tile
+  | 29 // Hotland industrial metal floor
+  | 30 // Hotland magma / lava chasm (solid)
+  | 31 // Hotland industrial steel-crimson wall (solid)
+  | 32 // Hotland steam vent / catwalk grate (walkable)
+  | 33 // Hotland active laser barrier (solid)
+  | 34 // MTT Resort polished marble floor
+  | 35 // CORE glowing cobalt-violet grid floor
+  | 36 // CORE sleek tech wall (solid)
+  | 37 // True Lab dark sterile floor
+  | 38 // True Lab rusted/dark laboratory wall (solid)
+  | 39 // New Home monumental gray stone floor
+  | 40 // New Home monumental gray arch wall (solid)
+  | 41 // New Home Residence warm gray-gold floor
+  | 42 // New Home Residence stone-cream wall (solid)
+  | 43 // New Home Residence golden-amber carpet
+  | 44 // Judgement Hall golden sunlit marble floor
+  | 45 // Judgement Hall tall golden pillar tile (solid)
+  | 46 // Throne Room royal golden-amber runner
+  | 47 // Barrier blinding silver/white threshold
+  | 48 // Surface sunlit green meadow grass
+  | 49; // Surface mountain cliff wall (solid)
+
+export interface DoorTrigger {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  targetRoom: RoomId;
+  spawnX: number;
+  spawnY: number;
+  spawnFacing: Direction;
+  requiredFlag?: keyof StoryFlags;
+  lockedMessage?: string;
+}
+
+export interface RoomObject {
+  id: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  solid: boolean;
+  sprite:
+    | 'save_star'
+    | 'switch_off'
+    | 'switch_marked_off'
+    | 'switch_on'
+    | 'lever_off'
+    | 'lever_on'
+    | 'dummy'
+    | 'candy_pedestal'
+    | 'rock'
+    | 'napstablook'
+    | 'spider_web'
+    | 'froggit_npc'
+    | 'sign'
+    | 'pillar'
+    | 'dead_tree'
+    | 'bookshelf'
+    | 'chair'
+    | 'fireplace'
+    | 'stove'
+    | 'fridge'
+    | 'sink'
+    | 'bed'
+    | 'table_pie'
+    | 'ribbon_sparkle'
+    | 'knife_sparkle'
+    | 'flowey'
+    | 'toriel'
+    | 'crack_lore'
+    | 'phone_item'
+    | 'blue_npc'
+    | 'zack_npc'
+    | 'doggo_npc'
+    | 'lesser_dog_npc'
+    | 'dogs_couple_npc'
+    | 'greater_dog_npc'
+    | 'grillby_npc'
+    | 'shopkeeper_npc'
+    | 'innkeeper_npc'
+    | 'town_bunny'
+    | 'town_bear'
+    | 'town_kid'
+    | 'snowman'
+    | 'pine_tree'
+    | 'holiday_tree'
+    | 'sentry_booth'
+    | 'stool'
+    | 'counter'
+    | 'snow_lever_off'
+    | 'zp_sign' | 'zp_blue' | 'zp_blue_on' | 'zp_orange' | 'zp_orange_on' | 'zp_white' | 'zp_white_on' | 'zp_lamp_off' | 'zp_lamp_on'
+    | 'snow_lever_on'
+    | 'twig'
+    | 'undyne_npc'
+    | 'kid_monster_npc'
+    | 'gaster_npc'
+    | 'gaster_door'
+    | 'echo_flower'
+    | 'glowing_mushroom'
+    | 'crystal_pillar'
+    | 'crystal_switch_off'
+    | 'crystal_switch_on'
+    | 'bridge_seed'
+    | 'onion_npc'
+    | 'temmie_npc'
+    | 'mad_dummy_npc'
+    | 'couch_blue'
+    | 'cooking_pot'
+    | 'chess_table'
+    | 'waterfall_cascade'
+    | 'alphys_npc'
+    | 'mettaton_npc'
+    | 'mettaton_ex_npc'
+    | 'muffet_npc'
+    | 'rg_guard_npc'
+    | 'resort_npc'
+    | 'terminal'
+    | 'laser_emitter'
+    | 'steam_vent'
+    | 'elevator_door'
+    | 'bomb_prop'
+    | 'fanfic_note'
+    | 'lab_monitor'
+    | 'date_table'
+    | 'fountain'
+    | 'lab_vat'
+    | 'amalgamate_npc'
+    | 'power_generator'
+    | 'coffin'
+    | 'throne'
+    | 'asgore_npc'
+    | 'vine_barrier'
+    | 'barrier_portal'
+    | 'soul_capsule'
+    | 'none';
+  hiddenIfFlag?: keyof StoryFlags;
+  shownIfFlag?: keyof StoryFlags;
+  onInteractId: string;
+  label?: string;
+}
+
+export interface TriggerZone {
+  id: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  onceFlag?: keyof StoryFlags;
+  eventId: string;
+}
+
+export interface RoomDef {
+  id: RoomId;
+  name: string;
+  width: number; // in tiles
+  height: number; // in tiles
+  tiles: TileType[][];
+  doors: DoorTrigger[];
+  objects: RoomObject[];
+  triggers: TriggerZone[];
+  encounterPool?: string[];
+  encounterRate?: number; // chance per step frame
+  music:
+    | 'ruins'
+    | 'home'
+    | 'tense'
+    | 'snowdin'
+    | 'town'
+    | 'grillbys'
+    | 'zack'
+    | 'waterfall'
+    | 'undyne'
+    | 'gaster'
+    | 'hotland'
+    | 'lab'
+    | 'mettaton'
+    | 'muffet'
+    | 'core'
+    | 'date'
+    | 'true_lab'
+    | 'new_home'
+    | 'judgement'
+    | 'asgore'
+    | 'his_theme'
+    | 'surface_sunset'
+    | 'none';
+  hasTorielFollower?: boolean;
+  torielAnchor?: { x: number; y: number };
+  hasKidFollower?: boolean;
+}
+
+export type EnemyId =
+  | 'flowey_tutorial'
+  | 'dummy'
+  | 'froggit'
+  | 'whimsun'
+  | 'moldsmal'
+  | 'loox'
+  | 'vegetoid'
+  | 'napstablook'
+  | 'toriel_boss'
+  | 'snowdrake'
+  | 'icecap'
+  | 'chilldrake'
+  | 'doggo'
+  | 'lesser_dog'
+  | 'dogamy_dogaressa'
+  | 'greater_dog'
+  | 'zack_boss'
+  | 'aaron'
+  | 'woshua'
+  | 'moldbygg'
+  | 'shyren'
+  | 'mad_dummy'
+  | 'undyne_boss'
+  | 'vulkin'
+  | 'tsunderplane'
+  | 'pyrope'
+  | 'royal_guards'
+  | 'muffet_boss'
+  | 'final_froggit'
+  | 'knight_knight'
+  | 'madjick'
+  | 'mettaton_boss'
+  | 'amalgamate_endogeny'
+  | 'blue_boss'
+  | 'asgore_boss'
+  | 'omega_flowey_boss'
+  | 'asriel_boss';
+
+export interface ActOption {
+  id: string;
+  name: string;
+  description?: string;
+}
+
+export interface BattleBullet {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  radius: number;
+  damage: number;
+  kind:
+    | 'pellet'
+    | 'fly'
+    | 'frog'
+    | 'moth'
+    | 'blob'
+    | 'ring'
+    | 'carrot'
+    | 'tear'
+    | 'fire'
+    | 'fire_spiral'
+    | 'ice'
+    | 'crystal'
+    | 'bone'
+    | 'paw'
+    | 'blade'
+    | 'spear'
+    | 'bubble'
+    | 'note'
+    | 'dumbbell'
+    | 'lava'
+    | 'plane'
+    | 'bomb'
+    | 'spider'
+    | 'croissant'
+    | 'orb'
+    | 'disco_bomb'
+    | 'heart_wave'
+    | 'leg_sweep'
+    | 'sun_orb'
+    | 'magic_orb'
+    | 'gaster_blaster'
+    | 'sword_slash'
+    | 'trident'
+    | 'trident_sweep'
+    | 'star_blazing'
+    | 'lightning'
+    | 'vine_spike'
+    | 'vine_lash'
+    | 'amalgamate_wave'
+    | 'knife'
+    | 'shield_wall'
+    | 'heal_pellet';
+  age: number;
+  maxAge: number;
+  /** Optional telegraph countdown in seconds before the bullet becomes active and moves */
+  delay?: number;
+  /** Optional sinusoidal weave amplitude/frequency along perpendicular axis */
+  waveAmp?: number;
+  waveFreq?: number;
+  waveAxis?: 'x' | 'y';
+  /** Optional linear acceleration (for boomerangs, swoops, accelerating spears/knives) */
+  accelX?: number;
+  accelY?: number;
+  /** Optional soul gravity pull cue carried by telekinetic attacks (Blue Natsuki) */
+  gravityPull?: { gx: number; gy: number };
+  homing?: boolean;
+  color?: string;
+  gravity?: number;
+  bounce?: boolean;
+  rule?: 'normal' | 'blue' | 'orange';
+  shape?: 'circle' | 'bone';
+  w?: number;
+  h?: number;
+  shootable?: boolean;
+  hp?: number;
+}
+
+export interface EnemyDef {
+  id: EnemyId;
+  name: string;
+  hp: number;
+  maxHp: number;
+  atk: number;
+  def: number;
+  xpReward: number;
+  goldReward: number;
+  checkText: string;
+  flavorTexts: string[];
+  acts: ActOption[];
+  boss?: boolean;
+  fleeable: boolean;
+}
+
+export interface EngineSnapshot {
+  mode: GameMode;
+  roomId: RoomId;
+  roomName: string;
+  stats: PlayerStats;
+  inventoryCount: number;
+  muted: boolean;
+  hasSave: boolean;
+  saveSummary: { roomName: string; lv: number; playTimeSeconds: number } | null;
+  endingSummary: {
+    chapter: 1 | 2 | 3 | 4 | 5;
+    outcome: 'pacifist' | 'neutral' | 'aggressive';
+    act5Route?: 'true_pacifist' | 'neutral' | 'genocide';
+    torielOutcome: 'spared' | 'killed' | 'none';
+    zackOutcome: 'spared' | 'killed' | 'none';
+    undyneOutcome: 'spared' | 'killed' | 'none';
+    mettatonOutcome: 'spared' | 'killed' | 'none';
+    asgoreOutcome?: 'spared' | 'killed' | 'none';
+    torielStayChoice?: 'stay' | 'leave' | 'none';
+    genocideCharaChoice?: 'erase' | 'refuse' | 'none';
+    blueUndyneBond: number;
+    blueUndyneDateDone: boolean;
+    trueLabCompleted?: boolean;
+    barrierBroken?: boolean;
+    killsCount: number;
+    sparesCount: number;
+    lv: number;
+    playTimeSeconds: number;
+  } | null;
+}
