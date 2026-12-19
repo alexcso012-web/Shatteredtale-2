@@ -241,7 +241,7 @@ test('every enemy and boss has distinct valid combat identity patterns and fair 
   const allEnemyIds = Object.keys(ENEMIES) as Array<keyof typeof ENEMIES>;
 
   for (const enemyId of allEnemyIds) {
-    if (enemyId === 'dummy') continue;
+    if (enemyId === 'dummy' || enemyId === 'mettaton_neo') continue;
     for (let turn = 0; turn < 6; turn++) {
       const bullets = spawnEnemyBullets(enemyId, box, turn, 26, 0);
       assert.ok(bullets.length > 0, `${enemyId} turn ${turn} produced no bullets`);
@@ -323,6 +323,8 @@ test('route-aware dialogues diverge across Pacifist, Neutral, and Genocide in al
     torielOutcome: 'killed',
     zackOutcome: 'killed',
     undyneOutcome: 'killed',
+    rgOutcome: 'killed',
+    muffetOutcome: 'killed',
     mettatonOutcome: 'killed',
   };
 

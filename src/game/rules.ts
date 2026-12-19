@@ -473,7 +473,15 @@ export function isEligibleForTrueLab(flags: StoryFlags): boolean {
 }
 
 export function classifyAct5Route(flags: StoryFlags): Act5Route {
+  const hotlandBossesBlocked =
+    flags.rgOutcome === 'spared' ||
+    flags.muffetOutcome === 'spared' ||
+    (flags.rgDone && flags.rgOutcome !== 'killed') ||
+    (flags.muffetDone && flags.muffetOutcome !== 'killed') ||
+    (flags.hotlandCompleted && (flags.rgOutcome !== 'killed' || flags.muffetOutcome !== 'killed'));
+
   if (
+    !hotlandBossesBlocked &&
     flags.sparesCount === 0 &&
     (flags.killsRuins ?? 0) >= QUOTA.ruins &&
     (flags.killsSnowdin ?? 0) >= QUOTA.snowdin &&
@@ -531,25 +539,27 @@ export function getStoryRouteTone(flags: StoryFlags): StoryRouteTone {
     return 'pacifist';
   }
 
-  // Genocida de verdade: nenhum monstro poupado e a cota de cada região cumprida (20, 16 e 18),
-  // além da morte do chefe de cada região já concluída. Poucas mortes isoladas são Neutra.
+  // Genocida exige: zero poupados, cota regional cumprida e todos os chefes/encontros obrigatórios abatidos.
   const clean = flags.sparesCount === 0;
   const ruinsOk = clean && (flags.killsRuins ?? 0) >= QUOTA.ruins;
   const snowdinOk = ruinsOk && flags.torielOutcome === 'killed' && (flags.killsSnowdin ?? 0) >= QUOTA.snowdin;
   const waterfallOk = snowdinOk && flags.zackOutcome === 'killed' && (flags.killsWaterfall ?? 0) >= QUOTA.waterfall;
-  if (flags.hotlandCompleted) {
-    if (waterfallOk && flags.undyneOutcome === 'killed' && (flags.killsHotland ?? 0) >= QUOTA.hotland && flags.mettatonOutcome === 'killed') return 'genocide';
-  } else if (flags.waterfallCompleted) {
-    if (waterfallOk && flags.undyneOutcome === 'killed') return 'genocide';
-  } else if (flags.snowdinCompleted) {
-    if (snowdinOk && flags.zackOutcome === 'killed') return 'genocide';
-  } else if (flags.ruinsCompleted) {
-    if (ruinsOk && flags.torielOutcome === 'killed') return 'genocide';
-  } else if (ruinsOk) {
+
+  if (flags.waterfallCompleted) {
+    if (!waterfallOk || flags.undyneOutcome !== 'killed') return 'neutral';
+    // Se RG 01/02 ou Muffet foram explicitamente poupados ou não foram eliminados quando o encontro terminou, aborta Genocida.
+    if (flags.rgOutcome === 'spared' || flags.muffetOutcome === 'spared') return 'neutral';
+    if (flags.rgDone && flags.rgOutcome !== 'killed') return 'neutral';
+    if (flags.muffetDone && flags.muffetOutcome !== 'killed') return 'neutral';
     return 'genocide';
   }
-
-  return 'neutral';
+  if (flags.snowdinCompleted) {
+    return snowdinOk && flags.zackOutcome === 'killed' ? 'genocide' : 'neutral';
+  }
+  if (flags.ruinsCompleted) {
+    return ruinsOk && flags.torielOutcome === 'killed' ? 'genocide' : 'neutral';
+  }
+  return ruinsOk ? 'genocide' : 'neutral';
 }
 
 export function getKilledKeyCharacters(flags: StoryFlags): string[] {

@@ -354,7 +354,7 @@ test('Act 5 tiles, True Lab eligibility, route classification, and New Home item
   // Single kill NEVER triggers Genocide!
   assert.equal(classifyAct5Route({ ...pacifistReady, killsCount: 1, torielOutcome: 'killed' }), 'neutral');
 
-  // True Genocide requires high kill count and all major bosses killed
+  // True Genocide requires high kill count and all major bosses (including RG and Muffet) killed
   const genocideFlags = {
     ...createInitialFlags(),
     killsCount: 94,
@@ -362,12 +362,20 @@ test('Act 5 tiles, True Lab eligibility, route classification, and New Home item
     killsSnowdin: 16,
     killsWaterfall: 18,
     killsHotland: 40,
+    hotlandCompleted: true,
     torielOutcome: 'killed' as const,
     zackOutcome: 'killed' as const,
     undyneOutcome: 'killed' as const,
+    rgOutcome: 'killed' as const,
+    muffetOutcome: 'killed' as const,
     mettatonOutcome: 'killed' as const,
   };
   assert.equal(classifyAct5Route(genocideFlags), 'genocide');
+  // Missing or spared RG / Muffet breaks Genocide and falls back to Neutral
+  assert.equal(classifyAct5Route({ ...genocideFlags, rgOutcome: 'none' as const }), 'neutral');
+  assert.equal(classifyAct5Route({ ...genocideFlags, rgOutcome: 'spared' as const }), 'neutral');
+  assert.equal(classifyAct5Route({ ...genocideFlags, muffetOutcome: 'none' as const }), 'neutral');
+  assert.equal(classifyAct5Route({ ...genocideFlags, muffetOutcome: 'spared' as const }), 'neutral');
 
   // New Home items: Worn Dagger / Heart Locket / Last Dream
   const stats = { ...createInitialStats(), maxHp: 20, hp: 5 };

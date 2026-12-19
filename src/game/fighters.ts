@@ -61,16 +61,41 @@ function face(ctx: Ctx, who: Who, f: Face, left: number, top: number, s: number)
 
 export function drawFighter(ctx: Ctx, enemyId: string, cx: number, cy: number, time: number, hurt: boolean, spareable: boolean, mood: string): boolean {
   const who = ({ blue_boss: 'blue', zack_boss: 'zack', undyne_boss: 'undyne', toriel_boss: 'toriel', flowey_tutorial: 'flowey',
-    mettaton_boss: 'mettaton', asgore_boss: 'asgore', asriel_boss: 'asriel' } as Record<string, Who>)[enemyId];
+    mettaton_boss: 'mettaton', mettaton_neo: 'mettaton', asgore_boss: 'asgore', asriel_boss: 'asriel' } as Record<string, Who>)[enemyId];
   if (who === 'asriel' && mood === 'god') return false; // a forma divina original é preservada
   if (!who) return false;
+  const isNeo = enemyId === 'mettaton_neo';
   const undying = mood.startsWith('undying');
   const attacking = mood === 'attacking' || mood === 'undying_attack';
-  const f: Face = undying ? 'angry' : hurt ? 'surprised' : mood === 'angry' || mood === 'wicked' ? 'angry' : attacking ? 'serious'
+  const f: Face = isNeo ? 'serious' : undying ? 'angry' : hurt ? 'surprised' : mood === 'angry' || mood === 'wicked' ? 'angry' : attacking ? 'serious'
     : mood === 'tired' ? 'tired' : spareable || mood === 'blush' ? (who === 'blue' ? 'tired' : 'happy') : 'neutral';
   const left = Math.round(cx) - 24;
   const top = Math.round(cy) - 32 + (attacking ? -2 : Math.sin(time * 2) > 0 ? 0 : 1);
   const r = (x: number, y: number, w: number, h: number, c: string) => { ctx.fillStyle = c; ctx.fillRect(left + x, top + y, w, h); };
+  if (isNeo) {
+    // Silhueta Mettaton NEO: asas metálicas largas, aura vermelha contida e canhão no braço direito.
+    const wingY = Math.round(Math.sin(time * 3) * 1.5);
+    ctx.fillStyle = `rgba(255,56,96,${0.12 + 0.06 * Math.sin(time * 5)})`;
+    ctx.fillRect(left - 24, top - 8, 96, 74);
+    // Asa esquerda
+    r(-22, 6 + wingY, 22, 4, '#0d0812'); r(-20, 7 + wingY, 18, 2, '#d93860');
+    r(-18, 11 + wingY, 18, 6, '#0d0812'); r(-16, 12 + wingY, 15, 4, '#242033');
+    r(-12, 17 + wingY, 14, 7, '#0d0812'); r(-10, 18 + wingY, 11, 5, '#3b1c2e');
+    r(-6, 24 + wingY, 8, 6, '#242033');
+    // Asa direita
+    r(48, 6 + wingY, 22, 4, '#0d0812'); r(50, 7 + wingY, 18, 2, '#d93860');
+    r(48, 11 + wingY, 18, 6, '#0d0812'); r(49, 12 + wingY, 15, 4, '#242033');
+    r(46, 17 + wingY, 14, 7, '#0d0812'); r(47, 18 + wingY, 11, 5, '#3b1c2e');
+    r(46, 24 + wingY, 8, 6, '#242033');
+    const neoPal = { ...C, o: '#ff2e63', d: '#12101a', n: '#484d68', q: '#e6e8f4', y: '#ff2e63', Y: '#7a1230' };
+    paint(ctx, 'mettaton', left, top, 2, 0, 24, 32, neoPal);
+    face(ctx, 'mettaton', 'serious', left, top, 2);
+    // Visor brilhante e canhão de braço
+    r(29, 18, 6, 4, '#ff2e63'); r(30, 19, 3, 2, '#ffffff');
+    r(18, 30, 12, 8, '#12101a'); r(20, 32, 8, 4, Math.sin(time * 7) > 0 ? '#ff2e63' : '#ffe44d');
+    r(-10, 28, 13, 8, '#12101a'); r(-9, 29, 11, 6, '#484d68'); r(-12, 30, 3, 4, '#ff2e63');
+    return true;
+  }
   if (who === 'blue') { // cauda e orelhas de lobo animadas, sempre com brilho de meia-alma
     const wag = Math.round(Math.sin(time * 3.5) * 2);
     r(36, 44 + wag, 14, 10, '#0d0812'); r(37, 45 + wag, 12, 8, '#2b2745');

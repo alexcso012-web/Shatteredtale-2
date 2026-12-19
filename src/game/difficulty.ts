@@ -231,7 +231,14 @@ export function zackBattle(turn: number, route: StoryRouteTone, kills: number): 
   return out;
 }
 
-const HARMLESS_BY_DESIGN = new Set<EnemyId>(['doggo', 'dummy', 'flowey_tutorial', 'blue_boss'] as EnemyId[]);
+const HARMLESS_BY_DESIGN = new Set<EnemyId>([
+  'doggo',
+  'dummy',
+  'flowey_tutorial',
+  'blue_boss',
+  'mettaton_neo',
+] as EnemyId[]);
+
 const TOUGHEN = new Set<EnemyId>([
   'froggit', 'whimsun', 'moldsmal', 'loox', 'vegetoid', 'napstablook', 'toriel_boss',
   'snowdrake', 'icecap', 'chilldrake', 'dogamy_dogaressa', 'lesser_dog', 'greater_dog', 'zack_boss',
@@ -240,6 +247,42 @@ const TOUGHEN = new Set<EnemyId>([
   'final_froggit', 'knight_knight', 'madjick', 'mettaton_boss',
   'asgore_boss', 'omega_flowey_boss', 'asriel_boss', 'amalgamate_endogeny',
 ] as EnemyId[]);
+
+const ENEMY_THEME: Partial<Record<EnemyId, { kind: BattleBullet['kind']; color: string; shape?: 'bone'; w?: number; h?: number }>> = {
+  froggit: { kind: 'fly', color: '#cfd8e0' },
+  whimsun: { kind: 'moth', color: '#dfe6ff' },
+  moldsmal: { kind: 'blob', color: '#a8e6b4' },
+  loox: { kind: 'ring', color: '#ffd98a' },
+  vegetoid: { kind: 'carrot', color: '#ff9a2a' },
+  napstablook: { kind: 'tear', color: '#9ad7ff' },
+  toriel_boss: { kind: 'fire', color: '#ff9b54' },
+  snowdrake: { kind: 'ice', color: '#bfe9ff' },
+  icecap: { kind: 'crystal', color: '#a6e8ff' },
+  chilldrake: { kind: 'ice', color: '#9fd0ff' },
+  dogamy_dogaressa: { kind: 'blade', color: '#dce4f2' },
+  lesser_dog: { kind: 'paw', color: '#e6e8f0' },
+  greater_dog: { kind: 'spear', color: '#ffffff' },
+  zack_boss: { kind: 'bone', color: '#ffffff', shape: 'bone', w: 7, h: 12 },
+  aaron: { kind: 'dumbbell', color: '#c4d7ff' },
+  woshua: { kind: 'bubble', color: '#9be7ff' },
+  moldbygg: { kind: 'blob', color: '#7fd36b' },
+  shyren: { kind: 'note', color: '#8ad8ff' },
+  mad_dummy: { kind: 'pellet', color: '#ffdf88' },
+  undyne_boss: { kind: 'spear', color: '#38e0ff' },
+  vulkin: { kind: 'lava', color: '#ff7a2a' },
+  tsunderplane: { kind: 'plane', color: '#ff9ec2' },
+  pyrope: { kind: 'fire', color: '#ff6e2a' },
+  royal_guards: { kind: 'spear', color: '#b4c6ff' },
+  muffet_boss: { kind: 'spider', color: '#e29eff' },
+  final_froggit: { kind: 'frog', color: '#a8f0b8' },
+  knight_knight: { kind: 'sun_orb', color: '#ffd966' },
+  madjick: { kind: 'magic_orb', color: '#5cf2ff' },
+  mettaton_boss: { kind: 'bomb', color: '#ff66b2' },
+  amalgamate_endogeny: { kind: 'amalgamate_wave', color: '#e8e8f2' },
+  asgore_boss: { kind: 'fire', color: '#ffaa38' },
+  omega_flowey_boss: { kind: 'pellet', color: '#ffffff' },
+  asriel_boss: { kind: 'star_blazing', color: '#ffe44d' },
+};
 
 export interface PassiveCheckTarget {
   name: string;
@@ -351,10 +394,10 @@ export function hitsStillSoul(shots: BattleBullet[], sx = CX, sy = CY): boolean 
 }
 
 /**
- * Auditoria global de dificuldade e anti-cheese:
- * - Diferencia velocidade/dano por rota (Pacifista < Neutro < Genocida)
- * - Simula centro, laterais, cantos e movimento contínuo Left/Right/Up/Down
- * - Garante que nenhuma estratégia passiva obtenha No-Hit sem leitura real (exceto turnos de gimmick/piedade).
+ * Refinamento de cobertura e ritmo (NUNCA altera blue_boss ou mettaton_neo):
+ * - Escala suave por rota (Pacifista < Neutro < Genocida) sem acelerar demais janelas de leitura
+ * - Quando um turno deixa corredores 100% passivos sem exigir leitura, adiciona poucas varreduras
+ *   rítmicas com o projétil/cor/identidade temática do próprio inimigo (nunca anéis genéricos).
  */
 export function toughen(
   shots: BattleBullet[],
@@ -362,13 +405,15 @@ export function toughen(
   turn: number,
   o: { redSoul: boolean; harmless?: boolean; route: StoryRouteTone }
 ): BattleBullet[] {
+  // Blindagem explícita: Blue Genocida e Mettaton NEO nunca são modificados por toughen().
+  if (id === 'blue_boss' || id === 'mettaton_neo') return shots;
   if (HARMLESS_BY_DESIGN.has(id) || !TOUGHEN.has(id) || o.harmless || !shots.length) return shots;
   if (shots.some((s) => (s as BattleBullet & { green?: boolean }).green)) return shots;
-  if (id === 'greater_dog' && turn % 2 === 1) return shots; // cão dormindo: ficar parado é a solução
+  if (id === 'greater_dog' && turn % 2 === 1) return shots;
 
-  const routeMult = o.route === 'genocide' ? 1.18 : o.route === 'neutral' ? 1.08 : 1.0;
   const isBoss = id.endsWith('_boss') || id === 'amalgamate_endogeny' || id === 'royal_guards';
-  const baseBoost = isBoss ? 1.04 : 1.12;
+  const routeMult = o.route === 'genocide' ? 1.12 : o.route === 'neutral' ? 1.05 : 1.0;
+  const baseBoost = isBoss ? 1.0 : 1.06;
   const boost = baseBoost * routeMult;
 
   const out = shots.map((s) => ({
@@ -379,35 +424,37 @@ export function toughen(
   }));
 
   const isPurple = !o.redSoul && id === 'muffet_boss';
-  if (!o.redSoul && !isPurple) return out; // Yellow Soul (Mettaton) mantém espaçamento justo de tiro
+  if (!o.redSoul && !isPurple) return out; // Yellow Soul mantém espaçamento justo de tiro
 
   const targets = isPurple ? PURPLE_PASSIVE_TARGETS : RED_PASSIVE_TARGETS;
   const speed = isPurple ? 84 : 74;
-  const missed = targets
+  let remaining = targets
     .map((t) => ({ t, sim: simulatePassiveTarget(out, t, speed, 4.2) }))
     .filter((entry) => entry.sim.hitCount === 0);
 
-  if (missed.length === 0) return out;
+  if (remaining.length === 0) return out;
 
-  const template = out.find((s) => s.kind !== 'heal_pellet' && !s.rule && s.damage > 0) ?? out[0];
-  const baseDmg = Math.max(4, template.damage || 5);
-  const sp = (isBoss ? 86 : 78) * (o.route === 'genocide' ? 1.12 : 1);
+  const theme = ENEMY_THEME[id];
+  const sample = out.find((s) => s.kind !== 'heal_pellet' && !s.rule && s.damage > 0) ?? out[0];
+  const baseKind: BattleBullet['kind'] = theme?.kind ?? (sample.kind === 'heal_pellet' ? 'pellet' : sample.kind);
+  const baseColor = theme?.color ?? sample.color ?? '#ffffff';
+  const baseDmg = Math.max(4, sample.damage || 5);
+  const sweepSpeed = (isBoss ? 84 : 76) * (o.route === 'genocide' ? 1.08 : 1);
 
-  const buildSweepOrAimed = (
+  const buildThemedSweep = (
     pt: { x: number; y: number },
     missedList: Array<{ sim: { endX: number; endY: number } }>,
     idx: number
   ): BattleBullet => {
-    const delay = 0.65 + idx * 0.36;
+    const delay = 0.72 + idx * 0.42;
     if (isPurple) {
       const fromLeft = (turn + idx) % 2 === 0;
-      const sx = fromLeft ? L - 10 : L + W + 10;
       return {
-        kind: template.kind === 'heal_pellet' ? 'spider' : template.kind,
-        color: template.color ?? '#e29eff',
-        x: sx,
+        kind: baseKind,
+        color: baseColor,
+        x: fromLeft ? L - 10 : L + W + 10,
         y: pt.y,
-        vx: (fromLeft ? 1 : -1) * sp,
+        vx: (fromLeft ? 1 : -1) * sweepSpeed,
         vy: 0,
         radius: 4.5,
         damage: baseDmg,
@@ -417,8 +464,8 @@ export function toughen(
       };
     }
 
-    const sameRow = missedList.filter((m) => Math.abs(m.sim.endY - pt.y) <= 7).length;
-    const sameCol = missedList.filter((m) => Math.abs(m.sim.endX - pt.x) <= 7).length;
+    const sameRow = missedList.filter((m) => Math.abs(m.sim.endY - pt.y) <= 8).length;
+    const sameCol = missedList.filter((m) => Math.abs(m.sim.endX - pt.x) <= 8).length;
     let sx: number;
     let sy: number;
     let vx: number;
@@ -428,36 +475,36 @@ export function toughen(
       const fromLeft = pt.x >= CX || (turn + idx) % 2 === 0;
       sx = fromLeft ? L - 10 : L + W + 10;
       sy = pt.y;
-      vx = (fromLeft ? 1 : -1) * sp;
+      vx = (fromLeft ? 1 : -1) * sweepSpeed;
       vy = 0;
     } else if (sameCol >= 2) {
       sx = pt.x;
       sy = T - 10;
       vx = 0;
-      vy = sp;
+      vy = sweepSpeed;
     } else {
       const fromTop = (idx + turn) % 2 === 0;
       const fromLeft = pt.x > CX;
-      sx = fromTop ? pt.x + (fromLeft ? -26 : 26) : fromLeft ? L - 12 : L + W + 12;
-      sy = fromTop ? T - 10 : pt.y + (idx % 2 === 0 ? -14 : 14);
+      sx = fromTop ? pt.x + (fromLeft ? -22 : 22) : fromLeft ? L - 10 : L + W + 10;
+      sy = fromTop ? T - 10 : pt.y + (idx % 2 === 0 ? -12 : 12);
       const dx = pt.x - sx;
       const dy = pt.y - sy;
       const dist = Math.hypot(dx, dy) || 1;
-      vx = (dx / dist) * sp;
-      vy = (dy / dist) * sp;
+      vx = (dx / dist) * sweepSpeed;
+      vy = (dy / dist) * sweepSpeed;
     }
 
     return {
-      kind: template.kind === 'heal_pellet' ? 'ring' : template.kind,
-      color: template.color ?? '#ffffff',
-      shape: template.shape === 'bone' ? 'bone' : undefined,
-      w: template.shape === 'bone' ? 7 : undefined,
-      h: template.shape === 'bone' ? 12 : undefined,
+      kind: baseKind,
+      color: baseColor,
+      shape: theme?.shape,
+      w: theme?.w,
+      h: theme?.h,
       x: sx,
       y: sy,
       vx,
       vy,
-      radius: Math.min(5, Math.max(3.5, template.radius || 4)),
+      radius: Math.min(5, Math.max(3.5, sample.radius || 4)),
       damage: baseDmg,
       delay,
       age: 0,
@@ -466,11 +513,10 @@ export function toughen(
   };
 
   const result = [...out];
-  let remaining = missed;
   let count = 0;
-  while (remaining.length > 0 && count < 9) {
+  while (remaining.length > 0 && count < 6) {
     const pt = { x: remaining[0].sim.endX, y: remaining[0].sim.endY };
-    result.push(buildSweepOrAimed(pt, remaining, count));
+    result.push(buildThemedSweep(pt, remaining, count));
     count += 1;
     remaining = targets
       .map((t) => ({ t, sim: simulatePassiveTarget(result, t, speed, 4.2) }))
@@ -479,4 +525,5 @@ export function toughen(
 
   return result;
 }
+
 

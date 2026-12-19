@@ -446,8 +446,10 @@ test('Cota de Hotland: 40 compartilhada; restantes aparecem só na Genocida em c
   const f = { ...createInitialFlags(), killsCount: 55, killsRuins: 20, killsSnowdin: 16, killsWaterfall: 18, killsHotland: 15 };
   assert.equal(quotaRemaining(f, 'hotland'), 25);
   assert.equal(quotaRemaining({ ...f, killsWaterfall: 17 }, 'hotland'), null);
-  assert.equal(getStoryRouteTone({ ...f, hotlandCompleted: true, killsHotland: 40, mettatonOutcome: 'killed', waterfallCompleted: true, undyneOutcome: 'killed', snowdinCompleted: true, ruinsCompleted: true, torielOutcome: 'killed', zackOutcome: 'killed' } as any), 'genocide');
-  assert.equal(getStoryRouteTone({ ...f, hotlandCompleted: true, killsHotland: 39, mettatonOutcome: 'killed', waterfallCompleted: true, undyneOutcome: 'killed', snowdinCompleted: true, ruinsCompleted: true, torielOutcome: 'killed', zackOutcome: 'killed' } as any), 'neutral');
+  assert.equal(getStoryRouteTone({ ...f, hotlandCompleted: true, killsHotland: 40, rgOutcome: 'killed', muffetOutcome: 'killed', mettatonOutcome: 'killed', waterfallCompleted: true, undyneOutcome: 'killed', snowdinCompleted: true, ruinsCompleted: true, torielOutcome: 'killed', zackOutcome: 'killed' } as any), 'genocide');
+  assert.equal(getStoryRouteTone({ ...f, hotlandCompleted: true, killsHotland: 39, rgOutcome: 'killed', muffetOutcome: 'killed', mettatonOutcome: 'killed', waterfallCompleted: true, undyneOutcome: 'killed', snowdinCompleted: true, ruinsCompleted: true, torielOutcome: 'killed', zackOutcome: 'killed' } as any), 'neutral');
+  assert.equal(getStoryRouteTone({ ...f, hotlandCompleted: true, killsHotland: 40, rgOutcome: 'killed', muffetOutcome: 'spared', mettatonOutcome: 'killed', waterfallCompleted: true, undyneOutcome: 'killed', snowdinCompleted: true, ruinsCompleted: true, torielOutcome: 'killed', zackOutcome: 'killed' } as any), 'neutral');
+  assert.equal(getStoryRouteTone({ ...f, hotlandCompleted: true, killsHotland: 40, rgOutcome: 'spared', muffetOutcome: 'killed', mettatonOutcome: 'killed', waterfallCompleted: true, undyneOutcome: 'killed', snowdinCompleted: true, ruinsCompleted: true, torielOutcome: 'killed', zackOutcome: 'killed' } as any), 'neutral');
 });
 
 test('NPCs e eventos de Hotland (Alphys, culinária, notícias, resort) existem e estão em chão livre', () => {

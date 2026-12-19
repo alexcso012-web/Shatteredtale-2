@@ -737,6 +737,7 @@ export type EnemyId =
   | 'knight_knight'
   | 'madjick'
   | 'mettaton_boss'
+  | 'mettaton_neo'
   | 'amalgamate_endogeny'
   | 'blue_boss'
   | 'asgore_boss'

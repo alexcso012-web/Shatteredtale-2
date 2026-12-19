@@ -631,6 +631,21 @@ const PACIFIST_SCRIPTS: Partial<Record<EnemyId, EnemyScript>> = {
     moodHurt: 'shocked',
     moodHit: 'happy',
   },
+  mettaton_neo: {
+    turns: [
+      'Acha mesmo que eu ia correr... enquanto você ameaça o mundo inteiro?',
+      'Alphys salvou a todos lá no fundo. Eu só preciso ganhar um segundo.',
+      'Não há plateia aqui. Apenas o fim deste roteiro.',
+    ],
+    spareable: ['...'],
+    hitPlayer: ['...'],
+    dodged: ['Vá em frente. Não vou sair daqui.'],
+    hurt: ['Ghh... mesmo assim... o show não pode deixar você passar...'],
+    moodDefault: 'angry',
+    moodSpareable: 'sad',
+    moodHurt: 'shocked',
+    moodHit: 'angry',
+  },
   amalgamate_endogeny: {
     turns: [
       '*...au... quem... tá aí...?* (Os contornos tremem buscando carinho.)',

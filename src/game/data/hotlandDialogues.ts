@@ -874,7 +874,7 @@ export function getHotlandEventDialogue(eventId: string, flags: StoryFlags): Dia
             voice: 'mettaton',
           },
           {
-            text: '* A frequência de emergência do seu celular captou os detonadores automaticamente. Desative as 4 cargas com [Z / Confirmar] se quiser seguir adiante.',
+            text: '* A frequência de emergência captou os quatro detonadores no cenário. Hora de agir depressa.',
             voice: 'narrator',
             onCompleteAction: 'start_news_show',
           },
@@ -888,7 +888,7 @@ export function getHotlandEventDialogue(eventId: string, flags: StoryFlags): Dia
           voice: 'mettaton',
         },
         {
-          text: '* F-Frisk, eu hackeei os detonadores pelo seu celular! Aproxime o coração dos 4 artefatos no quadro e pressione [Z / Confirmar] antes que o relógio zere!',
+          text: '* F-Frisk, eu hackeei os detonadores pelo seu celular! Corre nos quatro artefatos antes que o relógio zere!',
           speaker: 'Alphys',
           portrait: 'alphys_nervous',
           voice: 'alphys',
@@ -1700,7 +1700,7 @@ export function getHotlandEventDialogue(eventId: string, flags: StoryFlags): Dia
       if (routeTone === 'genocide') {
         return [
           {
-            text: '* (Clique...) As portas do CORE se fecham num estalo seco. Os refletores acendem sem aplausos de plateia.',
+            text: '* (Clique...) As portas do CORE se fecham num estalo seco. Os refletores não acendem. Não há plateia.',
             voice: 'narrator',
           },
           {
@@ -1710,15 +1710,16 @@ export function getHotlandEventDialogue(eventId: string, flags: StoryFlags): Dia
             voice: 'mettaton',
           },
           {
-            text: '* Alphys me construiu originalmente como uma máquina de combate, querida. Hoje... sem plateia e sem roteiro, eu assumo minha forma verdadeira para deter você aqui!',
+            text: '* Alphys me construiu primeiro como uma arma, querida. Hoje não tem roteiro, não tem aplauso... só o que restou entre você e o mundo.',
             speaker: 'Mettaton',
             portrait: 'mettaton_ex',
             voice: 'mettaton',
+            glitch: true,
           },
           {
-            text: '* O módulo AMARELO do seu celular ativa automaticamente. O palco vira uma arena de sobrevivência.',
+            text: '* Asas de metal abrem-se sob a penumbra vermelha. METTATON NEO bloqueia o caminho.',
             voice: 'narrator',
-            onCompleteAction: 'start_mettaton_ex_battle',
+            onCompleteAction: 'start_mettaton_neo_battle',
           },
         ];
       }
@@ -1743,7 +1744,7 @@ export function getHotlandEventDialogue(eventId: string, flags: StoryFlags): Dia
           voice: 'mettaton',
         },
         {
-          text: '* F-Frisk, ativei o modo AMARELO no seu coração pelo interruptor traseiro dele! Pressione [Z / Confirmar] durante os ataques para atirar nas bombas de disco e subir o IBOPE!',
+          text: '* F-Frisk, acabei de virar o interruptor traseiro dele! Seu coração agora responde na cor amarela — brilhe diante das câmeras!',
           speaker: 'Alphys',
           portrait: 'alphys_nervous',
           voice: 'alphys',
@@ -1752,6 +1753,18 @@ export function getHotlandEventDialogue(eventId: string, flags: StoryFlags): Dia
       ];
 
     case 'post_mettaton_ex_dialogue':
+      if (flags.mettatonOutcome === 'killed' && routeTone === 'genocide') {
+        return [
+          {
+            text: '* ...Não sobrou nem o brilho da carcaça. Apenas fumaça fria e o silêncio do palco vazio.',
+            voice: 'narrator',
+          },
+          {
+            text: '* A porta leste já estava aberta. Os últimos passos ecoam em direção à Capital.',
+            voice: 'narrator',
+          },
+        ];
+      }
       if (flags.mettatonOutcome === 'killed') {
         return [
           {

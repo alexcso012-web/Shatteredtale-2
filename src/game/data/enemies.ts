@@ -265,7 +265,7 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     def: 4,
     xpReward: 30,
     goldReward: 24,
-    checkText: '* DOGGO - ATK 8 DEF 4. Só consegue enxergar o que está em movimento! Fique parada nos golpes azuis.',
+    checkText: '* DOGGO - ATK 8 DEF 4. Não consegue enxergar absolutamente nada que não esteja se movendo.',
     flavorTexts: [
       '* Doggo fareja o ar procurando qualquer movimento mínimo.',
       '* As orelhas de Doggo giram como radares.',
@@ -355,7 +355,7 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     def: 5,
     xpReward: 200,
     goldReward: 65,
-    checkText: '* ZACK - ATK 10 DEF 5. 15 anos, 2 semanas na Guarda Real. O único que combina ossos AZUIS (pare!) e LARANJAS (mova-se!) com armadilhas criativas.',
+    checkText: '* ZACK - ATK 10 DEF 5. 15 anos, duas semanas na Guarda Real. Mistura ossos azuis e laranjas com o mesmo entusiasmo de um veterano.',
     flavorTexts: [
       '* Zack gira dois ossos — um azul, um laranja — com um sorriso confiante!',
       '* "Mostre seu ritmo, humana! Parar na hora certa também é coragem!"',
@@ -599,7 +599,7 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     def: 8,
     xpReward: 300,
     goldReward: 110,
-    checkText: '* MUFFET - ATK 15 DEF 8. Prega sua ALMA nas 3 linhas roxas! Use doces de aranha ou pague/negocie para poupar.',
+    checkText: '* MUFFET - ATK 15 DEF 8. Se você não comprar um doce, talvez ela sirva você no chá da tarde.',
     flavorTexts: [
       '* Muffet serve chá quente para pequenas aranhas ao redor do quadro!',
       '* "Ahuhu~ Vamos ver como você dança entre os fios, querida~"',
@@ -686,19 +686,41 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     def: 9,
     xpReward: 800,
     goldReward: 160,
-    checkText: '* METTATON EX - ATK 16 DEF 9. Estrela máxima do CORE! Pressione [Z] no modo AMARELO para destruir bombas de disco e elevar o IBOPE!',
+    checkText: '* METTATON EX - ATK 16 DEF 9. O corpo mais carismático do Subterrâneo; seu ponto fraco é o coração exposto.',
     flavorTexts: [
       '* Mettaton EX faz uma pose dramática enquanto holofotes varrem o palco!',
       '* "O show precisa continuar, querida! Olhe esses índices de audiência subindo!"',
-      '* O coração AMARELO pulsa pronto para disparar no ritmo dos aplausos!',
+      '* Seu coração AMARELO vibra no compasso dos aplausos da plateia.',
       '* Câmeras flutuantes aproximam-se para registrar cada esquiva perfeita.',
       '* A plateia solta um suspiro coletivo quando o IBOPE se aproxima da meta!',
     ],
     acts: [
       { id: 'check', name: 'Checar' },
-      { id: 'pose', name: 'Posar com Estilo (+IBOPE)' },
-      { id: 'boast', name: 'Provocar Plateia (+IBOPE)' },
-      { id: 'heel_turn', name: 'Ligar para Alphys' },
+      { id: 'pose', name: 'Posar' },
+      { id: 'boast', name: 'Provocar Plateia' },
+      { id: 'heel_turn', name: 'Dramatizar' },
+    ],
+    boss: true,
+    fleeable: false,
+  },
+  mettaton_neo: {
+    id: 'mettaton_neo',
+    name: 'Mettaton NEO',
+    hp: 30000,
+    maxHp: 30000,
+    atk: 90,
+    def: 9,
+    xpReward: 50000,
+    goldReward: 0,
+    checkText: '* METTATON NEO - ATK 90 DEF 9. A última linha de defesa de Alphys.',
+    flavorTexts: [
+      '* Asas metálicas estendem-se em silêncio sob o palco apagado.',
+      '* Não há câmeras. Apenas um brilho vermelho no visor de Mettaton.',
+      '* O palco espera pelo próximo movimento.',
+    ],
+    acts: [
+      { id: 'check', name: 'Checar' },
+      { id: 'talk', name: 'Encarar' },
     ],
     boss: true,
     fleeable: false,
@@ -791,7 +813,7 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     def: 10,
     xpReward: 0,
     goldReward: 0,
-    checkText: '* OMEGA FLOWEY - Seis almas humanas estão presas dentro desta forma distorcida. Peça ajuda!',
+    checkText: '* OMEGA FLOWEY - Seis almas humanas pulsam presas dentro desta forma distorcida. Elas ainda podem ouvir você.',
     flavorTexts: [
       '* O mundo inteiro dobra-se sob o sorriso distorcido de seis almas roubadas!',
       '* Risadas metálicas ecoam pela tela enquanto as vinhas se fecham!',
@@ -821,8 +843,8 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
       '* Apesar de todo o poder das almas, a voz dele treme quando você não recua.',
     ],
     acts: [
-      { id: 'hope', name: 'ESPERANÇA (Diminuir Dano)' },
-      { id: 'dream', name: 'SONHAR (Curar + Último Sonho)' },
+      { id: 'hope', name: 'Esperança' },
+      { id: 'dream', name: 'Sonhar' },
       { id: 'save_toriel_asgore', name: 'Toriel & Asgore' },
       { id: 'save_undyne', name: 'Undyne' },
       { id: 'save_alphys', name: 'Alphys' },
@@ -2902,6 +2924,10 @@ export function spawnEnemyBullets(
         });
       }
       break;
+    }
+    case 'mettaton_neo': {
+      // Forma de última defesa: ele permanece imóvel diante de você.
+      return bullets;
     }
     case 'amalgamate_endogeny': {
       const pattern = turnNumber % 2;

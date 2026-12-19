@@ -3247,6 +3247,41 @@ export function drawBattleSprite(
       }
       break;
     }
+    case 'mettaton_neo': {
+      const hover = Math.round(Math.sin(time * 3.8) * 1.5);
+      const pulse = Math.sin(time * 6) > 0 ? 1 : 0;
+      ctx.fillStyle = 'rgba(255, 46, 99, 0.14)';
+      ctx.beginPath();
+      ctx.arc(x, y - 4 + hover, 34 + pulse * 3, 0, Math.PI * 2);
+      ctx.fill();
+      // Asas metálicas pontiagudas
+      px(ctx, x - 44, y - 24 + hover, 26, 8, '#191420');
+      px(ctx, x - 38, y - 16 + hover, 20, 6, '#331c2e');
+      px(ctx, x - 42, y - 22 + hover, 20, 2, '#ff2e63');
+      px(ctx, x + 18, y - 24 + hover, 26, 8, '#191420');
+      px(ctx, x + 18, y - 16 + hover, 20, 6, '#331c2e');
+      px(ctx, x + 22, y - 22 + hover, 20, 2, '#ff2e63');
+      // Cabelo / cabeça
+      px(ctx, x - 14, y - 34 + hover, 28, 16, '#14111d');
+      px(ctx, x - 10, y - 26 + hover, 20, 14, '#e6e4ee');
+      px(ctx, x - 10, y - 28 + hover, 10, 11, '#14111d');
+      px(ctx, x + 2, y - 20 + hover, 4, 3, '#ff2e63');
+      // Ombreiras e torso
+      px(ctx, x - 24, y - 12 + hover, 48, 12, '#ff2e63');
+      px(ctx, x - 22, y - 10 + hover, 44, 8, '#1f1928');
+      px(ctx, x - 13, y - 6 + hover, 26, 20, '#14111d');
+      // Núcleo em coração carmesim
+      px(ctx, x - 4 - pulse, y - 1 + hover - pulse, 8 + pulse * 2, 7 + pulse * 2, '#ff2e63');
+      // Canhão de braço e pernas blindadas
+      px(ctx, x - 34, y - 4 + hover, 12, 16, '#231c2d');
+      px(ctx, x - 36, y + 6 + hover, 6, 6, '#ff2e63');
+      px(ctx, x + 22, y - 2 + hover, 10, 18, '#231c2d');
+      px(ctx, x - 11, y + 14 + hover, 8, 18, '#14111d');
+      px(ctx, x + 3, y + 14 + hover, 8, 18, '#14111d');
+      px(ctx, x - 12, y + 27 + hover, 9, 4, '#ff2e63');
+      px(ctx, x + 3, y + 27 + hover, 9, 4, '#ff2e63');
+      break;
+    }
     case 'amalgamate_endogeny': {
       const melt = Math.round(Math.sin(time * 6) * 2);
       px(ctx, x - 26, y - 16 + melt, 52, 34, '#0d0812');

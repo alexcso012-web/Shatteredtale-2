@@ -40,6 +40,8 @@ class SoundEngine {
   private currentTrack: MusicTrack = 'none';
   private stepTimer: number | null = null;
   private stepIndex = 0;
+  private noiseBuffer: AudioBuffer | null = null;
+  private musicMaster: GainNode | null = null;
 
   private ensureContext(): AudioContext | null {
     if (this.muted || !this.unlocked) return null;
@@ -53,6 +55,28 @@ class SoundEngine {
       this.ctx.resume().catch(() => {});
     }
     return this.ctx;
+  }
+
+  private ensureMusicMaster(ctx: AudioContext): GainNode {
+    if (!this.musicMaster) {
+      this.musicMaster = ctx.createGain();
+      this.musicMaster.gain.setValueAtTime(1, ctx.currentTime);
+      this.musicMaster.connect(ctx.destination);
+    }
+    return this.musicMaster;
+  }
+
+  private ensureNoiseBuffer(ctx: AudioContext): AudioBuffer {
+    if (!this.noiseBuffer) {
+      const len = Math.floor(ctx.sampleRate * 0.25);
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) {
+        data[i] = Math.random() * 2 - 1;
+      }
+      this.noiseBuffer = buf;
+    }
+    return this.noiseBuffer;
   }
 
   public unlock(): void {
@@ -78,6 +102,27 @@ class SoundEngine {
   public toggleMute(): boolean {
     this.setMuted(!this.muted);
     return this.muted;
+  }
+
+  public fadeToSilence(durationMs = 350): void {
+    this.currentTrack = 'none';
+    const ctx = this.ctx;
+    if (!ctx || !this.musicMaster) {
+      this.stopMusicLoop();
+      return;
+    }
+    try {
+      const now = ctx.currentTime;
+      const g = this.musicMaster.gain;
+      g.cancelScheduledValues(now);
+      g.setValueAtTime(Math.max(0.0001, g.value), now);
+      g.exponentialRampToValueAtTime(0.0001, now + Math.max(0.05, durationMs / 1000));
+    } catch {
+      // Ignore scheduling errors
+    }
+    window.setTimeout(() => {
+      if (this.currentTrack === 'none') this.stopMusicLoop();
+    }, durationMs);
   }
 
   private playTone(
@@ -106,6 +151,86 @@ class SoundEngine {
       osc.stop(now + duration + 0.01);
     } catch {
       // Ignore audio scheduling errors in restricted contexts
+    }
+  }
+
+  private playPolyVoice(
+    freq: number,
+    duration: number,
+    type: OscillatorType,
+    volume: number,
+    cutoffHz: number,
+    attack = 0.012,
+    detune = 0
+  ): void {
+    const ctx = this.ensureContext();
+    if (!ctx || this.muted || freq <= 0) return;
+    try {
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const filter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      if (detune !== 0) osc.detune.setValueAtTime(detune, now);
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(cutoffHz, now);
+      filter.Q.setValueAtTime(1.1, now);
+      const peak = Math.max(0.0002, volume);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(peak, now + Math.min(attack, duration * 0.35));
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.ensureMusicMaster(ctx));
+      osc.start(now);
+      osc.stop(now + duration + 0.03);
+    } catch {
+      // Ignore audio scheduling errors in restricted contexts
+    }
+  }
+
+  private playKick(volume: number): void {
+    const ctx = this.ensureContext();
+    if (!ctx || this.muted) return;
+    try {
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(125, now);
+      osc.frequency.exponentialRampToValueAtTime(42, now + 0.11);
+      gain.gain.setValueAtTime(volume, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.13);
+      osc.connect(gain);
+      gain.connect(this.ensureMusicMaster(ctx));
+      osc.start(now);
+      osc.stop(now + 0.14);
+    } catch {
+      // Ignore
+    }
+  }
+
+  private playHat(volume: number, length = 0.04): void {
+    const ctx = this.ensureContext();
+    if (!ctx || this.muted) return;
+    try {
+      const now = ctx.currentTime;
+      const src = ctx.createBufferSource();
+      src.buffer = this.ensureNoiseBuffer(ctx);
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'highpass';
+      filter.frequency.setValueAtTime(5200, now);
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(volume, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + length);
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.ensureMusicMaster(ctx));
+      src.start(now);
+      src.stop(now + length + 0.01);
+    } catch {
+      // Ignore
     }
   }
 
@@ -263,7 +388,18 @@ class SoundEngine {
 
     this.stepIndex = 0;
 
-    // Gentle procedural chiptune loops per track
+    // Restaura ganho mestre ao iniciar nova trilha após um fadeToSilence
+    if (this.ctx && this.musicMaster) {
+      try {
+        const now = this.ctx.currentTime;
+        this.musicMaster.gain.cancelScheduledValues(now);
+        this.musicMaster.gain.setValueAtTime(1, now);
+      } catch {
+        // Ignore
+      }
+    }
+
+    // Faixas e assinaturas originais
     const patterns: Record<Exclude<MusicTrack, 'none'>, { tempoMs: number; notes: number[]; wave: OscillatorType; vol: number }> = {
       ruins: {
         tempoMs: 280,
@@ -448,12 +584,116 @@ class SoundEngine {
     };
 
     const p = patterns[track];
+
+    // REGRA ABSOLUTA: a música de Blue Genocida permanece 100% idêntica ao original
+    // (monofônica, square crua, sem filtro, sem harmonia, sem baixo, sem bateria).
+    if (track === 'blue_boss') {
+      this.stepTimer = window.setInterval(() => {
+        if (this.muted) return;
+        const freq = p.notes[this.stepIndex % p.notes.length];
+        this.stepIndex++;
+        if (freq > 0) {
+          this.playTone(freq, (p.tempoMs / 1000) * 0.85, p.wave, p.vol);
+        }
+      }, p.tempoMs);
+      return;
+    }
+
+    const drumTracks = new Set<MusicTrack>([
+      'battle',
+      'boss',
+      'zack',
+      'undyne',
+      'hotland',
+      'mettaton',
+      'muffet',
+      'core',
+      'asgore',
+      'omega_flowey',
+      'asriel_hopes',
+      'credits',
+    ]);
+    const ambientTracks = new Set<MusicTrack>([
+      'home',
+      'tense',
+      'true_lab',
+      'judgement',
+      'his_theme',
+      'surface_sunset',
+      'chara_void',
+      'gaster',
+      'grillbys',
+    ]);
+    const intenseTracks = new Set<MusicTrack>([
+      'boss',
+      'undyne',
+      'core',
+      'asgore',
+      'omega_flowey',
+      'asriel_hopes',
+      'mettaton',
+      'muffet',
+    ]);
+    // Motivo original "Fissura" (quinta + terça menor sutil em oitava superior) para dar identidade própria a Shatteredtale
+    const fissuraCounter: Partial<Record<MusicTrack, number[]>> = {
+      ruins: [0, 493.88, 0, 587.33, 0, 523.25, 0, 493.88],
+      snowdin: [0, 587.33, 0, 739.99, 0, 659.25, 0, 587.33],
+      waterfall: [0, 329.63, 0, 440.0, 0, 392.0, 0, 329.63],
+      hotland: [0, 392.0, 0, 523.25, 0, 466.16, 0, 392.0],
+      new_home: [0, 523.25, 0, 659.25, 0, 587.33, 0, 523.25],
+      asriel_hopes: [587.33, 0, 783.99, 0, 880.0, 0, 783.99, 0],
+    };
+
+    const hasDrums = drumTracks.has(track);
+    const isAmbient = ambientTracks.has(track);
+    const isIntense = intenseTracks.has(track);
+    const leadCutoff = isAmbient ? 1400 : isIntense ? 2400 : 1950;
+    const stepSec = p.tempoMs / 1000;
+    const counterSeq = fissuraCounter[track];
+
     this.stepTimer = window.setInterval(() => {
       if (this.muted) return;
-      const freq = p.notes[this.stepIndex % p.notes.length];
+      const idx = this.stepIndex;
+      const freq = p.notes[idx % p.notes.length];
       this.stepIndex++;
+
       if (freq > 0) {
-        this.playTone(freq, (p.tempoMs / 1000) * 0.85, p.wave, p.vol);
+        // Voz principal aquecida com filtro low-pass e envelope suave
+        this.playPolyVoice(freq, stepSec * (isAmbient ? 1.55 : 0.92), p.wave, p.vol * 0.95, leadCutoff, isAmbient ? 0.045 : 0.01);
+
+        // Dobra em harmonia sutil (oitava/quinta) para encorpar o arranjo sem saturar
+        if (isAmbient && idx % 2 === 0) {
+          this.playPolyVoice(freq * 1.5, stepSec * 2.1, 'sine', p.vol * 0.28, 1100, 0.08, -4);
+        } else if (isIntense && idx % 2 === 0) {
+          this.playPolyVoice(freq * 0.5, stepSec * 0.88, 'triangle', p.vol * 0.42, 900, 0.012, 3);
+        }
+      }
+
+      // Contramelodia autoral "Fissura" nos mapas centrais
+      if (counterSeq && idx % 2 === 1) {
+        const cf = counterSeq[Math.floor(idx / 2) % counterSeq.length];
+        if (cf > 0) {
+          this.playPolyVoice(cf, stepSec * 1.35, 'triangle', p.vol * 0.34, 1750, 0.025, 5);
+        }
+      }
+
+      // Baixo em pulso nos tempos fortes
+      if (!isAmbient && idx % 4 === 0) {
+        const root = p.notes[idx % p.notes.length] || p.notes[0];
+        if (root > 0) {
+          this.playPolyVoice(root * 0.25 < 55 ? root * 0.5 : root * 0.25, stepSec * 2.8, 'triangle', p.vol * 0.72, 420, 0.018);
+        }
+      } else if (isAmbient && idx % 8 === 0) {
+        const padRoot = p.notes[idx % p.notes.length] || p.notes[0];
+        if (padRoot > 0) {
+          this.playPolyVoice(padRoot * 0.5, stepSec * 5.2, 'sine', p.vol * 0.45, 520, 0.14);
+        }
+      }
+
+      // Percussão leve apenas em faixas ativas e batalhas
+      if (hasDrums) {
+        if (idx % 4 === 0) this.playKick(isIntense ? 0.042 : 0.03);
+        if (idx % 2 === 1) this.playHat(isIntense ? 0.014 : 0.009, 0.035);
       }
     }, p.tempoMs);
   }

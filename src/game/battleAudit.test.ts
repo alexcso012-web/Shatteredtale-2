@@ -565,6 +565,7 @@ test('Global Enemy & Boss Audit across Pacifist, Neutral, and Genocide: zero pas
     'dummy',
     'doggo', // Standing still is the canonical Undertale solution to blue attacks
     'mettaton_boss', // Yellow soul shooter mechanics tested separately
+    'mettaton_neo', // Genocide dramatic stand-in: 0 bullets by design, one-shot lethal
     'muffet_boss', // Purple soul tested above
     'blue_boss', // BLB Phase 1 architecture tested above
   ]);

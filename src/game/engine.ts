@@ -12,9 +12,9 @@ import { creditsCard } from './judgement';
 import { encounterLine } from './routeScenes';
 import { recordFate, distrusts } from './routes';
 import { QUOTA } from './rules';
-const SCRIPTED = new Set<string>(['napstablook', 'dummy', 'toriel_boss', 'zack_boss', 'doggo', 'dogamy_dogaressa', 'lesser_dog', 'greater_dog', 'mad_dummy', 'undyne_boss', 'flowey_tutorial']);
+const SCRIPTED = new Set<string>(['napstablook', 'dummy', 'toriel_boss', 'zack_boss', 'doggo', 'dogamy_dogaressa', 'lesser_dog', 'greater_dog', 'mad_dummy', 'undyne_boss', 'mettaton_neo', 'flowey_tutorial']);
 import { bossLine } from './bossLines';
-import { arsenal } from './arsenal';
+import { arsenal, SIGNATURE_BOSS_AND_ELITE_IDS } from './arsenal';
 import { addVariation } from './polish';
 import { getStoryRouteTone as routeTone } from './rules';
 import { applyZack } from './zackPuzzles';
@@ -2313,6 +2313,7 @@ export class ShatteredtaleEngine {
       else if (this.battle?.enemyId === 'undyne_boss') audio.playMusic('undyne');
       else if (this.battle?.enemyId === 'royal_guards' || this.battle?.enemyId === 'mettaton_boss')
         audio.playMusic('mettaton');
+      else if (this.battle?.enemyId === 'mettaton_neo') audio.playMusic('tense');
       else if (this.battle?.enemyId === 'muffet_boss') audio.playMusic('muffet');
       else if (this.battle?.enemyId === 'blue_boss') audio.playMusic('blue_boss');
       else if (this.battle?.enemyId === 'asgore_boss') audio.playMusic('asgore');
@@ -3549,6 +3550,9 @@ export class ShatteredtaleEngine {
           this.battle.transformTimer = 0;
         }
         break;
+      case 'start_mettaton_neo_battle':
+        this.startBattle('mettaton_neo', 'mettaton_boss_complete');
+        break;
       case 'finish_chapter_4':
         this.flags.hotlandCompleted = true;
         this.mode = 'chapter_end';
@@ -3627,7 +3631,14 @@ export class ShatteredtaleEngine {
         break;
       case 'start_asgore_battle':
         this.flags['asgoreBossTriggered'] = true;
-        this.startBattle('asgore_boss', 'asgore_boss_complete');
+        if (classifyAct5Route(this.flags) === 'genocide') {
+          this.flags.asgoreDefeated = true;
+          audio.playAttackSlash();
+          this.rooms = buildAllRooms(this.flags);
+          this.startEventDialogue('post_asgore_genocide_flowey');
+        } else {
+          this.startBattle('asgore_boss', 'asgore_boss_complete');
+        }
         break;
       case 'neutral_flowey_ambush':
         this.startEventDialogue('neutral_flowey_ambush_dialogue');
@@ -4693,7 +4704,7 @@ export class ShatteredtaleEngine {
       activeGravityPull: null,
       onWinAction,
     };
-    if (enemyId === 'asgore_boss') {
+    if (enemyId === 'asgore_boss' && classifyAct5Route(this.flags) !== 'genocide') {
       this.surpriseOverlayKind = 'asgore_mercy';
       this.surpriseOverlayTimer = 1.3;
     }
@@ -4933,6 +4944,8 @@ export class ShatteredtaleEngine {
               dmg = 999999;
               b.blueDodgeTarget = 0;
             }
+          } else if (b.enemyId === 'mettaton_neo') {
+            dmg = 999999;
           } else if (b.enemyId === 'asgore_boss' && classifyAct5Route(this.flags) === 'genocide') {
             dmg = b.enemyHp;
           } else if (b.enemyId === 'omega_flowey_boss' && b.omegaHelpUsed >= 3) {
@@ -5896,7 +5909,7 @@ export class ShatteredtaleEngine {
                     ? `FABULOSO MTT!! +2 (Combo x${b.cookingCombo})`
                     : b.cookingCombo >= 3
                     ? `COMBO x${b.cookingCombo}! A plateia pira!`
-                    : 'Ótimo toque! (+IBOPE)';
+                    : 'Ótimo toque!';
                 b.cookingFeedbackTimer = 0.85;
                 this.battleSparkleTimer = 0.3;
                 audio.playPuzzleClick();
@@ -6637,6 +6650,10 @@ export class ShatteredtaleEngine {
           b.messageText += ' (IBOPE MÁXIMO ATINGIDO! Agora você pode POUPAR Mettaton EX!)';
         }
         break;
+      case 'mettaton_neo':
+        b.mettatonActCount += 1;
+        b.messageText = '* Mettaton NEO não desvia o olhar. "Vá em frente, querida... só não pense que Alphys vai desistir."';
+        break;
       case 'amalgamate_endogeny':
         b.madDummyActCount += 1;
         if (actId === 'beckon') {
@@ -6706,9 +6723,9 @@ export class ShatteredtaleEngine {
           if (!b.asrielDreamUsed && this.inventory.length < 8) {
             this.inventory.push('last_dream');
             b.asrielDreamUsed = true;
-            b.messageText = '* Através dos seus sonhos, a esperança toma forma no bolso! (+10 HP e Último Sonho obtido!)';
+            b.messageText = '* Através dos seus sonhos, algo cálido e brilhante aparece no seu bolso.';
           } else {
-            b.messageText = '* Você fecha os olhos e sonha com a luz do dia além da Barreira! (+10 HP!)';
+            b.messageText = '* Você fecha os olhos e sonha com a luz do dia além da Barreira.';
           }
           this.battleSparkleTimer = 0.55;
           audio.playHeal();
@@ -6950,11 +6967,20 @@ export class ShatteredtaleEngine {
       provoked: b.provoked,
       asgoreTalkCount: b.asgoreTalkCount,
     };
+    if (b.enemyId === 'mettaton_neo') {
+      b.bullets = [];
+      b.dodgeTimer = 0.85;
+      return;
+    }
+    const isSignatureBossOrElite = SIGNATURE_BOSS_AND_ELITE_IDS.has(b.enemyId);
+    const useDedicatedOnly = b.enemyId === 'zack_boss' || b.enemyId === 'doggo';
+    const turnForRegional = useDedicatedOnly ? b.turnNumber : Math.floor(b.turnNumber / 2);
+    const turnForEnemiesTs = isSignatureBossOrElite ? b.turnNumber : Math.floor(b.turnNumber / 2);
     b.bullets = spawnEnemyBullets(
       b.enemyId,
       { x: 102, y: 104, w: 116, h: 84 },
-      // Turnos alternados: os padrões originais avançam em ordem, sem pular nenhum.
-      arsenal(b.enemyId, 1, 'neutral') ? Math.floor(b.turnNumber / 2) : b.turnNumber,
+      // Chefes/elites usam seus próprios padrões em todos os turnos; inimigos regionais alternam enemies.ts (par) e módulo regional (ímpar).
+      turnForEnemiesTs,
       this.stats.hp,
       b.torielSpareCount,
       spawnCtx
@@ -6962,7 +6988,19 @@ export class ShatteredtaleEngine {
     const greenTurn = b.enemyId === 'undyne_boss' && b.turnNumber % 4 === 3;
     b.greenTurn = greenTurn;
     b.shield = 'up';
-    const own = (greenTurn ? greenArrows(b.turnNumber, b.undying ? 105 : 88, b.undying ? 11 : 8) : null) ?? (b.undying ? undyingPatterns(b.turnNumber, routeTone(this.flags)) : null) ?? waterfallPatterns(b.enemyId, b.turnNumber, { cleaned: !!b.snow?.cleaned }) ?? hotlandPatterns(b.enemyId, b.turnNumber) ?? (b.enemyId === 'zack_boss' ? zackBattle(b.turnNumber, routeTone(this.flags), this.flags.killsCount) : null) ?? ruinsPatterns(b.enemyId, b.turnNumber, { provoked: b.provoked, dinner: b.vegDinner }) ?? snowdinPatterns(b.enemyId, b.turnNumber, { provoked: b.provoked }) ?? arsenal(b.enemyId, b.turnNumber, routeTone(this.flags));
+    const regionalOwn =
+      useDedicatedOnly || b.turnNumber % 2 === 1
+        ? waterfallPatterns(b.enemyId, turnForRegional, { cleaned: !!b.snow?.cleaned }) ??
+          hotlandPatterns(b.enemyId, turnForRegional) ??
+          (b.enemyId === 'zack_boss' ? zackBattle(b.turnNumber, routeTone(this.flags), this.flags.killsCount) : null) ??
+          ruinsPatterns(b.enemyId, turnForRegional, { provoked: b.provoked, dinner: b.vegDinner }) ??
+          snowdinPatterns(b.enemyId, turnForRegional, { provoked: b.provoked })
+        : null;
+    const own =
+      (greenTurn ? greenArrows(b.turnNumber, b.undying ? 105 : 88, b.undying ? 11 : 8) : null) ??
+      (b.undying ? undyingPatterns(b.turnNumber, routeTone(this.flags)) : null) ??
+      (isSignatureBossOrElite ? null : regionalOwn) ??
+      (isSignatureBossOrElite ? null : arsenal(b.enemyId, b.turnNumber, routeTone(this.flags)));
     b.bullets = own ?? addVariation(b.bullets, b.enemyId, b.turnNumber, routeTone(this.flags));
     if (b.enemyId === 'toriel_boss') {
       if (routeTone(this.flags) === 'genocide') { // Genocida: mais rápida, mais dura, mas ainda legível
@@ -6979,8 +7017,18 @@ export class ShatteredtaleEngine {
       if (t) for (let i = 0; i < (b.napstaCheerCount >= 8 ? 0 : b.napstaCheerCount >= 6 ? 2 : 4); i++) b.bullets.push({ ...t, x: t.x + (i - 1.5) * 24, delay: (t.delay ?? 0) + 0.25 * (i + 1), maxAge: (t.maxAge ?? 3) + 1.5 });
       b.napstaSad = (b.napstaSad ?? 0) - 1;
     }
-    if (b.enemyId === 'vegetoid') b.bullets = b.bullets.filter((s) => s.kind !== 'heal_pellet' || b.vegDinner);
-    if (b.enemyId === 'woshua') b.bullets = b.bullets.filter((s) => s.kind !== 'heal_pellet' || b.snow?.cleaned);
+    if (b.enemyId === 'vegetoid') {
+      b.bullets = b.bullets.filter((s) => s.kind !== 'heal_pellet' || b.vegDinner);
+      if (b.vegDinner && !b.bullets.some((s) => s.kind === 'heal_pellet')) {
+        b.bullets.push({ x: 122 + ((b.turnNumber * 37) % 76), y: 96, vx: 0, vy: 30, delay: 0.6, maxAge: 3, radius: 4, damage: 0, kind: 'heal_pellet', age: 0, color: '#38ff6a' });
+      }
+    }
+    if (b.enemyId === 'woshua') {
+      b.bullets = b.bullets.filter((s) => s.kind !== 'heal_pellet' || b.snow?.cleaned);
+      if (b.snow?.cleaned && !b.bullets.some((s) => s.kind === 'heal_pellet')) {
+        b.bullets.push({ x: 122 + ((b.turnNumber * 41) % 76), y: 96, vx: 0, vy: 34, delay: 0.6, maxAge: 3, radius: 4, damage: 0, kind: 'heal_pellet', age: 0, color: '#38ff6a' });
+      }
+    }
     if (b.enemyId === 'napstablook' && b.napstaHat && !b.spareable) { b.bullets = []; b.dodgeTimer = 1; } // espera a resposta
     // Muffet: Pay reduz o dano do próximo ataque pela metade.
     if (b.enemyId === 'muffet_boss' && b.snow?.paid) { b.bullets.forEach((s) => { s.damage = Math.max(1, Math.round(s.damage / 2)); }); b.snow.paid = false; }
@@ -7040,7 +7088,7 @@ export class ShatteredtaleEngine {
       this.flags.muffetOutcome = outcome;
       if (outcome === 'spared') this.flags['muffetSparedPost'] = true;
     }
-    if (b.enemyId === 'mettaton_boss') {
+    if (b.enemyId === 'mettaton_boss' || b.enemyId === 'mettaton_neo') {
       this.flags.mettatonOutcome = outcome;
     }
 
@@ -7071,7 +7119,8 @@ export class ShatteredtaleEngine {
       b.enemyId === 'final_froggit' ||
       b.enemyId === 'knight_knight' ||
       b.enemyId === 'madjick' ||
-      b.enemyId === 'mettaton_boss';
+      b.enemyId === 'mettaton_boss' ||
+      b.enemyId === 'mettaton_neo';
 
     if (outcome === 'spared') {
       audio.playSpare();
@@ -7104,7 +7153,7 @@ export class ShatteredtaleEngine {
           if (/^ruins/.test(this.roomId)) this.flags.killsRuins = (this.flags.killsRuins ?? 0) + 1;
           else if (/^snowdin/.test(this.roomId)) this.flags.killsSnowdin = (this.flags.killsSnowdin ?? 0) + 1;
           else if (/^waterfall/.test(this.roomId)) this.flags.killsWaterfall = (this.flags.killsWaterfall ?? 0) + 1;
-          else if (/^(hotland|core)/.test(this.roomId) && b.enemyId !== 'royal_guards' && b.enemyId !== 'muffet_boss' && b.enemyId !== 'mettaton_boss') this.flags.killsHotland = (this.flags.killsHotland ?? 0) + 1;
+          else if (/^(hotland|core)/.test(this.roomId) && b.enemyId !== 'royal_guards' && b.enemyId !== 'muffet_boss' && b.enemyId !== 'mettaton_boss' && b.enemyId !== 'mettaton_neo') this.flags.killsHotland = (this.flags.killsHotland ?? 0) + 1;
         }
         if (isSnowdinEnemy) this.flags.snowdinKillsCount += 1;
         if (isWaterfallEnemy) this.flags.waterfallKillsCount += 1;
@@ -7115,7 +7164,7 @@ export class ShatteredtaleEngine {
           ? 0
           : b.enemyId === 'undyne_boss' && b.undying
           ? 1500
-          : b.enemyId === 'mettaton_boss' && routeTone(this.flags) === 'genocide'
+          : b.enemyId === 'mettaton_neo' || (b.enemyId === 'mettaton_boss' && routeTone(this.flags) === 'genocide')
           ? 50000
           : def.xpReward;
       const goldGain = b.enemyId === 'napstablook' || b.enemyId === 'dummy' ? 0 : def.goldReward;
@@ -7125,6 +7174,11 @@ export class ShatteredtaleEngine {
       b.messageText = `* VOCÊ VENCEU! Ganhou ${xpGain} XP e ${goldGain} OURO.${
         lvl.leveledUp ? ' Seu LV subiu!' : ''
       }`;
+      if (b.enemyId === 'mettaton_neo') {
+        b.messageText = `* 999999... "Ghh... você... não estava se segurando..." Ganhou ${xpGain} XP.${
+          lvl.leveledUp ? ' Seu LV subiu!' : ''
+        }`;
+      }
       if (b.enemyId === 'napstablook') b.messageText = '* Napstablook: "oh... eu estava diminuindo meu HP pra não ser rude." Ele desaparece. (Sem EXP, sem OURO.)';
     }
 
