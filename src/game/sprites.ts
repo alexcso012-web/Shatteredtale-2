@@ -265,47 +265,69 @@ export function drawTile(
       break;
     }
     case 19: {
-      // Snowdin wooden cabin wall (beveled logs + snow roof overhang)
-      px(ctx, x, y, 16, 16, COLORS.cabinWall);
-      px(ctx, x, y, 16, 4, '#e6f0ff');
-      px(ctx, x, y + 4, 16, 1, '#9ab5d9');
-      px(ctx, x, y + 8, 16, 1, '#3d2418');
-      px(ctx, x, y + 12, 16, 1, '#3d2418');
-      px(ctx, x, y + 13, 16, 3, COLORS.cabinTrim);
-      if (tx % 2 === 0) px(ctx, x + 14, y + 5, 2, 10, '#4f3122');
+      // Snowdin wooden cabin wall (layered logs, snow roof overhang, icicles & warm eaves)
+      px(ctx, x, y, 16, 16, '#5c3826');
+      px(ctx, x, y, 16, 4, '#eef5ff');
+      px(ctx, x, y + 3, 16, 1, '#c6dcf7');
+      px(ctx, x, y + 4, 16, 1, '#84a5cf');
+      if (tx % 3 === 1) {
+        px(ctx, x + 3, y + 4, 1, 3, '#d6ebff');
+        px(ctx, x + 11, y + 4, 1, 2, '#d6ebff');
+      }
+      // Rounded log planks with warm highlight & seam shadow
+      px(ctx, x, y + 6, 16, 1, '#754932');
+      px(ctx, x, y + 8, 16, 1, '#361f14');
+      px(ctx, x, y + 10, 16, 1, '#754932');
+      px(ctx, x, y + 12, 16, 1, '#361f14');
+      px(ctx, x, y + 13, 16, 3, '#2d1a11');
+      if ((tx * 3 + ty) % 4 === 0) {
+        // Subtle wood knot / vertical corner timber
+        px(ctx, x + 14, y + 5, 2, 10, '#42281b');
+        px(ctx, x + 13, y + 5, 1, 10, '#6e4530');
+      }
       break;
     }
     case 20: {
-      // Grillby's / Inn warm wood floor
-      px(ctx, x, y, 16, 16, checker ? COLORS.tavernFloor : '#42271d');
-      px(ctx, x, y + 7, 16, 1, '#291610');
-      px(ctx, x + 8, y, 1, 16, '#291610');
-      px(ctx, x + 2, y + 2, 4, 1, '#5e3a2c');
+      // Grillby's / Inn warm oak plank floor (varied plank tones, subtle grain)
+      const tone = (tx + ty * 2) % 3 === 0 ? '#573424' : checker ? '#4f2f21' : '#46281c';
+      px(ctx, x, y, 16, 16, tone);
+      px(ctx, x, y + 7, 16, 1, '#2a160e');
+      px(ctx, x, y + 15, 16, 1, '#2a160e');
+      px(ctx, x + ((ty % 2) * 8), y, 1, 8, '#311a11');
+      px(ctx, x + (((ty + 1) % 2) * 8 + 4) % 16, y + 8, 1, 8, '#311a11');
+      px(ctx, x + 2, y + 2, 5, 1, '#6b4230');
+      px(ctx, x + 9, y + 10, 4, 1, '#613a29');
+      if ((tx + ty) % 5 === 0) px(ctx, x + 6, y + 4, 2, 1, '#3d2217');
       break;
     }
     case 21: {
-      // Waterfall dark slate cavern floor (bioluminescent pebble specks)
-      px(ctx, x, y, 16, 16, checker ? COLORS.wfStone : COLORS.wfStoneAlt);
-      if ((tx * 5 + ty * 3) % 5 === 0) {
-        px(ctx, x + 4, y + 6, 3, 2, '#25395e');
-        px(ctx, x + 9, y + 11, 2, 1, '#325a94');
+      // Waterfall dark slate cavern floor (layered flagstones + damp sheen + faint glow pebbles)
+      const base = (tx * 7 + ty * 3) % 4 === 0 ? '#18243d' : checker ? COLORS.wfStone : COLORS.wfStoneAlt;
+      px(ctx, x, y, 16, 16, base);
+      px(ctx, x, y + 15, 16, 1, '#0b1224');
+      if ((tx * 5 + ty * 3) % 4 === 0) {
+        px(ctx, x + 3, y + 5, 5, 2, '#243a61');
+        px(ctx, x + 8, y + 10, 4, 2, '#2d5285');
       }
-      if ((tx * 3 + ty * 7) % 11 === 0) {
-        const g = Math.sin(time * 3 + tx) > 0;
-        px(ctx, x + 11, y + 4, 2, 2, g ? '#58e2ff' : '#2a7da6');
+      if ((tx * 3 + ty * 7) % 9 === 0) {
+        const g = Math.sin(time * 2.6 + tx) > 0;
+        px(ctx, x + 11, y + 4, 2, 2, g ? '#72eaff' : '#2f8ab5');
       }
       break;
     }
     case 22: {
-      // Waterfall deep glowing cavern wall (mineral crystal veins)
-      px(ctx, x, y, 16, 16, COLORS.wfWall);
-      px(ctx, x, y, 16, 4, COLORS.wfWallTop);
-      px(ctx, x, y + 4, 16, 1, '#296599');
+      // Waterfall deep glowing cavern wall (craggy ridges + sparkling mineral crystals)
+      px(ctx, x, y, 16, 16, '#0c1a33');
+      px(ctx, x, y, 16, 4, '#1b3661');
+      px(ctx, x, y + 4, 16, 1, '#3176ad');
+      px(ctx, x + 1, y + 6, 6, 6, '#102445');
+      px(ctx, x + 8, y + 7, 7, 6, '#132a4f');
       px(ctx, x, y + 14, 16, 2, '#050b18');
       if ((tx + ty) % 3 === 0) {
         const glow = Math.sin(time * 2.5 + tx * 2) > 0;
-        px(ctx, x + 4, y + 7, 4, 3, '#1f4978');
-        px(ctx, x + 5, y + 7, 2, 2, glow ? '#85f0ff' : '#40b4e6');
+        px(ctx, x + 4, y + 7, 4, 4, '#1f4978');
+        px(ctx, x + 5, y + 7, 2, 3, glow ? '#85f0ff' : '#40b4e6');
+        if (glow) px(ctx, x + 6, y + 6, 1, 1, '#e8fcff');
       }
       break;
     }
@@ -368,13 +390,20 @@ export function drawTile(
       break;
     }
     case 29: {
-      // Hotland industrial steel catwalk floor (rivets + warm underglow)
-      px(ctx, x, y, 16, 16, checker ? COLORS.hotlandFloor : COLORS.hotlandFloorAlt);
-      px(ctx, x, y, 16, 1, '#8c4438');
-      px(ctx, x, y + 15, 16, 1, '#260d0b');
-      if ((tx + ty) % 3 === 0) {
-        px(ctx, x + 2, y + 2, 2, 2, '#421a16');
-        px(ctx, x + 12, y + 11, 2, 2, '#421a16');
+      // Hotland industrial steel catwalk floor (less repetitive plates, warm magma rim light)
+      const plate = (tx * 5 + ty * 3) % 5 === 0 ? '#5c2a24' : checker ? '#522520' : '#4a201c';
+      px(ctx, x, y, 16, 16, plate);
+      px(ctx, x, y, 16, 1, '#854236');
+      px(ctx, x, y + 15, 16, 1, '#240c0a');
+      px(ctx, x + 15, y, 1, 16, '#2d100d');
+      if ((tx + ty) % 4 === 0) {
+        px(ctx, x + 2, y + 2, 1, 1, '#a35b49');
+        px(ctx, x + 13, y + 2, 1, 1, '#361310');
+        px(ctx, x + 2, y + 13, 1, 1, '#361310');
+        px(ctx, x + 13, y + 13, 1, 1, '#a35b49');
+      }
+      if ((tx * 3 + ty * 7) % 9 === 0) {
+        px(ctx, x + 4, y + 7, 8, 2, '#3b1815');
       }
       break;
     }
@@ -419,12 +448,16 @@ export function drawTile(
       break;
     }
     case 34: {
-      // MTT Resort marble / studio tile (glossy checkered glint)
-      px(ctx, x, y, 16, 16, checker ? COLORS.resortMarble : COLORS.resortMarbleAlt);
-      px(ctx, x, y + 15, 16, 1, 'rgba(0,0,0,0.22)');
-      if ((tx * 3 + ty) % 5 === 0) {
-        px(ctx, x + 2, y + 3, 5, 1, '#a67db8');
-        px(ctx, x + 4, y + 4, 3, 1, '#d8b4e8');
+      // MTT Resort refined velvet-plum marble floor (soft veins, muted contrast, warm sheen)
+      px(ctx, x, y, 16, 16, checker ? '#473054' : '#3d2849');
+      px(ctx, x, y + 15, 16, 1, 'rgba(20,10,28,0.35)');
+      px(ctx, x + 15, y, 1, 16, 'rgba(20,10,28,0.25)');
+      if ((tx * 3 + ty * 2) % 4 === 0) {
+        px(ctx, x + 2, y + 3, 6, 1, 'rgba(218, 178, 235, 0.25)');
+        px(ctx, x + 6, y + 4, 5, 1, 'rgba(218, 178, 235, 0.16)');
+      }
+      if ((tx + ty) % 6 === 0) {
+        px(ctx, x + 10, y + 11, 3, 1, 'rgba(255, 214, 153, 0.22)');
       }
       break;
     }
@@ -456,23 +489,35 @@ export function drawTile(
       break;
     }
     case 37: {
-      // True Lab dark cold metal floor (sterile panel seams & faint sheen)
-      px(ctx, x, y, 16, 16, checker ? COLORS.trueLabFloor : '#121822');
-      px(ctx, x, y + 15, 16, 1, '#080a0f');
-      px(ctx, x + 15, y, 1, 16, '#080a0f');
+      // True Lab damp sterile ceramic floor (wet reflections, subtle grime, floor drain)
+      const tileTone = (tx * 3 + ty * 5) % 6 === 0 ? '#19232c' : checker ? '#151e26' : '#111921';
+      px(ctx, x, y, 16, 16, tileTone);
+      px(ctx, x, y + 15, 16, 1, '#070b0f');
+      px(ctx, x + 15, y, 1, 16, '#070b0f');
       if ((tx + ty) % 5 === 0) {
-        px(ctx, x + 4, y + 4, 4, 2, '#223142');
+        px(ctx, x + 3, y + 3, 6, 2, 'rgba(110, 175, 170, 0.14)');
+      }
+      if ((tx * 7 + ty * 11) % 19 === 0) {
+        // Subtle floor drain grate
+        px(ctx, x + 4, y + 4, 8, 8, '#0b1014');
+        px(ctx, x + 5, y + 5, 6, 1, '#2a3b45');
+        px(ctx, x + 5, y + 7, 6, 1, '#2a3b45');
+        px(ctx, x + 5, y + 9, 6, 1, '#2a3b45');
       }
       break;
     }
     case 38: {
-      // True Lab dark reinforced wall (warning light & conduit)
-      px(ctx, x, y, 16, 16, COLORS.trueLabWall);
-      px(ctx, x, y, 16, 3, '#38475c');
-      px(ctx, x, y + 14, 16, 2, '#07090d');
+      // True Lab reinforced concrete/steel wall (pipes, subtle rust, dim indicator LED)
+      px(ctx, x, y, 16, 16, '#1c2630');
+      px(ctx, x, y, 16, 3, '#334554');
+      px(ctx, x, y + 3, 16, 1, '#496173');
+      px(ctx, x, y + 11, 16, 2, '#151e26');
+      px(ctx, x, y + 14, 16, 2, '#06090d');
       if ((tx + ty) % 4 === 0) {
-        const led = Math.sin(time * 3 + tx) > 0.2 ? '#44e0a0' : '#1b473a';
+        const led = Math.sin(time * 2.8 + tx) > 0.25 ? '#48e6a8' : '#184035';
         px(ctx, x + 7, y + 6, 2, 2, led);
+      } else if (tx % 3 === 0) {
+        px(ctx, x + 12, y + 4, 2, 10, '#2a363f');
       }
       break;
     }
@@ -518,20 +563,30 @@ export function drawTile(
       break;
     }
     case 44: {
-      // Judgement Hall sunlit golden & gray floor (dramatic warm shafts)
+      // Judgement Hall sunlit cathedral marble floor (diagonal golden sheen + soft tile inlays)
       const sunBand = tx % 4 === 1 || tx % 4 === 2;
-      px(ctx, x, y, 16, 16, sunBand ? COLORS.judgementGoldFloor : '#4a4e5c');
-      if (sunBand && (tx + ty) % 3 === 0) px(ctx, x + 2, y + 3, 6, 2, '#ffeb9e');
-      px(ctx, x, y + 15, 16, 1, sunBand ? '#967c33' : '#2e313b');
+      px(ctx, x, y, 16, 16, sunBand ? (checker ? '#d6b24c' : '#c9a441') : (checker ? '#4c5163' : '#434859'));
+      px(ctx, x, y + 15, 16, 1, sunBand ? '#8c6f26' : '#2a2d38');
+      px(ctx, x + 15, y, 1, 16, sunBand ? '#a88732' : '#303442');
+      if (sunBand && (tx + ty) % 2 === 0) {
+        px(ctx, x + 2, y + 3, 7, 2, '#fff0b3');
+        px(ctx, x + 9, y + 8, 4, 1, '#ffe48a');
+      }
       break;
     }
     case 45: {
-      // Judgement Hall tall golden pillar/wall
-      px(ctx, x, y, 16, 16, COLORS.judgementPillar);
-      px(ctx, x + 2, y, 12, 16, '#8f7934');
-      px(ctx, x + 5, y + 1, 6, 13, '#e3c35c');
-      px(ctx, x + 6, y + 2, 2, 11, '#fff0a8');
-      px(ctx, x, y + 14, 16, 2, '#2b2310');
+      // Judgement Hall fluted golden pillar / stained-glass backing
+      px(ctx, x, y, 16, 16, '#362e1e');
+      px(ctx, x + 1, y, 14, 16, '#7a6328');
+      px(ctx, x + 3, y, 10, 16, '#b59238');
+      // Fluted highlights & shadows
+      px(ctx, x + 4, y + 1, 2, 13, '#ffe07d');
+      px(ctx, x + 7, y + 1, 2, 13, '#d4af48');
+      px(ctx, x + 10, y + 1, 2, 13, '#f7d56c');
+      // Capital & plinth molding
+      px(ctx, x, y, 16, 2, '#ffefb0');
+      px(ctx, x, y + 13, 16, 3, '#4f3e16');
+      px(ctx, x + 1, y + 13, 14, 1, '#c9a441');
       break;
     }
     case 46: {
@@ -555,20 +610,31 @@ export function drawTile(
       break;
     }
     case 48: {
-      // Surface lush sunlit grass
-      px(ctx, x, y, 16, 16, checker ? COLORS.surfaceGrass : COLORS.surfaceGrassAlt);
-      if ((tx + ty) % 3 === 0) {
-        px(ctx, x + 3, y + 5, 2, 3, '#99f073');
-        px(ctx, x + 10, y + 10, 2, 2, tx % 2 === 0 ? '#ffe44d' : '#ff99cc');
+      // Surface golden-hour sunlit meadow grass (organic layered blades + swaying wildflowers)
+      const base = (tx * 3 + ty * 5) % 4 === 0 ? '#3f7337' : checker ? '#487f3d' : '#417638';
+      px(ctx, x, y, 16, 16, base);
+      const sway = Math.sin(time * 2.2 + tx * 0.9 + ty * 0.5) > 0.25 ? 1 : 0;
+      if ((tx * 5 + ty * 2) % 3 === 0) {
+        px(ctx, x + 2 + sway, y + 4, 1, 4, '#8ad966');
+        px(ctx, x + 4, y + 6, 1, 3, '#b4f07a');
+        px(ctx, x + 11 - sway, y + 9, 1, 3, '#7ac45c');
+      }
+      if ((tx * 7 + ty * 3) % 7 === 0) {
+        px(ctx, x + 8 + sway, y + 7, 2, 2, tx % 2 === 0 ? '#ffe666' : '#ffabc8');
+        px(ctx, x + 8 + sway, y + 8, 1, 1, '#fff9d6');
       }
       break;
     }
     case 49: {
-      // Surface horizon cliff edge (solid)
-      px(ctx, x, y, 16, 16, '#c76944');
-      px(ctx, x, y, 16, 7, '#ffad66');
-      px(ctx, x, y + 6, 16, 2, '#eb864b');
-      px(ctx, x, y + 12, 16, 4, '#3d592d');
+      // Surface overlook rim / warm sunset sky-backdrop tile (sky gradient rendered behind in engine!)
+      ctx.fillStyle = 'rgba(255, 168, 92, 0.08)';
+      ctx.fillRect(x, y, 16, 16);
+      // Warm rim edge where the grassy cliff meets the sunset vista
+      if (ty > 0) {
+        px(ctx, x, y + 13, 16, 3, '#2f5228');
+        px(ctx, x, y + 12, 16, 1, '#a9df6b');
+        if (tx % 2 === 0) px(ctx, x + 4, y + 11, 2, 2, '#f7d86c');
+      }
       break;
     }
   }
@@ -791,19 +857,38 @@ export function drawRoomObject(
       px(ctx, x + 10, y + 7 + floatY, 1, 3, '#72a8f7');
       break;
     }
-    case 'spider_web':
-      px(ctx, x, y, w, h, 'rgba(235, 225, 245, 0.16)');
-      ctx.strokeStyle = '#d9cfe8';
+    case 'spider_web': {
+      // Organic radial cobweb with concentric silk rings and a tiny spider
+      const cxW = x + w / 2;
+      const cyW = y + h / 2;
+      const rad = Math.min(w, h) * 0.48;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(232, 222, 248, 0.72)';
       ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(x, y);
-      ctx.lineTo(x + w, y + h);
-      ctx.moveTo(x + w, y);
-      ctx.lineTo(x, y + h);
-      ctx.moveTo(x + w / 2, y);
-      ctx.lineTo(x + w / 2, y + h);
-      ctx.stroke();
+      for (let a = 0; a < 8; a++) {
+        const ang = (a / 8) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(cxW, cyW);
+        ctx.lineTo(cxW + Math.cos(ang) * rad * 1.15, cyW + Math.sin(ang) * rad * 1.15);
+        ctx.stroke();
+      }
+      for (const rMul of [0.32, 0.62, 0.92]) {
+        ctx.beginPath();
+        for (let a = 0; a <= 8; a++) {
+          const ang = (a / 8) * Math.PI * 2;
+          const pxW = cxW + Math.cos(ang) * rad * rMul;
+          const pyW = cyW + Math.sin(ang) * rad * rMul;
+          if (a === 0) ctx.moveTo(pxW, pyW);
+          else ctx.lineTo(pxW, pyW);
+        }
+        ctx.stroke();
+      }
+      const spBob = Math.round(Math.sin(time * 3 + x) * 1);
+      px(ctx, Math.round(cxW + rad * 0.25), Math.round(cyW - 2 + spBob), 3, 3, '#26142e');
+      px(ctx, Math.round(cxW + rad * 0.25) + 1, Math.round(cyW - 1 + spBob), 1, 1, '#ff66b2');
+      ctx.restore();
       break;
+    }
     case 'froggit_npc': {
       const hop = Math.sin(time * 4) > 0.7 ? -1 : 0;
       px(ctx, x + 2, y + 5 + hop, 12, 9, '#f2f2f2');
@@ -858,19 +943,53 @@ export function drawRoomObject(
       px(ctx, x + 9, y + 11, w - 18, h - 12, '#ffe44d');
       break;
     case 'stove':
-      px(ctx, x + 1, y + 1, w - 2, h - 2, '#d4d0c8');
-      px(ctx, x + 3, y + 3, 4, 3, '#333');
-      px(ctx, x + 9, y + 3, 4, 3, '#333');
-      px(ctx, x + 3, y + 9, 10, 4, '#444');
+      px(ctx, x, y + h - 1, w, 2, 'rgba(0,0,0,0.35)');
+      px(ctx, x, y, w, h, '#261e21');
+      px(ctx, x + 1, y + 1, w - 2, h - 2, '#ded9cf');
+      px(ctx, x + 1, y + 1, w - 2, 2, '#f7f4ee');
+      // Burner grates + subtle warm ember
+      px(ctx, x + 2, y + 3, 5, 4, '#242024');
+      px(ctx, x + 3, y + 4, 3, 2, '#ff6e3a');
+      px(ctx, x + 9, y + 3, 5, 4, '#242024');
+      px(ctx, x + 10, y + 4, 3, 2, '#3d3940');
+      // Oven door, glass window & brass handle
+      px(ctx, x + 2, y + 9, w - 4, h - 11, '#b8b2a6');
+      px(ctx, x + 4, y + 10, w - 8, 1, '#524b47');
+      px(ctx, x + 4, y + 11, w - 8, Math.max(2, h - 14), '#302729');
+      px(ctx, x + 5, y + 12, Math.max(2, w - 12), 1, '#854e32');
+      // Knobs
+      px(ctx, x + 3, y + 8, 2, 1, '#4a3d42');
+      px(ctx, x + 7, y + 8, 2, 1, '#4a3d42');
+      px(ctx, x + 11, y + 8, 2, 1, '#4a3d42');
       break;
     case 'fridge':
-      px(ctx, x + 2, y, w - 4, h, '#e8e6e1');
-      px(ctx, x + 2, y + 6, w - 4, 1, '#999');
-      px(ctx, x + 4, y + 2, 1, 3, '#777');
+      px(ctx, x + 1, y + h - 1, w - 2, 2, 'rgba(0,0,0,0.35)');
+      px(ctx, x + 1, y, w - 2, h, '#28242b');
+      px(ctx, x + 2, y + 1, w - 4, h - 2, '#edf0f2');
+      px(ctx, x + 2, y + 1, 2, h - 2, '#ffffff');
+      px(ctx, x + 2, y + 7, w - 4, 1, '#8c96a3');
+      // Chrome handles
+      px(ctx, x + 4, y + 3, 1, 3, '#6e7885');
+      px(ctx, x + 4, y + 10, 1, 5, '#6e7885');
+      // Cute fridge magnets / note
+      px(ctx, x + w - 7, y + 9, 3, 4, '#fff2b8');
+      px(ctx, x + w - 6, y + 10, 1, 1, '#d94545');
+      px(ctx, x + w - 5, y + 3, 2, 2, '#4ea3e8');
       break;
     case 'sink':
-      px(ctx, x + 1, y + 2, w - 2, h - 3, '#d4d0c8');
-      px(ctx, x + 3, y + 4, w - 6, 5, '#8fa8bd');
+      px(ctx, x, y + h - 1, w, 2, 'rgba(0,0,0,0.32)');
+      px(ctx, x, y + 1, w, h - 2, '#2a2429');
+      px(ctx, x + 1, y + 2, w - 2, h - 4, '#e0dbd2');
+      // Porcelain basin + water shimmer
+      px(ctx, x + 3, y + 4, w - 6, 5, '#466178');
+      px(ctx, x + 4, y + 5, w - 8, 3, '#80b5d9');
+      px(ctx, x + 5, y + 5, 3, 1, '#d9f2ff');
+      // Chrome faucet
+      px(ctx, x + Math.floor(w / 2) - 1, y + 1, 2, 4, '#7d8899');
+      px(ctx, x + Math.floor(w / 2) - 2, y + 1, 4, 1, '#c9d4e3');
+      // Lower cabinet doors
+      px(ctx, x + 2, y + 10, w - 4, Math.max(2, h - 13), '#b5aea3');
+      px(ctx, x + Math.floor(w / 2), y + 10, 1, Math.max(2, h - 13), '#59524c');
       break;
     case 'bed':
       px(ctx, x + 1, y + 1, w - 2, h - 2, '#69412b');
@@ -998,18 +1117,30 @@ export function drawRoomObject(
       break;
     }
     case 'crack_lore': {
-      const pulse = Math.sin(time * 4) > 0;
-      const glow = pulse ? '#e5b8ff' : '#9b4dca';
-      // Jagged dimensional fissure directly on ground (no square backdrop)
-      px(ctx, x + 10, y + 2, 2, 4, '#1a0c26');
-      px(ctx, x + 8, y + 5, 3, 5, '#1a0c26');
-      px(ctx, x + 11, y + 9, 2, 6, '#1a0c26');
-      px(ctx, x + 9, y + 14, 3, 5, '#1a0c26');
-      px(ctx, x + 11, y + 3, 1, 3, glow);
-      px(ctx, x + 9, y + 6, 2, 4, glow);
-      px(ctx, x + 12, y + 10, 1, 4, glow);
-      px(ctx, x + 6, y + 10, 4, 1, pulse ? '#7de0ff' : glow);
-      px(ctx, x + 13, y + 7, 3, 1, glow);
+      // Organic hairline fracture carved directly into stone floor with subtle glow
+      const pulse = 0.55 + 0.45 * Math.sin(time * 3.4);
+      ctx.save();
+      ctx.strokeStyle = '#12081c';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x + 9, y + 2);
+      ctx.lineTo(x + 11, y + 6);
+      ctx.lineTo(x + 7, y + 10);
+      ctx.lineTo(x + 10, y + 14);
+      ctx.lineTo(x + 8, y + 18);
+      ctx.stroke();
+      ctx.strokeStyle = `rgba(186, 128, 255, ${pulse.toFixed(2)})`;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(x + 7, y + 10);
+      ctx.lineTo(x + 4, y + 12);
+      ctx.moveTo(x + 11, y + 6);
+      ctx.lineTo(x + 14, y + 8);
+      ctx.stroke();
+      px(ctx, x + 5, y + 15, 2, 1, '#3d284d');
+      px(ctx, x + 13, y + 11, 1, 1, '#4b315e');
+      ctx.restore();
       break;
     }
     case 'flowey':
@@ -1142,39 +1273,85 @@ export function drawRoomObject(
     }
     case 'shopkeeper_npc':
     case 'innkeeper_npc':
-    case 'town_bunny':
-      px(ctx, x + 2, y + 16, 12, 2, 'rgba(0,0,0,0.35)');
-      px(ctx, x + 3, y - 5, 4, 7, '#0d0812');
-      px(ctx, x + 9, y - 5, 4, 7, '#0d0812');
-      px(ctx, x + 4, y - 4, 2, 6, '#e8d7c5');
-      px(ctx, x + 10, y - 4, 2, 6, '#e8d7c5');
-      px(ctx, x + 3, y + 1, 10, 8, '#0d0812');
-      px(ctx, x + 4, y + 2, 8, 6, '#f7ebde');
-      px(ctx, x + 5, y + 4, 2, 2, '#2e221b');
-      px(ctx, x + 9, y + 4, 2, 2, '#2e221b');
-      px(ctx, x + 2, y + 8, 12, 9, '#0d0812');
-      px(ctx, x + 3, y + 9, 10, 7, sprite === 'shopkeeper_npc' ? '#9e4762' : sprite === 'innkeeper_npc' ? '#4a7a9c' : '#6f9c54');
-      px(ctx, x + 5, y + 10, 6, 2, '#ffe44d');
+    case 'town_bunny': {
+      // Expressive outlined bunny resident with distinct role attire & props
+      const bob = Math.sin(time * 2.4 + x) > 0.65 ? -1 : 0;
+      const coat = sprite === 'shopkeeper_npc' ? '#9e3e5e' : sprite === 'innkeeper_npc' ? '#3f6f96' : '#5f9449';
+      const trim = sprite === 'shopkeeper_npc' ? '#ffe48f' : sprite === 'innkeeper_npc' ? '#e8f4ff' : '#d6f0b4';
+      ctx.save();
+      ctx.fillStyle = 'rgba(0,0,0,0.36)';
+      fillEllipseSafe(ctx, x + 8, y + 17, 6, 2);
+      // Tall rounded bunny ears
+      px(ctx, x + 3, y - 6 + bob, 3, 7, '#0d0812');
+      px(ctx, x + 10, y - 6 + bob, 3, 7, '#0d0812');
+      px(ctx, x + 4, y - 5 + bob, 1, 5, '#f0d8d8');
+      px(ctx, x + 11, y - 5 + bob, 1, 5, '#f0d8d8');
+      // Rounded head
+      ctx.fillStyle = '#0d0812';
+      ctx.beginPath(); ctx.arc(x + 8, y + 4 + bob, 5.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#f7ede2';
+      ctx.beginPath(); ctx.arc(x + 8, y + 4 + bob, 4.5, 0, Math.PI * 2); ctx.fill();
+      // Eyes + warm smile + blush
+      px(ctx, x + 5, y + 3 + bob, 2, 2, '#2a1c17');
+      px(ctx, x + 9, y + 3 + bob, 2, 2, '#2a1c17');
+      px(ctx, x + 4, y + 5 + bob, 1, 1, '#f0a6a6');
+      px(ctx, x + 11, y + 5 + bob, 1, 1, '#f0a6a6');
+      px(ctx, x + 7, y + 6 + bob, 2, 1, '#6e473b');
+      // Flared coat / apron body
+      ctx.fillStyle = '#0d0812';
+      ctx.fillRect(x + 2, y + 8, 12, 9);
+      px(ctx, x + 3, y + 9, 10, 7, coat);
+      px(ctx, x + 5, y + 9, 6, 6, trim);
+      px(ctx, x + 5, y + 10, 6, 1, '#d9b566');
+      if (sprite === 'shopkeeper_npc') {
+        px(ctx, x + 1, y + 10, 2, 3, '#f7ede2'); // waving paw
+      }
+      ctx.restore();
       break;
-    case 'town_bear':
-      px(ctx, x + 1, y + 18, 16, 2, 'rgba(0,0,0,0.35)');
-      px(ctx, x + 1, y - 1, 16, 20, '#0d0812');
-      px(ctx, x + 2, y, 14, 8, '#7a5138');
-      px(ctx, x + 5, y + 3, 2, 2, '#1f1512');
-      px(ctx, x + 11, y + 3, 2, 2, '#1f1512');
-      px(ctx, x + 6, y + 5, 6, 2, '#c9a68b');
-      px(ctx, x + 2, y + 8, 14, 10, '#3d7052');
-      px(ctx, x + 4, y + 9, 10, 3, '#5c9c73');
+    }
+    case 'town_bear': {
+      ctx.save();
+      ctx.fillStyle = 'rgba(0,0,0,0.38)';
+      fillEllipseSafe(ctx, x + 9, y + 19, 7, 2);
+      // Rounded bear ears + broad cozy silhouette
+      ctx.fillStyle = '#0d0812';
+      ctx.beginPath(); ctx.arc(x + 4, y - 1, 3, 0, Math.PI * 2); ctx.arc(x + 14, y - 1, 3, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#7a5138';
+      ctx.beginPath(); ctx.arc(x + 4, y - 1, 2, 0, Math.PI * 2); ctx.arc(x + 14, y - 1, 2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#0d0812';
+      ctx.fillRect(x + 1, y + 8, 16, 11);
+      ctx.beginPath(); ctx.arc(x + 9, y + 4, 6.8, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#85583c';
+      ctx.beginPath(); ctx.arc(x + 9, y + 4, 5.8, 0, Math.PI * 2); ctx.fill();
+      px(ctx, x + 6, y + 4, 6, 3, '#cfa88c'); // muzzle
+      px(ctx, x + 8, y + 4, 2, 1, '#261813'); // nose
+      px(ctx, x + 5, y + 2, 2, 2, '#1f1512');
+      px(ctx, x + 11, y + 2, 2, 2, '#1f1512');
+      px(ctx, x + 2, y + 9, 14, 9, '#396e4f'); // pine sweater
+      px(ctx, x + 3, y + 11, 12, 2, '#62a67a');
+      px(ctx, x + 5, y + 15, 8, 2, '#d9e6b8');
+      ctx.restore();
       break;
-    case 'town_kid':
-      px(ctx, x + 2, y + 16, 12, 2, 'rgba(0,0,0,0.35)');
-      px(ctx, x + 3, y, 10, 16, '#0d0812');
-      px(ctx, x + 4, y + 1, 8, 7, '#f2c849');
-      px(ctx, x + 5, y + 3, 2, 2, '#1e1b18');
-      px(ctx, x + 9, y + 3, 2, 2, '#1e1b18');
-      px(ctx, x + 3, y + 8, 10, 7, '#d97b29');
-      px(ctx, x + 3, y + 11, 10, 2, '#ffe44d');
+    }
+    case 'town_kid': {
+      const hop = Math.sin(time * 4 + x) > 0.72 ? -1 : 0;
+      ctx.save();
+      ctx.fillStyle = 'rgba(0,0,0,0.34)';
+      fillEllipseSafe(ctx, x + 8, y + 17, 5, 2);
+      ctx.fillStyle = '#0d0812';
+      ctx.fillRect(x + 3, y + 7 + hop, 10, 9);
+      ctx.beginPath(); ctx.arc(x + 8, y + 3 + hop, 5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#f5ca4a';
+      ctx.beginPath(); ctx.arc(x + 8, y + 3 + hop, 4, 0, Math.PI * 2); ctx.fill();
+      px(ctx, x + 5, y + 2 + hop, 2, 2, '#1e1b18');
+      px(ctx, x + 9, y + 2 + hop, 2, 2, '#1e1b18');
+      px(ctx, x + 6, y + 5 + hop, 4, 1, '#8c5319');
+      px(ctx, x + 4, y + 8 + hop, 8, 7, '#d97b29'); // striped shirt
+      px(ctx, x + 4, y + 10 + hop, 8, 2, '#ffe44d');
+      px(ctx, x + 4, y + 13 + hop, 8, 2, '#5c3c1e');
+      ctx.restore();
       break;
+    }
     case 'snowman':
       px(ctx, x + 2, y + 19, 14, 2, 'rgba(0,0,0,0.35)');
       px(ctx, x + 2, y + 9, 14, 11, '#0d0812');
@@ -1197,13 +1374,30 @@ export function drawRoomObject(
       px(ctx, x + 19, y + 30, 6, 5, '#e84338');
       break;
     case 'sentry_booth':
-      px(ctx, x + 1, y + 4, w - 2, h - 4, '#6e452d');
-      px(ctx, x, y, w, 6, '#e6f0ff');
-      px(ctx, x + 4, y + 8, w - 8, 10, '#24150e');
+      px(ctx, x, y + h - 1, w, 2, 'rgba(0,0,0,0.38)');
+      px(ctx, x, y + 3, w, h - 3, '#2b1910');
+      px(ctx, x + 2, y + 6, w - 4, h - 7, '#75482e');
+      px(ctx, x + 2, y + 6, 2, h - 7, '#4f2e1c');
+      px(ctx, x + w - 4, y + 6, 2, h - 7, '#4f2e1c');
+      // Snow-topped pitched roof + icicles
+      px(ctx, x - 2, y + 1, w + 4, 6, '#eef5ff');
+      px(ctx, x - 2, y + 5, w + 4, 2, '#9ebde0');
+      px(ctx, x + 3, y + 7, 1, 2, '#d8eeff');
+      px(ctx, x + w - 5, y + 7, 1, 3, '#d8eeff');
+      // Warm interior window pocket
+      px(ctx, x + 4, y + 9, w - 8, 9, '#211410');
+      px(ctx, x + 5, y + 10, w - 10, 2, '#613c28');
+      px(ctx, x + 4, y + 18, w - 8, 2, '#9e6a47');
       break;
     case 'counter':
-      px(ctx, x, y, w, h, '#693c26');
-      px(ctx, x + 2, y + 2, w - 4, 4, '#8f573b');
+      px(ctx, x, y + h - 1, w, 2, 'rgba(0,0,0,0.36)');
+      px(ctx, x, y, w, h, '#2d180e');
+      px(ctx, x + 1, y + 1, w - 2, 5, '#a86b49');
+      px(ctx, x + 1, y + 1, w - 2, 1, '#c98a63');
+      px(ctx, x + 1, y + 6, w - 2, Math.max(2, h - 7), '#6b3e26');
+      for (let gx = x + 6; gx < x + w - 4; gx += 12) {
+        px(ctx, gx, y + 7, 1, Math.max(2, h - 9), '#4d2a18');
+      }
       break;
     case 'zp_sign':
       px(ctx, x + 2, y + 2, 12, 12, '#10131c');
@@ -1340,29 +1534,65 @@ export function drawRoomObject(
       break;
     case 'onion_npc': {
       const bob = Math.round(Math.sin(time * 2.4) * 1.5);
-      px(ctx, x + 2, y + 12, w - 4, 6, '#27739e');
-      px(ctx, x + 5, y + 2 + bob, w - 10, 12, '#fff5cc');
-      px(ctx, x + 10, y - 3 + bob, 4, 5, '#8ee86b');
-      px(ctx, x + 8, y + 6 + bob, 2, 2, '#222');
-      px(ctx, x + 13, y + 6 + bob, 2, 2, '#222');
+      ctx.save();
+      ctx.fillStyle = 'rgba(42, 138, 186, 0.55)';
+      fillEllipseSafe(ctx, x + w / 2, y + 15, Math.max(6, w / 2 - 1), 3);
+      ctx.fillStyle = '#0d0812';
+      ctx.beginPath(); ctx.arc(x + w / 2, y + 8 + bob, 6.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff3c4';
+      ctx.beginPath(); ctx.arc(x + w / 2, y + 8 + bob, 5.5, 0, Math.PI * 2); ctx.fill();
+      // Onion sprout + cheerful eyes
+      px(ctx, x + Math.floor(w / 2) - 1, y - 3 + bob, 2, 5, '#5cc94f');
+      px(ctx, x + Math.floor(w / 2) + 1, y - 2 + bob, 2, 3, '#97f274');
+      px(ctx, x + Math.floor(w / 2) - 3, y + 6 + bob, 2, 2, '#1e1915');
+      px(ctx, x + Math.floor(w / 2) + 2, y + 6 + bob, 2, 2, '#1e1915');
+      px(ctx, x + Math.floor(w / 2) - 2, y + 9 + bob, 4, 1, '#b89448');
+      ctx.restore();
       break;
     }
-    case 'temmie_npc':
-      px(ctx, x + 3, y + 2, 12, 9, '#ffffff');
-      px(ctx, x + 2, y + 1, 3, 4, '#d9d9e6');
-      px(ctx, x + 13, y + 1, 3, 4, '#d9d9e6');
-      px(ctx, x + 5, y + 5, 2, 2, '#222');
-      px(ctx, x + 11, y + 5, 2, 2, '#222');
-      px(ctx, x + 4, y + 11, 10, 7, '#3d70d6');
+    case 'temmie_npc': {
+      const earBob = Math.sin(time * 5 + x) > 0.6 ? -1 : 0;
+      ctx.save();
+      ctx.fillStyle = 'rgba(0,0,0,0.34)';
+      fillEllipseSafe(ctx, x + 9, y + 18, 6, 2);
+      ctx.fillStyle = '#0d0812';
+      ctx.fillRect(x + 3, y + 10, 12, 8);
+      ctx.beginPath(); ctx.arc(x + 9, y + 6, 6, 0, Math.PI * 2); ctx.fill();
+      px(ctx, x + 1, y + 1 + earBob, 4, 5, '#0d0812');
+      px(ctx, x + 13, y + 1 + earBob, 4, 5, '#0d0812');
+      px(ctx, x + 2, y + 2 + earBob, 2, 3, '#d9d9e6');
+      px(ctx, x + 14, y + 2 + earBob, 2, 3, '#d9d9e6');
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(x + 9, y + 6, 5, 0, Math.PI * 2); ctx.fill();
+      px(ctx, x + 4, y + 2, 10, 2, '#cfd3e0'); // bob hair bangs
+      px(ctx, x + 6, y + 5, 2, 2, '#1b1a22');
+      px(ctx, x + 10, y + 5, 2, 2, '#1b1a22');
+      px(ctx, x + 8, y + 8, 2, 1, '#d97b8a');
+      px(ctx, x + 4, y + 11, 10, 6, '#3d70d6');
       px(ctx, x + 4, y + 13, 10, 2, '#ffe44d');
+      ctx.restore();
       break;
-    case 'mad_dummy_npc':
-      px(ctx, x + 6, y + 15, 6, 6, '#6b4e35');
-      px(ctx, x + 2, y + 6, 14, 10, '#e0ba84');
-      px(ctx, x + 4, y - 1, 10, 8, '#f0d29c');
-      px(ctx, x + 5, y + 2, 3, 2, '#c91c2b');
-      px(ctx, x + 10, y + 2, 3, 2, '#c91c2b');
+    }
+    case 'mad_dummy_npc': {
+      const twitch = Math.sin(time * 9) > 0.85 ? 1 : 0;
+      ctx.save();
+      ctx.fillStyle = 'rgba(0,0,0,0.36)';
+      fillEllipseSafe(ctx, x + 9, y + 20, 5, 2);
+      px(ctx, x + 6, y + 15, 6, 6, '#0d0812');
+      px(ctx, x + 7, y + 15, 4, 5, '#6b4e35');
+      // Cotton-stuffed body with stitched seam
+      px(ctx, x + 1 + twitch, y + 6, 16, 10, '#0d0812');
+      px(ctx, x + 2 + twitch, y + 7, 14, 8, '#d9af75');
+      px(ctx, x + 8 + twitch, y + 8, 1, 6, '#7a5733');
+      // Angry head & furrowed brow
+      px(ctx, x + 3 - twitch, y - 2, 12, 9, '#0d0812');
+      px(ctx, x + 4 - twitch, y - 1, 10, 7, '#f0d29c');
+      px(ctx, x + 5 - twitch, y + 2, 3, 2, '#d91a2a');
+      px(ctx, x + 10 - twitch, y + 2, 3, 2, '#d91a2a');
+      px(ctx, x + 6 - twitch, y + 5, 6, 1, '#5e241b');
+      ctx.restore();
       break;
+    }
     case 'couch_blue':
       px(ctx, x, y + 2, w, h - 2, '#2957a3');
       px(ctx, x + 3, y, w - 6, 6, '#396ec4');
@@ -1387,31 +1617,55 @@ export function drawRoomObject(
       px(ctx, x + 20, y + 8, 2, 3, '#fff');
       break;
     case 'waterfall_cascade': {
-      // Rock cavern lip at top + layered falling water + splash mist at pool
-      px(ctx, x - 2, y - 2, w + 4, 5, '#0c1221');
-      px(ctx, x, y + 2, w, h - 4, '#155088');
-      px(ctx, x + 3, y + 2, w - 6, h - 4, '#1e71b8');
-      // Top white crest
-      px(ctx, x + 1, y + 1, w - 2, 3, '#a6f3ff');
-      const offset = Math.floor((time * 24) % 8);
-      for (let rx = 2; rx < w - 3; rx += 5) {
-        px(ctx, x + rx, y + 3 + offset, 2, Math.max(4, h - 10 - offset), '#5cc9f5');
-        px(ctx, x + rx + 2, y + 3 + ((offset + 4) % 8), 1, Math.max(4, h - 12), '#d4fbff');
+      // Craggy stone rim, deep multi-layer falling water, mist & splash basin
+      px(ctx, x - 3, y - 2, 4, h + 2, '#0c1529');
+      px(ctx, x + w - 1, y - 2, 4, h + 2, '#0c1529');
+      px(ctx, x - 2, y - 2, w + 4, 5, '#132542');
+      px(ctx, x, y + 2, w, h - 4, '#114478');
+      px(ctx, x + 2, y + 2, w - 4, h - 4, '#1d6db5');
+      // Glowing crest lip
+      px(ctx, x, y + 1, w, 3, '#8beeff');
+      px(ctx, x + 2, y + 1, w - 4, 1, '#e8fcff');
+      const offset = Math.floor((time * 28) % 10);
+      for (let rx = 2; rx < w - 2; rx += 4) {
+        const len = Math.max(4, h - 8 - (offset % 6));
+        px(ctx, x + rx, y + 3 + (offset % 6), 2, len, rx % 8 === 2 ? '#59ccfa' : '#3594db');
+        px(ctx, x + rx + 1, y + 3 + ((offset + 5) % 8), 1, Math.max(4, h - 12), '#d9fcff');
       }
-      // Frothy splash foam at bottom pool
-      const foam = Math.floor(Math.sin(time * 8) * 1.5);
-      px(ctx, x - 3, y + h - 5, w + 6, 4, '#5cc9f5');
-      px(ctx, x - 1 + foam, y + h - 6, w + 2, 3, '#d4fbff');
+      // Swirling mist puffs & frothy pool basin
+      const foam = Math.round(Math.sin(time * 7) * 1.5);
+      px(ctx, x - 4, y + h - 5, w + 8, 5, '#2b86bd');
+      px(ctx, x - 2 + foam, y + h - 6, w + 4, 3, '#8beeff');
+      px(ctx, x + 1 - foam, y + h - 7, w - 2, 2, 'rgba(232,252,255,0.85)');
       break;
     }
     case 'alphys_npc': {
-      px(ctx, x + 2, y + 17, 14, 2, 'rgba(0,0,0,0.4)');
-      px(ctx, x + 3, y - 2, 12, 9, '#f2d94e'); // yellow reptile head
-      px(ctx, x + 4, y + 1, 10, 3, '#ffffff'); // glasses frame
-      px(ctx, x + 5, y + 2, 3, 2, '#222');
-      px(ctx, x + 10, y + 2, 3, 2, '#222');
-      px(ctx, x + 2, y + 6, 14, 11, '#f4f4f8'); // white lab coat
-      px(ctx, x + 5, y + 8, 8, 2, '#d1d5e0');
+      // Outlined yellow lizard scientist with round glasses, snout & lab coat lapel
+      const fidget = Math.sin(time * 3.8) > 0.85 ? 1 : 0;
+      ctx.save();
+      ctx.fillStyle = 'rgba(0,0,0,0.4)';
+      fillEllipseSafe(ctx, x + 9, y + 18, 6, 2);
+      // Lab coat silhouette
+      ctx.fillStyle = '#0d0812';
+      ctx.fillRect(x + 2, y + 6, 14, 12);
+      px(ctx, x + 3, y + 7, 12, 10, '#f4f4fa');
+      px(ctx, x + 7, y + 8, 4, 8, '#d4d9e8'); // coat seam
+      px(ctx, x + 4, y + 11, 2, 1, '#b8bfd1'); // pocket
+      // Rounded yellow head & side spines
+      ctx.fillStyle = '#0d0812';
+      ctx.beginPath(); ctx.arc(x + 9, y + 2, 6, 0, Math.PI * 2); ctx.fill();
+      px(ctx, x + 2, y + 1, 2, 3, '#c4a82e');
+      px(ctx, x + 14, y + 1, 2, 3, '#c4a82e');
+      ctx.fillStyle = '#f2d94e';
+      ctx.beginPath(); ctx.arc(x + 9, y + 2, 5, 0, Math.PI * 2); ctx.fill();
+      // Round glasses + nervous pupils
+      px(ctx, x + 4, y + 1, 4, 3, '#ffffff');
+      px(ctx, x + 10, y + 1, 4, 3, '#ffffff');
+      px(ctx, x + 8, y + 2, 2, 1, '#26211c');
+      px(ctx, x + 5 + fidget, y + 2, 2, 1, '#1e1b18');
+      px(ctx, x + 11 + fidget, y + 2, 2, 1, '#1e1b18');
+      px(ctx, x + 7, y + 5, 4, 1, '#8c7220');
+      ctx.restore();
       break;
     }
     case 'mettaton_npc': {
@@ -1470,19 +1724,40 @@ export function drawRoomObject(
       break;
     }
     case 'rg_guard_npc': {
-      px(ctx, x + 1, y + 17, 22, 3, 'rgba(0,0,0,0.4)');
-      px(ctx, x + 1, y + 1, 10, 17, '#aebcd4');
-      px(ctx, x + 13, y + 1, 10, 17, '#c7d3eb');
-      px(ctx, x + 3, y - 2, 6, 4, '#e33b3b'); // helmet plume 1
-      px(ctx, x + 15, y - 2, 6, 4, '#44b8ff'); // helmet plume 2
+      px(ctx, x + 1, y + 18, 22, 3, 'rgba(0,0,0,0.4)');
+      // RG 01 (tall armored dragon with red plume)
+      px(ctx, x + 1, y, 10, 18, '#0d0812');
+      px(ctx, x + 2, y + 1, 8, 16, '#aebcd4');
+      px(ctx, x + 3, y + 3, 6, 3, '#1e2230'); // visor
+      px(ctx, x + 4, y + 4, 1, 1, '#ff6666');
+      px(ctx, x + 7, y + 4, 1, 1, '#ff6666');
+      px(ctx, x + 3, y + 9, 6, 2, '#ffe44d'); // chest emblem
+      px(ctx, x + 3, y - 3, 6, 4, '#e33b3b');
+      // RG 02 (armored rabbit-eared guard with cyan plume)
+      px(ctx, x + 13, y, 10, 18, '#0d0812');
+      px(ctx, x + 14, y + 1, 8, 16, '#c7d3eb');
+      px(ctx, x + 15, y + 3, 6, 3, '#1e2230');
+      px(ctx, x + 16, y + 4, 1, 1, '#5cf2ff');
+      px(ctx, x + 19, y + 4, 1, 1, '#5cf2ff');
+      px(ctx, x + 15, y + 9, 6, 2, '#ffe44d');
+      px(ctx, x + 15, y - 3, 6, 4, '#44b8ff');
       break;
     }
     case 'resort_npc': {
-      px(ctx, x + 3, y - 1, 12, 8, '#f0a848');
-      px(ctx, x + 5, y + 2, 2, 2, '#1f1712');
+      ctx.save();
+      ctx.fillStyle = 'rgba(0,0,0,0.38)';
+      fillEllipseSafe(ctx, x + 9, y + 18, 6, 2);
+      ctx.fillStyle = '#0d0812';
+      ctx.fillRect(x + 3, y + 7, 12, 11);
+      ctx.beginPath(); ctx.arc(x + 9, y + 3, 5.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#f2ab4b';
+      ctx.beginPath(); ctx.arc(x + 9, y + 3, 4.5, 0, Math.PI * 2); ctx.fill();
+      px(ctx, x + 6, y + 2, 2, 2, '#1f1712');
       px(ctx, x + 10, y + 2, 2, 2, '#1f1712');
-      px(ctx, x + 3, y + 7, 12, 11, '#4a3052');
-      px(ctx, x + 5, y + 7, 8, 2, '#ffe44d');
+      px(ctx, x + 7, y + 5, 4, 1, '#754116');
+      px(ctx, x + 4, y + 8, 10, 9, '#573361'); // resort blazer
+      px(ctx, x + 6, y + 8, 6, 3, '#ffe470'); // bow tie / collar
+      ctx.restore();
       break;
     }
     case 'terminal': {
@@ -1720,6 +1995,115 @@ export function drawRoomObject(
       px(ctx, x + 5, y + 9, 6, 2, '#ff6699');
       break;
     }
+    case 'menu_board': {
+      // Framed Grillby's chalkboard menu mounted on the wall
+      px(ctx, x, y, w, h, '#4f2f1e');
+      px(ctx, x + 2, y + 2, w - 4, h - 4, '#1b2620');
+      px(ctx, x + 4, y + 4, w - 8, 1, '#ffe48f');
+      px(ctx, x + 4, y + 7, Math.max(4, w - 10), 1, '#e8efe9');
+      px(ctx, x + 4, y + 10, Math.max(4, w - 12), 1, '#e8efe9');
+      break;
+    }
+    case 'wall_photo': {
+      // Warm brass-framed framed photograph on wall
+      px(ctx, x + 1, y + 1, w - 2, h - 2, '#c9a145');
+      px(ctx, x + 3, y + 3, w - 6, h - 6, '#36506e');
+      px(ctx, x + 5, y + 5, 3, 4, '#f2d94e'); // friend 1
+      px(ctx, x + w - 8, y + 5, 3, 4, '#44b8ff'); // friend 2
+      px(ctx, x + 3, y + h - 5, w - 6, 2, '#69402e');
+      break;
+    }
+    case 'war_plaque': {
+      // Carved stone/bronze historical plaque for Gerson's shop
+      px(ctx, x + 1, y + 1, w - 2, h - 2, '#3d3326');
+      px(ctx, x + 2, y + 2, w - 4, h - 4, '#8f7245');
+      px(ctx, x + 4, y + 4, w - 8, 1, '#f2d48f');
+      px(ctx, x + 4, y + 7, w - 8, 1, '#3b2b18');
+      px(ctx, x + 4, y + 9, Math.max(4, w - 10), 1, '#3b2b18');
+      break;
+    }
+    case 'space_poster': {
+      // Deep-space nebula poster for Napstablook's house
+      px(ctx, x + 1, y + 1, w - 2, h - 2, '#281e3b');
+      px(ctx, x + 2, y + 2, w - 4, h - 4, '#100c24');
+      px(ctx, x + 4, y + 5, 4, 4, '#7c52cc');
+      px(ctx, x + 5, y + 6, 2, 2, '#ff85d0');
+      px(ctx, x + w - 5, y + 4, 1, 1, '#ffffff');
+      px(ctx, x + 6, y + h - 5, 1, 1, '#5cf2ff');
+      px(ctx, x + w - 6, y + h - 6, 2, 1, '#ffe44d');
+      break;
+    }
+    case 'tea_mug': {
+      // Small steaming ceramic teacup on table/counter
+      const steam = Math.round(Math.sin(time * 4) * 1);
+      px(ctx, x + 3, y + 7, 8, 6, '#0d0812');
+      px(ctx, x + 4, y + 8, 6, 4, '#f5efe6');
+      px(ctx, x + 10, y + 9, 2, 2, '#f5efe6');
+      px(ctx, x + 5, y + 8, 4, 1, '#c9823c');
+      px(ctx, x + 6 + steam, y + 4, 1, 2, 'rgba(255,255,255,0.65)');
+      px(ctx, x + 8 - steam, y + 3, 1, 2, 'rgba(255,255,255,0.45)');
+      break;
+    }
+    case 'stone_plaque': {
+      // Weathered engraved stone monument plaque (Ruins garden / New Home)
+      px(ctx, x + 1, y + h - 2, w - 2, 3, 'rgba(0,0,0,0.32)');
+      px(ctx, x + 2, y + 1, w - 4, h - 2, '#2d2836');
+      px(ctx, x + 3, y + 2, w - 6, h - 4, '#6d697a');
+      px(ctx, x + 3, y + 2, w - 6, 1, '#a09cad');
+      px(ctx, x + 5, y + 5, Math.max(4, w - 10), 1, '#2f2b38');
+      px(ctx, x + 5, y + 8, Math.max(4, w - 12), 1, '#2f2b38');
+      break;
+    }
+    case 'temmie_shop':
+    case 'temmie_artist':
+    case 'temmie_chef':
+    case 'temmie_sleepy':
+    case 'temmie_rival': {
+      // Five distinct Temmie Village residents with unique silhouettes, colors & accessories
+      const bobT = sprite === 'temmie_sleepy' ? 1 : Math.sin(time * 4.5 + x) > 0.65 ? -1 : 0;
+      const shirt =
+        sprite === 'temmie_shop'
+          ? '#d63e6c'
+          : sprite === 'temmie_artist'
+          ? '#9e4cd6'
+          : sprite === 'temmie_chef'
+          ? '#e8edf2'
+          : sprite === 'temmie_sleepy'
+          ? '#465e8c'
+          : '#38a87a';
+      ctx.save();
+      ctx.fillStyle = 'rgba(0,0,0,0.34)';
+      fillEllipseSafe(ctx, x + 9, y + 18, 6, 2);
+      ctx.fillStyle = '#0d0812';
+      ctx.fillRect(x + 3, y + 10, 12, 8);
+      ctx.beginPath(); ctx.arc(x + 9, y + 6 + bobT, 5.8, 0, Math.PI * 2); ctx.fill();
+      px(ctx, x + 1, y + 1 + bobT, 4, 5, '#0d0812');
+      px(ctx, x + 13, y + 1 + bobT, 4, 5, '#0d0812');
+      px(ctx, x + 2, y + 2 + bobT, 2, 3, '#dedee8');
+      px(ctx, x + 14, y + 2 + bobT, 2, 3, '#dedee8');
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(x + 9, y + 6 + bobT, 4.8, 0, Math.PI * 2); ctx.fill();
+      if (sprite === 'temmie_artist') {
+        px(ctx, x + 4, y - 1 + bobT, 10, 3, '#b8325c'); // beret
+      } else if (sprite === 'temmie_chef') {
+        px(ctx, x + 5, y - 4 + bobT, 8, 5, '#ffffff'); // chef toque
+        px(ctx, x + 4, y + 0 + bobT, 10, 1, '#c8d0db');
+      } else if (sprite === 'temmie_rival') {
+        px(ctx, x + 3, y + 2 + bobT, 12, 2, '#222638'); // headband
+        px(ctx, x + 1, y + 4 + bobT, 3, 1, '#ff4d6d');
+      }
+      if (sprite === 'temmie_sleepy') {
+        px(ctx, x + 5, y + 6 + bobT, 3, 1, '#1b1a22');
+        px(ctx, x + 10, y + 6 + bobT, 3, 1, '#1b1a22');
+      } else {
+        px(ctx, x + 6, y + 5 + bobT, 2, 2, '#1b1a22');
+        px(ctx, x + 10, y + 5 + bobT, 2, 2, '#1b1a22');
+      }
+      px(ctx, x + 4, y + 11, 10, 6, shirt);
+      px(ctx, x + 4, y + 13, 10, 2, sprite === 'temmie_shop' ? '#ffe44d' : sprite === 'temmie_chef' ? '#d94545' : '#9eeeff');
+      ctx.restore();
+      break;
+    }
     default:
       break;
   }
@@ -1774,24 +2158,24 @@ export function drawPortrait(
     px(ctx, gx + 12, y + 29, 14, 7, '#5b2a82');
 
     if (portrait === 'toriel_warm') {
-      px(ctx, gx + 13, y + 14, 3, 3, '#5c182a');
-      px(ctx, gx + 22, y + 14, 3, 3, '#5c182a');
-      px(ctx, gx + 16, y + 21, 6, 2, '#5c182a');
+      px(ctx, gx + 13, y + 14, 3, 3, '#3a222b');
+      px(ctx, gx + 22, y + 14, 3, 3, '#3a222b');
+      px(ctx, gx + 16, y + 21, 6, 2, '#3a222b');
     } else if (portrait === 'toriel_worried' || portrait === 'toriel_anxious') {
       px(ctx, gx + 12, y + 12, 4, 1, '#7a6985');
       px(ctx, gx + 22, y + 12, 4, 1, '#7a6985');
-      px(ctx, gx + 13, y + 15, 3, 3, '#5c182a');
-      px(ctx, gx + 22, y + 15, 3, 3, '#5c182a');
-      px(ctx, gx + 17, y + 22, 4, 2, '#5c182a');
+      px(ctx, gx + 13, y + 15, 3, 3, '#3a222b');
+      px(ctx, gx + 22, y + 15, 3, 3, '#3a222b');
+      px(ctx, gx + 17, y + 22, 4, 2, '#3a222b');
     } else if (portrait === 'toriel_shocked') {
-      px(ctx, gx + 13, y + 14, 4, 4, '#5c182a');
-      px(ctx, gx + 21, y + 14, 4, 4, '#5c182a');
-      px(ctx, gx + 17, y + 21, 4, 4, '#5c182a');
+      px(ctx, gx + 13, y + 14, 4, 4, '#3a222b');
+      px(ctx, gx + 21, y + 14, 4, 4, '#3a222b');
+      px(ctx, gx + 17, y + 21, 4, 4, '#3a222b');
     } else {
       // sad / determined
-      px(ctx, gx + 13, y + 15, 3, 2, '#5c182a');
-      px(ctx, gx + 22, y + 15, 3, 2, '#5c182a');
-      px(ctx, gx + 16, y + 22, 6, 1, '#5c182a');
+      px(ctx, gx + 13, y + 15, 3, 2, '#3a222b');
+      px(ctx, gx + 22, y + 15, 3, 2, '#3a222b');
+      px(ctx, gx + 16, y + 22, 6, 1, '#3a222b');
     }
     return;
   }
@@ -3231,7 +3615,8 @@ export function drawAmbientParticles(
     roomId !== 'snowdin_shop' &&
     roomId !== 'snowdin_inn' &&
     roomId !== 'snowdin_grillbys' &&
-    roomId !== 'snowdin_brothers_house'
+    roomId !== 'snowdin_brothers_house' &&
+    roomId !== 'snowdin_undyne_house'
   ) {
     const snowCount = roomId === 'snowdin_zack_arena' ? 22 : 14;
     for (let i = 0; i < snowCount; i++) {

@@ -319,7 +319,7 @@ test('Genocide Undyne battle/transform cutscene never leaks textAlign or corrupt
 
   // Verify battle nameplate & buttons stayed left-aligned inside [14, 306]
   const hudButtons = tracker.textDraws.filter((d) =>
-    ['LUTAR', 'AGIR', 'ITEM', 'POUPAR'].includes(d.text)
+    ['LUTAR', 'AGIR', 'ITENS', 'POUPAR'].includes(d.text)
   );
   assert.equal(hudButtons.length, 4);
   for (const btn of hudButtons) {

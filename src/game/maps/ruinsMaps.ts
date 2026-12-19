@@ -1688,7 +1688,7 @@ export function buildRuinsRooms(flags: StoryFlags): Partial<Record<RoomId, RoomD
           w: 16,
           h: 16,
           solid: true,
-          sprite: 'sign',
+          sprite: 'stone_plaque',
           onInteractId: 'inspect_garden_plaque',
         },
         {

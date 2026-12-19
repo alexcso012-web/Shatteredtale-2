@@ -692,7 +692,7 @@ export function buildWaterfallRooms(flags: StoryFlags): Partial<Record<RoomId, R
           w: 16,
           h: 16,
           solid: true,
-          sprite: 'sign',
+          sprite: 'war_plaque',
           onInteractId: 'inspect_gerson_lore',
         },
         {
@@ -736,7 +736,7 @@ export function buildWaterfallRooms(flags: StoryFlags): Partial<Record<RoomId, R
           w: 18,
           h: 18,
           solid: true,
-          sprite: 'temmie_npc',
+          sprite: 'temmie_shop',
           onInteractId: 'talk_temmie_shop',
         },
         {
@@ -796,7 +796,7 @@ export function buildWaterfallRooms(flags: StoryFlags): Partial<Record<RoomId, R
           w: 18,
           h: 18,
           solid: true,
-          sprite: 'temmie_npc',
+          sprite: 'temmie_artist',
           onInteractId: 'talk_temmie_artist',
         },
         {
@@ -806,7 +806,7 @@ export function buildWaterfallRooms(flags: StoryFlags): Partial<Record<RoomId, R
           w: 18,
           h: 18,
           solid: true,
-          sprite: 'temmie_npc',
+          sprite: 'temmie_chef',
           onInteractId: 'talk_temmie_chef',
         },
         {
@@ -816,7 +816,7 @@ export function buildWaterfallRooms(flags: StoryFlags): Partial<Record<RoomId, R
           w: 18,
           h: 18,
           solid: true,
-          sprite: 'temmie_npc',
+          sprite: 'temmie_sleepy',
           onInteractId: 'talk_temmie_sleepy',
         },
         {
@@ -826,7 +826,7 @@ export function buildWaterfallRooms(flags: StoryFlags): Partial<Record<RoomId, R
           w: 18,
           h: 18,
           solid: true,
-          sprite: 'temmie_npc',
+          sprite: 'temmie_rival',
           onInteractId: 'talk_temmie_rival',
         },
         {
@@ -1936,7 +1936,7 @@ export function buildWaterfallRooms(flags: StoryFlags): Partial<Record<RoomId, R
           w: 20,
           h: 16,
           solid: true,
-          sprite: 'sign',
+          sprite: 'space_poster',
           onInteractId: 'inspect_napsta_space_poster',
         },
         {

@@ -1175,7 +1175,7 @@ export function buildSnowdinRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
           w: 24,
           h: 16,
           solid: true,
-          sprite: 'sign',
+          sprite: 'menu_board',
           onInteractId: 'inspect_grillbys_menu',
         },
         {
@@ -1401,7 +1401,7 @@ export function buildSnowdinRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
           w: 18,
           h: 16,
           solid: true,
-          sprite: 'sign',
+          sprite: 'wall_photo',
           onInteractId: 'inspect_undyne_brothers_photo',
         },
         {

@@ -726,7 +726,7 @@ export function getHotlandEventDialogue(eventId: string, flags: StoryFlags): Dia
       }
       return [
         {
-          text: '* AÇÃO! Bem-vindos ao "Cozinhando com um Robô Assassino"! Hoje nossa assistente humana vai preparar o lendário Glamburger Relâmpago!',
+          text: '* AÇÃO! Bem-vindos ao "Cozinhando com um Robô Assassino"! Hoje nossa assistente humana vai preparar o lendário Glamburguer Relâmpago!',
           speaker: 'Mettaton',
           portrait: 'mettaton_box',
           voice: 'mettaton',
@@ -1053,7 +1053,7 @@ export function getHotlandEventDialogue(eventId: string, flags: StoryFlags): Dia
           voice: 'monster',
           choices: [
             {
-              label: 'Glamburger (60G / +27 HP)',
+              label: 'Glamburguer (60G / +27 HP)',
               triggerAction: 'purchase_glamburger',
             },
             {
@@ -1596,7 +1596,7 @@ export function getHotlandEventDialogue(eventId: string, flags: StoryFlags): Dia
     case 'pickup_core_glamburger':
       return [
         {
-          text: '* Você encontrou um Glamburger esquecido sobre o painel! (+27 HP).',
+          text: '* Você encontrou um Glamburguer esquecido sobre o painel! (+27 HP).',
           voice: 'narrator',
           onCompleteAction: 'collect_core_glamburger',
         },
@@ -1608,6 +1608,15 @@ export function getHotlandEventDialogue(eventId: string, flags: StoryFlags): Dia
           text: '* Você encontrou um Starfait brilhando perto da grade! (+30 HP).',
           voice: 'narrator',
           onCompleteAction: 'collect_core_starfait',
+        },
+      ];
+
+    case 'pickup_core_warrior_starfait':
+      return [
+        {
+          text: '* Você encontrou um Starfait brilhando no centro da passarela! (+30 HP).',
+          voice: 'narrator',
+          onCompleteAction: 'collect_core_warrior_starfait',
         },
       ];
 
@@ -1691,7 +1700,7 @@ export function getHotlandEventDialogue(eventId: string, flags: StoryFlags): Dia
       if (routeTone === 'genocide') {
         return [
           {
-            text: '* *CLIQUE*... As portas do CORE se fecham num estalo seco. Os refletores acendem sem aplausos de plateia.',
+            text: '* (Clique...) As portas do CORE se fecham num estalo seco. Os refletores acendem sem aplausos de plateia.',
             voice: 'narrator',
           },
           {
@@ -1715,7 +1724,7 @@ export function getHotlandEventDialogue(eventId: string, flags: StoryFlags): Dia
       }
       return [
         {
-          text: '* *CLIQUE*... As luzes do CORE se fecham atrás de você. O som da plateia preenche o estúdio inteiro.',
+          text: '* (Clique...) As luzes do CORE se fecham atrás de você. O som da plateia preenche o estúdio inteiro.',
           voice: 'narrator',
         },
         {

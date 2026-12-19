@@ -123,6 +123,7 @@ export function buildNewHomeRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
 
   // 10. surface_overlook (24x16)
   const surfaceGrid = makeGrid(24, 16, 48, 49);
+  paintRect(surfaceGrid, 0, 0, 24, 4, 49); // Open sunset horizon sky above the cliff rim
   paintRect(surfaceGrid, 10, 14, 4, 2, 48); // South back to Barrier
 
   const newHomeEntryDoors: DoorTrigger[] = [
@@ -182,7 +183,7 @@ export function buildNewHomeRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
       w: 18,
       h: 18,
       solid: true,
-      sprite: 'sign',
+      sprite: 'stone_plaque',
       onInteractId: 'inspect_new_home_vista',
     },
   ];
@@ -1073,7 +1074,7 @@ export function buildNewHomeRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
           w: 16,
           h: 16,
           solid: true,
-          sprite: 'sign',
+          sprite: 'stone_plaque',
           onInteractId: 'inspect_nh_garden_sign',
         },
         {

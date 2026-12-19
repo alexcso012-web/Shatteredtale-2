@@ -49,7 +49,7 @@ function face(ctx: Ctx, who: Who, f: Face, left: number, top: number, s: number)
     } else r(x, f === 'surprised' ? 7 : 8, 3, 1, ink);
   }
   if (who === 'alphys') for (const x of [6, 13]) { r(x, 8, 5, 1, ink); r(x, 11, 5, 1, ink); r(x, 8, 1, 4, ink); r(x + 4, 8, 1, 4, ink); r(11, 9, 2, 1, ink); }
-  if (who === 'mettaton') { r(13, 6, 6, 7, '#191724'); r(9, 13, 6, 1, '#ff4fa8'); }
+  if (who === 'mettaton') { r(5, 6, 6, 7, '#191724'); r(15, 9, 1, 2, '#ff4fa8'); r(9, 13, 6, 1, '#ff4fa8'); }
   if (f === 'sad') for (const x of eyes) { r(x < 12 ? x + 2 : x, 7, 1, 1, ink); r(x + 1, 8, 1, 1, ink); }
   if (who === 'undyne') { r(14, 8, 4, 4, '#141019'); r(13, 7, 2, 1, '#141019'); r(18, 11, 2, 1, '#141019'); }
   if (f === 'happy') { r(9, 12, 6, 2, ink); r(10, 12, 4, 1, '#ffffff'); }

@@ -88,8 +88,11 @@ function baseEventDialogue(eventId: string, flags: StoryFlags): DialogueLine[] {
     case 'inspect_start_flowers':
       return [
         {
-          text: '* Um canteiro de flores douradas. As pétalas parecem estranhamente intactas.',
+          text: flags.startFlowersExamined
+            ? '* As flores douradas continuam macias sob seus pés, iluminadas por um facho vindo de cima.'
+            : '* Um canteiro de flores douradas. As pétalas parecem estranhamente intactas.',
           voice: 'narrator',
+          onCompleteAction: flags.startFlowersExamined ? undefined : 'mark_start_flowers_examined',
         },
       ];
 
@@ -538,7 +541,7 @@ function baseEventDialogue(eventId: string, flags: StoryFlags): DialogueLine[] {
     case 'pickup_faded_ribbon':
       return [
         {
-          text: '* Você encontrou uma Fita Desbotada! (+3 DEF quando equipada no menu ITEM).',
+          text: '* Você encontrou uma Fita Desbotada! (+3 DEF quando equipada no menu ITENS).',
           voice: 'narrator',
           onCompleteAction: 'collect_faded_ribbon',
         },
@@ -547,7 +550,7 @@ function baseEventDialogue(eventId: string, flags: StoryFlags): DialogueLine[] {
     case 'pickup_toy_knife':
       return [
         {
-          text: '* Você encontrou uma Faca de Brinquedo! (+3 ATK quando equipada no menu ITEM).',
+          text: '* Você encontrou uma Faca de Brinquedo! (+3 ATK quando equipada no menu ITENS).',
           voice: 'narrator',
           onCompleteAction: 'collect_toy_knife',
         },

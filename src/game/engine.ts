@@ -392,6 +392,8 @@ export class ShatteredtaleEngine {
   private dialogueCharCount = 0;
   private choiceIdx = 0;
   private voiceTick = 0;
+  private activeDialogueEventId = '';
+  private floweyPostBattleHidden = false;
 
   // Overworld Menu state
   private menu: MenuState = {
@@ -566,6 +568,8 @@ export class ShatteredtaleEngine {
     this.playTimeSeconds = 0;
     this.battle = null;
     this.dialogueQueue = [];
+    this.activeDialogueEventId = '';
+    this.floweyPostBattleHidden = false;
     this.alertFlashTimer = 0;
     this.pendingEncounterEnemy = null;
     this.heldKeys.clear();
@@ -744,6 +748,7 @@ export class ShatteredtaleEngine {
     this.flags.newsShowDone = true;
     this.flags.muffetDone = true;
     this.flags.corePuzzleSolved = true;
+    this.syncCoreFlags();
     this.flags.mettatonBossDone = true;
     this.flags.hotlandCompleted = true;
     this.flags.act5Started = true;
@@ -1153,6 +1158,7 @@ export class ShatteredtaleEngine {
         this.flags['coreEastSwitch'] = true;
         this.flags.corePuzzleSolved = true;
       }
+      this.syncCoreFlags();
       if (roomOverride === 'hotland_end_threshold') {
         this.flags.mettatonBossDone = true;
         this.flags['mettatonBossTriggered'] = true;
@@ -1233,13 +1239,17 @@ export class ShatteredtaleEngine {
     this.inventory = [...save.inventory];
     this.dimensionalBox = Array.isArray(save.dimensionalBox) ? [...save.dimensionalBox] : ['glamburger'];
     this.flags = { ...createInitialFlags(), ...save.flags };
+    this.syncCoreFlags();
     this.stats = reconcilePlayerProgression({ ...save.stats }, this.flags);
     this.rooms = buildAllRooms(this.flags);
     this.roomId = this.rooms[save.roomId] ? save.roomId : 'ruins_entrance';
     this.playerX = save.x;
     this.playerY = save.y;
     this.facing = save.facing;
-    this.playTimeSeconds = save.playTimeSeconds;
+    this.playTimeSeconds =
+      Number.isFinite(save.playTimeSeconds) && save.playTimeSeconds >= 0 && save.playTimeSeconds < 360000
+        ? save.playTimeSeconds
+        : 0;
     this.torielX = this.playerX;
     this.torielY = this.playerY + 18;
     this.kidX = Math.max(20, this.playerX - 18);
@@ -1770,7 +1780,15 @@ export class ShatteredtaleEngine {
       if (this.surpriseOverlayTimer === 0) this.surpriseOverlayKind = 'none';
     }
 
-    if (this.mode !== 'title' && this.mode !== 'paused' && this.mode !== 'gameover' && this.mode !== 'chapter_end') {
+    const pageVisible = typeof document === 'undefined' || !document.hidden;
+    if (
+      pageVisible &&
+      this.mode !== 'title' &&
+      this.mode !== 'intro' &&
+      this.mode !== 'paused' &&
+      this.mode !== 'gameover' &&
+      this.mode !== 'chapter_end'
+    ) {
       this.playTimeSeconds += dt;
     }
 
@@ -2037,7 +2055,13 @@ export class ShatteredtaleEngine {
           else if (this.facing === 'down') this.playerY -= 8;
           else if (this.facing === 'left') this.playerX += 8;
           else if (this.facing === 'right') this.playerX -= 8;
-          this.startDialogue([{ text: `* ${door.lockedMessage ?? 'Caminho bloqueado.'}`, voice: 'narrator' }]);
+          const progressSuffix = this.getDoorProgressSuffix(String(door.requiredFlag));
+          this.startDialogue([
+            {
+              text: `* ${door.lockedMessage ?? 'Caminho bloqueado.'}${progressSuffix}`,
+              voice: 'narrator',
+            },
+          ]);
           return;
         }
         this.transitionToRoom(door.targetRoom, door.spawnX, door.spawnY, door.spawnFacing);
@@ -2229,6 +2253,9 @@ export class ShatteredtaleEngine {
       }
       this.rooms = buildAllRooms(this.flags);
       this.roomId = targetRoom;
+      if (targetRoom === 'ruins_flowey' && !this.flags.torielMet) {
+        this.floweyPostBattleHidden = false;
+      }
       this.playerX = spawnX;
       this.playerY = spawnY;
       this.facing = spawnFacing;
@@ -2301,6 +2328,7 @@ export class ShatteredtaleEngine {
 
   // Dialogue system
   private startEventDialogue(eventId: string): void {
+    this.activeDialogueEventId = eventId;
     const seenKey = `seen_${eventId}`;
     const seenBefore = Number(this.flags[seenKey] ?? 0);
     const lines = getEventDialogue(eventId, this.flags);
@@ -2420,6 +2448,7 @@ export class ShatteredtaleEngine {
     this.choiceIdx = 0;
     if (this.dialogueIdx >= this.dialogueQueue.length) {
       this.dialogueQueue = [];
+      this.activeDialogueEventId = '';
       if (this.mode === 'dialogue') {
         this.mode = 'overworld';
         this.emitSnapshot();
@@ -2427,16 +2456,61 @@ export class ShatteredtaleEngine {
     }
   }
 
+  private syncCoreFlags(): void {
+    const west = Boolean(this.flags.coreWestNode || this.flags['coreWestSwitch']);
+    const east = Boolean(this.flags.coreEastNode || this.flags['coreEastSwitch']);
+    if (west) {
+      this.flags.coreWestNode = true;
+      this.flags['coreWestSwitch'] = true;
+    }
+    if (east) {
+      this.flags.coreEastNode = true;
+      this.flags['coreEastSwitch'] = true;
+    }
+    if ((west && east) || this.flags.corePuzzleSolved) {
+      this.flags['coreBranchesSolved'] = true;
+    }
+  }
+
+  private getDoorProgressSuffix(flag: string): string {
+    if (flag === 'coreBranchesSolved') {
+      const active = (this.flags.coreWestNode || this.flags['coreWestSwitch'] ? 1 : 0) + (this.flags.coreEastNode || this.flags['coreEastSwitch'] ? 1 : 0);
+      return ` (Nós ativos: ${active}/2)`;
+    }
+    if (flag === 'coreConduitsSolved') {
+      const active = (this.flags.coreConduit1 ? 1 : 0) + (this.flags.coreConduit2 ? 1 : 0) + (this.flags.coreConduit3 ? 1 : 0);
+      return ` (Relés ativos: ${active}/3)`;
+    }
+    if (flag === 'corePuzzleSolved') {
+      const active = (this.flags.coreWestNode || this.flags['coreWestSwitch'] ? 1 : 0) + (this.flags.coreEastNode || this.flags['coreEastSwitch'] ? 1 : 0);
+      return ` (Alas liberadas: ${active}/2)`;
+    }
+    if (flag === 'labDiagSolved') {
+      const active = (this.flags.labDiag1 ? 1 : 0) + (this.flags.labDiag2 ? 1 : 0) + (this.flags.labDiag3 ? 1 : 0);
+      return ` (Diagnósticos: ${active}/3)`;
+    }
+    if (flag === 'ventPuzzleSolved') {
+      const active = (this.flags.ventSwitch1 ? 1 : 0) + (this.flags.ventSwitch2 ? 1 : 0);
+      return ` (Interruptores: ${active}/2)`;
+    }
+    return '';
+  }
+
   private executeAction(action: string): void {
     switch (action) {
       case 'mark_intro_seen':
         this.flags.introSeen = true;
         break;
+      case 'mark_start_flowers_examined':
+        this.flags['startFlowersExamined'] = true;
+        break;
       case 'start_flowey_tutorial_battle':
         this.flags.floweyMet = true;
+        this.floweyPostBattleHidden = false;
         this.startBattle('flowey_tutorial', 'flowey_after_tutorial_rescue');
         break;
       case 'reveal_toriel_rescue':
+        this.floweyPostBattleHidden = true;
         this.torielFireballTimer = 1.05;
         audio.playAttackSlash();
         break;
@@ -3444,6 +3518,13 @@ export class ShatteredtaleEngine {
         this.rooms = buildAllRooms(this.flags);
         this.emitSnapshot();
         break;
+      case 'collect_core_warrior_starfait':
+        this.flags['coreWarriorLootTaken'] = true;
+        if (this.inventory.length < 8) this.inventory.push('starfait');
+        audio.playHeal();
+        this.rooms = buildAllRooms(this.flags);
+        this.emitSnapshot();
+        break;
       case 'unlock_core_nexus':
         this.flags.corePuzzleSolved = true;
         audio.playSave();
@@ -4029,7 +4110,7 @@ export class ShatteredtaleEngine {
       } else {
         this.startDialogue([
           {
-            text: '* *CLIQUE*... Uma gravação automática de evacuação toca baixinho ao fundo, seguida pela respiração trêmula da Alphys antes da chamada cair.',
+            text: '* (Clique...) Uma gravação automática de evacuação toca baixinho ao fundo, seguida pela respiração trêmula da Alphys antes da chamada cair.',
             voice: 'narrator',
           },
         ]);
@@ -5595,7 +5676,17 @@ export class ShatteredtaleEngine {
           }
         }
 
-        b.bullets = b.bullets.filter((bul) => bul.age < bul.maxAge);
+        b.bullets = b.bullets.filter((bul) => {
+          if (bul.age >= bul.maxAge) return false;
+          if (!bul.bounce && bul.age > (bul.delay ?? 0) + 0.35) {
+            const outRight = bul.x > arena.x + arena.w + 26 && bul.vx >= 0;
+            const outLeft = bul.x < arena.x - 26 && bul.vx <= 0;
+            const outBottom = bul.y > arena.y + arena.h + 26 && bul.vy >= 0;
+            const outTop = bul.y < arena.y - 26 && bul.vy <= 0;
+            if (outRight || outLeft || outBottom || outTop) return false;
+          }
+          return true;
+        });
         b.dodgeTimer -= dt;
         if (b.dodgeTimer <= 0) {
           if (b.enemyId === 'flowey_tutorial') {
@@ -7539,18 +7630,87 @@ export class ShatteredtaleEngine {
     }
 
     if (c.kind === 'surface_sunset') {
-      // Golden sunset sky gradient bands
-      const skyColors = ['#2d1b4e', '#692a5c', '#b84550', '#eb7a3c', '#ffbc42'];
-      skyColors.forEach((col, i) => {
-        ctx.fillStyle = col;
-        ctx.fillRect(0, i * 24, LOGICAL_WIDTH, 24);
-      });
-      ctx.fillStyle = '#ffe994';
+      // Layered golden-hour sunset sky gradient
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, 128);
+      skyGrad.addColorStop(0, '#1f163b');
+      skyGrad.addColorStop(0.28, '#5a2a5c');
+      skyGrad.addColorStop(0.55, '#bd4c52');
+      skyGrad.addColorStop(0.78, '#eb863f');
+      skyGrad.addColorStop(1, '#ffd066');
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, LOGICAL_WIDTH, 146);
+
+      // Faint twilight stars high in the zenith
+      for (let s = 0; s < 14; s++) {
+        const sx = (s * 47 + 19) % LOGICAL_WIDTH;
+        const sy = (s * 17 + 7) % 34;
+        const a = 0.25 + 0.35 * Math.abs(Math.sin(this.totalTime * 1.4 + s));
+        ctx.fillStyle = `rgba(255, 244, 214, ${a.toFixed(2)})`;
+        ctx.fillRect(sx, sy, 1, 1);
+      }
+
+      // Radiant sun halo & disc on the horizon
+      const sunX = 236;
+      const sunY = 74;
+      const halo = ctx.createRadialGradient(sunX, sunY, 10, sunX, sunY, 72);
+      halo.addColorStop(0, 'rgba(255, 246, 186, 0.92)');
+      halo.addColorStop(0.32, 'rgba(255, 196, 102, 0.48)');
+      halo.addColorStop(0.7, 'rgba(235, 108, 66, 0.16)');
+      halo.addColorStop(1, 'rgba(235, 108, 66, 0)');
+      ctx.fillStyle = halo;
+      ctx.fillRect(0, 0, LOGICAL_WIDTH, 146);
+      ctx.fillStyle = '#fff3b8';
       ctx.beginPath();
-      ctx.arc(240, 82, 24, 0, Math.PI * 2);
+      ctx.arc(sunX, sunY, 20, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#241528';
-      ctx.fillRect(0, 110, LOGICAL_WIDTH, 38);
+
+      // Drifting backlit sunset clouds
+      const cDrift = (this.totalTime * 4) % (LOGICAL_WIDTH + 80);
+      for (let ci = 0; ci < 4; ci++) {
+        const cx = ((ci * 96 + cDrift) % (LOGICAL_WIDTH + 80)) - 40;
+        const cy = 26 + (ci % 2) * 18;
+        ctx.fillStyle = 'rgba(255, 174, 107, 0.38)';
+        ctx.fillRect(Math.round(cx), cy, 42, 6);
+        ctx.fillStyle = 'rgba(255, 224, 158, 0.46)';
+        ctx.fillRect(Math.round(cx + 6), cy - 3, 26, 4);
+      }
+
+      // Multi-depth distant mountain silhouettes
+      ctx.fillStyle = '#47284a';
+      ctx.beginPath();
+      ctx.moveTo(0, 106);
+      ctx.lineTo(38, 68); ctx.lineTo(84, 96);
+      ctx.lineTo(132, 58); ctx.lineTo(188, 92);
+      ctx.lineTo(256, 72); ctx.lineTo(320, 98);
+      ctx.lineTo(320, 146); ctx.lineTo(0, 146);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = '#2d1c33';
+      ctx.beginPath();
+      ctx.moveTo(0, 114);
+      ctx.lineTo(58, 86); ctx.lineTo(112, 106);
+      ctx.lineTo(174, 82); ctx.lineTo(234, 104);
+      ctx.lineTo(294, 88); ctx.lineTo(320, 102);
+      ctx.lineTo(320, 146); ctx.lineTo(0, 146);
+      ctx.closePath();
+      ctx.fill();
+
+      // Sunlit grassy cliff meadow foreground + swaying wildflowers
+      ctx.fillStyle = '#2e4d26';
+      ctx.fillRect(0, 104, LOGICAL_WIDTH, 42);
+      ctx.fillStyle = '#4b7d39';
+      ctx.fillRect(0, 104, LOGICAL_WIDTH, 7);
+      ctx.fillStyle = '#99cc5c';
+      ctx.fillRect(0, 104, LOGICAL_WIDTH, 2);
+      for (let fx = 8; fx < LOGICAL_WIDTH - 8; fx += 18) {
+        const sway = Math.sin(this.totalTime * 2.4 + fx * 0.1) > 0.2 ? 1 : 0;
+        ctx.fillStyle = fx % 36 === 8 ? '#ffe875' : '#ffb3cc';
+        ctx.fillRect(fx + sway, 116 + (fx % 5) * 3, 2, 2);
+        ctx.fillStyle = '#6db34a';
+        ctx.fillRect(fx, 118 + (fx % 5) * 3, 1, 3);
+      }
+
       // Friends standing together on the mountain cliff
       drawRoomObject(ctx, { id: 's_alphys', x: 64, y: 88, w: 18, h: 20, solid: false, sprite: 'alphys_npc', onInteractId: '' }, this.totalTime);
       drawRoomObject(ctx, { id: 's_asgore', x: 92, y: 80, w: 22, h: 28, solid: false, sprite: 'asgore_npc', onInteractId: '' }, this.totalTime);
@@ -7559,6 +7719,10 @@ export class ShatteredtaleEngine {
       drawRoomObject(ctx, { id: 's_blue', x: 184, y: 90, w: 16, h: 20, solid: false, sprite: 'blue_npc', onInteractId: '' }, this.totalTime);
       drawRoomObject(ctx, { id: 's_zack', x: 212, y: 88, w: 16, h: 22, solid: false, sprite: 'zack_npc', onInteractId: '' }, this.totalTime);
       drawRoomObject(ctx, { id: 's_undyne', x: 242, y: 86, w: 18, h: 24, solid: false, sprite: 'undyne_npc', onInteractId: '' }, this.totalTime);
+
+      // Soft warm golden-hour rim light glaze uniting the scene
+      ctx.fillStyle = 'rgba(255, 198, 102, 0.12)';
+      ctx.fillRect(0, 0, LOGICAL_WIDTH, 146);
 
       ctx.fillStyle = '#08060c';
       ctx.fillRect(14, 146, 292, 84);
@@ -8209,93 +8373,143 @@ export class ShatteredtaleEngine {
     const slide = INTRO_SLIDES[this.introIndex];
     if (!slide) return;
 
-    // Illustration panel (top half)
+    // Ornate sepia-gold storybook illustration panel (top half)
+    ctx.fillStyle = '#120b1c';
+    ctx.fillRect(54, 16, 212, 112);
     ctx.strokeStyle = '#c49b5c';
     ctx.lineWidth = 2;
     ctx.strokeRect(56, 18, 208, 108);
-    ctx.fillStyle = '#181024';
-    ctx.fillRect(58, 20, 204, 104);
+    ctx.strokeStyle = '#6e4e2a';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(59, 21, 202, 102);
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(58, 20, 204, 104);
+    ctx.clip();
 
     if (slide.theme === 'war') {
-      // Sunset horizon & mountain silhouette
-      ctx.fillStyle = '#331c2e';
-      ctx.fillRect(58, 86, 204, 38);
-      // Human warrior silhouette (left)
-      ctx.fillStyle = '#e09b52';
-      ctx.fillRect(102, 60, 12, 12); // head
-      ctx.fillRect(98, 72, 20, 22); // torso
-      ctx.fillRect(100, 94, 6, 14); // leg L
-      ctx.fillRect(110, 94, 6, 14); // leg R
-      ctx.fillStyle = '#f5dfb8';
-      ctx.fillRect(120, 48, 3, 28); // sword blade
-      ctx.fillRect(116, 72, 11, 3); // hilt
-      // Monster king silhouette (right)
-      ctx.fillStyle = '#d4743b';
-      ctx.fillRect(194, 52, 22, 18); // head
-      ctx.fillRect(190, 46, 5, 7); // horn L
-      ctx.fillRect(215, 46, 5, 7); // horn R
-      ctx.fillRect(186, 70, 38, 38); // cloak
-      ctx.fillStyle = '#f2c17e';
-      ctx.fillRect(178, 54, 3, 52); // trident staff
-      ctx.fillRect(174, 50, 11, 4); // trident prongs
+      // Rich sepia-amber sunset battlefield with layered peaks & dramatic glow
+      const wg = ctx.createLinearGradient(0, 20, 0, 124);
+      wg.addColorStop(0, '#2e1624');
+      wg.addColorStop(0.55, '#8c4430');
+      wg.addColorStop(1, '#d4863c');
+      ctx.fillStyle = wg;
+      ctx.fillRect(58, 20, 204, 104);
+      // Distant ridge
+      ctx.fillStyle = '#4f2228';
+      ctx.beginPath();
+      ctx.moveTo(58, 100); ctx.lineTo(106, 72); ctx.lineTo(154, 90); ctx.lineTo(208, 66); ctx.lineTo(262, 92);
+      ctx.lineTo(262, 124); ctx.lineTo(58, 124); ctx.closePath(); ctx.fill();
+      // Foreground plain
+      ctx.fillStyle = '#241219';
+      ctx.fillRect(58, 96, 204, 28);
+      // Human champion (left) with flowing cape & lifted sword
+      ctx.fillStyle = '#f2be6b';
+      ctx.beginPath(); ctx.arc(108, 64, 6, 0, Math.PI * 2); ctx.fill();
+      ctx.fillRect(100, 71, 16, 20);
+      ctx.fillRect(102, 91, 5, 11); ctx.fillRect(110, 91, 5, 11);
+      ctx.fillStyle = '#9e3b2e';
+      ctx.beginPath(); ctx.moveTo(100, 72); ctx.lineTo(82, 98); ctx.lineTo(100, 92); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#fff0c4';
+      ctx.fillRect(120, 44, 3, 30);
+      ctx.fillRect(115, 72, 13, 3);
+      // Monster king (right) with horned crown, royal cloak & trident
+      ctx.fillStyle = '#e08b43';
+      ctx.beginPath(); ctx.arc(204, 58, 10, 0, Math.PI * 2); ctx.fill();
+      ctx.fillRect(191, 44, 4, 10); ctx.fillRect(213, 44, 4, 10);
+      ctx.fillStyle = '#1f101a';
+      ctx.beginPath(); ctx.moveTo(188, 68); ctx.lineTo(222, 68); ctx.lineTo(232, 106); ctx.lineTo(178, 106); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#f5ca7a';
+      ctx.fillRect(181, 48, 3, 54);
+      ctx.fillRect(175, 44, 15, 4);
+      ctx.fillRect(175, 38, 3, 7); ctx.fillRect(181, 36, 3, 9); ctx.fillRect(187, 38, 3, 7);
     } else if (slide.theme === 'fall') {
-      // Mt. Ebott cliff & dark chasm
-      ctx.fillStyle = '#251738';
+      // Mt. Ebott twilight cliffs, moonbeam & swirling clouds
+      const fg = ctx.createLinearGradient(0, 20, 0, 124);
+      fg.addColorStop(0, '#18102e');
+      fg.addColorStop(0.65, '#3b2459');
+      fg.addColorStop(1, '#5e346b');
+      ctx.fillStyle = fg;
       ctx.fillRect(58, 20, 204, 104);
-      ctx.fillStyle = '#3c2559';
-      ctx.fillRect(58, 84, 70, 40);
-      ctx.fillRect(192, 84, 70, 40);
-      ctx.fillStyle = '#08060c';
-      ctx.fillRect(128, 84, 64, 40);
-      drawFrisk(ctx, 152, 54 + Math.sin(this.totalTime * 3) * 4, 'down', 0);
+      ctx.fillStyle = '#f5e2a4';
+      ctx.beginPath(); ctx.arc(222, 38, 11, 0, Math.PI * 2); ctx.fill();
+      // Left & right steep chasm cliffs
+      ctx.fillStyle = '#241436';
+      ctx.beginPath(); ctx.moveTo(58, 68); ctx.lineTo(126, 86); ctx.lineTo(118, 124); ctx.lineTo(58, 124); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(262, 66); ctx.lineTo(194, 86); ctx.lineTo(202, 124); ctx.lineTo(262, 124); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#090612';
+      ctx.fillRect(120, 84, 80, 40);
+      drawFrisk(ctx, 152, 56 + Math.sin(this.totalTime * 2.8) * 4, 'down', 0);
     } else if (slide.theme === 'resets') {
-      // SAVE star & Crimson SOUL memories
-      ctx.fillStyle = '#1b1128';
+      // Radiant golden SAVE star chamber & glowing crimson SOUL
+      const rg = ctx.createRadialGradient(160, 72, 6, 160, 72, 88);
+      rg.addColorStop(0, '#422c14');
+      rg.addColorStop(0.55, '#1d122e');
+      rg.addColorStop(1, '#0b0714');
+      ctx.fillStyle = rg;
       ctx.fillRect(58, 20, 204, 104);
+      for (let i = 0; i < 8; i++) {
+        const ang = this.totalTime * 0.6 + (i / 8) * Math.PI * 2;
+        ctx.fillStyle = 'rgba(255, 228, 102, 0.5)';
+        ctx.fillRect(Math.round(160 + Math.cos(ang) * 46), Math.round(72 + Math.sin(ang) * 26), 2, 2);
+      }
       ctx.strokeStyle = '#ffe44d';
       ctx.lineWidth = 2;
-      ctx.strokeRect(116, 46, 88, 52);
-      drawSoul(ctx, 160, 72, '#ff2233');
+      ctx.strokeRect(114, 46, 92, 50);
+      drawSoul(ctx, 160, 74, '#ff2233');
       ctx.fillStyle = '#ffe44d';
-      ctx.font = '8px monospace';
-      ctx.fillText('RESET', 147, 60);
+      ctx.font = 'bold 8px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('RESET', 160, 60);
+      ctx.textAlign = 'left';
     } else if (slide.theme === 'crack') {
-      // Universal Fracture & purple static anomaly
-      ctx.fillStyle = '#120a1c';
+      // Shattered reality fracture glowing over twilight purple static
+      const cg = ctx.createRadialGradient(160, 72, 4, 160, 72, 92);
+      cg.addColorStop(0, '#2e164a');
+      cg.addColorStop(1, '#0b0614');
+      ctx.fillStyle = cg;
       ctx.fillRect(58, 20, 204, 104);
-      ctx.strokeStyle = '#c47dff';
+      ctx.strokeStyle = '#b96eff';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(160, 22);
-      ctx.lineTo(144, 52);
-      ctx.lineTo(172, 78);
-      ctx.lineTo(150, 102);
-      ctx.lineTo(164, 122);
+      ctx.moveTo(160, 20); ctx.lineTo(144, 52); ctx.lineTo(172, 78); ctx.lineTo(150, 102); ctx.lineTo(164, 124);
       ctx.stroke();
-      ctx.strokeStyle = '#e5b8ff';
+      ctx.strokeStyle = '#f0d4ff';
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.moveTo(144, 52);
-      ctx.lineTo(122, 64);
-      ctx.moveTo(172, 78);
-      ctx.lineTo(196, 68);
+      ctx.moveTo(144, 52); ctx.lineTo(118, 66); ctx.moveTo(172, 78); ctx.lineTo(204, 62);
+      ctx.moveTo(150, 102); ctx.lineTo(126, 112); ctx.moveTo(172, 78); ctx.lineTo(192, 104);
       ctx.stroke();
-      drawSoul(ctx, 160 + (Math.sin(this.totalTime * 32) > 0.7 ? 1 : 0), 72, '#ff2233');
+      drawSoul(ctx, 160 + (Math.sin(this.totalTime * 28) > 0.72 ? 1 : 0), 72, '#ff2233');
     } else {
-      ctx.fillStyle = '#233b24';
-      ctx.fillRect(96, 84, 128, 24);
-      ctx.fillStyle = '#f4c842';
-      for (let fx = 104; fx < 216; fx += 14) {
-        ctx.fillRect(fx, 88 + (fx % 3) * 3, 5, 5);
+      // Warm sunbeam falling onto a lush bed of golden flowers
+      const sg = ctx.createLinearGradient(0, 20, 0, 124);
+      sg.addColorStop(0, '#1c1824');
+      sg.addColorStop(1, '#263824');
+      ctx.fillStyle = sg;
+      ctx.fillRect(58, 20, 204, 104);
+      ctx.fillStyle = 'rgba(255, 232, 140, 0.16)';
+      ctx.beginPath();
+      ctx.moveTo(138, 20); ctx.lineTo(182, 20); ctx.lineTo(214, 118); ctx.lineTo(106, 118); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#2d5c2b';
+      ctx.beginPath(); ctx.ellipse(160, 96, 62, 16, 0, 0, Math.PI * 2); ctx.fill();
+      for (let fx = 112; fx < 208; fx += 10) {
+        const fy = 89 + ((fx * 7) % 14);
+        ctx.fillStyle = '#ffe04a';
+        ctx.fillRect(fx, fy, 4, 4);
+        ctx.fillStyle = '#fff9cc';
+        ctx.fillRect(fx + 1, fy + 1, 2, 2);
       }
-      drawFrisk(ctx, 152, 70, 'down', 0);
+      drawFrisk(ctx, 152, 74, 'down', 0);
     }
+    ctx.restore();
 
     // Caption text
     const visible = slide.caption.slice(0, Math.floor(this.introCharCount));
     this.drawWrappedText(ctx, visible, 36, 144, 248, 13, '#ffffff', 9);
 
-    ctx.fillStyle = '#8a8296';
+    ctx.fillStyle = '#a49bb2';
     ctx.font = '8px monospace';
     ctx.fillText('[Z/Enter] Avançar   [X] Pular', 82, 224);
   }
@@ -8322,6 +8536,52 @@ export class ShatteredtaleEngine {
     ctx.save();
     ctx.translate(-camX, -camY);
 
+    // Panoramic golden-hour sunset backdrop behind Surface Overlook cliff rim
+    if (this.roomId === 'surface_overlook') {
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, 82);
+      skyGrad.addColorStop(0, '#22173d');
+      skyGrad.addColorStop(0.32, '#692d5c');
+      skyGrad.addColorStop(0.62, '#c9534e');
+      skyGrad.addColorStop(0.85, '#f29344');
+      skyGrad.addColorStop(1, '#ffd46e');
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, mapW, 82);
+      // Radiant sun & halo near horizon
+      const sunX = 192;
+      const sunY = 48;
+      const halo = ctx.createRadialGradient(sunX, sunY, 6, sunX, sunY, 68);
+      halo.addColorStop(0, 'rgba(255, 245, 190, 0.95)');
+      halo.addColorStop(0.35, 'rgba(255, 190, 96, 0.45)');
+      halo.addColorStop(1, 'rgba(255, 120, 64, 0)');
+      ctx.fillStyle = halo;
+      ctx.fillRect(0, 0, mapW, 82);
+      ctx.fillStyle = '#fff3b8';
+      ctx.beginPath();
+      ctx.arc(sunX, sunY, 16, 0, Math.PI * 2);
+      ctx.fill();
+      // Drifting clouds
+      const cd = (this.totalTime * 5) % (mapW + 60);
+      for (let i = 0; i < 4; i++) {
+        const cx = ((i * 110 + cd) % (mapW + 60)) - 30;
+        const cy = 14 + (i % 2) * 14;
+        ctx.fillStyle = 'rgba(255, 200, 130, 0.36)';
+        ctx.fillRect(Math.round(cx), cy, 42, 5);
+        ctx.fillStyle = 'rgba(255, 232, 180, 0.45)';
+        ctx.fillRect(Math.round(cx + 6), cy - 2, 24, 3);
+      }
+      // Layered mountain ridges silhouetted along the horizon
+      ctx.fillStyle = '#47284c';
+      ctx.beginPath();
+      ctx.moveTo(0, 74); ctx.lineTo(54, 42); ctx.lineTo(104, 62);
+      ctx.lineTo(156, 36); ctx.lineTo(228, 60); ctx.lineTo(304, 38); ctx.lineTo(mapW, 64);
+      ctx.lineTo(mapW, 82); ctx.lineTo(0, 82); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#2d1c33';
+      ctx.beginPath();
+      ctx.moveTo(0, 76); ctx.lineTo(74, 52); ctx.lineTo(138, 68);
+      ctx.lineTo(212, 48); ctx.lineTo(278, 66); ctx.lineTo(346, 50); ctx.lineTo(mapW, 70);
+      ctx.lineTo(mapW, 82); ctx.lineTo(0, 82); ctx.closePath(); ctx.fill();
+    }
+
     for (let ty = 0; ty < room.height; ty++) {
       for (let tx = 0; tx < room.width; tx++) {
         drawTile(ctx, room.tiles[ty][tx], tx, ty, this.totalTime);
@@ -8329,6 +8589,70 @@ export class ShatteredtaleEngine {
     }
 
     drawWallShadowsAndDoors(ctx, room.tiles, room.width, room.height, room.doors);
+
+    // Architectural warmth & cozy details in Snowdin Town (pitched snow roofs, chimneys + smoke, glowing windows, festive lights)
+    if (this.roomId === 'snowdin_town') {
+      const cabins = [
+        { x: 64, y: 48, w: 96, h: 80, roof: '#993d4a' }, // Inn
+        { x: 192, y: 48, w: 96, h: 80, roof: '#3d6e8f' }, // Shop
+        { x: 352, y: 48, w: 96, h: 80, roof: '#a85a2c' }, // Grillby's
+      ];
+      for (const c of cabins) {
+        // Pitched cabin gable + snow trim
+        ctx.fillStyle = c.roof;
+        ctx.fillRect(c.x - 4, c.y - 8, c.w + 8, 12);
+        ctx.fillStyle = '#f2f7ff';
+        ctx.fillRect(c.x - 6, c.y - 10, c.w + 12, 5);
+        // Chimney + rising cozy smoke puff
+        ctx.fillStyle = '#5c4b46';
+        ctx.fillRect(c.x + c.w - 22, c.y - 18, 10, 12);
+        const puffY = (this.totalTime * 12 + c.x) % 18;
+        ctx.fillStyle = `rgba(240, 244, 255, ${(0.55 - puffY / 36).toFixed(2)})`;
+        ctx.fillRect(c.x + c.w - 20 + Math.round(Math.sin(this.totalTime * 2 + c.x) * 2), Math.round(c.y - 22 - puffY), 5, 4);
+        // Warm glowing cabin windows
+        for (const wx of [c.x + 12, c.x + c.w - 28]) {
+          ctx.fillStyle = '#2d1a11';
+          ctx.fillRect(wx - 1, c.y + 34, 18, 16);
+          ctx.fillStyle = Math.sin(this.totalTime * 2 + wx) > -0.7 ? '#ffd670' : '#ffbf52';
+          ctx.fillRect(wx, c.y + 35, 16, 14);
+          ctx.fillStyle = '#4a2c1d';
+          ctx.fillRect(wx + 7, c.y + 35, 2, 14);
+          ctx.fillRect(wx, c.y + 41, 16, 2);
+        }
+      }
+      // Festive string lights linking the town plaza
+      ctx.strokeStyle = 'rgba(40,30,45,0.55)';
+      ctx.lineWidth = 1;
+      for (const [x1, x2] of [[160, 192], [288, 352]]) {
+        ctx.beginPath();
+        ctx.moveTo(x1, 72);
+        ctx.quadraticCurveTo((x1 + x2) / 2, 86, x2, 72);
+        ctx.stroke();
+        const bulbCols = ['#ffe44d', '#ff5268', '#52e0ff', '#62f295'];
+        for (let bi = 1; bi <= 3; bi++) {
+          const t = bi / 4;
+          const bx = Math.round(x1 + (x2 - x1) * t);
+          const by = Math.round(72 + Math.sin(t * Math.PI) * 7);
+          ctx.fillStyle = bulbCols[(bi + Math.floor(this.totalTime * 2)) % bulbCols.length];
+          ctx.fillRect(bx - 1, by, 3, 3);
+        }
+      }
+    }
+
+    // Hanging corner cobwebs framing Muffet's Parlor
+    if (this.roomId === 'hotland_muffet_lair') {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(235, 220, 250, 0.35)';
+      ctx.lineWidth = 1;
+      for (const [cxW, dir] of [[0, 1], [mapW, -1]]) {
+        for (const r of [18, 30, 42]) {
+          ctx.beginPath();
+          ctx.arc(cxW, 12, r, dir > 0 ? 0 : Math.PI * 0.5, dir > 0 ? Math.PI * 0.5 : Math.PI);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
 
     for (const obj of room.objects) {
       if (!isObjectVisible(obj, this.flags)) continue;
@@ -8365,9 +8689,22 @@ export class ShatteredtaleEngine {
     };
     drawActors();
 
-    // If Flowey epilogue room, keep Flowey rendered clearly
-    if (this.roomId === 'ruins_end_flowey') {
-      drawFlowey(ctx, 152, 100, this.totalTime, 'hesitant');
+    // Keep Flowey visible during the post-tutorial rescue dialogue until Toriel's fireball drives him away
+    if (
+      this.roomId === 'ruins_end_flowey' ||
+      (this.roomId === 'ruins_flowey' &&
+        this.mode === 'dialogue' &&
+        this.activeDialogueEventId === 'flowey_after_tutorial_rescue' &&
+        !this.floweyPostBattleHidden &&
+        !this.flags.torielMet)
+    ) {
+      drawFlowey(
+        ctx,
+        152,
+        100,
+        this.totalTime,
+        this.roomId === 'ruins_end_flowey' ? 'hesitant' : 'wicked'
+      );
     }
 
     drawAmbientParticles(ctx, this.roomId, room.width, room.height, room.tiles, this.totalTime);
@@ -8401,7 +8738,48 @@ export class ShatteredtaleEngine {
 
     ctx.restore();
 
-    // True Lab escalating psychological horror atmosphere (vignette + scanlines + shadow tension driven by keys found)
+    // Warm golden-hour atmosphere glaze over Surface Overlook
+    if (this.roomId === 'surface_overlook') {
+      ctx.save();
+      const wash = ctx.createLinearGradient(0, 0, 0, LOGICAL_HEIGHT);
+      wash.addColorStop(0, 'rgba(255, 198, 102, 0.14)');
+      wash.addColorStop(1, 'rgba(255, 148, 72, 0.06)');
+      ctx.fillStyle = wash;
+      ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+      ctx.restore();
+    }
+
+    // Judgement Hall diagonal stained-glass sunbeams + floating dust motes
+    if (this.roomId === 'judgement_hall') {
+      ctx.save();
+      for (let bi = 0; bi < 4; bi++) {
+        const bx = 24 + bi * 78;
+        ctx.fillStyle = 'rgba(255, 224, 120, 0.12)';
+        ctx.beginPath();
+        ctx.moveTo(bx, 0); ctx.lineTo(bx + 36, 0); ctx.lineTo(bx + 78, LOGICAL_HEIGHT); ctx.lineTo(bx + 42, LOGICAL_HEIGHT);
+        ctx.closePath(); ctx.fill();
+      }
+      for (let m = 0; m < 12; m++) {
+        const mx = (m * 31 + this.totalTime * 6) % LOGICAL_WIDTH;
+        const my = (m * 23 + Math.sin(this.totalTime * 1.2 + m) * 18 + LOGICAL_HEIGHT) % LOGICAL_HEIGHT;
+        ctx.fillStyle = 'rgba(255, 240, 168, 0.55)';
+        ctx.fillRect(Math.round(mx), Math.round(my), 1, 1);
+      }
+      ctx.restore();
+    }
+
+    // Throne Room warm amber shafts & subtle royal plum edge vignette
+    if (this.roomId === 'throne_room') {
+      ctx.save();
+      const tv = ctx.createRadialGradient(LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2, 70, LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2, 185);
+      tv.addColorStop(0, 'rgba(255, 210, 110, 0.07)');
+      tv.addColorStop(1, 'rgba(24, 10, 32, 0.34)');
+      ctx.fillStyle = tv;
+      ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+      ctx.restore();
+    }
+
+    // True Lab escalating psychological horror atmosphere (localized pools, scanlines & shadow tension driven by keys found)
     if (this.roomId.startsWith('true_lab_')) {
       const keysFound =
         (this.flags.trueLabRedKey ? 1 : 0) +
@@ -8426,17 +8804,20 @@ export class ShatteredtaleEngine {
         for (let sy = 0; sy < LOGICAL_HEIGHT; sy += 4) {
           ctx.fillRect(0, sy, LOGICAL_WIDTH, 1);
         }
-        // Creeping radial vignette intensifying with each key collected
+        // Localized soft fluorescent pool centered near the player
+        const pScreenX = Math.max(40, Math.min(LOGICAL_WIDTH - 40, this.playerX + 8 - camX));
+        const pScreenY = Math.max(36, Math.min(LOGICAL_HEIGHT - 36, this.playerY + 8 - camY));
         const grad = ctx.createRadialGradient(
-          LOGICAL_WIDTH / 2,
-          LOGICAL_HEIGHT / 2,
-          62 - keysFound * 6,
-          LOGICAL_WIDTH / 2,
-          LOGICAL_HEIGHT / 2,
-          178
+          pScreenX,
+          pScreenY,
+          Math.max(22, 46 - keysFound * 4),
+          pScreenX,
+          pScreenY,
+          165
         );
-        grad.addColorStop(0, 'rgba(0,0,0,0)');
-        grad.addColorStop(1, `rgba(2,8,6,${0.42 + keysFound * 0.08})`);
+        grad.addColorStop(0, 'rgba(130,220,195,0.06)');
+        grad.addColorStop(0.35, 'rgba(0,0,0,0)');
+        grad.addColorStop(1, `rgba(2,8,6,${0.44 + keysFound * 0.07})`);
         ctx.fillStyle = grad;
         ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
         if (flicker > 0.85) {
@@ -8446,7 +8827,7 @@ export class ShatteredtaleEngine {
         // Brief peripheral shadow pass (no jumpscare) when 2+ keys are found
         if (keysFound >= 2 && Math.sin(this.totalTime * 0.9) > 0.92) {
           const sx = Math.round(((Math.sin(this.totalTime * 3.1) + 1) * 0.5) * (LOGICAL_WIDTH - 28));
-          ctx.fillStyle = 'rgba(10,18,16,0.32)';
+          ctx.fillStyle = 'rgba(10,18,16,0.28)';
           ctx.fillRect(sx, 28, 18, 44);
         }
       }
@@ -8601,7 +8982,7 @@ export class ShatteredtaleEngine {
     ctx.fillRect(14, 80, 84, 72);
     ctx.strokeRect(15, 81, 82, 70);
 
-    const cmds = ['ITEM', 'STATUS'];
+    const cmds = ['ITENS', 'PERFIL'];
     if (this.flags.torielPhoneReceived) {
       cmds.push(this.flags.phoneUpgraded ? 'CELULAR+' : 'CELULAR');
     }
@@ -9333,44 +9714,49 @@ export class ShatteredtaleEngine {
           ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
         }
       } else {
-        if (
-          b.enemyId === 'zack_boss' ||
-          b.enemyId === 'doggo' ||
-          b.enemyId === 'undyne_boss' ||
-          b.enemyId === 'royal_guards' ||
-          b.enemyId === 'asgore_boss'
-        ) {
+        const hasBlueRule = b.bullets.some((bul) => bul.rule === 'blue');
+        const hasOrangeRule = b.bullets.some((bul) => bul.rule === 'orange');
+        let hintY = b.enemyId === 'mettaton_boss' ? 32 : 16;
+        if (hasBlueRule || hasOrangeRule || b.soulMode === 'blue') {
           ctx.font = 'bold 7px monospace';
-          ctx.fillStyle = '#38b6ff';
-          ctx.fillText('AZUL = PARE', 238, 16);
-          if (b.enemyId === 'zack_boss' || b.enemyId === 'royal_guards' || b.enemyId === 'asgore_boss') {
+          if (hasBlueRule) {
+            ctx.fillStyle = '#38b6ff';
+            ctx.fillText('AZUL = PARE', 236, hintY);
+            hintY += 10;
+          }
+          if (hasOrangeRule) {
             ctx.fillStyle = '#ff9632';
-            ctx.fillText('LARANJA = MOVA', 238, 26);
+            ctx.fillText('LARANJA = MOVA', 236, hintY);
+            hintY += 10;
           }
           if (b.soulMode === 'blue') {
-            ctx.fillStyle = '#2f5bff';
-            ctx.fillText('▲/Z: PULA', 238, 36);
+            ctx.fillStyle = '#5ca4ff';
+            ctx.fillText('▲/Z: PULA', 236, hintY);
+            hintY += 10;
           }
         } else if (b.soulMode === 'purple') {
           ctx.font = 'bold 7px monospace';
           ctx.fillStyle = '#c84bff';
-          ctx.fillText('TEIAS: ▲/▼ TROCA LINHA', 216, 16);
+          ctx.fillText('TEIAS: ▲/▼ TROCA LINHA', 216, hintY);
+          hintY += 10;
           if (b.enemyId === 'muffet_boss') {
             const signLabels = ['ARANHAS!', 'CROISSANTS!', 'HORA DO MASCOTE!', 'ROSQUINHAS!', 'ENXAME DE TEIA!'];
             const signText = signLabels[b.turnNumber % 5];
             ctx.fillStyle = b.turnNumber % 5 === 2 ? '#ff52b8' : '#ffe44d';
-            ctx.fillText(signText, 216, 26);
+            ctx.fillText(signText, 216, hintY);
+            hintY += 10;
           }
         } else if (b.soulMode === 'yellow') {
           ctx.font = 'bold 7px monospace';
           ctx.fillStyle = '#ffe44d';
-          ctx.fillText('[Z] ATIRA NAS BOMBAS', 216, 36);
+          ctx.fillText('[Z] ATIRA NAS BOMBAS', 216, Math.max(36, hintY));
+          hintY = Math.max(36, hintY) + 10;
         }
       if (b.activeGravityPull) {
         ctx.font = 'bold 7px monospace';
         ctx.fillStyle = '#5cf2ff';
         const gLabel = b.activeGravityPull.gy > 0 ? 'GRAVIDADE ▼' : 'GRAVIDADE ◄';
-        ctx.fillText(gLabel, 234, 28);
+        ctx.fillText(gLabel, 234, Math.max(28, hintY));
       }
       ctx.save();
       ctx.beginPath();
@@ -9628,7 +10014,7 @@ export class ShatteredtaleEngine {
 
     // 4 Action Buttons
     const actLabel = b.enemyId === 'asriel_boss' && b.asrielPhase >= 3 ? 'SALVAR' : 'AGIR';
-    const labels = ['LUTAR', actLabel, 'ITEM', 'POUPAR'];
+    const labels = ['LUTAR', actLabel, 'ITENS', 'POUPAR'];
     labels.forEach((lbl, idx) => {
       const bx = 20 + idx * 72;
       const by = 210;

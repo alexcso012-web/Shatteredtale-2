@@ -112,8 +112,8 @@ export function zackBattle(turn: number, route: StoryRouteTone, kills: number): 
           )
         );
       }
-      out.push(genoBone(CX, T - 10, 0, 72, W, 8, 1.5, 'orange'));
-      out.push(genoBone(CX, T + H + 10, 0, -72, W, 8, 2.55, 'blue'));
+      out.push(genoBone(CX, T - 10, 0, 72, W, 8, 1.35, 'orange'));
+      out.push(genoBone(CX, T + H + 10, 0, -72, W, 8, 3.05, 'blue'));
     } else if (mode === 2) {
       // Escalating floor waves + mid Blue/Orange traps
       const floorHeights = [18, 28, 36, 24, 34];

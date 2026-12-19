@@ -636,6 +636,17 @@ export interface RoomObject {
     | 'clam_girl_npc'
     | 'river_person_npc'
     | 'fuku_fire_npc'
+    | 'menu_board'
+    | 'wall_photo'
+    | 'war_plaque'
+    | 'space_poster'
+    | 'tea_mug'
+    | 'stone_plaque'
+    | 'temmie_shop'
+    | 'temmie_artist'
+    | 'temmie_chef'
+    | 'temmie_sleepy'
+    | 'temmie_rival'
     | 'none';
   hiddenIfFlag?: keyof StoryFlags;
   shownIfFlag?: keyof StoryFlags;

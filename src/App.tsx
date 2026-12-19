@@ -104,7 +104,11 @@ export default function App() {
   return (
     <div className="relative flex h-full w-full flex-col items-center justify-center bg-[#08060c] overflow-hidden">
       {/* Compact Perimeter HUD (outside the 320x240 playfield) */}
-      {currentSnap && currentSnap.mode !== 'title' && (
+      {currentSnap &&
+        currentSnap.mode !== 'title' &&
+        currentSnap.mode !== 'intro' &&
+        currentSnap.mode !== 'cutscene' &&
+        currentSnap.mode !== 'chapter_end' && (
         <div className="flex w-full max-w-[960px] items-center justify-between px-4 py-2 text-xs text-stone-300">
           <div className="flex items-center gap-3 truncate tabular-nums">
             <span className="font-pixel text-[11px] text-purple-300 truncate">

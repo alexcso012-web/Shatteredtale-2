@@ -5,7 +5,7 @@ const base = { s: '#f4c48a', S: '#d89a66', e: '#24131c', w: '#ffffff' };
 const ART: Record<string, Art> = {
   frisk: { c: { ...base, h: '#5a341c', H: '#8a572c', b: '#3b5fb8', B: '#2a438a', m: '#d0508f', l: '#31448a', k: '#6b3a1f' },
     r: '....hhhh ..hhHHHh .hhHHhhh .hhhhhhh .hhsshsh .hsssSss .hsseess .hssssss ..SssssS ....SsSe ...bbbSS ..bbbbbb .sbmmmmm .sbbbbbb .sbmmmmm .SBbbbbb ...lllll ...lll.. ...kkk.. ..kkkk..' },
-  toriel: { c: { ...base, f: '#faf6f0', F: '#d5cadf', n: '#efe3c6', N: '#c7b493', p: '#6d3ca8', P: '#482475', g: '#f2ca52', e: '#8a1e38', b: '#e8b5c2' },
+  toriel: { c: { ...base, f: '#faf6f0', F: '#d5cadf', n: '#efe3c6', N: '#c7b493', p: '#6d3ca8', P: '#482475', g: '#f2ca52', e: '#2d1b24', b: '#e8b5c2' },
     r: '..Nn.... ..nnN... ...nffff ..ffffff .Fffffff .FFfFeef .FFffbff .FFFffff ..FFffFF ...ppfff ..pppwww .ppppwgw pPpppwgg pPppppwg pPPppppw fPPppppp .PPppppp .PPppppp .Ppppppp PPpppppp .PPPPPPP ...f.f..' },
   flowey: { c: { y: '#ffd42a', Y: '#e09a12', w: '#fff6dc', e: '#1a1420', g: '#3fae4a', G: '#24702f' },
     r: '......yy ...yy.yy ..yyyyYY ..yyywww .yYYwwww yyywweww yyywweww .yYwwwww ..Ywewww .yyywwee .yyYYwww ..yy..YY .......g .ggg...g .GGggg.g ...GGggg .....GGg ......Gg' },
