@@ -31,32 +31,10 @@ export function snowdinAct(b: SnowBattle, act: string, tone: StoryRouteTone, kil
       if (act === 'steal') { if (b.spareable) { s.ice = true; msg(b, '* Você pega o chapéu. Ele derrete! Ice Cap agora é só Ice.'); } else msg(b, '* Ice Cap segura o chapéu com força. Ainda não é a hora.'); return true; }
       return false;
     case 'chilldrake':
-      if (act === 'check') {
-        s.speech = true;
-        return false; // ele aproveita o turno para discursar
-      }
-      if (act === 'agree') {
-        if (s.speech || b.turnNumber >= 1) {
-          s.speech = true;
-          b.spareable = true;
-          msg(b, '* Você ri e concorda com a piada sarcástica de Chilldrake! Ele se ajeita, finalmente se sentindo ouvido.');
-        } else {
-          s.speech = true;
-          msg(b, '* Chilldrake solta uma piada seca sobre "não ligar para nada". Agora ele espera ver se você concorda!');
-        }
-        return true;
-      }
-      if (act === 'tease') {
-        s.speech = true;
-        b.provoked = true;
-        msg(b, '* Você provoca Chilldrake. Ele bufou, irritado, mas acabou soltando o discurso mesmo assim.');
-        return true;
-      }
-      if (act === 'joke') {
-        s.speech = true;
-        msg(b, '* Você conta uma piada ruim. Chilldrake tenta não rir, revira os olhos e devolve uma ainda pior — agora dê razão a ele!');
-        return true;
-      }
+      if (act === 'check') { s.speech = true; return false; } // ele aproveita o turno para discursar
+      if (act === 'agree') { if (s.speech) { b.spareable = true; msg(b, '* Você concorda com Chilldrake. Ele nunca teve alguém que o entendesse.'); } else msg(b, '* Concordar com o quê? Ele ainda não disse nada.'); return true; }
+      if (act === 'tease') { b.provoked = true; msg(b, '* Você provoca Chilldrake. Ele se irrita e ataca com mais vontade.'); return true; }
+      if (act === 'joke') { msg(b, '* Chilldrake torce o nariz. Piadas não o convencem.'); return true; }
       return false;
     case 'doggo':
       if (act === 'stay_still') { s.armed = true; s.moved = false; msg(b, '* Você fica imóvel. Doggo semicerra os olhos.'); return true; }

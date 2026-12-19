@@ -13,52 +13,35 @@ test('all Ruins, Snowdin, House, Limbo, Waterfall, Hotland, CORE, True Lab, and 
   // Enable solved flags so gated doors/spawns are checked in unlocked state too
   flags.torielMet = true;
   flags.switchesSolved = true;
-  flags.ruinsLeafSolved = true;
   flags.dummyDone = true;
   flags.perspectiveSolved = true;
-  flags.ruinsPillarsSolved = true;
   flags.askedToLeave = true;
   flags.torielBossDone = true;
   flags.ruinsCompleted = true;
   flags.doggoDone = true;
   flags.icePuzzleSolved = true;
-  flags.zackSeqSolved = true;
-  flags.zackLampsSolved = true;
-  flags.zackGauntletSolved = true;
   flags.dogsCoupleDone = true;
-  flags.lesserDogDone = true;
   flags.greaterDogDone = true;
   flags.zackBossDone = true;
   flags.snowdinCompleted = true;
   flags.seedPuzzleSolved = true;
-  flags.wfPianoSolved = true;
   flags.crystalPuzzleSolved = true;
   flags.madDummyDone = true;
   flags.gasterDoorVisible = true;
   flags.undyneBossDone = true;
   flags.waterfallCompleted = true;
   flags.quizShowDone = true;
-  flags.labDiagSolved = true;
   flags.ventPuzzleSolved = true;
-  flags.hotlandBoxSolved = true;
   flags.hotlandLasersDisabled = true;
   flags.cookingShowDone = true;
   flags.royalGuardsDone = true;
   flags.newsShowDone = true;
-  flags.hotlandConveyorSolved = true;
   flags.muffetDone = true;
-  flags.coreBranchesSolved = true;
-  flags.coreConduitsSolved = true;
   flags.corePuzzleSolved = true;
   flags.mettatonBossDone = true;
   flags.hotlandGasterDoorVisible = true;
   flags.act5Started = true;
   flags.trueLabUnlocked = true;
-  flags.trueLabRedKey = true;
-  flags.trueLabYellowKey = true;
-  flags.trueLabGreenKey = true;
-  flags.trueLabBlueKey = true;
-  flags.trueLabFanCleared = true;
   flags.amalgamateDone = true;
   flags.trueLabPowerRestored = true;
   flags.trueLabCompleted = true;
@@ -68,49 +51,11 @@ test('all Ruins, Snowdin, House, Limbo, Waterfall, Hotland, CORE, True Lab, and 
   flags.postGameUnlocked = true;
 
   const ruinsRooms = buildRuinsRooms(flags);
-  assert.equal(Object.keys(ruinsRooms).length, 23);
+  assert.equal(Object.keys(ruinsRooms).length, 17);
 
   const rooms = buildAllRooms(flags);
   const roomIds = Object.keys(rooms);
-  assert.equal(roomIds.length, 96);
-
-  // Verify remade Toriel House rooms connect bidirectionally
-  assert.ok(rooms.toriel_home_foyer.doors.some((d) => d.targetRoom === 'toriel_home_kitchen'));
-  assert.ok(rooms.toriel_home_kitchen.doors.some((d) => d.targetRoom === 'toriel_home_foyer'));
-  assert.ok(rooms.toriel_home_kitchen.doors.some((d) => d.targetRoom === 'toriel_home_garden'));
-  assert.ok(rooms.toriel_home_garden.doors.some((d) => d.targetRoom === 'toriel_home_kitchen'));
-  assert.ok(rooms.toriel_home_foyer.doors.some((d) => d.targetRoom === 'toriel_home_hallway'));
-  assert.ok(rooms.toriel_home_hallway.doors.some((d) => d.targetRoom === 'toriel_home_foyer'));
-  assert.ok(rooms.toriel_home_hallway.doors.some((d) => d.targetRoom === 'toriel_home_bedroom'));
-  assert.ok(rooms.toriel_home_bedroom.doors.some((d) => d.targetRoom === 'toriel_home_hallway'));
-  assert.ok(rooms.toriel_home_hallway.doors.some((d) => d.targetRoom === 'toriel_home_toriel_room'));
-  assert.ok(rooms.toriel_home_toriel_room.doors.some((d) => d.targetRoom === 'toriel_home_hallway'));
-  assert.ok(rooms.toriel_home_foyer.doors.some((d) => d.targetRoom === 'ruins_basement'));
-  // Verify newly added locations connect bidirectionally
-  assert.ok(rooms.ruins_pillars.doors.some((d) => d.targetRoom === 'ruins_mosaic_hall'));
-  assert.ok(rooms.ruins_mosaic_hall.doors.some((d) => d.targetRoom === 'ruins_pillars'));
-  assert.ok(rooms.snowdin_town.doors.some((d) => d.targetRoom === 'snowdin_undyne_house'));
-  assert.ok(rooms.snowdin_undyne_house.doors.some((d) => d.targetRoom === 'snowdin_town'));
-  assert.ok(rooms.waterfall_hub_crossroads.doors.some((d) => d.targetRoom === 'waterfall_echo_grotto'));
-  assert.ok(rooms.waterfall_echo_grotto.doors.some((d) => d.targetRoom === 'waterfall_hub_crossroads'));
-  assert.ok(rooms.waterfall_garbage_shore.doors.some((d) => d.targetRoom === 'waterfall_napsta_house'));
-  assert.ok(rooms.waterfall_napsta_house.doors.some((d) => d.targetRoom === 'waterfall_garbage_shore'));
-  assert.ok(rooms.waterfall_caverns.doors.some((d) => d.targetRoom === 'waterfall_temmie_village'));
-  assert.ok(rooms.waterfall_caverns.doors.some((d) => d.targetRoom === 'waterfall_gerson_shop'));
-  assert.ok(rooms.waterfall_gerson_shop.doors.some((d) => d.targetRoom === 'waterfall_caverns'));
-  assert.ok(rooms.mtt_resort_lobby.doors.some((d) => d.targetRoom === 'mtt_resort_alley'));
-  assert.ok(rooms.core_entrance.doors.some((d) => d.targetRoom === 'core_crossroads' && d.requiredFlag === 'coreBranchesSolved'));
-  assert.ok(rooms.hotland_lab.doors.some((d) => d.targetRoom === 'hotland_lab_annex' && d.requiredFlag === 'labDiagSolved'));
-  assert.ok(rooms.hotland_lab_annex.doors.some((d) => d.targetRoom === 'hotland_lab'));
-  assert.ok(rooms.new_home_entry.doors.some((d) => d.targetRoom === 'new_home_garden_memory'));
-  assert.ok(rooms.new_home_garden_memory.doors.some((d) => d.targetRoom === 'new_home_entry'));
-  assert.ok(rooms.new_home_house.doors.some((d) => d.targetRoom === 'new_home_library'));
-  assert.ok(rooms.new_home_library.doors.some((d) => d.targetRoom === 'new_home_house'));
-  assert.ok(rooms.core_crossroads.doors.some((d) => d.targetRoom === 'core_secret_vault'));
-  assert.ok(rooms.core_crossroads.doors.some((d) => d.targetRoom === 'core_sage_chamber' && d.requiredFlag === 'coreConduitsSolved'));
-  assert.ok(rooms.core_secret_vault.doors.some((d) => d.targetRoom === 'core_crossroads'));
-  assert.ok(rooms.core_warrior_arena.doors.some((d) => d.targetRoom === 'core_laser_bridge'));
-  assert.ok(rooms.core_puzzle_nexus.doors.some((d) => d.targetRoom === 'core_observatory'));
+  assert.equal(roomIds.length, 68);
 
   // Verify Ruins Exit connects cleanly into Snowdin Forest Entry
   assert.ok(rooms.ruins_end_flowey.doors.some((d) => d.targetRoom === 'snowdin_forest_entry'));
@@ -144,13 +89,8 @@ test('all Ruins, Snowdin, House, Limbo, Waterfall, Hotland, CORE, True Lab, and 
 
   // Verify Act 5 True Lab & New Home connections
   assert.ok(rooms.hotland_lab.doors.some((d) => d.targetRoom === 'true_lab_entry'));
-  assert.ok(rooms.true_lab_entry.doors.some((d) => d.targetRoom === 'true_lab_sinks'));
-  assert.ok(rooms.true_lab_sinks.doors.some((d) => d.targetRoom === 'true_lab_bedroom'));
-  assert.ok(rooms.true_lab_bedroom.doors.some((d) => d.targetRoom === 'true_lab_corridor'));
-  assert.ok(
-    rooms.true_lab_corridor.doors.some((d) => d.targetRoom === 'true_lab_bath') &&
-      rooms.true_lab_bath.doors.some((d) => d.targetRoom === 'true_lab_power')
-  );
+  assert.ok(rooms.true_lab_entry.doors.some((d) => d.targetRoom === 'true_lab_corridor'));
+  assert.ok(rooms.true_lab_corridor.doors.some((d) => d.targetRoom === 'true_lab_power'));
   assert.ok(rooms.hotland_end_threshold.doors.some((d) => d.targetRoom === 'new_home_entry'));
   assert.ok(rooms.new_home_entry.doors.some((d) => d.targetRoom === 'new_home_house'));
   assert.ok(rooms.new_home_house.doors.some((d) => d.targetRoom === 'new_home_basement_coffins'));

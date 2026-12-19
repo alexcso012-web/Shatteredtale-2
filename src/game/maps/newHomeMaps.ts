@@ -41,60 +41,30 @@ export function buildNewHomeRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
   // 1. true_lab_entry (22x16)
   const trueLabEntryGrid = makeGrid(22, 16, 37, 38);
   paintRect(trueLabEntryGrid, 9, 14, 4, 2, 37); // South lift from Hotland Lab
-  paintRect(trueLabEntryGrid, 20, 6, 2, 4, 37); // East to Sinks wing
+  paintRect(trueLabEntryGrid, 20, 6, 2, 4, 37); // East to True Lab corridor
 
-  // 1b. true_lab_sinks (24x16) — Turn on all 3 sinks -> Red Key
-  const trueLabSinksGrid = makeGrid(24, 16, 37, 38);
-  paintRect(trueLabSinksGrid, 0, 6, 2, 4, 37); // West back to entry
-  paintRect(trueLabSinksGrid, 22, 6, 2, 4, 37); // East to bedroom wing
-
-  // 1c. true_lab_bedroom (24x16) — Check tucked-in bed sheet -> Yellow Key
-  const trueLabBedroomGrid = makeGrid(24, 16, 37, 38);
-  paintRect(trueLabBedroomGrid, 0, 6, 2, 4, 37); // West back to sinks
-  paintRect(trueLabBedroomGrid, 22, 6, 2, 4, 37); // East to determination corridor
-
-  // 2. true_lab_corridor (26x16) — Fan clears fog + Amalgamate -> Blue Key
+  // 2. true_lab_corridor (26x16)
   const trueLabCorrGrid = makeGrid(26, 16, 37, 38);
-  paintRect(trueLabCorrGrid, 0, 6, 2, 4, 37); // West back to bedroom
-  paintRect(trueLabCorrGrid, 24, 6, 2, 4, 37); // East to bathroom wing
+  paintRect(trueLabCorrGrid, 0, 6, 2, 4, 37); // West back
+  paintRect(trueLabCorrGrid, 24, 6, 2, 4, 37); // East to power room
   paintRect(trueLabCorrGrid, 5, 1, 16, 2, 38); // Upper lab equipment wall
-
-  // 2b. true_lab_bath (24x16) — Pull shower/bathtub curtain -> Green Key
-  const trueLabBathGrid = makeGrid(24, 16, 37, 38);
-  paintRect(trueLabBathGrid, 0, 6, 2, 4, 37); // West back to corridor
-  paintRect(trueLabBathGrid, 22, 6, 2, 4, 37); // East to power room
 
   // 3. true_lab_power (22x16)
   const trueLabPowerGrid = makeGrid(22, 16, 37, 38);
-  paintRect(trueLabPowerGrid, 0, 6, 2, 4, 37); // West back to bath
+  paintRect(trueLabPowerGrid, 0, 6, 2, 4, 37); // West back
   paintRect(trueLabPowerGrid, 9, 0, 4, 2, 37); // North elevator up to New Home
 
   // 4. new_home_entry (26x16)
   const newHomeEntryGrid = makeGrid(26, 16, 39, 40);
   paintRect(newHomeEntryGrid, 0, 6, 2, 4, 39); // West from Capital / True Lab lift
   paintRect(newHomeEntryGrid, 24, 6, 2, 4, 39); // East to Asgore's House
-  paintRect(newHomeEntryGrid, 11, 0, 4, 2, 39); // North to Golden Flower Memory Garden
-  paintRect(newHomeEntryGrid, 3, 2, 7, 2, 40); // Monumental stone arches (left)
-  paintRect(newHomeEntryGrid, 16, 2, 7, 2, 40); // Monumental stone arches (right)
-
-  // 4b. new_home_garden_memory (24x16) — Jardim das Flores Douradas (enigma opcional + memórias)
-  const newHomeGardenGrid = makeGrid(24, 16, 39, 40);
-  paintRect(newHomeGardenGrid, 10, 14, 4, 2, 39); // South back to New Home plaza
-  paintRect(newHomeGardenGrid, 3, 3, 18, 9, 3); // Golden flowers meadow
-  paintRect(newHomeGardenGrid, 10, 11, 4, 4, 39); // Stone walkway from entrance
-  paintRect(newHomeGardenGrid, 10, 6, 4, 3, 39); // Central echo circle
+  paintRect(newHomeEntryGrid, 3, 2, 20, 2, 40); // Monumental stone arches
 
   // 5. new_home_house (26x20)
   const newHomeHouseGrid = makeGrid(26, 20, 41, 42);
   paintRect(newHomeHouseGrid, 0, 8, 2, 4, 41); // West back to New Home plaza
-  paintRect(newHomeHouseGrid, 24, 8, 2, 4, 41); // East to Royal Archive
   paintRect(newHomeHouseGrid, 11, 18, 4, 2, 41); // South stairs down to Coffins
   paintRect(newHomeHouseGrid, 6, 6, 14, 7, 43); // Amber runner rug in living room
-
-  // 5b. new_home_library (22x16) — Arquivo Real de New Home
-  const newHomeLibraryGrid = makeGrid(22, 16, 41, 42);
-  paintRect(newHomeLibraryGrid, 0, 6, 2, 4, 41); // West back to Asgore's House
-  paintRect(newHomeLibraryGrid, 5, 5, 12, 6, 43); // Warm archive carpet
 
   // 6. new_home_basement_coffins (26x16)
   const coffinsGrid = makeGrid(26, 16, 39, 40);
@@ -151,16 +121,6 @@ export function buildNewHomeRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
       spawnX: 28,
       spawnY: 144,
       spawnFacing: 'right',
-    },
-    {
-      x: 176,
-      y: 0,
-      w: 64,
-      h: 18,
-      targetRoom: 'new_home_garden_memory',
-      spawnX: 184,
-      spawnY: 204,
-      spawnFacing: 'up',
     },
   ];
 
@@ -549,7 +509,7 @@ export function buildNewHomeRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
           y: 96,
           w: 18,
           h: 64,
-          targetRoom: 'true_lab_sinks',
+          targetRoom: 'true_lab_corridor',
           spawnX: 28,
           spawnY: 112,
           spawnFacing: 'right',
@@ -620,168 +580,6 @@ export function buildNewHomeRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
       ],
     },
 
-    true_lab_sinks: {
-      id: 'true_lab_sinks',
-      name: 'True Lab — Sala das Pias',
-      width: 24,
-      height: 16,
-      tiles: trueLabSinksGrid,
-      music: 'true_lab',
-      doors: [
-        {
-          x: 0,
-          y: 96,
-          w: 18,
-          h: 64,
-          targetRoom: 'true_lab_entry',
-          spawnX: 300,
-          spawnY: 112,
-          spawnFacing: 'left',
-        },
-        {
-          x: 366,
-          y: 96,
-          w: 18,
-          h: 64,
-          targetRoom: 'true_lab_bedroom',
-          spawnX: 28,
-          spawnY: 112,
-          spawnFacing: 'right',
-          requiredFlag: 'trueLabRedKey',
-          lockedMessage: 'A porta vermelha está trancada. Ligue as três pias para encontrar a Chave Vermelha!',
-        },
-      ],
-      objects: [
-        {
-          id: 'tl_sink_1',
-          x: 92,
-          y: 44,
-          w: 24,
-          h: 20,
-          solid: true,
-          sprite: flags.trueLabSink1 ? 'switch_on' : 'sink',
-          onInteractId: 'use_tl_sink_1',
-        },
-        {
-          id: 'tl_sink_2',
-          x: 168,
-          y: 44,
-          w: 24,
-          h: 20,
-          solid: true,
-          sprite: flags.trueLabSink2 ? 'switch_on' : 'sink',
-          onInteractId: 'use_tl_sink_2',
-        },
-        {
-          id: 'tl_sink_3',
-          x: 244,
-          y: 44,
-          w: 24,
-          h: 20,
-          solid: true,
-          sprite: flags.trueLabSink3 ? 'switch_on' : 'sink',
-          onInteractId: 'use_tl_sink_3',
-        },
-        {
-          id: 'tl_sinks_note',
-          x: 92,
-          y: 152,
-          w: 20,
-          h: 22,
-          solid: true,
-          sprite: 'lab_monitor',
-          onInteractId: 'inspect_tl_sinks_log',
-        },
-      ],
-      triggers: [],
-    },
-
-    true_lab_bedroom: {
-      id: 'true_lab_bedroom',
-      name: 'True Lab — Dormitório dos Pacientes',
-      width: 24,
-      height: 16,
-      tiles: trueLabBedroomGrid,
-      music: 'true_lab',
-      doors: [
-        {
-          x: 0,
-          y: 96,
-          w: 18,
-          h: 64,
-          targetRoom: 'true_lab_sinks',
-          spawnX: 334,
-          spawnY: 112,
-          spawnFacing: 'left',
-        },
-        {
-          x: 366,
-          y: 96,
-          w: 18,
-          h: 64,
-          targetRoom: 'true_lab_corridor',
-          spawnX: 28,
-          spawnY: 112,
-          spawnFacing: 'right',
-          requiredFlag: 'trueLabYellowKey',
-          lockedMessage: 'A porta amarela exige a Chave Amarela escondida entre as camas.',
-        },
-      ],
-      objects: [
-        {
-          id: 'tl_bed_1',
-          x: 84,
-          y: 52,
-          w: 24,
-          h: 32,
-          solid: true,
-          sprite: 'bed',
-          onInteractId: 'inspect_tl_bed_empty',
-        },
-        {
-          id: 'tl_bed_2',
-          x: 160,
-          y: 52,
-          w: 24,
-          h: 32,
-          solid: true,
-          sprite: 'bed',
-          onInteractId: 'inspect_tl_bed_key',
-        },
-        {
-          id: 'tl_bed_3',
-          x: 236,
-          y: 52,
-          w: 24,
-          h: 32,
-          solid: true,
-          sprite: 'bed',
-          onInteractId: 'inspect_tl_bed_creepy',
-        },
-        {
-          id: 'tl_bed_log',
-          x: 160,
-          y: 160,
-          w: 20,
-          h: 22,
-          solid: true,
-          sprite: 'lab_monitor',
-          onInteractId: 'inspect_tl_bedroom_log',
-        },
-        {
-          id: 'tl_hidden_console',
-          x: 312,
-          y: 160,
-          w: 20,
-          h: 22,
-          solid: true,
-          sprite: 'terminal',
-          onInteractId: 'inspect_tl_secret_console',
-        },
-      ],
-      triggers: [],
-    },
-
     true_lab_corridor: {
       id: 'true_lab_corridor',
       name: 'True Lab — Galeria da Determinação',
@@ -795,8 +593,8 @@ export function buildNewHomeRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
           y: 96,
           w: 18,
           h: 64,
-          targetRoom: 'true_lab_bedroom',
-          spawnX: 334,
+          targetRoom: 'true_lab_entry',
+          spawnX: 300,
           spawnY: 112,
           spawnFacing: 'left',
         },
@@ -805,30 +603,18 @@ export function buildNewHomeRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
           y: 96,
           w: 18,
           h: 64,
-          targetRoom: 'true_lab_bath',
+          targetRoom: 'true_lab_power',
           spawnX: 28,
           spawnY: 112,
           spawnFacing: 'right',
-          requiredFlag: flags.trueLabFanCleared ? 'amalgamateDone' : 'trueLabFanCleared',
-          lockedMessage: flags.trueLabFanCleared
-            ? 'Uma forma instável e branca ronda o corredor adiante.'
-            : 'Uma névoa densa bloqueia a galeria! Ative o ventilador na parede para dissipar a fumaça.',
+          requiredFlag: 'amalgamateDone',
+          lockedMessage: 'Uma forma instável e branca ronda o corredor adiante.',
         },
       ],
       objects: [
         {
-          id: 'true_lab_fan_switch',
-          x: 56,
-          y: 52,
-          w: 16,
-          h: 16,
-          solid: true,
-          sprite: flags.trueLabFanCleared ? 'switch_on' : 'switch_marked_off',
-          onInteractId: 'toggle_tl_fan',
-        },
-        {
           id: 'true_lab_vat_1',
-          x: 112,
+          x: 84,
           y: 52,
           w: 22,
           h: 26,
@@ -838,7 +624,7 @@ export function buildNewHomeRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
         },
         {
           id: 'true_lab_vat_2',
-          x: 178,
+          x: 162,
           y: 52,
           w: 22,
           h: 26,
@@ -882,72 +668,6 @@ export function buildNewHomeRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
       ],
     },
 
-    true_lab_bath: {
-      id: 'true_lab_bath',
-      name: 'True Lab — Banheiro dos Fundos',
-      width: 24,
-      height: 16,
-      tiles: trueLabBathGrid,
-      music: 'true_lab',
-      doors: [
-        {
-          x: 0,
-          y: 96,
-          w: 18,
-          h: 64,
-          targetRoom: 'true_lab_corridor',
-          spawnX: 368,
-          spawnY: 112,
-          spawnFacing: 'left',
-        },
-        {
-          x: 366,
-          y: 96,
-          w: 18,
-          h: 64,
-          targetRoom: 'true_lab_power',
-          spawnX: 28,
-          spawnY: 112,
-          spawnFacing: 'right',
-          requiredFlag: 'trueLabGreenKey',
-          lockedMessage: 'O leitor verde exige a Chave Verde. Examine a cortina da banheira!',
-        },
-      ],
-      objects: [
-        {
-          id: 'tl_bath_curtain',
-          x: 180,
-          y: 48,
-          w: 26,
-          h: 28,
-          solid: true,
-          sprite: flags.trueLabGreenKey ? 'sink' : 'pillar',
-          onInteractId: 'inspect_tl_bathtub',
-        },
-        {
-          id: 'tl_bath_fridge',
-          x: 92,
-          y: 46,
-          w: 20,
-          h: 24,
-          solid: true,
-          sprite: 'fridge',
-          onInteractId: 'inspect_tl_blue_key_fridge',
-        },
-        {
-          id: 'tl_bath_monitor',
-          x: 260,
-          y: 152,
-          w: 20,
-          h: 22,
-          solid: true,
-          sprite: 'lab_monitor',
-          onInteractId: 'inspect_tl_bath_log',
-        },
-      ],
-      triggers: [],
-    },
-
     true_lab_power: {
       id: 'true_lab_power',
       name: 'True Lab — Sala do Gerador',
@@ -961,8 +681,8 @@ export function buildNewHomeRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
           y: 96,
           w: 18,
           h: 64,
-          targetRoom: 'true_lab_bath',
-          spawnX: 334,
+          targetRoom: 'true_lab_corridor',
+          spawnX: 368,
           spawnY: 112,
           spawnFacing: 'left',
         },
@@ -1046,90 +766,6 @@ export function buildNewHomeRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
       ],
     },
 
-    new_home_garden_memory: {
-      id: 'new_home_garden_memory',
-      name: 'New Home — Jardim das Flores Douradas',
-      width: 24,
-      height: 16,
-      tiles: newHomeGardenGrid,
-      music: 'new_home',
-      doors: [
-        {
-          x: 160,
-          y: 238,
-          w: 64,
-          h: 18,
-          targetRoom: 'new_home_entry',
-          spawnX: 196,
-          spawnY: 36,
-          spawnFacing: 'down',
-        },
-      ],
-      objects: [
-        {
-          id: 'nh_garden_sign',
-          x: 184,
-          y: 120,
-          w: 16,
-          h: 16,
-          solid: true,
-          sprite: 'sign',
-          onInteractId: 'inspect_nh_garden_sign',
-        },
-        {
-          id: 'nh_flower_1',
-          x: 84,
-          y: 92,
-          w: 16,
-          h: 16,
-          solid: true,
-          sprite: flags.nhFlower1 ? 'switch_on' : 'flower_vase',
-          onInteractId: 'touch_nh_flower_1',
-        },
-        {
-          id: 'nh_flower_2',
-          x: 184,
-          y: 64,
-          w: 16,
-          h: 16,
-          solid: true,
-          sprite: flags.nhFlower2 ? 'switch_on' : 'flower_vase',
-          onInteractId: 'touch_nh_flower_2',
-        },
-        {
-          id: 'nh_flower_3',
-          x: 284,
-          y: 92,
-          w: 16,
-          h: 16,
-          solid: true,
-          sprite: flags.nhFlower3 ? 'switch_on' : 'flower_vase',
-          onInteractId: 'touch_nh_flower_3',
-        },
-        {
-          id: 'nh_garden_bench',
-          x: 124,
-          y: 162,
-          w: 24,
-          h: 18,
-          solid: true,
-          sprite: 'garden_bench',
-          onInteractId: 'inspect_nh_garden_bench',
-        },
-        {
-          id: 'nh_garden_crack',
-          x: 246,
-          y: 158,
-          w: 22,
-          h: 22,
-          solid: false,
-          sprite: 'crack_lore',
-          onInteractId: 'inspect_nh_garden_crack',
-        },
-      ],
-      triggers: [],
-    },
-
     new_home_house: {
       id: 'new_home_house',
       name: 'New Home — Casa de Asgore',
@@ -1149,16 +785,6 @@ export function buildNewHomeRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
           spawnFacing: 'left',
         },
         {
-          x: 398,
-          y: 128,
-          w: 18,
-          h: 64,
-          targetRoom: 'new_home_library',
-          spawnX: 28,
-          spawnY: 112,
-          spawnFacing: 'right',
-        },
-        {
           x: 176,
           y: 302,
           w: 64,
@@ -1170,81 +796,6 @@ export function buildNewHomeRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
         },
       ],
       objects: newHomeHouseObjects,
-      triggers: [],
-    },
-
-    new_home_library: {
-      id: 'new_home_library',
-      name: 'New Home — Arquivo Real',
-      width: 22,
-      height: 16,
-      tiles: newHomeLibraryGrid,
-      music: 'new_home',
-      doors: [
-        {
-          x: 0,
-          y: 96,
-          w: 18,
-          h: 64,
-          targetRoom: 'new_home_house',
-          spawnX: 366,
-          spawnY: 144,
-          spawnFacing: 'left',
-        },
-      ],
-      objects: [
-        {
-          id: 'nh_lib_souls_shelf',
-          x: 72,
-          y: 44,
-          w: 32,
-          h: 22,
-          solid: true,
-          sprite: 'bookshelf',
-          onInteractId: 'inspect_nh_lib_souls',
-        },
-        {
-          id: 'nh_lib_war_shelf',
-          x: 148,
-          y: 44,
-          w: 32,
-          h: 22,
-          solid: true,
-          sprite: 'bookshelf',
-          onInteractId: 'inspect_nh_lib_war',
-        },
-        {
-          id: 'nh_lib_science_shelf',
-          x: 232,
-          y: 44,
-          w: 32,
-          h: 22,
-          solid: true,
-          sprite: 'bookshelf',
-          onInteractId: 'inspect_nh_lib_science',
-        },
-        {
-          id: 'nh_lib_desk',
-          x: 152,
-          y: 120,
-          w: 24,
-          h: 20,
-          solid: true,
-          sprite: 'diary_desk',
-          onInteractId: 'inspect_nh_lib_letters',
-        },
-        {
-          id: 'nh_lib_secret',
-          x: 268,
-          y: 140,
-          w: 16,
-          h: 16,
-          solid: false,
-          sprite: 'ribbon_sparkle',
-          hiddenIfFlag: 'nhArchiveRewardTaken',
-          onInteractId: 'pickup_nh_archive_reward',
-        },
-      ],
       triggers: [],
     },
 

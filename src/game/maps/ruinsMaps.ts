@@ -103,15 +103,6 @@ export function buildRuinsRooms(flags: StoryFlags): Partial<Record<RoomId, RoomD
   paintRect(blookGrid, 7, 9, 2, 6, 5); // Chasm/water south (rows 9..14, leaving 32px bridge at rows 7..8)
   paintRect(blookGrid, 13, 4, 5, 6, 2); // Leaves around Napstablook
 
-  // 9b. ruins_leaf_fall (24x16) — Original leaf-memory stepping rune puzzle
-  const leafGrid = makeGrid(24, 16, 0, 1);
-  paintRect(leafGrid, 0, 7, 2, 3, 0); // West door from Napstablook
-  paintRect(leafGrid, 22, 7, 2, 3, 0); // East door to Perspective
-  paintRect(leafGrid, 5, 3, 12, 10, 2); // Red/gold leaf carpet
-  paintRect(leafGrid, 19, 1, 1, 14, 1); // Stone barrier wall
-  paintRect(leafGrid, 19, 7, 1, 3, flags.ruinsLeafSolved ? 7 : 6); // Spike gate
-  paintRect(leafGrid, 6, 4, 2, 2, 3); // Hint trail flowers
-
   // 10. ruins_perspective
   const perspGrid = makeGrid(24, 16, 0, 1);
   paintRect(perspGrid, 0, 7, 2, 3, 0); // West door
@@ -122,66 +113,29 @@ export function buildRuinsRooms(flags: StoryFlags): Partial<Record<RoomId, RoomD
   paintRect(perspGrid, 10, 3, 4, 1, flags.perspectiveSolved ? 7 : 6);
   paintRect(perspGrid, 3, 11, 3, 2, 11);
 
-  // 10b. ruins_pillars (24x16) — Hidden switches behind ancient pillars
-  const pillarsGrid = makeGrid(24, 16, 0, 1);
-  paintRect(pillarsGrid, 10, 14, 4, 2, 0); // South door from Perspective
-  paintRect(pillarsGrid, 10, 0, 4, 2, 0); // North door to Courtyard
-  paintRect(pillarsGrid, 22, 7, 2, 3, 0); // East door to Mosaic Hall
-  paintRect(pillarsGrid, 4, 4, 4, 4, 2);
-  paintRect(pillarsGrid, 16, 4, 4, 4, 2);
-  paintRect(pillarsGrid, 10, 3, 4, 1, flags.ruinsPillarsSolved ? 7 : 6); // Spike barrier
-  paintRect(pillarsGrid, 2, 11, 2, 2, 11);
-
-  // 10c. ruins_mosaic_hall (20x15) — Salão do Mosaico (enigma de observação + recompensa)
-  const mosaicGrid = makeGrid(20, 15, 0, 1);
-  paintRect(mosaicGrid, 0, 6, 2, 4, 0); // West door back to Pillars
-  paintRect(mosaicGrid, 4, 3, 12, 9, 2); // Leaf carpet around ancient mosaic
-  paintRect(mosaicGrid, 8, 5, 4, 5, 11); // Sacred mosaic center
-
   // 11. ruins_tree_courtyard
   const treeGrid = makeGrid(22, 16, 0, 1);
   paintRect(treeGrid, 9, 14, 4, 2, 0); // South door
   paintRect(treeGrid, 9, 0, 4, 2, 0); // North door into Toriel's Home
   paintRect(treeGrid, 6, 5, 10, 5, 2);
 
-  // 12. toriel_home_foyer (22x15)
+  // 12. toriel_home_foyer
   const foyerGrid = makeGrid(22, 15, 8, 9);
   paintRect(foyerGrid, 9, 13, 4, 2, 8); // South exit
   paintRect(foyerGrid, 0, 6, 2, 3, 8); // West to kitchen
-  paintRect(foyerGrid, 20, 6, 2, 3, 8); // East to hallway
+  paintRect(foyerGrid, 20, 6, 2, 3, 8); // East to bedroom
   paintRect(foyerGrid, 10, 2, 2, 2, 12); // Stairs down to basement
-  paintRect(foyerGrid, 6, 5, 10, 6, 10); // Warm crimson rug
+  paintRect(foyerGrid, 7, 5, 8, 6, 10); // Crimson rug
 
-  // 13. toriel_home_kitchen (20x15)
-  const kitchenGrid = makeGrid(20, 15, 8, 9);
-  paintRect(kitchenGrid, 18, 6, 2, 3, 8); // East to foyer
-  paintRect(kitchenGrid, 8, 13, 4, 2, 8); // South to conservatory garden
-  paintRect(kitchenGrid, 5, 5, 10, 5, 10); // Dining rug
+  // 13. toriel_home_kitchen
+  const kitchenGrid = makeGrid(18, 14, 8, 9);
+  paintRect(kitchenGrid, 16, 6, 2, 3, 8); // East to foyer
+  paintRect(kitchenGrid, 5, 5, 8, 5, 10);
 
-  // 14. toriel_home_hallway (24x12)
-  const hallwayGrid = makeGrid(24, 12, 8, 9);
-  paintRect(hallwayGrid, 0, 5, 2, 3, 8); // West to foyer
-  paintRect(hallwayGrid, 8, 0, 4, 2, 8); // North to child's bedroom
-  paintRect(hallwayGrid, 22, 5, 2, 3, 8); // East to Toriel's bedroom
-  paintRect(hallwayGrid, 2, 5, 20, 3, 10); // Long crimson runner rug
-
-  // 15. toriel_home_bedroom (20x14)
-  const bedroomGrid = makeGrid(20, 14, 8, 9);
-  paintRect(bedroomGrid, 8, 12, 4, 2, 8); // South to hallway
-  paintRect(bedroomGrid, 5, 4, 10, 6, 10); // Soft bedroom rug
-
-  // 16. toriel_home_toriel_room (20x15)
-  const torielRoomGrid = makeGrid(20, 15, 8, 9);
-  paintRect(torielRoomGrid, 0, 6, 2, 3, 8); // West to hallway
-  paintRect(torielRoomGrid, 5, 5, 10, 6, 10); // Royal plum/crimson rug
-
-  // 17. toriel_home_garden (20x14)
-  const gardenGrid = makeGrid(20, 14, 2, 9);
-  paintRect(gardenGrid, 8, 0, 4, 2, 8); // North back to kitchen
-  paintRect(gardenGrid, 7, 2, 6, 9, 8); // Warm garden walkway
-  paintRect(gardenGrid, 2, 3, 4, 8, 3); // West golden flower bed
-  paintRect(gardenGrid, 14, 3, 4, 8, 3); // East golden flower bed
-  paintRect(gardenGrid, 5, 11, 10, 2, 3); // South golden flower border
+  // 14. toriel_home_bedroom
+  const bedroomGrid = makeGrid(18, 14, 8, 9);
+  paintRect(bedroomGrid, 0, 6, 2, 3, 8); // West to foyer
+  paintRect(bedroomGrid, 5, 5, 8, 5, 10);
 
   // 15. ruins_basement
   const basementGrid = makeGrid(30, 13, 0, 1);
@@ -397,8 +351,6 @@ export function buildRuinsRooms(flags: StoryFlags): Partial<Record<RoomId, RoomD
           spawnX: 28,
           spawnY: 112,
           spawnFacing: 'right',
-          requiredFlag: 'switchesSolved',
-          lockedMessage: 'Os espinhos ainda bloqueiam o corredor. Pressione os dois interruptores marcados!',
         },
       ],
       objects: [
@@ -584,7 +536,7 @@ export function buildRuinsRooms(flags: StoryFlags): Partial<Record<RoomId, RoomD
       height: 18,
       tiles: plazaGrid,
       music: 'ruins',
-      encounterPool: ['froggit', 'whimsun', 'moldsmal', 'froggit_whimsun'],
+      encounterPool: ['froggit', 'whimsun', 'moldsmal'],
       encounterRate: 0.0055,
       doors: [
         {
@@ -736,7 +688,7 @@ export function buildRuinsRooms(flags: StoryFlags): Partial<Record<RoomId, RoomD
           y: 112,
           w: 18,
           h: 48,
-          targetRoom: 'ruins_leaf_fall',
+          targetRoom: 'ruins_perspective',
           spawnX: 28,
           spawnY: 120,
           spawnFacing: 'right',
@@ -768,104 +720,6 @@ export function buildRuinsRooms(flags: StoryFlags): Partial<Record<RoomId, RoomD
       triggers: [],
     },
 
-    ruins_leaf_fall: {
-      id: 'ruins_leaf_fall',
-      name: 'As Ruínas — Clareira das Folhas',
-      width: 24,
-      height: 16,
-      tiles: leafGrid,
-      music: 'ruins',
-      encounterPool: ['froggit', 'whimsun', 'moldsmal', 'froggit_whimsun'],
-      encounterRate: 0.0045,
-      doors: [
-        {
-          x: 0,
-          y: 112,
-          w: 18,
-          h: 48,
-          targetRoom: 'ruins_napstablook',
-          spawnX: 304,
-          spawnY: 120,
-          spawnFacing: 'left',
-        },
-        {
-          x: 366,
-          y: 112,
-          w: 18,
-          h: 48,
-          targetRoom: 'ruins_perspective',
-          spawnX: 28,
-          spawnY: 120,
-          spawnFacing: 'right',
-          requiredFlag: 'ruinsLeafSolved',
-          lockedMessage: 'Os espinhos aguardam a ordem das quatro pedras de folhas!',
-        },
-      ],
-      objects: [
-        {
-          id: 'leaf_sign',
-          x: 52,
-          y: 72,
-          w: 16,
-          h: 16,
-          solid: true,
-          sprite: 'sign',
-          onInteractId: 'sign_ruins_leaf',
-        },
-        {
-          id: 'leaf_rune_1',
-          x: 160,
-          y: 56,
-          w: 16,
-          h: 16,
-          solid: false,
-          sprite: Number(flags.ruinsLeafStep ?? 0) >= 1 || flags.ruinsLeafSolved ? 'switch_on' : 'switch_marked_off',
-          onInteractId: 'leaf_rune_north',
-        },
-        {
-          id: 'leaf_rune_2',
-          x: 236,
-          y: 116,
-          w: 16,
-          h: 16,
-          solid: false,
-          sprite: Number(flags.ruinsLeafStep ?? 0) >= 2 || flags.ruinsLeafSolved ? 'switch_on' : 'switch_marked_off',
-          onInteractId: 'leaf_rune_east',
-        },
-        {
-          id: 'leaf_rune_3',
-          x: 160,
-          y: 176,
-          w: 16,
-          h: 16,
-          solid: false,
-          sprite: Number(flags.ruinsLeafStep ?? 0) >= 3 || flags.ruinsLeafSolved ? 'switch_on' : 'switch_marked_off',
-          onInteractId: 'leaf_rune_south',
-        },
-        {
-          id: 'leaf_rune_4',
-          x: 160,
-          y: 116,
-          w: 16,
-          h: 16,
-          solid: false,
-          sprite: flags.ruinsLeafSolved ? 'switch_on' : 'switch_off',
-          onInteractId: 'leaf_rune_center',
-        },
-      ],
-      triggers: [
-        {
-          id: 'toriel_call_1_trigger',
-          x: 92,
-          y: 64,
-          w: 28,
-          h: 120,
-          onceFlag: 'ruinsTorielCall1',
-          eventId: 'ruins_toriel_call_1',
-        },
-      ],
-    },
-
     ruins_perspective: {
       id: 'ruins_perspective',
       name: 'As Ruínas — Alavancas das Sombras',
@@ -881,8 +735,8 @@ export function buildRuinsRooms(flags: StoryFlags): Partial<Record<RoomId, RoomD
           y: 112,
           w: 18,
           h: 48,
-          targetRoom: 'ruins_leaf_fall',
-          spawnX: 334,
+          targetRoom: 'ruins_napstablook',
+          spawnX: 304,
           spawnY: 120,
           spawnFacing: 'left',
         },
@@ -891,12 +745,10 @@ export function buildRuinsRooms(flags: StoryFlags): Partial<Record<RoomId, RoomD
           y: 0,
           w: 64,
           h: 18,
-          targetRoom: 'ruins_pillars',
-          spawnX: 184,
+          targetRoom: 'ruins_tree_courtyard',
+          spawnX: 168,
           spawnY: 214,
           spawnFacing: 'up',
-          requiredFlag: 'perspectiveSolved',
-          lockedMessage: 'Ative as duas alavancas para abrir a passagem ao norte!',
         },
       ],
       objects: [
@@ -934,144 +786,6 @@ export function buildRuinsRooms(flags: StoryFlags): Partial<Record<RoomId, RoomD
       triggers: [],
     },
 
-    ruins_pillars: {
-      id: 'ruins_pillars',
-      name: 'As Ruínas — Salão dos Pilares',
-      width: 24,
-      height: 16,
-      tiles: pillarsGrid,
-      music: 'ruins',
-      encounterPool: ['loox', 'vegetoid', 'whimsun'],
-      encounterRate: 0.0045,
-      doors: [
-        {
-          x: 160,
-          y: 238,
-          w: 64,
-          h: 18,
-          targetRoom: 'ruins_perspective',
-          spawnX: 184,
-          spawnY: 28,
-          spawnFacing: 'down',
-        },
-        {
-          x: 160,
-          y: 0,
-          w: 64,
-          h: 18,
-          targetRoom: 'ruins_tree_courtyard',
-          spawnX: 168,
-          spawnY: 214,
-          spawnFacing: 'up',
-          requiredFlag: 'ruinsPillarsSolved',
-          lockedMessage: 'Três selos escondidos atrás dos pilares guardam o portão para a casa.',
-        },
-        {
-          x: 366,
-          y: 112,
-          w: 18,
-          h: 48,
-          targetRoom: 'ruins_mosaic_hall',
-          spawnX: 30,
-          spawnY: 112,
-          spawnFacing: 'right',
-        },
-      ],
-      objects: [
-        {
-          id: 'pillar_sign',
-          x: 184,
-          y: 180,
-          w: 16,
-          h: 16,
-          solid: true,
-          sprite: 'sign',
-          onInteractId: 'sign_ruins_pillars',
-        },
-        {
-          id: 'rp_pillar_1',
-          x: 72,
-          y: 86,
-          w: 16,
-          h: 40,
-          solid: true,
-          sprite: 'pillar',
-          onInteractId: 'inspect_ruins_pillar_1',
-        },
-        {
-          id: 'rp_switch_blue',
-          x: 72,
-          y: 66,
-          w: 16,
-          h: 16,
-          solid: false,
-          sprite: flags.ruinsPillarBlue ? 'zp_blue_on' : 'zp_blue',
-          onInteractId: 'press_pillar_blue',
-        },
-        {
-          id: 'rp_pillar_2',
-          x: 184,
-          y: 86,
-          w: 16,
-          h: 40,
-          solid: true,
-          sprite: 'pillar',
-          onInteractId: 'inspect_ruins_pillar_2',
-        },
-        {
-          id: 'rp_switch_red',
-          x: 184,
-          y: 66,
-          w: 16,
-          h: 16,
-          solid: false,
-          sprite: flags.ruinsPillarRed ? 'zp_orange_on' : 'zp_orange',
-          onInteractId: 'press_pillar_red',
-        },
-        {
-          id: 'rp_pillar_3',
-          x: 296,
-          y: 86,
-          w: 16,
-          h: 40,
-          solid: true,
-          sprite: 'pillar',
-          onInteractId: 'inspect_ruins_pillar_3',
-        },
-        {
-          id: 'rp_switch_green',
-          x: 296,
-          y: 66,
-          w: 16,
-          h: 16,
-          solid: false,
-          sprite: flags.ruinsPillarGreen ? 'switch_on' : 'switch_marked_off',
-          onInteractId: 'press_pillar_green',
-        },
-        {
-          id: 'ruins_pillars_crack',
-          x: 34,
-          y: 176,
-          w: 24,
-          h: 24,
-          solid: false,
-          sprite: 'crack_lore',
-          onInteractId: 'inspect_ruins_pillars_crack',
-        },
-      ],
-      triggers: [
-        {
-          id: 'toriel_call_2_trigger',
-          x: 120,
-          y: 140,
-          w: 144,
-          h: 28,
-          onceFlag: 'ruinsTorielCall2',
-          eventId: 'ruins_toriel_call_2',
-        },
-      ],
-    },
-
     ruins_tree_courtyard: {
       id: 'ruins_tree_courtyard',
       name: 'Pátio da Casa de Toriel',
@@ -1085,7 +799,7 @@ export function buildRuinsRooms(flags: StoryFlags): Partial<Record<RoomId, RoomD
           y: 238,
           w: 64,
           h: 18,
-          targetRoom: 'ruins_pillars',
+          targetRoom: 'ruins_perspective',
           spawnX: 184,
           spawnY: 28,
           spawnFacing: 'down',
@@ -1171,7 +885,7 @@ export function buildRuinsRooms(flags: StoryFlags): Partial<Record<RoomId, RoomD
           w: 18,
           h: 48,
           targetRoom: 'toriel_home_kitchen',
-          spawnX: 276,
+          spawnX: 244,
           spawnY: 108,
           spawnFacing: 'left',
         },
@@ -1180,9 +894,9 @@ export function buildRuinsRooms(flags: StoryFlags): Partial<Record<RoomId, RoomD
           y: 96,
           w: 18,
           h: 48,
-          targetRoom: 'toriel_home_hallway',
+          targetRoom: 'toriel_home_bedroom',
           spawnX: 28,
-          spawnY: 96,
+          spawnY: 108,
           spawnFacing: 'right',
         },
         {
@@ -1210,26 +924,6 @@ export function buildRuinsRooms(flags: StoryFlags): Partial<Record<RoomId, RoomD
           onInteractId: 'inspect_fireplace',
         },
         {
-          id: 'foyer_family_frame',
-          x: 120,
-          y: 16,
-          w: 20,
-          h: 16,
-          solid: true,
-          sprite: 'family_frame',
-          onInteractId: 'inspect_foyer_frame',
-        },
-        {
-          id: 'foyer_window',
-          x: 204,
-          y: 16,
-          w: 24,
-          h: 16,
-          solid: true,
-          sprite: 'window_ruins',
-          onInteractId: 'inspect_home_window',
-        },
-        {
           id: 'foyer_bookshelf',
           x: 240,
           y: 16,
@@ -1240,16 +934,6 @@ export function buildRuinsRooms(flags: StoryFlags): Partial<Record<RoomId, RoomD
           onInteractId: 'inspect_bookshelf',
         },
         {
-          id: 'foyer_vase',
-          x: 296,
-          y: 26,
-          w: 16,
-          h: 16,
-          solid: true,
-          sprite: 'flower_vase',
-          onInteractId: 'inspect_flower_vase',
-        },
-        {
           id: 'foyer_chair',
           x: 64,
           y: 64,
@@ -1258,16 +942,6 @@ export function buildRuinsRooms(flags: StoryFlags): Partial<Record<RoomId, RoomD
           solid: true,
           sprite: 'chair',
           onInteractId: 'inspect_chair',
-        },
-        {
-          id: 'foyer_lamp',
-          x: 34,
-          y: 164,
-          w: 16,
-          h: 16,
-          solid: true,
-          sprite: 'lamp_warm',
-          onInteractId: 'inspect_home_lamp',
         },
         {
           id: 'toriel_home_npc',
@@ -1298,13 +972,13 @@ export function buildRuinsRooms(flags: StoryFlags): Partial<Record<RoomId, RoomD
     toriel_home_kitchen: {
       id: 'toriel_home_kitchen',
       name: 'Casa de Toriel — Cozinha',
-      width: 20,
-      height: 15,
+      width: 18,
+      height: 14,
       tiles: kitchenGrid,
       music: 'home',
       doors: [
         {
-          x: 302,
+          x: 270,
           y: 96,
           w: 18,
           h: 48,
@@ -1313,21 +987,11 @@ export function buildRuinsRooms(flags: StoryFlags): Partial<Record<RoomId, RoomD
           spawnY: 108,
           spawnFacing: 'right',
         },
-        {
-          x: 128,
-          y: 222,
-          w: 64,
-          h: 18,
-          targetRoom: 'toriel_home_garden',
-          spawnX: 152,
-          spawnY: 30,
-          spawnFacing: 'down',
-        },
       ],
       objects: [
         {
           id: 'kitchen_stove',
-          x: 42,
+          x: 48,
           y: 18,
           w: 20,
           h: 20,
@@ -1337,7 +1001,7 @@ export function buildRuinsRooms(flags: StoryFlags): Partial<Record<RoomId, RoomD
         },
         {
           id: 'kitchen_fridge',
-          x: 74,
+          x: 80,
           y: 18,
           w: 20,
           h: 22,
@@ -1347,7 +1011,7 @@ export function buildRuinsRooms(flags: StoryFlags): Partial<Record<RoomId, RoomD
         },
         {
           id: 'kitchen_sink',
-          x: 106,
+          x: 112,
           y: 18,
           w: 24,
           h: 20,
@@ -1356,40 +1020,10 @@ export function buildRuinsRooms(flags: StoryFlags): Partial<Record<RoomId, RoomD
           onInteractId: 'inspect_sink',
         },
         {
-          id: 'kitchen_pantry',
-          x: 148,
-          y: 18,
-          w: 22,
-          h: 20,
-          solid: true,
-          sprite: 'pantry',
-          onInteractId: 'inspect_kitchen_pantry',
-        },
-        {
-          id: 'kitchen_window',
-          x: 196,
-          y: 16,
-          w: 24,
-          h: 16,
-          solid: true,
-          sprite: 'window_ruins',
-          onInteractId: 'inspect_kitchen_window',
-        },
-        {
-          id: 'kitchen_vase',
-          x: 244,
-          y: 28,
-          w: 16,
-          h: 16,
-          solid: true,
-          sprite: 'flower_vase',
-          onInteractId: 'inspect_flower_vase',
-        },
-        {
           id: 'kitchen_table',
-          x: 144,
-          y: 106,
-          w: 26,
+          x: 120,
+          y: 104,
+          w: 24,
           h: 18,
           solid: true,
           sprite: 'table_pie',
@@ -1399,170 +1033,12 @@ export function buildRuinsRooms(flags: StoryFlags): Partial<Record<RoomId, RoomD
       triggers: [],
     },
 
-    toriel_home_hallway: {
-      id: 'toriel_home_hallway',
-      name: 'Casa de Toriel — Corredor dos Quartos',
-      width: 24,
-      height: 12,
-      tiles: hallwayGrid,
-      music: 'home',
-      doors: [
-        {
-          x: 0,
-          y: 80,
-          w: 18,
-          h: 48,
-          targetRoom: 'toriel_home_foyer',
-          spawnX: 304,
-          spawnY: 108,
-          spawnFacing: 'left',
-        },
-        {
-          x: 128,
-          y: 0,
-          w: 64,
-          h: 18,
-          targetRoom: 'toriel_home_bedroom',
-          spawnX: 152,
-          spawnY: 184,
-          spawnFacing: 'up',
-        },
-        {
-          x: 366,
-          y: 80,
-          w: 18,
-          h: 48,
-          targetRoom: 'toriel_home_toriel_room',
-          spawnX: 28,
-          spawnY: 108,
-          spawnFacing: 'right',
-        },
-      ],
-      objects: [
-        {
-          id: 'hallway_mirror',
-          x: 232,
-          y: 18,
-          w: 18,
-          h: 22,
-          solid: true,
-          sprite: 'mirror',
-          onInteractId: 'inspect_home_mirror',
-        },
-        {
-          id: 'hallway_frame',
-          x: 68,
-          y: 18,
-          w: 20,
-          h: 16,
-          solid: true,
-          sprite: 'family_frame',
-          onInteractId: 'inspect_hallway_painting',
-        },
-        {
-          id: 'hallway_lamp',
-          x: 292,
-          y: 26,
-          w: 16,
-          h: 16,
-          solid: true,
-          sprite: 'lamp_warm',
-          onInteractId: 'inspect_home_lamp',
-        },
-        {
-          id: 'hallway_cactus',
-          x: 324,
-          y: 132,
-          w: 16,
-          h: 18,
-          solid: true,
-          sprite: 'cactus',
-          onInteractId: 'inspect_hallway_plant',
-        },
-      ],
-      triggers: [],
-    },
-
     toriel_home_bedroom: {
       id: 'toriel_home_bedroom',
       name: 'Casa de Toriel — Seu Quarto',
-      width: 20,
+      width: 18,
       height: 14,
       tiles: bedroomGrid,
-      music: 'home',
-      doors: [
-        {
-          x: 128,
-          y: 206,
-          w: 64,
-          h: 18,
-          targetRoom: 'toriel_home_hallway',
-          spawnX: 152,
-          spawnY: 30,
-          spawnFacing: 'down',
-        },
-      ],
-      objects: [
-        {
-          id: 'bedroom_bed',
-          x: 212,
-          y: 42,
-          w: 26,
-          h: 34,
-          solid: true,
-          sprite: 'bed',
-          onInteractId: 'interact_bed',
-        },
-        {
-          id: 'bedroom_books',
-          x: 78,
-          y: 18,
-          w: 36,
-          h: 20,
-          solid: true,
-          sprite: 'bookshelf',
-          onInteractId: 'inspect_bedroom_books',
-        },
-        {
-          id: 'bedroom_wardrobe',
-          x: 36,
-          y: 22,
-          w: 24,
-          h: 22,
-          solid: true,
-          sprite: 'wardrobe',
-          onInteractId: 'inspect_bedroom_wardrobe',
-        },
-        {
-          id: 'bedroom_toy_chest',
-          x: 52,
-          y: 132,
-          w: 22,
-          h: 18,
-          solid: true,
-          sprite: 'toy_chest',
-          onInteractId: 'inspect_toy_chest',
-        },
-        {
-          id: 'bedroom_lamp',
-          x: 254,
-          y: 44,
-          w: 16,
-          h: 16,
-          solid: true,
-          sprite: 'lamp_warm',
-          onInteractId: 'inspect_bedroom_crayons',
-        },
-      ],
-      triggers: [],
-    },
-
-    toriel_home_toriel_room: {
-      id: 'toriel_home_toriel_room',
-      name: 'Casa de Toriel — Quarto da Toriel',
-      width: 20,
-      height: 15,
-      tiles: torielRoomGrid,
       music: 'home',
       doors: [
         {
@@ -1570,137 +1046,32 @@ export function buildRuinsRooms(flags: StoryFlags): Partial<Record<RoomId, RoomD
           y: 96,
           w: 18,
           h: 48,
-          targetRoom: 'toriel_home_hallway',
-          spawnX: 338,
-          spawnY: 96,
+          targetRoom: 'toriel_home_foyer',
+          spawnX: 304,
+          spawnY: 108,
           spawnFacing: 'left',
         },
       ],
       objects: [
         {
-          id: 'toriel_room_bed',
-          x: 204,
-          y: 38,
-          w: 36,
-          h: 40,
-          solid: true,
-          sprite: 'toriel_bed',
-          onInteractId: 'inspect_toriel_bed',
-        },
-        {
-          id: 'toriel_room_diary',
-          x: 82,
-          y: 22,
-          w: 26,
-          h: 18,
-          solid: true,
-          sprite: 'diary_desk',
-          onInteractId: 'inspect_toriel_diary',
-        },
-        {
-          id: 'toriel_room_cactus',
-          x: 264,
-          y: 158,
-          w: 16,
-          h: 18,
-          solid: true,
-          sprite: 'cactus',
-          onInteractId: 'inspect_toriel_cactus',
-        },
-        {
-          id: 'toriel_room_wardrobe',
-          x: 40,
-          y: 22,
-          w: 24,
-          h: 22,
-          solid: true,
-          sprite: 'wardrobe',
-          onInteractId: 'inspect_toriel_wardrobe',
-        },
-        {
-          id: 'toriel_room_frame',
-          x: 132,
-          y: 16,
-          w: 20,
-          h: 16,
-          solid: true,
-          sprite: 'family_frame',
-          onInteractId: 'inspect_toriel_family_frame',
-        },
-        {
-          id: 'toriel_room_vase',
-          x: 262,
-          y: 38,
-          w: 16,
-          h: 16,
-          solid: true,
-          sprite: 'flower_vase',
-          onInteractId: 'inspect_flower_vase',
-        },
-      ],
-      triggers: [],
-    },
-
-    toriel_home_garden: {
-      id: 'toriel_home_garden',
-      name: 'Casa de Toriel — Jardim Interno',
-      width: 20,
-      height: 14,
-      tiles: gardenGrid,
-      music: 'home',
-      doors: [
-        {
-          x: 128,
-          y: 0,
-          w: 64,
-          h: 18,
-          targetRoom: 'toriel_home_kitchen',
-          spawnX: 152,
-          spawnY: 192,
-          spawnFacing: 'up',
-        },
-      ],
-      objects: [
-        {
-          id: 'garden_bench_obj',
-          x: 142,
-          y: 92,
-          w: 36,
-          h: 18,
-          solid: true,
-          sprite: 'garden_bench',
-          onInteractId: 'inspect_garden_bench',
-        },
-        {
-          id: 'garden_watering_can',
-          x: 78,
-          y: 118,
-          w: 16,
-          h: 16,
-          solid: true,
-          sprite: 'watering_can',
-          onInteractId: 'inspect_watering_can',
-        },
-        {
-          id: 'garden_plaque',
-          x: 68,
+          id: 'bedroom_bed',
+          x: 184,
           y: 44,
-          w: 16,
-          h: 16,
+          w: 24,
+          h: 32,
           solid: true,
-          sprite: 'sign',
-          onInteractId: 'inspect_garden_plaque',
+          sprite: 'bed',
+          onInteractId: 'interact_bed',
         },
         {
-          id: 'garden_secret_sparkle',
-          x: 256,
-          y: 132,
-          w: 16,
-          h: 16,
-          solid: false,
-          sprite: 'ribbon_sparkle',
-          hiddenIfFlag: 'torielHomeSecretFound',
-          onInteractId: 'inspect_garden_secret',
+          id: 'bedroom_books',
+          x: 80,
+          y: 18,
+          w: 36,
+          h: 20,
+          solid: true,
+          sprite: 'bookshelf',
+          onInteractId: 'inspect_bedroom_books',
         },
       ],
       triggers: [],
@@ -1735,28 +1106,7 @@ export function buildRuinsRooms(flags: StoryFlags): Partial<Record<RoomId, RoomD
           spawnFacing: 'right',
         },
       ],
-      objects: [
-        {
-          id: 'basement_plaque_1',
-          x: 158,
-          y: 42,
-          w: 16,
-          h: 16,
-          solid: true,
-          sprite: 'sign',
-          onInteractId: 'inspect_basement_plaque_1',
-        },
-        {
-          id: 'basement_plaque_2',
-          x: 312,
-          y: 132,
-          w: 16,
-          h: 16,
-          solid: true,
-          sprite: 'sign',
-          onInteractId: 'inspect_basement_plaque_2',
-        },
-      ],
+      objects: [],
       triggers: [
         {
           id: 'base_warn_1',
@@ -1890,82 +1240,6 @@ export function buildRuinsRooms(flags: StoryFlags): Partial<Record<RoomId, RoomD
           eventId: 'flowey_chapter_epilogue',
         },
       ],
-    },
-
-    ruins_mosaic_hall: {
-      id: 'ruins_mosaic_hall',
-      name: 'As Ruínas — Salão do Mosaico',
-      width: 20,
-      height: 15,
-      tiles: mosaicGrid,
-      music: 'ruins',
-      doors: [
-        {
-          x: 0,
-          y: 96,
-          w: 18,
-          h: 64,
-          targetRoom: 'ruins_pillars',
-          spawnX: 332,
-          spawnY: 120,
-          spawnFacing: 'left',
-        },
-      ],
-      objects: [
-        {
-          id: 'mosaic_plaque',
-          x: 148,
-          y: 36,
-          w: 18,
-          h: 18,
-          solid: true,
-          sprite: 'sign',
-          onInteractId: 'inspect_ruins_mosaic_plaque',
-        },
-        {
-          id: 'mosaic_rune_sun',
-          x: 78,
-          y: 72,
-          w: 16,
-          h: 16,
-          solid: true,
-          sprite: flags.ruinsMosaicSun ? 'switch_on' : 'switch_off',
-          onInteractId: 'touch_mosaic_sun',
-        },
-        {
-          id: 'mosaic_rune_moon',
-          x: 224,
-          y: 72,
-          w: 16,
-          h: 16,
-          solid: true,
-          sprite: flags.ruinsMosaicMoon ? 'switch_on' : 'switch_off',
-          onInteractId: 'touch_mosaic_moon',
-        },
-        {
-          id: 'mosaic_rune_star',
-          x: 152,
-          y: 164,
-          w: 16,
-          h: 16,
-          solid: true,
-          sprite: flags.ruinsMosaicSolved ? 'switch_on' : 'switch_off',
-          onInteractId: 'touch_mosaic_star',
-        },
-        {
-          id: 'mosaic_reward_candy',
-          x: 256,
-          y: 124,
-          w: 16,
-          h: 16,
-          solid: false,
-          sprite: 'ribbon_sparkle',
-          shownIfFlag: 'ruinsMosaicSolved',
-          hiddenIfFlag: 'ruinsMosaicRewardTaken',
-          onInteractId: 'pickup_ruins_mosaic_reward',
-        },
-      ],
-      triggers: [],
     },
   };
 }

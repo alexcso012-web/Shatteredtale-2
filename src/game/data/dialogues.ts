@@ -601,113 +601,6 @@ function baseEventDialogue(eventId: string, flags: StoryFlags): DialogueLine[] {
         },
       ];
 
-    case 'sign_ruins_leaf':
-      return [
-        {
-          text: '* Uma placa antiga meio coberta de folhas secas: "O caminho de outono lembra a ordem do vento: Norte, Leste, Sul, e por fim o Centro."',
-          voice: 'narrator',
-        },
-      ];
-
-    case 'leaf_rune_north':
-      return [{ text: '* Você pisa sobre a runa oculta do Norte. O vento move as folhas com um som suave.', voice: 'narrator', onCompleteAction: 'step_leaf_north' }];
-    case 'leaf_rune_east':
-      return [{ text: '* Você toca a runa oculta do Leste. Um estalo quente ecoa sob as pedras.', voice: 'narrator', onCompleteAction: 'step_leaf_east' }];
-    case 'leaf_rune_south':
-      return [{ text: '* Você acende a runa oculta do Sul. Quase todas as folhas brilham agora.', voice: 'narrator', onCompleteAction: 'step_leaf_south' }];
-    case 'leaf_rune_center':
-      return [{ text: '* Você toca a runa do Centro.', voice: 'narrator', onCompleteAction: 'step_leaf_center' }];
-
-    case 'ruins_toriel_call_1':
-      return [
-        {
-          text: '* *Ring... ring...* — É a Toriel!',
-          voice: 'narrator',
-        },
-        {
-          text: '* Ah, minha criança... desculpe ligar de novo! Eu só estava... bem, conferindo se o vento dessas salas não está frio demais para você.',
-          speaker: 'Toriel',
-          portrait: 'toriel_worried',
-          voice: 'toriel',
-        },
-        {
-          text: '* Quando for passar pelas folhas vermelhas, não tenha pressa. E... se gostar de canela ou de caramelo, eu gostaria muito de saber depois.',
-          speaker: 'Toriel',
-          portrait: 'toriel_warm',
-          voice: 'toriel',
-          choices: [
-            {
-              label: 'Canela!',
-              reply: [
-                {
-                  text: '* Canela! Ótima escolha... faz tempo que eu não encho a casa inteira com esse cheiro. Obrigada por me contar, querida.',
-                  speaker: 'Toriel',
-                  portrait: 'toriel_warm',
-                  voice: 'toriel',
-                  onCompleteAction: 'mark_toriel_call_1',
-                },
-              ],
-            },
-            {
-              label: 'Caramelo!',
-              reply: [
-                {
-                  text: '* Caramelo! Prometo não deixar queimar no forno dessa vez — eu fico distraída vigiando o corredor. *Click!*',
-                  speaker: 'Toriel',
-                  portrait: 'toriel_warm',
-                  voice: 'toriel',
-                  onCompleteAction: 'mark_toriel_call_1',
-                },
-              ],
-            },
-          ],
-        },
-      ];
-
-    case 'sign_ruins_pillars':
-      return [
-        {
-          text: '* "Os três pilares antigos guardam a sombra da saída. Procure os interruptores escondidos atrás da pedra: azul, vermelho e verde."',
-          voice: 'narrator',
-        },
-      ];
-
-    case 'inspect_ruins_pillar_1':
-      return [{ text: '* Um pilar de pedra úmida. Há marcas de garras antigas e poeira púrpura na base.', voice: 'narrator' }];
-    case 'inspect_ruins_pillar_2':
-      return [{ text: '* A luz que atravessa a fenda do teto desenha uma flor dourada neste pilar.', voice: 'narrator' }];
-    case 'inspect_ruins_pillar_3':
-      return [{ text: '* Alguém rabiscou um coração pequeno na pedra, mas os cantos já estão gastos pelo tempo.', voice: 'narrator' }];
-    case 'press_pillar_blue':
-      return [{ text: '* Você encontra o interruptor azul atrás do pilar e o pressiona!', voice: 'narrator', onCompleteAction: 'press_pillar_blue' }];
-    case 'press_pillar_red':
-      return [{ text: '* Você pressiona o interruptor vermelho escondido na sombra!', voice: 'narrator', onCompleteAction: 'press_pillar_red' }];
-    case 'press_pillar_green':
-      return [{ text: '* Você aperta o interruptor verde coberto de musgo!', voice: 'narrator', onCompleteAction: 'press_pillar_green' }];
-    case 'inspect_ruins_pillars_crack':
-      return [{ text: '* A fenda na parede respira um ar silencioso demais... mas ainda está selada.', voice: 'narrator' }];
-
-    case 'ruins_toriel_call_2':
-      return [
-        {
-          text: '* *Ring... ring...*',
-          voice: 'narrator',
-        },
-        {
-          text: '* ...Não se assuste se eu parecer inquieta hoje. Eu perdi muita coisa antes de você cair aqui, e ouvir sua voz pelo telefone ajuda meu coração a desacelerar.',
-          speaker: 'Toriel',
-          portrait: 'toriel_worried',
-          voice: 'toriel',
-        },
-        {
-          text: '* Já estou chegando perto da árvore grande da casa. Espere só mais um pouquinho por mim, está bem? *Click!*',
-          speaker: 'Toriel',
-          portrait: 'toriel_warm',
-          voice: 'toriel',
-          onCompleteAction: 'mark_toriel_call_2',
-        },
-      ];
-
     case 'pull_lever_a':
       return [
         {
@@ -787,11 +680,7 @@ function baseEventDialogue(eventId: string, flags: StoryFlags): DialogueLine[] {
     case 'inspect_bookshelf':
       return [
         {
-          text: '* Enciclopédias sobre caracóis, livros de botânica, um álbum antigo com fotos raspadas e... um diário com páginas arrancadas.',
-          voice: 'narrator',
-        },
-        {
-          text: '* Há uma receita de torta de caramelo escrita com letra cuidadosa numa folha solta: "Para quando ela voltar a sorrir."',
+          text: '* Enciclopédias sobre caracóis, livros de botânica e... um diário com páginas arrancadas.',
           voice: 'narrator',
         },
       ];
@@ -815,11 +704,7 @@ function baseEventDialogue(eventId: string, flags: StoryFlags): DialogueLine[] {
     case 'inspect_fridge':
       return [
         {
-          text: '* Cheia de ingredientes de torta, manteiga, potes de geleia rotulados à mão e... alguns caramujos embalados cuidadosamente.',
-          voice: 'narrator',
-        },
-        {
-          text: '* Na porta, um pequeno desenho infantil está preso com um ímã em forma de flor dourada.',
+          text: '* Cheia de ingredientes de torta, manteiga e... alguns caramujos embalados cuidadosamente.',
           voice: 'narrator',
         },
       ];
@@ -835,7 +720,7 @@ function baseEventDialogue(eventId: string, flags: StoryFlags): DialogueLine[] {
     case 'inspect_pie_table':
       return [
         {
-          text: '* Uma torta inteira recém-assada esfria sobre a mesa. O aroma quente faz você sentir que este lugar foi construído para abrigar corações cansados.',
+          text: '* Uma torta inteira recém-assada esfria sobre a mesa.',
           voice: 'narrator',
         },
       ];
@@ -871,269 +756,10 @@ function baseEventDialogue(eventId: string, flags: StoryFlags): DialogueLine[] {
         },
       ];
 
-    case 'inspect_foyer_frame':
-      return [
-        {
-          text: '* Uma moldura dourada com uma pintura antiga de flores douradas crescendo sob um céu que você não conhece.',
-          voice: 'narrator',
-        },
-        {
-          text: '* No cantinho inferior há uma assinatura quase apagada, coberta por anos de cuidado e pó de lareira.',
-          voice: 'narrator',
-        },
-      ];
-
-    case 'inspect_home_window':
-      return [
-        {
-          text: '* Pela janela, a luz roxa das Ruínas entra suave e silenciosa. As folhas secas dançam perto do parapeito.',
-          voice: 'narrator',
-        },
-      ];
-
-    case 'inspect_flower_vase':
-      return [
-        {
-          text: '* Um vaso de cerâmica cheio de flores douradas recém-trocadas. A água está limpa e fresca.',
-          voice: 'narrator',
-        },
-      ];
-
-    case 'inspect_home_lamp':
-      return [
-        {
-          text: '* Um abajur de luz quente e âmbar. Parece que Toriel acende todos para a casa nunca parecer vazia.',
-          voice: 'narrator',
-        },
-      ];
-
-    case 'inspect_kitchen_pantry':
-      return [
-        {
-          text: '* A despensa guarda potes de geleia de amora, farinha, açúcar mascavo, canela e uma lata escrita "COMIDA PARA CARACOIS".',
-          voice: 'narrator',
-        },
-        {
-          text: '* Na prateleira de baixo há uma pequena caixa de chocolate escondida atrás dos temperos. Quase vazia.',
-          voice: 'narrator',
-        },
-        {
-          text: '* ...Não se atreva a fechar a porta antes de olhar de novo.',
-          speaker: 'Chara',
-          portrait: 'chara_amused',
-          voice: 'chara',
-        },
-      ];
-
-    case 'inspect_kitchen_window':
-      return [
-        {
-          text: '* A janela da cozinha dá para uma fenda quente onde flores douradas conseguem crescer o ano inteiro.',
-          voice: 'narrator',
-        },
-      ];
-
-    case 'inspect_home_mirror':
-      return [
-        {
-          text: '* Apesar de tudo, ainda é você.',
-          voice: 'narrator',
-        },
-        ...(flags.killsCount >= 3
-          ? [
-              {
-                text: '* ...É você, né?',
-                speaker: 'Chara' as const,
-                portrait: 'chara_cold' as const,
-                voice: 'chara' as const,
-              },
-            ]
-          : []),
-      ];
-
-    case 'inspect_hallway_painting':
-      return [
-        {
-          text: '* Um quadro emoldurado de uma árvore vermelha com folhas caindo no outono. Alguém limpou o vidro recentemente.',
-          voice: 'narrator',
-        },
-      ];
-
-    case 'inspect_hallway_plant':
-      return [
-        {
-          text: '* Um pequeno cacto em um vaso de barro. Ele parece perfeitamente feliz em não precisar de muita conversa.',
-          voice: 'narrator',
-        },
-      ];
-
-    case 'inspect_bedroom_wardrobe':
-      return [
-        {
-          text: '* Há roupas de criança dobradas com cuidado — camisas listradas, suéteres quentes e um cachecol pequeno.',
-          voice: 'narrator',
-        },
-        {
-          text: '* Todas cheiram a sabão de lavanda e tempo guardado.',
-          voice: 'narrator',
-        },
-      ];
-
-    case 'inspect_toy_chest':
-      return [
-        {
-          text: '* Um baú cheio de brinquedos antigos: carrinhos sem uma roda, blocos de madeira e um sapato gasto pequeno demais.',
-          voice: 'narrator',
-        },
-        {
-          text: '* Você fecha a tampa devagar para não fazer barulho demais no quarto.',
-          voice: 'narrator',
-        },
-      ];
-
-    case 'inspect_bedroom_crayons':
-      return [
-        {
-          text: '* Ao lado do abajur há uma caixinha de giz de cera com quase todas as cores usadas até a metade. O amarelo é o mais curto.',
-          voice: 'narrator',
-        },
-      ];
-
-    case 'inspect_toriel_bed':
-      return [
-        {
-          text: '* Uma cama grande de colcha roxa bem esticada. Claramente maior que a sua.',
-          voice: 'narrator',
-        },
-        {
-          text: '* Há um lenço dobrado no criado-mudo com o emblema antigo das Ruínas.',
-          voice: 'narrator',
-        },
-      ];
-
-    case 'inspect_toriel_diary':
-      return [
-        {
-          text: '* Um diário aberto na escrivaninha: "72 fatos sobre caracóis — Nota: comprar mais canela antes que a criança acorde."',
-          voice: 'narrator',
-        },
-        {
-          text: '* Em uma página mais antiga, a tinta está manchada: "Prometi a mim mesma que não deixaria mais ninguém atravessar aquele portão sozinho."',
-          voice: 'narrator',
-        },
-      ];
-
-    case 'inspect_toriel_cactus':
-      return [
-        {
-          text: '* Ah, o cacto. O verdadeiro rei silencioso da casa.',
-          voice: 'narrator',
-        },
-        {
-          text: '* Ele ostenta uma florzinha rosa teimosa no topo.',
-          voice: 'narrator',
-        },
-      ];
-
-    case 'inspect_toriel_wardrobe':
-      return [
-        {
-          text: '* Roupas roxas impecavelmente passadas, todas iguais, e um avental de cozinha pendurado na porta interna.',
-          voice: 'narrator',
-        },
-      ];
-
-    case 'inspect_toriel_family_frame':
-      return [
-        {
-          text: '* Um retrato antigo guardado apenas neste quarto. Uma família de monstros e uma criança sorrindo cercadas de flores douradas.',
-          voice: 'narrator',
-        },
-        {
-          text: '* ...A moldura está rachada em um canto, mas ninguém teve coragem de jogá-la fora.',
-          speaker: 'Chara',
-          portrait: 'chara_neutral',
-          voice: 'chara',
-        },
-      ];
-
-    case 'inspect_garden_bench':
-      return [
-        {
-          text: '* Um banco de madeira entre as flores douradas. Dá para sentir o calor tranquilo do jardim interno.',
-          voice: 'narrator',
-        },
-      ];
-
-    case 'inspect_watering_can':
-      return [
-        {
-          text: '* Um regador verde-água ainda úmido por dentro. Toriel cuida dessas flores todos os dias.',
-          voice: 'narrator',
-        },
-      ];
-
-    case 'inspect_garden_plaque':
-      return [
-        {
-          text: '* Uma pequena placa de pedra: "Para que quem cair aqui encontre algo doce antes de lembrar o frio lá de fora."',
-          voice: 'narrator',
-        },
-      ];
-
-    case 'inspect_garden_secret':
-      if (flags.torielHomeSecretFound) {
-        return [
-          {
-            text: '* Apenas as flores douradas balançam suavemente sob a luz quente do jardim.',
-            voice: 'narrator',
-          },
-        ];
-      }
-      return [
-        {
-          text: '* Escondido entre as flores douradas, você encontra um pequeno saquinho bordado com moedas antigas e um bilhete dobrado.',
-          voice: 'narrator',
-        },
-        {
-          text: '* "Se algum dia você quiser ver o céu de novo, leve isso para uma refeição quente pelo caminho. — T."',
-          voice: 'narrator',
-        },
-        {
-          text: '* Seu HP foi totalmente restaurado e você encontrou 15G!',
-          voice: 'narrator',
-          onCompleteAction: 'discover_toriel_garden_secret',
-        },
-      ];
-
-    case 'inspect_basement_plaque_1':
-      return [
-        {
-          text: '* Uma marcação antiga na parede de pedra: "AQUI TERMINA O REFÚGIO. ALÉM DO PORTÃO, A LEI DO REI VIGORA."',
-          voice: 'narrator',
-        },
-      ];
-
-    case 'inspect_basement_plaque_2':
-      return [
-        {
-          text: '* Pequenos riscos feitos na rocha em diferentes alturas. Alguém costumava contar os passos de quem ia embora.',
-          voice: 'narrator',
-        },
-      ];
-
     case 'talk_toriel_home': {
-      const exploredHouse = Boolean(
-        flags['seen_inspect_toriel_diary'] ||
-          flags['seen_inspect_garden_bench'] ||
-          flags['seen_inspect_home_mirror'] ||
-          flags.torielHomeSecretFound
-      );
       return [
         {
-          text: exploredHouse
-            ? '* Vejo que você já andou explorando cada cantinho da casa, minha criança. Gostou do jardim interno? É o lugar mais calmo que eu conheço.'
-            : '* Você gosta daqui, minha criança? Há tanto para fazermos juntas. Explore a cozinha, o corredor dos quartos e o jardim quando quiser.',
+          text: '* Você gosta daqui, minha criança? Há tanto para fazermos juntas. Posso te ensinar história, culinária, leitura...',
           speaker: 'Toriel',
           portrait: 'toriel_warm',
           voice: 'toriel',
@@ -1149,23 +775,6 @@ function baseEventDialogue(eventId: string, flags: StoryFlags): DialogueLine[] {
                 },
                 {
                   text: '* Mas você está segura aqui comigo. Eu prometo.',
-                  speaker: 'Toriel',
-                  portrait: 'toriel_warm',
-                  voice: 'toriel',
-                },
-              ],
-            },
-            {
-              label: 'Ouvir fato sobre caracóis',
-              reply: [
-                {
-                  text: '* Oh! Você realmente quer ouvir? Sabia que alguns caracóis podem dormir por até três anos seguidos se o clima estiver frio demais?',
-                  speaker: 'Toriel',
-                  portrait: 'toriel_warm',
-                  voice: 'toriel',
-                },
-                {
-                  text: '* Eu sempre quis ensinar isso para alguém que não bocejasse no primeiro minuto!',
                   speaker: 'Toriel',
                   portrait: 'toriel_warm',
                   voice: 'toriel',
@@ -1400,59 +1009,6 @@ function baseEventDialogue(eventId: string, flags: StoryFlags): DialogueLine[] {
         },
       ];
     }
-
-    case 'inspect_ruins_mosaic_plaque':
-      return [
-        {
-          text: '* "Mosaico dos Primeiros Dias: Primeiro acorda o Sol (Oeste), depois a Lua (Leste), e por fim a Estrela (Sul) para revelar o presente das Ruínas."',
-          voice: 'narrator',
-        },
-      ];
-    case 'touch_mosaic_sun':
-      return [
-        {
-          text: flags.ruinsMosaicSun
-            ? '* A runa do Sol já irradia um calor dourado suave.'
-            : '* Você toca a runa do Sol! Uma luz âmbar percorre o mosaico.',
-          voice: 'narrator',
-          onCompleteAction: flags.ruinsMosaicSun ? undefined : 'mosaic_step_sun',
-        },
-      ];
-    case 'touch_mosaic_moon':
-      return [
-        {
-          text: flags.ruinsMosaicMoon
-            ? '* A runa da Lua brilha em tom prateado calmo.'
-            : flags.ruinsMosaicSun
-              ? '* Você toca a runa da Lua! Um acorde prateado ecoa pela câmara.'
-              : '* A Lua permanece adormecida. A placa diz para acordar o Sol primeiro!',
-          voice: 'narrator',
-          onCompleteAction: flags.ruinsMosaicSun && !flags.ruinsMosaicMoon ? 'mosaic_step_moon' : undefined,
-        },
-      ];
-    case 'touch_mosaic_star':
-      return [
-        {
-          text: flags.ruinsMosaicSolved
-            ? '* A Estrela cintila em paz — o enigma do mosaico está completo!'
-            : flags.ruinsMosaicSun && flags.ruinsMosaicMoon
-              ? '* Você toca a Estrela! O mosaico inteiro resplandece e revela um doce brilhante!'
-              : '* Nada acontece ainda. Acorde o Sol e a Lua antes da Estrela.',
-          voice: 'narrator',
-          onCompleteAction:
-            flags.ruinsMosaicSun && flags.ruinsMosaicMoon && !flags.ruinsMosaicSolved
-              ? 'mosaic_step_star'
-              : undefined,
-        },
-      ];
-    case 'pickup_ruins_mosaic_reward':
-      return [
-        {
-          text: '* Você encontrou uma Torta-Doce das Ruínas escondida no mosaico! (+1 Doce de Monstro e +35G)',
-          voice: 'narrator',
-          onCompleteAction: 'collect_ruins_mosaic_reward',
-        },
-      ];
 
     default:
       return [{ text: '* ...', voice: 'narrator' }];

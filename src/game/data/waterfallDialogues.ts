@@ -1,4 +1,4 @@
-import { getKilledKeyCharacters, getSparedKeyCharacters, getStoryRouteTone, isFerryDestinationUnlocked } from '../rules';
+import { getKilledKeyCharacters, getSparedKeyCharacters, getStoryRouteTone } from '../rules';
 import { DialogueLine, StoryFlags } from '../types';
 
 export function getWaterfallEventDialogue(eventId: string, flags: StoryFlags): DialogueLine[] | null {
@@ -427,35 +427,6 @@ export function getWaterfallEventDialogue(eventId: string, flags: StoryFlags): D
         },
       ];
 
-    case 'echo_piano_hint':
-      return [
-        {
-          text: '* A Flor Ecoante canta quatro notas cristalinas: "Leste... Oeste... Norte... e por fim o Sul. Quando as quatro cantam juntas, a pedra cede."',
-          speaker: 'Flor Ecoante',
-          portrait: 'waterfall_npc',
-          voice: 'monster',
-        },
-      ];
-
-    case 'inspect_wf_piano_statue':
-      return [
-        {
-          text: flags.wfPianoSolved
-            ? '* A estátua molhada parece sorrir sob a luz dos cristais. A barreira ao leste está aberta.'
-            : '* Uma estátua antiga coberta pela água da caverna. Quatro placas de nota cercam sua base: Norte, Leste, Oeste e Sul.',
-          voice: 'narrator',
-        },
-      ];
-
-    case 'wf_note_1':
-      return [{ text: '* Você toca a nota do NORTE (Dó agudo).', voice: 'narrator', onCompleteAction: 'press_wf_note_1' }];
-    case 'wf_note_2':
-      return [{ text: '* Você toca a nota do LESTE (Mi suave).', voice: 'narrator', onCompleteAction: 'press_wf_note_2' }];
-    case 'wf_note_3':
-      return [{ text: '* Você toca a nota do OESTE (Sol profundo).', voice: 'narrator', onCompleteAction: 'press_wf_note_3' }];
-    case 'wf_note_4':
-      return [{ text: '* Você toca a nota do SUL (Si cristalino).', voice: 'narrator', onCompleteAction: 'press_wf_note_4' }];
-
     case 'sign_wf_history':
       return [
         {
@@ -583,9 +554,6 @@ export function getWaterfallEventDialogue(eventId: string, flags: StoryFlags): D
       ];
 
     case 'undyne_tall_grass_ambush':
-      if (flags.undyneAmbushDone || Number(flags['seen_undyne_tall_grass_ambush'] ?? 0) > 0) {
-        return getWaterfallEventDialogue('talk_undyne_ambush_followup', flags);
-      }
       return [
         {
           text: '* VZAP! Uma lança azul brilhante atravessa o juncal a centímetros dos seus pés!',
@@ -638,55 +606,6 @@ export function getWaterfallEventDialogue(eventId: string, flags: StoryFlags): D
           speaker: 'Kid Monster',
           portrait: 'kid_excited',
           voice: 'kid',
-        },
-      ];
-
-    case 'talk_undyne_ambush_followup':
-      return [
-        {
-          text:
-            routeTone === 'genocide'
-              ? '* ...Não encosta em mais ninguém, humana. No topo da cachoeira, eu vou te partir em duas.'
-              : '* Hmph! Não fique encarando! Eu já disse que não vou começar uma luta no meio deste juncal cheio de crianças. Segue em frente se tiver coragem!',
-          speaker: 'Undyne',
-          portrait: 'undyne_fierce',
-          voice: 'undyne',
-        },
-      ];
-
-    case 'talk_napsta_waterfall':
-      if (routeTone === 'genocide') {
-        return [
-          {
-            text: '* ...oh. você chegou até aqui. desculpa... eu estava indo ficar na minha casa um pouco...',
-            speaker: 'Napstablook',
-            portrait: 'napstablook',
-            voice: 'napstablook',
-            onCompleteAction: flags.napstaWaterfallMet ? undefined : 'mark_napsta_waterfall_met',
-          },
-        ];
-      }
-      return [
-        {
-          text:
-            flags.napstablookOutcome === 'spared'
-              ? '* oh... oi de novo. eu ainda tô usando o chapéu de lágrimas de vez em quando... obrigado por antes.'
-              : flags.napstablookOutcome === 'fought'
-                ? '* oh... oi. não se preocupa com antes... eu sou um fantasma, não dói de verdade. só fiquei um pouco sem jeito...'
-                : '* oh... desculpa estar no caminho... eu vim aqui ouvir as gotas caírem e compor uns sons tristes.',
-          speaker: 'Napstablook',
-          portrait: 'napstablook',
-          voice: 'napstablook',
-          onCompleteAction: flags.napstaWaterfallMet ? undefined : 'mark_napsta_waterfall_met',
-        },
-        {
-          text:
-            seen > 0
-              ? '* às vezes o barulho da água é mais confortável que conversar... sinta-se à vontade pra deitar no chão e olhar o teto se quiser.'
-              : '* se passar por perto da minha fazenda de caracóis... não repara na bagunça. meu primo vive gritando lá perto dos destroços.',
-          speaker: 'Napstablook',
-          portrait: 'napstablook',
-          voice: 'napstablook',
         },
       ];
 
@@ -771,94 +690,31 @@ export function getWaterfallEventDialogue(eventId: string, flags: StoryFlags): D
           text:
             routeTone === 'genocide'
               ? '* ...h-hOI?! Temmie sente vibe MUITO assustadora!! mas Temmie ainda precisa de DINHEIROS pra faculdadi... leva logo e não machuca Temmie!!'
-              : flags.temmieQuestDone
-                ? '* hOI AMIGUINHA!! Temmie agora é universitária chique!! Quer mais Flocos?!'
-                : seen > 0
-                  ? '* hOI DE NOVO!! Mais compras pra faculdadi da TEMMIE?!'
-                  : '* hOI!! bem vinda à LOJinha da TEMMIE!! Temmie precisa de DINHEIROS pra faculdadi!!',
+              : seen > 0
+                ? '* hOI DE NOVO!! Mais compras pra faculdadi da TEMMIE?!'
+                : '* hOI!! bem vinda à LOJinha da TEMMIE!! Temmie precisa de DINHEIROS pra faculdadi!!',
           speaker: 'Temmie',
-          portrait: 'temmie',
+          portrait: 'waterfall_npc',
           voice: 'monster',
           choices: [
             { label: 'Flocos Temmie (5G)', triggerAction: 'buy_temmie_flakes' },
             { label: 'Chá do Mar (18G)', triggerAction: 'buy_sea_tea' },
             { label: 'Óculos Nublados (30G)', triggerAction: 'buy_cloudy_glasses' },
-            ...(routeTone !== 'genocide' && !flags.temmieQuestDone
-              ? [
-                  {
-                    label: 'Apoiar a FACULDADI!',
-                    reply: [
-                      {
-                        text: '* OH!! VOCÊ TROUXE IDEIAS DE NEGÓCIO PRA TEMMIE?! "Vender Flocos na superfície"? GENIAL!!',
-                        speaker: 'Temmie',
-                        portrait: 'temmie' as const,
-                        voice: 'monster' as const,
-                      },
-                      {
-                        text: '* Aqui!! Toma bolsa-agradecimento da futura doutora Temmie!!',
-                        speaker: 'Temmie',
-                        portrait: 'temmie' as const,
-                        voice: 'monster' as const,
-                        onCompleteAction: 'complete_temmie_quest',
-                      },
-                    ],
-                  },
-                ]
-              : [
-                  {
-                    label: 'Só dar oi pra Temmie',
-                    reply: [
-                      {
-                        text:
-                          routeTone === 'genocide'
-                            ? '* Temmie aceita o oi de longe!! bem de longe!!'
-                            : '* Temmie está MUITO orgulhosa de dizer oi!!',
-                        speaker: 'Temmie',
-                        portrait: 'temmie' as const,
-                        voice: 'monster' as const,
-                      },
-                    ],
-                  },
-                ]),
+            {
+              label: 'Só dar oi pra Temmie',
+              reply: [
+                {
+                  text:
+                    routeTone === 'genocide'
+                      ? '* Temmie aceita o oi de longe!! bem de longe!!'
+                      : '* Temmie está MUITO orgulhosa de dizer oi!!',
+                  speaker: 'Temmie',
+                  portrait: 'waterfall_npc',
+                  voice: 'monster',
+                },
+              ],
+            },
           ],
-        },
-      ];
-
-    case 'talk_temmie_lore':
-      return [
-        {
-          text:
-            routeTone === 'genocide'
-              ? '* ...hOI... Temmie se esconde atrás do cogumelo brillante... muito silêncio...'
-              : '* hOI!! Você conheceu os dois irmãos fofos da neve?! O mais novo usa cachecol vermelho e grita muito alto!! O outro dorme na parede!!',
-          speaker: 'Temmie',
-          portrait: 'temmie',
-          voice: 'monster',
-        },
-      ];
-
-    case 'echo_temmie_flower':
-      return [
-        {
-          text: '* "hOI! ...não, espera, o eco tá repetindo errado! hOI!"',
-          voice: 'narrator',
-        },
-      ];
-
-    case 'sign_temmie_village':
-      return [
-        {
-          text: '* Bem-vinda à Vila da Temmie! (A placa foi rabiscada com desenhos de gatinhos e a palavra "FACULDADI".)',
-          voice: 'narrator',
-        },
-      ];
-
-    case 'inspect_temmie_crack':
-      return [
-        {
-          text: '* Mesmo aqui no meio dos cogumelos da Temmie, uma fissura prateada corta a rocha. Até os lugares mais bobos guardam cicatrizes do tempo.',
-          voice: 'narrator',
-          glitch: true,
         },
       ];
 
@@ -1710,343 +1566,6 @@ export function getWaterfallEventDialogue(eventId: string, flags: StoryFlags): D
           speaker: 'Kid Monster',
           portrait: 'kid_excited',
           voice: 'kid',
-        },
-      ];
-
-    case 'talk_gerson_shop':
-      return [
-        {
-          text:
-            routeTone === 'genocide'
-              ? '* ...Wah ha ha. Não me olha com essa cara, pirralha. Sei muito bem que lojista é o único que ainda fica de pé quando o roteiro azeda.'
-              : flags.gersonVisited
-                ? '* Wah ha ha! Voltou pra olhar as relíquias do velho Martelo da Justiça? Senta aí, tenho histórias pra uma tarde inteira.'
-                : '* Wah ha ha! Bem-vinda à loja do Gerson! Já lutei contra humanos antes de você sequer sonhar em cair aqui. E olha só, ainda tô vendendo tranqueira!',
-          speaker: 'Gerson',
-          portrait: 'gerson',
-          voice: 'monster',
-          onCompleteAction: 'mark_gerson_visited',
-          choices: [
-            { label: 'Caderno Rasgado (55G)', triggerAction: 'buy_gerson_notebook' },
-            { label: 'Óculos Nublados (30G)', triggerAction: 'buy_gerson_glasses' },
-            { label: 'Chá do Mar (18G)', triggerAction: 'buy_gerson_tea' },
-            {
-              label: 'A Guerra e o Símbolo Delta',
-              reply: [
-                {
-                  text:
-                    routeTone === 'genocide'
-                      ? '* Já vi guerra antes, criança. Mas nunca uma onde alguém caminhava rindo sobre tanta poeira.'
-                      : '* Ah, quer saber do velho mundo? Quando a guerra entre monstros e humanos estourou, eu era apenas um recruta teimoso. O rei Asgore segurou todos nós de pé.',
-                  speaker: 'Gerson',
-                  portrait: 'gerson',
-                  voice: 'monster',
-                },
-                {
-                  text: '* O Símbolo Delta já teve mil interpretações. Uns dizem que o anjo nos trará liberdade... outros, que vai esvaziar o Subterrâneo. Cabe a você escolher qual capítulo vira verdade.',
-                  speaker: 'Gerson',
-                  portrait: 'gerson',
-                  voice: 'monster',
-                },
-              ],
-            },
-            {
-              label: 'Sobre Undyne e a Guarda Real',
-              reply: [
-                {
-                  text: '* A Undyne? Aquela garota me lembra meu próprio orgulho antigo — só que ela luta com o coração inteiro.',
-                  speaker: 'Gerson',
-                  portrait: 'gerson',
-                  voice: 'monster',
-                },
-                {
-                  text: '* Ela costumava vir aqui treinar e me encher de perguntas sobre heróis. E quando o garoto lobo aparece trazendo chá... wah ha ha, nem a armadura aguenta!',
-                  speaker: 'Gerson',
-                  portrait: 'gerson',
-                  voice: 'monster',
-                },
-              ],
-            },
-            {
-              label: 'Sobre as Fendas',
-              reply: [
-                {
-                  text: '* Hum... você também anda ouvindo esse zumbido roxo saindo das paredes? Até os ecos desta caverna esqueceram alguns nomes.',
-                  speaker: 'Gerson',
-                  portrait: 'gerson',
-                  voice: 'monster',
-                },
-                {
-                  text: '* Se algum dia achar um corredor branco onde o tempo para... não aceite revanche de xadrez de quem trapaça nos bispos.',
-                  speaker: 'Gerson',
-                  portrait: 'gerson',
-                  voice: 'monster',
-                },
-              ],
-            },
-          ],
-        },
-      ];
-
-    case 'inspect_gerson_lore':
-      return [
-        {
-          text: '* Uma placa entalhada em pedra antiga: "O Símbolo Delta representa a profecia do anjo que libertará os monstros — mas alguns capítulos já foram rasgados por resets demais."',
-          voice: 'narrator',
-        },
-        {
-          text: '* Poético. Pena que o anjo aqui adora mexer onde não deve.',
-          speaker: 'Chara',
-          portrait: 'chara_amused',
-          voice: 'chara',
-        },
-      ];
-
-    case 'inspect_gerson_crack':
-      return [
-        {
-          text: '* Uma fissura fina atravessa a parede atrás do balcão do Gerson. Por um instante, você ouve o som de peças de xadrez batendo numa mesa vazia.',
-          voice: 'narrator',
-          glitch: true,
-        },
-        {
-          text: '* O velho tartaruga finge não ver. Esperto ele.',
-          speaker: 'Chara',
-          portrait: 'chara_neutral',
-          voice: 'chara',
-        },
-      ];
-
-    case 'talk_clam_girl':
-      return [
-        {
-          text:
-            routeTone === 'genocide'
-              ? '* ...Você está muito longe de conhecer quem eu vim mencionar. Uma pena. Este universo está rachando pela sua pressa.'
-              : '* Oh, você tem uma carinha familiar! Vim de outra esquina de Waterfall só para te dizer: o destino sempre abre espaço para conhecer a vizinha certa.',
-          speaker: 'Clam Girl',
-          portrait: 'clam_girl',
-          voice: 'monster',
-          onCompleteAction: 'mark_clam_girl_met',
-        },
-        {
-          text:
-            routeTone === 'genocide'
-              ? '* Talvez numa próxima linha do tempo... se ainda houver alguma inteira.'
-              : '* Digo... a filha da minha vizinha, Suzy, ia adorar alguém como você! Embora, aqui entre nós, eu sinta que uma versão sua em outro backup já passou por isso antes.',
-          speaker: 'Clam Girl',
-          portrait: 'clam_girl',
-          voice: 'monster',
-          glitch: routeTone !== 'pacifist',
-        },
-      ];
-
-    case 'talk_river_person':
-      return [
-        {
-          text:
-            routeTone === 'genocide'
-              ? '* Tra la la... o rio está frio demais hoje. Mas eu ainda carrego almas teimosas para onde quiserem ir.'
-              : '* Tra la la... venha no meu barco! Cuidado com o homem que fala com as mãos... ou talvez ele já esteja assistindo ao nosso passeio.',
-          speaker: 'River Person',
-          portrait: 'river_person',
-          voice: 'monster',
-          choices: [
-            ...(isFerryDestinationUnlocked('snowdin', flags)
-              ? [{ label: 'Ir para Snowdin', triggerAction: 'ferry_snowdin' }]
-              : []),
-            ...(isFerryDestinationUnlocked('waterfall', flags)
-              ? [{ label: 'Ir para Waterfall', triggerAction: 'ferry_waterfall' }]
-              : []),
-            ...(isFerryDestinationUnlocked('hotland', flags)
-              ? [{ label: 'Ir para Hotland', triggerAction: 'ferry_hotland' }]
-              : []),
-            {
-              label: 'Ouvir um segredo',
-              reply: [
-                {
-                  text:
-                    flags.gasterLimboVisited
-                      ? '* Tra la la... você já jogou xadrez no branco eterno. Não deixe ele trocar os bispos quando você piscar.'
-                      : flags.blueUndyneDateDone
-                        ? '* Tra la la... o lobo de espada e a peixa de lança. Até o rio sorriu quando os dois pararam de brigar.'
-                        : '* Tra la la... o garoto de cachecol vermelho só sabe ossos azuis e laranjas — mas tem um coração do tamanho de Snowdin.',
-                  speaker: 'River Person',
-                  portrait: 'river_person',
-                  voice: 'monster',
-                },
-              ],
-            },
-          ],
-        },
-      ];
-
-    // =========================================================================
-    // TEMMIE VILLAGE EXPANSION
-    // =========================================================================
-    case 'talk_temmie_artist':
-      return [
-        {
-          text: '* oI!! eu pintO parede cum cogumelo brilhanti!! A Temmie Chef disse q parece molhO, mas é ARTE!!',
-          speaker: 'Temmie Artista',
-          portrait: 'waterfall_npc',
-          voice: 'narrator',
-        },
-        {
-          text: '* E se vc acordAr a Temmie Sonolenta, diz q eu fiz um quadro do travesseirO dela!!',
-          speaker: 'Temmie Artista',
-          portrait: 'waterfall_npc',
-          voice: 'narrator',
-        },
-      ];
-    case 'talk_temmie_chef':
-      return [
-        {
-          text: '* receitA secreTa: picA papel coloridU, põe amor, servI em tigela invisíveL!! Não deixa a Temmie Artista pintar meu prato de novO!!',
-          speaker: 'Temmie Chef',
-          portrait: 'waterfall_npc',
-          voice: 'narrator',
-        },
-      ];
-    case 'talk_temmie_sleepy':
-      return [
-        {
-          text: '* zZz... a Temmie Rival falou q eu sou lentA... zZz... tô economizandU energia pra faculdadi... zZz...',
-          speaker: 'Temmie Sonolenta',
-          portrait: 'waterfall_npc',
-          voice: 'narrator',
-        },
-      ];
-    case 'talk_temmie_rival':
-      return flags.temmieRivalDone
-        ? [
-            {
-              text: '* hMPH! ...tá bom, vai, vc é legal. dividimU o último floco de papel cum a Temmie Chef!',
-              speaker: 'Temmie Rival',
-              portrait: 'waterfall_npc',
-              voice: 'narrator',
-            },
-          ]
-        : [
-            {
-              text: '* hOI! EU sou a Temmie MAIS rápida desta vila!! Até mais rápida q a pintura da Artista!! Duvida que vc consegue piscar mais rápido que eu?!',
-              speaker: 'Temmie Rival',
-              portrait: 'waterfall_npc',
-              voice: 'narrator',
-            },
-            {
-              text: '* Vocês fazem um duelo absurdamente sério de encarar. Temmie Rival ri, admite empate e entrega uma moedinha brilhante (+25G)!',
-              voice: 'narrator',
-              onCompleteAction: 'complete_temmie_rival',
-            },
-          ];
-    case 'inspect_temmie_museum':
-      return flags.temmieMuseumBonusTaken
-        ? [
-            {
-              text: '* "MUSEU DA TEMMIE": agora inclui o seu nome em uma plaquinha de papelão escrita com giz de cera azul!',
-              voice: 'narrator',
-            },
-          ]
-        : [
-            {
-              text: '* "MUSEU DA TEMMIE": um botão brilhante, uma concha desenhada pela Artista, um floco premiado pela Chef e uma foto de uma Temmie séria de gravata.',
-              voice: 'narrator',
-            },
-            {
-              text: '* Você encontra um envelope escrito "FUNDOS DE TURISTA — OBRIGADU!!" e ganha +30G como agradecimento pela visita!',
-              voice: 'narrator',
-              onCompleteAction: 'collect_temmie_museum_bonus',
-            },
-          ];
-
-    // =========================================================================
-    // GRUTA DO ECO (ENIGMA & RECOMPENSA)
-    // =========================================================================
-    case 'echo_grotto_clue':
-      return [
-        {
-          text: '* A flor-eco sussurra: "Primeiro desperte o cristal do silêncio (esquerda), depois o da maré (direita)..."',
-          voice: 'narrator',
-        },
-      ];
-    case 'touch_echo_crystal_1':
-      return [
-        {
-          text: flags.wfEchoCrystal1
-            ? '* O cristal do silêncio já canta em tom suave.'
-            : '* Você toca o cristal da esquerda! A caverna inteira respira com o som azul.',
-          voice: 'narrator',
-          onCompleteAction: flags.wfEchoCrystal1 ? undefined : 'echo_grotto_step_1',
-        },
-      ];
-    case 'touch_echo_crystal_2':
-      return [
-        {
-          text: flags.wfEchoGrottoSolved
-            ? '* Os dois cristais ecoam em perfeita harmonia!'
-            : flags.wfEchoCrystal1
-              ? '* Você toca o cristal da direita! Uma luz serena revela uma relíquia da gruta!'
-              : '* O som se apaga rápido... desperte primeiro o cristal da esquerda!',
-          voice: 'narrator',
-          onCompleteAction: flags.wfEchoCrystal1 && !flags.wfEchoGrottoSolved ? 'echo_grotto_step_2' : undefined,
-        },
-      ];
-    case 'pickup_echo_grotto_reward':
-      return [
-        {
-          text: '* Você encontrou um Chá do Mar cristalino e 30G escondidos na Gruta do Eco!',
-          voice: 'narrator',
-          onCompleteAction: 'collect_echo_grotto_reward',
-        },
-      ];
-
-    // =========================================================================
-    // CASA DE NAPSTABLOOK
-    // =========================================================================
-    case 'inspect_napsta_bed':
-      return [
-        {
-          text: '* Você se deita ao lado de Napstablook por alguns instantes... as estrelas do teto giram devagar. Você se sente estranhamente em paz (+HP cheio).',
-          voice: 'narrator',
-          onCompleteAction: 'napsta_house_rest',
-        },
-      ];
-    case 'toggle_napsta_stereo':
-      return [
-        {
-          text: '* O estéreo alterna entre "Spooktune", "Spookwave" e "Ghouliday". Qualidade fantasmagórica impecável!',
-          voice: 'narrator',
-          onCompleteAction: 'toggle_napsta_music',
-        },
-      ];
-    case 'inspect_napsta_fridge':
-      return [
-        {
-          text: '* Dentro há um sanduíche fantasma flutuando levemente. Parece delicioso... se sua mão conseguisse atravessar.',
-          voice: 'narrator',
-        },
-      ];
-    case 'inspect_napsta_space_poster':
-      return [
-        {
-          text: '* Um pôster cósmico cheio de estrelas cintilantes. Alguém rabiscou baixinho no canto: "um dia talvez eu vá".',
-          voice: 'narrator',
-        },
-      ];
-    case 'talk_napsta_house':
-      return [
-        {
-          text: '* oh... você veio mesmo me visitar... desculpa a bagunça...',
-          speaker: 'Napstablook',
-          portrait: 'napstablook',
-          voice: 'napstablook',
-        },
-        {
-          text: '* se quiser ficar ouvindo música e olhando o teto... fica à vontade...',
-          speaker: 'Napstablook',
-          portrait: 'napstablook',
-          voice: 'napstablook',
         },
       ];
 

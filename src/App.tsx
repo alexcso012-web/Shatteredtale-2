@@ -117,20 +117,6 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            {currentSnap.mode === 'overworld' && (
-              <button
-                type="button"
-                tabIndex={-1}
-                onClick={(e) => {
-                  e.currentTarget.blur();
-                  engineRef.current?.triggerCharaComment();
-                }}
-                aria-label="Ouvir comentário da Chara"
-                className="flex h-8 cursor-pointer items-center gap-1 border border-rose-500/50 bg-[#180b14] px-2 font-pixel text-[10px] text-rose-200 hover:border-rose-300 hover:text-white"
-              >
-                <span>CHARA</span>
-              </button>
-            )}
             <button
               type="button"
               tabIndex={-1}

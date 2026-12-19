@@ -299,60 +299,10 @@ export function getHotlandEventDialogue(eventId: string, flags: StoryFlags): Dia
             text:
               routeTone === 'neutral'
                 ? '* O módulo do celular funciona nos lasers do corredor adiante. Toma cuidado por lá, tá?'
-                : '* O-oi de novo, Frisk! Quer perguntar alguma coisa sobre o laboratório, o Blue... ou o meu anime favorito?',
+                : '* P-pode usar a Caixa Dimensional sempre que precisar! E se encontrar o Blue em algum canto, avisa que o chá dele tá esfriando de novo!',
             speaker: 'Alphys',
             portrait: 'alphys_shy',
             voice: 'alphys',
-            choices:
-              routeTone === 'neutral'
-                ? undefined
-                : [
-                    {
-                      label: 'Sobre o Blue',
-                      reply: [
-                        {
-                          text: '* A-ah, o Blue? Ele foi meu mentor aqui antes de pedir demissão... Ele era brilhante em física temporal, mas vivia dizendo que algumas verdades dão dor de cabeça demais.',
-                          speaker: 'Alphys',
-                          portrait: 'alphys_shy',
-                          voice: 'alphys',
-                        },
-                        {
-                          text: '* Às vezes acho que ele só virou preguiçoso pra disfarçar o quanto ainda vigia tudo por baixo dos panos.',
-                          speaker: 'Alphys',
-                          portrait: 'alphys_nervous',
-                          voice: 'alphys',
-                        },
-                      ],
-                    },
-                    {
-                      label: 'Sobre o Anexo DT',
-                      reply: [
-                        {
-                          text: '* O Anexo sul? É... eu tranquei a porta porque os sensores de Energia, Resfriamento e Arquivo ficam em nós separados na sala!',
-                          speaker: 'Alphys',
-                          portrait: 'alphys_nervous',
-                          voice: 'alphys',
-                        },
-                        {
-                          text: '* Se você religar os três nós aqui do laboratório, pode olhar minhas anotações antigas lá embaixo... só não julga a bagunça!',
-                          speaker: 'Alphys',
-                          portrait: 'alphys_shy',
-                          voice: 'alphys',
-                        },
-                      ],
-                    },
-                    {
-                      label: 'Sobre animes',
-                      reply: [
-                        {
-                          text: '* OH!! VOCÊ PERGUNTOU!! Mew Mew Kissy Cutie 1 é uma obra-prima sobre amizade! Já a sequência... a gente finge que não existe!!',
-                          speaker: 'Alphys',
-                          portrait: 'alphys_excited',
-                          voice: 'alphys',
-                        },
-                      ],
-                    },
-                  ],
           },
         ];
       }
@@ -374,79 +324,10 @@ export function getHotlandEventDialogue(eventId: string, flags: StoryFlags): Dia
         },
       ];
 
-    case 'use_lab_diag_1':
-      return [
-        {
-          text: flags.labDiag1
-            ? '* Nó de Energia já está calibrado (luz verde).'
-            : '* Você ativa o Nó 1 — Energia! Os monitores ao redor zumbem mais forte.',
-          voice: 'narrator',
-          onCompleteAction: flags.labDiag1 ? undefined : 'lab_diag_step_1',
-        },
-      ];
-    case 'use_lab_diag_2':
-      return [
-        {
-          text: flags.labDiag2
-            ? '* Nó de Resfriamento já está estável.'
-            : '* Você ativa o Nó 2 — Resfriamento! Um sopro frio percorre as tubulações do laboratório.',
-          voice: 'narrator',
-          onCompleteAction: flags.labDiag2 ? undefined : 'lab_diag_step_2',
-        },
-      ];
-    case 'use_lab_diag_3':
-      return [
-        {
-          text: flags.labDiag3
-            ? '* Nó de Arquivo já está sincronizado.'
-            : '* Você ativa o Nó 3 — Arquivo! Os registros de energia se alinham.',
-          voice: 'narrator',
-          onCompleteAction: flags.labDiag3 ? undefined : 'lab_diag_step_3',
-        },
-      ];
-
-    case 'inspect_annex_dt_terminal':
-      return [
-        {
-          text: '* RELATÓRIO DE ANÁLISE #04: "As leituras das fissuras em Snowdin, Waterfall e Hotland compartilham a mesma assinatura temporal que as pesquisas antigas do Blue."',
-          voice: 'narrator',
-        },
-        {
-          text: '* Nota à mão da Alphys: "Ele pediu para eu prometer que não ia contar pro Zack... eu não sei se consigo guardar segredo pra sempre."',
-          voice: 'narrator',
-        },
-      ];
-    case 'inspect_annex_blue_journal':
-      return [
-        {
-          text: '* Um caderno azul gasto com café seco na capa: "Se um dia a linha do tempo rachar de novo, lembre-se: não confie em máquinas, confie nas pessoas que ainda te chamam pelo nome."',
-          voice: 'narrator',
-        },
-        {
-          text: '* A letra muda nas últimas páginas — parece mais cansada, porém teimosa em manter uma piada no rodapé.',
-          voice: 'narrator',
-        },
-      ];
-    case 'inspect_annex_vat':
-      return [
-        {
-          text: '* Uma cápsula de contenção desativada. Pequenas partículas douradas ainda flutuam devagar lá dentro.',
-          voice: 'narrator',
-        },
-      ];
-    case 'pickup_lab_annex_cache':
-      return [
-        {
-          text: '* No armário de emergência do Anexo, você encontra um Sanduíche Herói Lendário (+42 HP) e 50G em verba de pesquisa esquecida!',
-          voice: 'narrator',
-          onCompleteAction: 'collect_lab_annex_cache',
-        },
-      ];
-
     case 'inspect_lab_monitors':
       return [
         {
-          text: '* Um paredão de monitores exibe pontos estratégicos de Snowdin, Waterfall e Hotland em tempo real — além de uma prateleira de DVDs de anime cuidadosamente catalogados por ordem de choro.',
+          text: '* Um paredão de monitores exibe pontos estratégicos de Snowdin, Waterfall e Hotland em tempo real.',
           voice: 'narrator',
         },
         {
@@ -528,7 +409,7 @@ export function getHotlandEventDialogue(eventId: string, flags: StoryFlags): Dia
     case 'inspect_lab_fridge':
       return [
         {
-          text: '* Macarrão instantâneo de vários sabores, latas de refrigerante quente e dois bilhetes colados: "Alphys, coma comida de verdade às vezes! — Blue" e "SE VOCÊ DORMIR NO LABORATÓRIO DE NOVO EU TE ARREMESSO NO RIO — Undyne".',
+          text: '* Macarrão instantâneo de vários sabores, latas de refrigerante quente e um bilhete: "Alphys, coma comida de verdade às vezes! — Blue".',
           voice: 'narrator',
         },
       ];
@@ -536,58 +417,6 @@ export function getHotlandEventDialogue(eventId: string, flags: StoryFlags): Dia
     // =========================================================================
     // VENT CORRIDOR, LASERS, VENDOR & OPTIONAL GASTER DOOR
     // =========================================================================
-    case 'sign_hotland_box':
-      return [
-        {
-          text: '* "MTT ENIGMA DE TRANSMISSÃO — Ative os 3 terminais na ordem do estúdio: Esquerda → Direita → Centro para liberar a câmera principal!"',
-          voice: 'narrator',
-        },
-      ];
-
-    case 'hit_hl_box_1':
-      return [{ text: '* Você pressiona o terminal ESQUERDO do palco.', voice: 'narrator', onCompleteAction: 'hit_hl_box_1' }];
-    case 'hit_hl_box_2':
-      return [{ text: '* Você pressiona o terminal CENTRAL do palco.', voice: 'narrator', onCompleteAction: 'hit_hl_box_2' }];
-    case 'hit_hl_box_3':
-      return [{ text: '* Você pressiona o terminal DIREITO do palco.', voice: 'narrator', onCompleteAction: 'hit_hl_box_3' }];
-
-    case 'talk_mettaton_box_puzzle':
-      return [
-        {
-          text: flags.hotlandBoxSolved
-            ? '* FABULOSO, QUERIDA! A audiência adora quando a estrela não quebra no primeiro desafio de palco! Pode seguir para a cozinha!'
-            : '* OH, SIM! Chegou a hora de um pequeno quadro relâmpago! Acione os terminais em Esquerda → Direita → Centro antes que meu produtor troque de canal!',
-          speaker: 'Mettaton',
-          portrait: 'mettaton_box',
-          voice: 'mettaton',
-        },
-      ];
-
-    case 'sign_hotland_conveyor':
-      return [
-        {
-          text: '* "CORREDOR DE ESTEIRAS MTT — Inverta os três relés direcionais para alinhar o fluxo de energia e destravar a passagem até o Covil da Muffet."',
-          voice: 'narrator',
-        },
-      ];
-
-    case 'toggle_hl_conv_1':
-      return [{ text: '* Você ajusta o relé direcional 1 (Oeste)!', voice: 'narrator', onCompleteAction: 'toggle_hl_conv_1' }];
-    case 'toggle_hl_conv_2':
-      return [{ text: '* Você ajusta o relé direcional 2 (Centro)!', voice: 'narrator', onCompleteAction: 'toggle_hl_conv_2' }];
-    case 'toggle_hl_conv_3':
-      return [{ text: '* Você ajusta o relé direcional 3 (Leste)!', voice: 'narrator', onCompleteAction: 'toggle_hl_conv_3' }];
-
-    case 'inspect_hl_conv_terminal':
-      return [
-        {
-          text: flags.hotlandConveyorSolved
-            ? '* Todos os três relés de esteira estão sincronizados. A porta leste está destravada!'
-            : '* Terminal de monitoramento: ainda há relés de esteira desligados nesta sala.',
-          voice: 'narrator',
-        },
-      ];
-
     case 'activate_vent_switch_1':
       return [
         {
@@ -819,22 +648,13 @@ export function getHotlandEventDialogue(eventId: string, flags: StoryFlags): Dia
         },
         {
           text:
-            routeTone === 'genocide'
-              ? '* ...Segura a armadura, mano. Essa aqui não vai parar por aviso nenhum.'
-              : '* ...Uh, mano, o termômetro tá marcando 48 graus dentro dessa armadura... mas se a gente segurar a ponte, talvez a gente possa tomar um sorvete juntos depois?',
-          speaker: 'RG 02',
-          portrait: 'rg02',
-          voice: 'guard',
-        },
-        {
-          text:
             flags.undyneOutcome === 'killed'
               ? '* ...A Capitã Undyne não responde mais no rádio. Não importa o que você seja, cara... a gente segura essa linha juntos!'
               : flags.zackOutcome === 'killed'
                 ? '* ...O recruta Zack sumiu em Snowdin e a Undyne tá furiosa. Protocolo máximo ativado!'
-                : '* ...Ahm! Foco total, RG 02! A Capitã Undyne e o recrutador Zack comentaram sobre você... protocolo é protocolo!',
-          speaker: 'RG 01',
-          portrait: 'rg01',
+                : '* ...Uh, tipo assim, a Capitã Undyne e até o recrutador Zack comentaram sobre você... mas protocolo é protocolo!',
+          speaker: 'RG 02',
+          portrait: 'rg02',
           voice: 'guard',
           onCompleteAction: 'start_royal_guards_battle',
         },
@@ -1048,8 +868,8 @@ export function getHotlandEventDialogue(eventId: string, flags: StoryFlags): Dia
               : seen > 0
                 ? '* De volta ao MTT Empório? O turno ainda não acabou, então manda logo o pedido...'
                 : '* Bem-vinda ao MTT Empório. Eu só queria estar dormindo, então escolhe logo o que você quer comprar...',
-          speaker: 'Burgerpants',
-          portrait: 'burgerpants',
+          speaker: 'Atendente MTT',
+          portrait: 'hotland_npc',
           voice: 'monster',
           choices: [
             {
@@ -1428,42 +1248,6 @@ export function getHotlandEventDialogue(eventId: string, flags: StoryFlags): Dia
           speaker: 'Blue Natsuki',
           portrait: 'blue_calm',
           voice: 'blue',
-          choices: [
-            {
-              label: 'Apoiar os dois',
-              reply: [
-                {
-                  text: '* O-olha, se o Zack descobrir que eu fiquei sem graça assim, ele nunca mais vai parar de comemorar!!',
-                  speaker: 'Undyne',
-                  portrait: 'undyne_blush',
-                  voice: 'undyne',
-                },
-                {
-                  text: '* valeu, pivete. acho que pela primeira vez em anos eu não tô com pressa de ir embora.',
-                  speaker: 'Blue Natsuki',
-                  portrait: 'blue_smirk',
-                  voice: 'blue',
-                },
-              ],
-            },
-            {
-              label: 'Brincar sobre o Zack',
-              reply: [
-                {
-                  text: '* HA! Ele ia preparar uma faixa de boas-vindas e servir espaguete azul por três dias seguidos!',
-                  speaker: 'Undyne',
-                  portrait: 'undyne_confident',
-                  voice: 'undyne',
-                },
-                {
-                  text: '* ...fala baixo antes que ele ouça lá de Snowdin e apareça correndo aqui em cima.',
-                  speaker: 'Blue Natsuki',
-                  portrait: 'blue_flustered',
-                  voice: 'blue',
-                },
-              ],
-            },
-          ],
         },
         {
           text: '* (Meu Deus do céu... isso é literalmente o Capítulo 15 melhorado na vida real... *suspiro feliz*)',
@@ -1562,36 +1346,32 @@ export function getHotlandEventDialogue(eventId: string, flags: StoryFlags): Dia
     case 'inspect_core_map':
       return [
         {
-          text: '* Diagrama do CORE: "PASSO 1 — Ative a Ala Oeste (Energia) E a Ala Leste (Espelhos) para liberar o portão leste. PASSO 2 — Na Encruzilhada, ligue os 3 relés."',
+          text: '* Diagrama do CORE: "Ala Oeste (Energia) + Ala Leste (Espelhos) -> destravam o Núcleo Central de Controle."',
           voice: 'narrator',
         },
       ];
 
-    case 'activate_core_west_node': {
-      const done = Boolean(flags.coreWestNode || flags.coreWestSwitch);
+    case 'activate_core_west_node':
       return [
         {
-          text: done
+          text: flags.coreWestSwitch
             ? '* O nó oeste do CORE já está em sincronia.'
-            : '* Você sincroniza o Núcleo Oeste! Uma corrente azul percorre o piso metálico de volta ao Átrio Central.',
+            : '* Você sincroniza o Núcleo Oeste! Uma corrente azul percorre o piso metálico.',
           voice: 'narrator',
-          onCompleteAction: done ? undefined : 'activate_core_west_node',
+          onCompleteAction: flags.coreWestSwitch ? undefined : 'activate_core_west_node',
         },
       ];
-    }
 
-    case 'activate_core_east_node': {
-      const done = Boolean(flags.coreEastNode || flags.coreEastSwitch);
+    case 'activate_core_east_node':
       return [
         {
-          text: done
+          text: flags.coreEastSwitch
             ? '* O nó leste do CORE já está calibrado.'
-            : '* Você alinha os espelhos da Ala Leste! Um zumbido grave confirma que a energia retornou ao Átrio Central.',
+            : '* Você alinha os espelhos da Ala Leste! Um zumbido grave confirma o desbloqueio parcial.',
           voice: 'narrator',
-          onCompleteAction: done ? undefined : 'activate_core_east_node',
+          onCompleteAction: flags.coreEastSwitch ? undefined : 'activate_core_east_node',
         },
       ];
-    }
 
     case 'pickup_core_glamburger':
       return [
@@ -1858,251 +1638,6 @@ export function getHotlandEventDialogue(eventId: string, flags: StoryFlags): Dia
         },
       ];
     }
-
-    case 'talk_heats_flamesman':
-      return [
-        {
-          text:
-            routeTone === 'genocide'
-              ? '* Ei! Até no fim do mundo... você NÃO vai esquecer meu nome, vai? É HEATS FLAMESMAN!'
-              : '* EI! Nunca esqueça o meu nome, tá?! É HEATS FLAMESMAN! Eu vou testar sua memória na próxima esquina!',
-          speaker: 'Heats Flamesman',
-          portrait: 'heats',
-          voice: 'monster',
-          choices: [
-            {
-              label: 'Heats Flamesman!',
-              reply: [
-                {
-                  text: '* ISSO!! VOCÊ LEMBROU! Eu estou tão emocionado que quase soltei uma faísca!',
-                  speaker: 'Heats Flamesman',
-                  portrait: 'heats',
-                  voice: 'monster',
-                },
-              ],
-            },
-            {
-              label: 'Hots Fireguy?',
-              reply: [
-                {
-                  text: '* NÃÃÃO!! Fui derrotado pela falta de atenção humana! É HEATS! FLAMESMAN!',
-                  speaker: 'Heats Flamesman',
-                  portrait: 'heats',
-                  voice: 'monster',
-                },
-              ],
-            },
-          ],
-        },
-      ];
-
-    case 'talk_bratty_alley':
-      return [
-        {
-          text:
-            routeTone === 'genocide'
-              ? '* ...Ai, tipo, a gente ia vender tralhas da lixeira, mas o clima aqui tá pesadíssimo. Melhor ficar quietinha, Catty.'
-              : '* TIPO ASSIM, bem-vinda ao nosso beco VIP! Tudo que a gente vende caiu diretamente de uma caçamba chique do Mettaton!',
-          speaker: 'Bratty',
-          portrait: 'bratty',
-          voice: 'monster',
-        },
-        ...(routeTone === 'genocide'
-          ? []
-          : [
-              {
-                text: '* E se você viu aquele garoto-lobo de moletom azul por aí, diz que o visual dele de sono crônico é tendência, tá?!',
-                speaker: 'Bratty',
-                portrait: 'bratty' as const,
-                voice: 'monster' as const,
-              },
-            ]),
-      ];
-
-    case 'talk_catty_alley':
-      return [
-        {
-          text:
-            routeTone === 'genocide'
-              ? '* ...Miau? Não sei por que tá todo mundo correndo pra se esconder, mas minha intuição diz pra gente não puxar assunto...'
-              : '* AI MEU DEUS, tipo, você precisa ouvir as fofocas! Eu ouvi dizer que a Alphys não para de escrever sobre a Capitã Undyne e aquele ex-cientista misterioso!',
-          speaker: 'Catty',
-          portrait: 'catty',
-          voice: 'monster',
-        },
-      ];
-
-    case 'inspect_alley_sign':
-      return [
-        {
-          text: '* "LOJINHA DA BRATTY & CATTY — Garantia de 0 segundos, estilo eterno."',
-          voice: 'narrator',
-        },
-      ];
-
-    case 'inspect_core_crossroads_console':
-      return [
-        {
-          text: flags.coreConduitsSolved
-            ? '* Console da Encruzilhada do CORE: "Relés 1/2/3 SINCRONIZADOS. Cofre Secreto ao norte DESTRANCADO."'
-            : `* Console da Encruzilhada do CORE: "Acesso ao Cofre Secreto bloqueado. Relés ativos: ${
-                [flags.coreConduit1, flags.coreConduit2, flags.coreConduit3].filter(Boolean).length
-              }/3. Ligue os três condutores para abrir a porta norte."`,
-          voice: 'narrator',
-        },
-      ];
-
-    case 'inspect_core_laser_console':
-      return [
-        {
-          text: flags.coreLaserOverride
-            ? '* Terminal de Override: "Emissores da Ponte dos Lasers em modo seguro. Passagem liberada."'
-            : routeTone === 'genocide'
-              ? '* Os lasers da ponte piscam em vermelho frenético. Mettaton trancou quase todo o fluxo de evacuação por aqui. Use o terminal de override para quebrar o bloqueio.'
-              : '* Os emissores da Ponte dos Lasers foram calibrados pela Alphys para abrir espaço no ritmo exato. Você também pode acionar o terminal de override ao lado.',
-          voice: 'narrator',
-        },
-      ];
-
-    case 'toggle_core_conduit_1':
-      return [
-        {
-          text: flags.coreConduit1
-            ? '* Relé I já está energizado e vibrando em tom ciano.'
-            : '* Você gira o Relé I. Um pulso elétrico corre pelos cabos do piso rumo à porta norte!',
-          voice: 'narrator',
-          onCompleteAction: flags.coreConduit1 ? undefined : 'toggle_core_conduit_1',
-        },
-      ];
-
-    case 'toggle_core_conduit_2':
-      return [
-        {
-          text: flags.coreConduit2
-            ? '* Relé II já está energizado e alinhado com o núcleo.'
-            : '* Você fecha o circuito do Relé II. A estrutura metálica do CORE responde com um estalo grave!',
-          voice: 'narrator',
-          onCompleteAction: flags.coreConduit2 ? undefined : 'toggle_core_conduit_2',
-        },
-      ];
-
-    case 'toggle_core_conduit_3':
-      return [
-        {
-          text: flags.coreConduit3
-            ? '* Relé III já está estabilizado.'
-            : '* Você ativa o Relé III. Os indicadores do corredor acendem em sequência!',
-          voice: 'narrator',
-          onCompleteAction: flags.coreConduit3 ? undefined : 'toggle_core_conduit_3',
-        },
-      ];
-
-    case 'core_laser_override_action':
-      return [
-        {
-          text: flags.coreLaserOverride
-            ? '* Os lasers da ponte já estão desligados em modo de manutenção.'
-            : '* Você digita a sequência de manutenção da Alphys. Os lasers da ponte piscam duas vezes... e se apagam!',
-          voice: 'narrator',
-          onCompleteAction: flags.coreLaserOverride ? undefined : 'core_laser_override_action',
-        },
-      ];
-
-    case 'inspect_core_vault_archive':
-      return [
-        {
-          text: '* ARQUIVO CONFIDENCIAL #CORE-00: "Projeto de Estabilização de Fenda — Autores: W.D.G. & B.N."',
-          voice: 'narrator',
-          glitch: true,
-        },
-        {
-          text: '* "Se o universo continuar se defendendo dos resets, o próprio CORE servirá como âncora. Não conte para o Zack — ele já tem ossos demais na cabeça."',
-          voice: 'narrator',
-        },
-        {
-          text: '* Ah, claro. Segredo de família científica. Que fofo.',
-          speaker: 'Chara',
-          portrait: 'chara_amused',
-          voice: 'chara',
-        },
-      ];
-
-    case 'pickup_core_vault_loot':
-      return [
-        {
-          text: '* Você encontrou um Baú de Suprimentos do CORE! (Starfait + Herói Lendário adicionados, se houver espaço.)',
-          voice: 'narrator',
-          onCompleteAction: 'pickup_core_vault_loot',
-        },
-      ];
-
-    case 'talk_fuku_fire':
-      return [
-        {
-          text:
-            routeTone === 'genocide'
-              ? '* ...Oi? Tá meio quieto demais em Hotland hoje. Só não chega muito perto da minha chama, tá?'
-              : flags.grillbyTalked
-                ? '* Oi! Você veio lá de Snowdin? Se ver o Grillby, diz que eu tô bem — só sobrevivendo ao drama da Alphys e ao calor daqui!'
-                : '* Oiê! Eu estudo no mesmo lado que a Alphys vive fazendo maratona de anime. É meio quente, mas pelo menos o sorvete de lava nunca acaba!',
-          speaker: 'Fuku Fire',
-          portrait: 'fuku_fire',
-          voice: 'monster',
-        },
-      ];
-
-    case 'inspect_core_observatory_terminal':
-      return [
-        {
-          text: '* Registro antigo de laboratório #17-B: "Assinatura: B.N. — Enquanto o núcleo vibrar fora de fase, as fissuras não vão parar de abrir. Preciso avisar o Doutor antes que o próximo reset apague as notas."',
-          voice: 'narrator',
-          glitch: true,
-        },
-        {
-          text: '* ...Curioso. Até um ex-cientista preguiçoso deixou rastros tão organizados quanto esse.',
-          speaker: 'Chara',
-          portrait: 'chara_amused',
-          voice: 'chara',
-        },
-      ];
-
-    case 'inspect_core_observatory_crack':
-      return [
-        {
-          text: '* A fissura no mirante do CORE reflete uma silhueta pálida com um tabuleiro de xadrez... antes de voltar a mostrar apenas magma brilhante.',
-          voice: 'narrator',
-          glitch: true,
-        },
-      ];
-
-    case 'inspect_lab_manga':
-      return [
-        {
-          text: '* Prateleiras abarrotadas de mangás de mechas e DVDs de "Mew Mew Kissy Cutie". O volume 2 está virado para a parede.',
-          voice: 'narrator',
-        },
-      ];
-    case 'inspect_lab_chemistry':
-      return [
-        {
-          text: '* Tubos de ensaio com um líquido dourado brilhante e anotações rápidas com a letra da Alphys sobre "extração estável".',
-          voice: 'narrator',
-        },
-      ];
-    case 'inspect_lab_ramen':
-      return [
-        {
-          text: '* Uma torre arquitetônica de potes de lámen instantâneo. Parece perigosamente equilibrada.',
-          voice: 'narrator',
-        },
-      ];
-    case 'inspect_lab_tea_mug':
-      return [
-        {
-          text: '* Uma caneca escrita "MELHOR CIENTISTA" ao lado de um bilhete rabiscado: "toma água e descansa — Blue".',
-          voice: 'narrator',
-        },
-      ];
 
     default:
       return null;

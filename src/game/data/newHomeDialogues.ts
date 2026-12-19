@@ -141,21 +141,12 @@ export function getNewHomeEventDialogue(eventId: string, flags: StoryFlags): Dia
     case 'inspect_true_lab_entry_1':
       return [
         {
-          text: '* As luzes fluorescentes piscam com um zumbido elétrico enquanto a tela liga sozinha.',
-          voice: 'narrator',
-        },
-        {
           text: '* REGISTRO #01–#05: "O rei pediu pesquisas sobre as ALMAS e um meio de quebrar a Barreira sem depender de sete mortes humanas."',
           voice: 'narrator',
         },
         {
           text: '* "Isolei a substância que sustenta as almas humanas após a morte. Dei a ela o nome de DETERMINAÇÃO."',
           voice: 'narrator',
-        },
-        {
-          text: '* REGISTRO #08 (anexado às pressas): "Os primeiros monstros caídos acordaram... mas a matéria física deles não está suportando o brilho. Não sei mais o que responder às famílias."',
-          voice: 'narrator',
-          glitch: true,
         },
       ];
 
@@ -287,88 +278,7 @@ export function getNewHomeEventDialogue(eventId: string, flags: StoryFlags): Dia
         },
       ];
 
-    case 'use_tl_sink_1':
-      return [{ text: '* Você gira a torneira da pia 1. Um jato fraco de água turva escorre — algo tilinta lá dentro.', voice: 'narrator', onCompleteAction: 'tl_sink_1' }];
-    case 'use_tl_sink_2':
-      return [{ text: '* Você abre a pia 2. A tubulação estala e cospe uma névoa gelada.', voice: 'narrator', onCompleteAction: 'tl_sink_2' }];
-    case 'use_tl_sink_3':
-      return [{ text: '* Você aciona a pia 3.', voice: 'narrator', onCompleteAction: 'tl_sink_3' }];
-    case 'inspect_tl_sinks_log':
-      return [{ text: '* REGISTRO 07: "Deixei a Chave VERMELHA no encanamento enquanto as três pias estavam em manutenção. Ligue todas para soltar a trava."', voice: 'narrator' }];
-
-    case 'inspect_tl_bed_empty':
-      return [{ text: '* Um lençol amassado e ainda frio. Ninguém dormiu aqui há semanas.', voice: 'narrator' }];
-    case 'inspect_tl_bed_key':
-      return [
-        {
-          text: flags.trueLabYellowKey
-            ? '* O travesseiro já está vazio. Você pegou a Chave AMARELA daqui.'
-            : '* Sob o travesseiro amarelado, você encontra a Chave AMARELA do gerador!',
-          voice: 'narrator',
-          onCompleteAction: flags.trueLabYellowKey ? undefined : 'tl_get_yellow_key',
-        },
-      ];
-    case 'inspect_tl_bed_creepy':
-      return [{ text: '* Os lençóis se mexem um segundo... mas quando você olha direito, é só o vento do ventilador atrás da parede.', voice: 'narrator' }];
-    case 'inspect_tl_bedroom_log':
-      return [{ text: '* REGISTRO 11: "Eu não consigo mais pregar os olhos. Escondi a Chave AMARELA debaixo do travesseiro do canto pra ninguém ligar isso antes da hora."', voice: 'narrator' }];
-    case 'inspect_tl_secret_console':
-      return [
-        {
-          text: '* Um console auxiliar piscando no canto escuro... O monitor mostra um eco das suas próprias pegadas entrando neste quarto — três segundos ANTES de você chegar.',
-          voice: 'narrator',
-          glitch: true,
-        },
-        {
-          text: '* REGISTRO APAGADO #09: "Alguém deixou um recado sem assinatura na mesa do Blue: \'Você já testou o que acontece quando uma mente lembra demais?\' A luz apagou logo em seguida."',
-          voice: 'narrator',
-          glitch: true,
-        },
-        {
-          text: '* ...Silêncio pesado. Parece que até este andar respira quando ninguém está olhando.',
-          speaker: 'Chara',
-          portrait: 'chara_cold',
-          voice: 'chara',
-        },
-      ];
-
-    case 'toggle_tl_fan':
-      return [
-        {
-          text: flags.trueLabFanCleared
-            ? '* O exaustor industrial já está ligado — a névoa se dissipou.'
-            : '* Você puxa a alavanca do exaustor! A névoa densa do corredor recua e revela a porta para a ala dos banheiros!',
-          voice: 'narrator',
-          onCompleteAction: flags.trueLabFanCleared ? undefined : 'tl_clear_fan',
-        },
-      ];
-
-    case 'inspect_tl_bathtub':
-      return [
-        {
-          text: flags.trueLabGreenKey
-            ? '* A cortina da banheira balança vazia. Você já pegou a Chave VERDE.'
-            : '* Você afasta a cortina da banheira com o coração acelerado... atrás dela repousa a Chave VERDE!',
-          voice: 'narrator',
-          onCompleteAction: flags.trueLabGreenKey ? undefined : 'tl_get_green_key',
-        },
-      ];
-
-    case 'inspect_tl_blue_key_fridge':
-      return [
-        {
-          text: flags.trueLabBlueKey
-            ? '* Só garrafas vazias e um cheiro de gelo antigo.'
-            : '* No fundo do refrigerador descongelado, envolta em papel de teste, está a Chave AZUL!',
-          voice: 'narrator',
-          onCompleteAction: flags.trueLabBlueKey ? undefined : 'tl_get_blue_key',
-        },
-      ];
-
-    case 'inspect_tl_bath_log':
-      return [{ text: '* REGISTRO 16: "Com as quatro chaves (Vermelha, Amarela, Verde e Azul), o gerador volta a funcionar. Só falta coragem para encarar todos lá em cima."', voice: 'narrator' }];
-
-    case 'interact_true_lab_generator': {
+    case 'interact_true_lab_generator':
       if (flags.trueLabPowerRestored) {
         return [
           {
@@ -377,22 +287,9 @@ export function getNewHomeEventDialogue(eventId: string, flags: StoryFlags): Dia
           },
         ];
       }
-      const missing: string[] = [];
-      if (!flags.trueLabRedKey) missing.push('Vermelha (Pias)');
-      if (!flags.trueLabYellowKey) missing.push('Amarela (Dormitório)');
-      if (!flags.trueLabGreenKey) missing.push('Verde (Banheira)');
-      if (!flags.trueLabBlueKey) missing.push('Azul (Geladeira)');
-      if (missing.length > 0) {
-        return [
-          {
-            text: `* O painel do gerador pede quatro chaves de segurança! Faltam: ${missing.join(', ')}.`,
-            voice: 'narrator',
-          },
-        ];
-      }
       return [
         {
-          text: '* Você encaixa as quatro chaves coloridas e religa o disjuntor principal! As luzes de emergência do True Lab acendem de uma vez e o elevador ao norte desperta.',
+          text: '* Você religa o disjuntor principal! As luzes de emergência do True Lab acendem de uma vez e o elevador ao norte desperta.',
           voice: 'narrator',
         },
         {
@@ -409,7 +306,6 @@ export function getNewHomeEventDialogue(eventId: string, flags: StoryFlags): Dia
           onCompleteAction: 'restore_true_lab_power',
         },
       ];
-    }
 
     case 'enter_true_lab_elevator':
       if (!flags.trueLabPowerRestored) {
@@ -468,125 +364,6 @@ export function getNewHomeEventDialogue(eventId: string, flags: StoryFlags): Dia
         },
       ];
 
-    // Jardim das Flores Douradas (New Home)
-    case 'inspect_nh_garden_sign':
-      return [
-        {
-          text: '* Uma placa antiga meio coberta de pétalas: "Desperte as três flores em harmonia — Oeste, Centro e Leste — para lembrar o eco que dorme aqui."',
-          voice: 'narrator',
-        },
-      ];
-    case 'touch_nh_flower_1':
-      return [
-        {
-          text: flags.nhFlower1
-            ? '* A flor dourada do oeste brilha com um tom sereno.'
-            : '* Você toca a flor do oeste. Uma nota cálida de sino ressoa pelo jardim!',
-          voice: 'narrator',
-          onCompleteAction: flags.nhFlower1 ? undefined : 'nh_flower_step_1',
-        },
-      ];
-    case 'touch_nh_flower_2':
-      return [
-        {
-          text: flags.nhFlower2
-            ? '* A flor central já guarda seu eco dourado.'
-            : '* Você toca a flor do centro! Pétalas giram no ar em silêncio.',
-          voice: 'narrator',
-          onCompleteAction: flags.nhFlower2 ? undefined : 'nh_flower_step_2',
-        },
-      ];
-    case 'touch_nh_flower_3':
-      return [
-        {
-          text: flags.nhFlower3
-            ? '* As três flores já cantam juntas em paz.'
-            : '* Você toca a flor do leste!',
-          voice: 'narrator',
-          onCompleteAction: flags.nhFlower3 ? undefined : 'nh_flower_step_3',
-        },
-      ];
-    case 'inspect_nh_garden_bench':
-      return [
-        {
-          text:
-            route === 'genocide'
-              ? '* Um banco coberto de poeira. As flores abaixo parecem ter perdido a cor.'
-              : '* Um banco de pedra esculpido para duas crianças pequenas. Alguém deixou duas fitas amarradas no braço de madeira — ainda firmes.',
-          voice: 'narrator',
-        },
-        ...(route !== 'genocide'
-          ? [
-              {
-                text: '* ...Eu lembro de sentar aqui tentando fazer Asriel parar de chorar por causa de um machucado no joelho. Ele sempre ria fácil.',
-                speaker: 'Chara',
-                portrait: 'chara_neutral' as const,
-                voice: 'chara' as const,
-              },
-            ]
-          : []),
-      ];
-    case 'inspect_nh_garden_crack':
-      return [
-        {
-          text: '* Uma rachadura minúscula pulsa sob as raízes douradas, quase invisível à luz suave da capital.',
-          voice: 'narrator',
-          glitch: true,
-        },
-        {
-          text: '* Tudo o que começou lá nas Ruínas também deixou marcas aqui. O fim está logo ali adiante.',
-          speaker: 'Chara',
-          portrait: 'chara_cold',
-          voice: 'chara',
-        },
-      ];
-
-    // Arquivo Real (New Home)
-    case 'inspect_nh_lib_souls':
-      return [
-        {
-          text: '* CRÔNICAS DAS SETE ALMAS: registros cuidadosos de cada criança humana que atravessou o Subterrâneo — Paciência, Bravura, Integridade, Perseverança, Bondade e Justiça.',
-          voice: 'narrator',
-        },
-        {
-          text: '* Na margem da última página, uma nota escrita a tinta fresca: "Se a sétima alma recusar o ódio, talvez não precisemos de mais nenhuma cápsula."',
-          voice: 'narrator',
-        },
-      ];
-    case 'inspect_nh_lib_war':
-      return [
-        {
-          text: '* CORRESPONDÊNCIA DE GERSON PARA ASGORE: "Velho amigo, medo transforma bons reis em prisioneiros das próprias promessas. Ainda há tempo de escutar."',
-          voice: 'narrator',
-        },
-      ];
-    case 'inspect_nh_lib_science':
-      return [
-        {
-          text: '* REGISTRO DE NOMIAÇÃO REAL: "A pedido do antigo Cientista Real Blue Natsuki, transfere-se oficialmente a direção do laboratório para a Dra. Alphys."',
-          voice: 'narrator',
-        },
-        {
-          text: '* No verso, um bilhete de Blue: "Cuida bem deles, Al. E não esquece de dormir antes das três da manhã."',
-          voice: 'narrator',
-        },
-      ];
-    case 'inspect_nh_lib_letters':
-      return [
-        {
-          text: '* Uma escrivaninha impecável com cartas jamais enviadas endereçadas às Ruínas. Nenhuma delas foi rasgada.',
-          voice: 'narrator',
-        },
-      ];
-    case 'pickup_nh_archive_reward':
-      return [
-        {
-          text: '* Sob um livro dourado, você encontra um Starfait Estelar (+34 HP) e 60G guardados como provisão real de emergência!',
-          voice: 'narrator',
-          onCompleteAction: 'collect_nh_archive_reward',
-        },
-      ];
-
     case 'talk_new_home_story_1':
       if (routeTone === 'genocide') {
         return [
@@ -610,12 +387,6 @@ export function getNewHomeEventDialogue(eventId: string, flags: StoryFlags): Dia
           ? [
               {
                 text: '* O pequeno príncipe Asriel a encontrou e a trouxe para o castelo. O rei e a rainha passaram a cuidar dos dois como filhos.',
-                speaker: 'Morador de New Home',
-                portrait: 'town_npc' as const,
-                voice: 'monster' as const,
-              },
-              {
-                text: '* Durante anos, o Subterrâneo inteiro voltou a sorrir — como se os monstros e os humanos finalmente dividissem um único lar.',
                 speaker: 'Morador de New Home',
                 portrait: 'town_npc' as const,
                 voice: 'monster' as const,
@@ -1244,13 +1015,13 @@ export function getNewHomeEventDialogue(eventId: string, flags: StoryFlags): Dia
           voice: 'asgore',
         },
         {
-          text: '* Achou mesmo que eu ia deixar essa luta acontecer sem mim?! Nós corremos o Subsolo inteiro atrás de você!',
+          text: '* NGAHHH! Peraí que não acabou a fila de reforços não!! Nós corremos o Subterrâneo inteiro atrás dessa humana!',
           speaker: 'Undyne',
           portrait: 'undyne_confident',
           voice: 'undyne',
         },
         {
-          text: '* POSITIVO! E eu trouxe minha receita de reserva e uma prancheta de mediação oficial, caso alguém precise de uma pausa!',
+          text: '* NYEH HEH! Eu trouxe até um pouco de espaguete de reserva caso alguém ficasse com fome no meio do julgamento!',
           speaker: 'Zack',
           portrait: 'zack_proud',
           voice: 'zack',
@@ -1364,7 +1135,7 @@ export function getNewHomeEventDialogue(eventId: string, flags: StoryFlags): Dia
     case 'talk_postgame_undyne':
       return [
         {
-          text: '* A primeira coisa que vou fazer lá fora é levar a Alphys e o Blue pra ver o mar de verdade — sem teto de caverna nenhum acima da cabeça!',
+          text: '* NGAHHH!! A primeira coisa que vou fazer lá fora é procurar o maior oceano que existir e mostrar pra Alphys que existe água de verdade além do teto!!',
           speaker: 'Undyne',
           portrait: 'undyne_confident',
           voice: 'undyne',
