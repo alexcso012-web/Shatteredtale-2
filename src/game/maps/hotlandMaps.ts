@@ -50,9 +50,15 @@ export function buildHotlandRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
   const labGrid = makeGrid(24, 18, 29, 31);
   paintRect(labGrid, 0, 8, 2, 4, 29); // West back to entry
   paintRect(labGrid, 22, 8, 2, 4, 29); // East to vent corridor
+  paintRect(labGrid, 10, 16, 4, 2, 29); // South to Lab Annex (DT analysis)
   paintRect(labGrid, 5, 5, 14, 8, 34); // Lab tiled center floor
   paintRect(labGrid, 10, 1, 4, 2, 31); // Upper lab partition backdrop
   paintRect(labGrid, 11, 1, 2, 2, 34); // Bathroom / True Lab elevator alcove
+
+  // 2b. hotland_lab_annex (22x16) — Anexo de Análise DT
+  const labAnnexGrid = makeGrid(22, 16, 29, 31);
+  paintRect(labAnnexGrid, 9, 0, 4, 2, 29); // North back to hotland_lab
+  paintRect(labAnnexGrid, 4, 4, 14, 8, 34); // Clean sterile floor center
 
   // 3. hotland_vent_corridor (28x16)
   const ventGrid = makeGrid(28, 16, 29, 31);
@@ -95,8 +101,14 @@ export function buildHotlandRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
   const resortGrid = makeGrid(28, 20, 34, 31);
   paintRect(resortGrid, 0, 9, 2, 4, 34); // West from Muffet
   paintRect(resortGrid, 7, 0, 4, 2, 34); // North to Starlit Terrace (Blue & Undyne Date spot)
+  paintRect(resortGrid, 12, 18, 4, 2, 34); // South to Resort Alley (Bratty & Catty)
   paintRect(resortGrid, 26, 9, 2, 4, 35); // East to CORE Entrance
   paintRect(resortGrid, 10, 7, 8, 6, 29); // Fountain plaza inlay
+
+  // 8b. mtt_resort_alley (22x16)
+  const alleyGrid = makeGrid(22, 16, 29, 31);
+  paintRect(alleyGrid, 9, 0, 4, 2, 34); // North back to mtt_resort_lobby
+  paintRect(alleyGrid, 4, 4, 14, 8, 29); // Concrete alley plaza
 
   // 9. hotland_date_terrace (22x16)
   const terraceGrid = makeGrid(22, 16, 34, 31);
@@ -124,12 +136,56 @@ export function buildHotlandRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
   paintRect(coreEastGrid, 14, 4, 5, 7, 30);
   paintRect(coreEastGrid, 8, 4, 6, 8, 35); // Central catwalk
 
+  // 12a. core_crossroads (24x16) — Encruzilhada de Energia do CORE (puzzle dos 3 relés!)
+  const coreCrossroadsGrid = makeGrid(24, 16, 35, 36);
+  paintRect(coreCrossroadsGrid, 0, 6, 2, 4, 35); // West -> core_entrance
+  paintRect(coreCrossroadsGrid, 22, 6, 2, 4, 35); // East -> core_sage_chamber
+  paintRect(coreCrossroadsGrid, 10, 0, 4, 2, 35); // North -> core_secret_vault (unlocked by 3 conduits!)
+  paintRect(coreCrossroadsGrid, 6, 2, 3, 3, 30); // Cooling vent magma
+  paintRect(coreCrossroadsGrid, 15, 11, 3, 3, 30);
+  paintRect(coreCrossroadsGrid, 3, 6, 18, 4, 34); // Cyber marble central strip
+
+  // 12a-vault. core_secret_vault (20x14) — Cofre Secreto do Núcleo
+  const coreVaultGrid = makeGrid(20, 14, 35, 36);
+  paintRect(coreVaultGrid, 8, 12, 4, 2, 35); // South -> core_crossroads
+  paintRect(coreVaultGrid, 4, 3, 12, 7, 34); // Polished vault floor
+
+  // 12b. core_sage_chamber (24x16) — Câmara do Sábio (enigma dos 2 painéis alternados)
+  const coreSageGrid = makeGrid(24, 16, 35, 36);
+  paintRect(coreSageGrid, 0, 6, 2, 4, 35); // West -> core_crossroads
+  paintRect(coreSageGrid, 22, 6, 2, 4, 35); // East -> core_warrior_arena
+  paintRect(coreSageGrid, 5, 3, 4, 10, 30); // Magma trench left
+  paintRect(coreSageGrid, 15, 3, 4, 10, 30); // Magma trench right
+  paintRect(coreSageGrid, 9, 2, 6, 12, 35); // Center walkway
+  paintRect(coreSageGrid, 2, 7, 20, 2, 35); // Crosswalk
+
+  // 12c. core_warrior_arena (24x16) — Passarela do Guerreiro (batalhas em grupo + Starfait extra)
+  const coreWarriorGrid = makeGrid(24, 16, 35, 36);
+  paintRect(coreWarriorGrid, 0, 6, 2, 4, 35); // West -> core_sage_chamber
+  paintRect(coreWarriorGrid, 22, 6, 2, 4, 35); // East -> core_laser_bridge
+  paintRect(coreWarriorGrid, 7, 4, 10, 8, 34); // Arena marble platform
+
+  // 12d. core_laser_bridge (26x15) — Ponte de Lasers do Núcleo
+  const coreLaserGrid = makeGrid(26, 15, 35, 36);
+  paintRect(coreLaserGrid, 0, 6, 3, 4, 35); // West -> core_warrior_arena
+  paintRect(coreLaserGrid, 23, 6, 3, 4, 35); // East -> core_puzzle_nexus
+  paintRect(coreLaserGrid, 3, 1, 20, 4, 30); // Upper magma chasm
+  paintRect(coreLaserGrid, 3, 10, 20, 4, 30); // Lower magma chasm
+  paintRect(coreLaserGrid, 3, 6, 20, 3, 35); // Narrow glowing bridge
+
   // 13. core_puzzle_nexus (24x18)
   const coreNexusGrid = makeGrid(24, 18, 35, 36);
   paintRect(coreNexusGrid, 0, 7, 2, 4, 35); // West
   paintRect(coreNexusGrid, 22, 7, 2, 4, 35); // East
+  paintRect(coreNexusGrid, 10, 0, 4, 2, 35); // North -> core_observatory
   paintRect(coreNexusGrid, 19, 1, 1, 16, 36); // Vault partition
   paintRect(coreNexusGrid, 19, 7, 1, 4, flags.corePuzzleSolved ? 35 : 33); // Elevator lock laser
+
+  // 13b. core_observatory (22x15) — Mirante do Núcleo (lore opcional)
+  const coreObsGrid = makeGrid(22, 15, 35, 36);
+  paintRect(coreObsGrid, 9, 13, 4, 2, 35); // South -> core_puzzle_nexus
+  paintRect(coreObsGrid, 2, 1, 18, 3, 30); // Panoramic magma horizon
+  paintRect(coreObsGrid, 5, 5, 12, 7, 34); // Observation marble deck
 
   // 14. core_final_corridor (26x16)
   const coreFinalGrid = makeGrid(26, 16, 35, 36);
@@ -214,6 +270,26 @@ export function buildHotlandRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
           sprite: 'crack_lore',
           onInteractId: 'inspect_hotland_entry_crack',
         },
+        {
+          id: 'fuku_fire_entry_npc',
+          x: 108,
+          y: 78,
+          w: 16,
+          h: 20,
+          solid: true,
+          sprite: 'fuku_fire_npc',
+          onInteractId: 'talk_fuku_fire',
+        },
+        {
+          id: 'river_person_hotland_npc',
+          x: 60,
+          y: 126,
+          w: 24,
+          h: 20,
+          solid: true,
+          sprite: 'river_person_npc',
+          onInteractId: 'talk_river_person',
+        },
       ],
       triggers: [
         {
@@ -270,6 +346,18 @@ export function buildHotlandRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
           requiredFlag: 'trueLabUnlocked',
           lockedMessage: 'Uma porta metálica com a placa "Banheiro". Está trancada por dentro.',
         },
+        {
+          x: 160,
+          y: 270,
+          w: 64,
+          h: 18,
+          targetRoom: 'hotland_lab_annex',
+          spawnX: 168,
+          spawnY: 32,
+          spawnFacing: 'down',
+          requiredFlag: 'labDiagSolved',
+          lockedMessage: 'O Anexo de Análise DT está trancado! Ative os 3 nós de diagnóstico do laboratório (Energia, Resfriamento e Arquivo).',
+        },
       ],
       objects: [
         {
@@ -311,6 +399,76 @@ export function buildHotlandRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
           solid: true,
           sprite: 'fridge',
           onInteractId: 'inspect_lab_fridge',
+        },
+        {
+          id: 'lab_manga_shelf',
+          x: 162,
+          y: 204,
+          w: 32,
+          h: 20,
+          solid: true,
+          sprite: 'bookshelf',
+          onInteractId: 'inspect_lab_manga',
+        },
+        {
+          id: 'lab_chemistry_bench',
+          x: 68,
+          y: 204,
+          w: 28,
+          h: 18,
+          solid: true,
+          sprite: 'counter',
+          onInteractId: 'inspect_lab_chemistry',
+        },
+        {
+          id: 'lab_ramen_tower',
+          x: 300,
+          y: 202,
+          w: 20,
+          h: 20,
+          solid: true,
+          sprite: 'counter',
+          onInteractId: 'inspect_lab_ramen',
+        },
+        {
+          id: 'lab_tea_mug',
+          x: 244,
+          y: 120,
+          w: 16,
+          h: 16,
+          solid: true,
+          sprite: 'sign',
+          onInteractId: 'inspect_lab_tea_mug',
+        },
+        {
+          id: 'lab_diag_1_node',
+          x: 46,
+          y: 196,
+          w: 16,
+          h: 16,
+          solid: true,
+          sprite: flags.labDiag1 ? 'switch_on' : 'switch_off',
+          onInteractId: 'use_lab_diag_1',
+        },
+        {
+          id: 'lab_diag_2_node',
+          x: 246,
+          y: 204,
+          w: 16,
+          h: 16,
+          solid: true,
+          sprite: flags.labDiag2 ? 'switch_on' : 'switch_off',
+          onInteractId: 'use_lab_diag_2',
+        },
+        {
+          id: 'lab_diag_3_node',
+          x: 318,
+          y: 102,
+          w: 16,
+          h: 16,
+          solid: true,
+          sprite: flags.labDiag3 ? 'switch_on' : 'switch_off',
+          onInteractId: 'use_lab_diag_3',
         },
         {
           id: 'alphys_lab_npc',
@@ -359,6 +517,71 @@ export function buildHotlandRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
       ],
     },
 
+    hotland_lab_annex: {
+      id: 'hotland_lab_annex',
+      name: 'Laboratório — Anexo de Análise DT',
+      width: 22,
+      height: 16,
+      tiles: labAnnexGrid,
+      music: 'lab',
+      doors: [
+        {
+          x: 144,
+          y: 0,
+          w: 64,
+          h: 18,
+          targetRoom: 'hotland_lab',
+          spawnX: 184,
+          spawnY: 238,
+          spawnFacing: 'up',
+        },
+      ],
+      objects: [
+        {
+          id: 'annex_dt_terminal',
+          x: 78,
+          y: 68,
+          w: 22,
+          h: 22,
+          solid: true,
+          sprite: 'lab_monitor',
+          onInteractId: 'inspect_annex_dt_terminal',
+        },
+        {
+          id: 'annex_blue_journal',
+          x: 232,
+          y: 68,
+          w: 22,
+          h: 20,
+          solid: true,
+          sprite: 'diary_desk',
+          onInteractId: 'inspect_annex_blue_journal',
+        },
+        {
+          id: 'annex_energy_sample',
+          x: 158,
+          y: 118,
+          w: 22,
+          h: 24,
+          solid: true,
+          sprite: 'lab_vat',
+          onInteractId: 'inspect_annex_vat',
+        },
+        {
+          id: 'annex_supply_cache',
+          x: 266,
+          y: 160,
+          w: 16,
+          h: 16,
+          solid: false,
+          sprite: 'ribbon_sparkle',
+          hiddenIfFlag: 'labAnnexLootTaken',
+          onInteractId: 'pickup_lab_annex_cache',
+        },
+      ],
+      triggers: [],
+    },
+
     hotland_vent_corridor: {
       id: 'hotland_vent_corridor',
       name: 'Hotland — Setor de Vapores & Lasers',
@@ -384,10 +607,12 @@ export function buildHotlandRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
           y: 96,
           w: 18,
           h: 64,
-          targetRoom: 'hotland_cooking_studio',
+          targetRoom: 'hotland_box_puzzle',
           spawnX: 28,
           spawnY: 112,
           spawnFacing: 'right',
+          requiredFlag: 'ventPuzzleSolved',
+          lockedMessage: 'Os lasers de vapor continuam ativos! Ative os dois interruptores do corredor.',
         },
         {
           x: 192,
@@ -465,6 +690,115 @@ export function buildHotlandRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
           sprite: 'resort_npc',
           onInteractId: 'talk_hotland_vendor',
         },
+        {
+          id: 'heats_flamesman_npc',
+          x: 270,
+          y: 132,
+          w: 18,
+          h: 20,
+          solid: true,
+          sprite: 'heats_npc',
+          onInteractId: 'talk_heats_flamesman',
+        },
+      ],
+      triggers: [],
+    },
+
+    hotland_box_puzzle: {
+      id: 'hotland_box_puzzle',
+      name: 'Hotland — Desafio das Caixas MTT',
+      width: 26,
+      height: 16,
+      tiles: (() => {
+        const g = makeGrid(26, 16, 29, 31);
+        paintRect(g, 0, 6, 2, 4, 29); // West from vent corridor
+        paintRect(g, 24, 6, 2, 4, 29); // East to cooking studio
+        paintRect(g, 3, 1, 16, 2, 30); // Lava upper
+        paintRect(g, 3, 13, 16, 2, 30); // Lava lower
+        paintRect(g, 6, 5, 11, 6, 32); // Catwalk firing deck
+        paintRect(g, 20, 1, 1, 14, 31); // Bulkhead
+        paintRect(g, 20, 6, 1, 4, flags.hotlandBoxSolved ? 29 : 33); // Laser gate
+        return g;
+      })(),
+      music: 'hotland',
+      encounterPool: ['vulkin', 'tsunderplane'],
+      encounterRate: 0.0035,
+      doors: [
+        {
+          x: 0,
+          y: 96,
+          w: 18,
+          h: 64,
+          targetRoom: 'hotland_vent_corridor',
+          spawnX: 398,
+          spawnY: 112,
+          spawnFacing: 'left',
+        },
+        {
+          x: 398,
+          y: 96,
+          w: 18,
+          h: 64,
+          targetRoom: 'hotland_cooking_studio',
+          spawnX: 28,
+          spawnY: 112,
+          spawnFacing: 'right',
+          requiredFlag: 'hotlandBoxSolved',
+          lockedMessage: 'O laser de segurança do estúdio só desliga após alinhar os 3 disparos nas caixas MTT!',
+        },
+      ],
+      objects: [
+        {
+          id: 'hl_box_sign',
+          x: 54,
+          y: 72,
+          w: 16,
+          h: 16,
+          solid: true,
+          sprite: 'sign',
+          onInteractId: 'sign_hotland_box',
+        },
+        {
+          id: 'hl_box_1',
+          x: 118,
+          y: 92,
+          w: 18,
+          h: 18,
+          solid: true,
+          sprite: Number(flags.hotlandBoxStep ?? 0) >= 1 || flags.hotlandBoxSolved ? 'switch_on' : 'switch_marked_off',
+          onInteractId: 'hit_hl_box_1',
+        },
+        {
+          id: 'hl_box_2',
+          x: 184,
+          y: 128,
+          w: 18,
+          h: 18,
+          solid: true,
+          sprite: Number(flags.hotlandBoxStep ?? 0) >= 2 || flags.hotlandBoxSolved ? 'switch_on' : 'switch_marked_off',
+          onInteractId: 'hit_hl_box_2',
+        },
+        {
+          id: 'hl_box_3',
+          x: 248,
+          y: 92,
+          w: 18,
+          h: 18,
+          solid: true,
+          sprite: flags.hotlandBoxSolved ? 'switch_on' : 'bomb_prop',
+          onInteractId: 'hit_hl_box_3',
+        },
+        {
+          id: 'mettaton_box_cameo',
+          x: 344,
+          y: 52,
+          w: 20,
+          h: 24,
+          solid: true,
+          sprite: 'mettaton_npc',
+          hiddenIfFlag: 'hotlandBoxSolved',
+          onInteractId: 'talk_mettaton_box_puzzle',
+        },
       ],
       triggers: [],
     },
@@ -482,8 +816,8 @@ export function buildHotlandRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
           y: 96,
           w: 18,
           h: 64,
-          targetRoom: 'hotland_vent_corridor',
-          spawnX: 398,
+          targetRoom: 'hotland_box_puzzle',
+          spawnX: 368,
           spawnY: 112,
           spawnFacing: 'left',
         },
@@ -660,7 +994,7 @@ export function buildHotlandRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
           y: 96,
           w: 18,
           h: 64,
-          targetRoom: 'hotland_muffet_lair',
+          targetRoom: 'hotland_conveyor_puzzle',
           spawnX: 28,
           spawnY: 112,
           spawnFacing: 'right',
@@ -725,6 +1059,103 @@ export function buildHotlandRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
       ],
     },
 
+    hotland_conveyor_puzzle: {
+      id: 'hotland_conveyor_puzzle',
+      name: 'Hotland — Esteiras & Setas MTT',
+      width: 26,
+      height: 16,
+      tiles: (() => {
+        const g = makeGrid(26, 16, 29, 31);
+        paintRect(g, 0, 6, 2, 4, 29); // West from news studio
+        paintRect(g, 24, 6, 2, 4, 29); // East to muffet lair
+        paintRect(g, 4, 3, 15, 2, 32); // Upper conveyor strip
+        paintRect(g, 4, 11, 15, 2, 32); // Lower conveyor strip
+        paintRect(g, 20, 1, 1, 14, 31); // Bulkhead
+        paintRect(g, 20, 6, 1, 4, flags.hotlandConveyorSolved ? 29 : 33); // Laser barrier
+        return g;
+      })(),
+      music: 'hotland',
+      encounterPool: ['pyrope', 'vulkin'],
+      encounterRate: 0.0035,
+      doors: [
+        {
+          x: 0,
+          y: 96,
+          w: 18,
+          h: 64,
+          targetRoom: 'hotland_news_studio',
+          spawnX: 334,
+          spawnY: 112,
+          spawnFacing: 'left',
+        },
+        {
+          x: 398,
+          y: 96,
+          w: 18,
+          h: 64,
+          targetRoom: 'hotland_muffet_lair',
+          spawnX: 28,
+          spawnY: 112,
+          spawnFacing: 'right',
+          requiredFlag: 'hotlandConveyorSolved',
+          lockedMessage: 'Sincronize os três relés de seta (Norte, Leste, Sul) para desligar a barreira!',
+        },
+      ],
+      objects: [
+        {
+          id: 'hl_conv_sign',
+          x: 52,
+          y: 72,
+          w: 16,
+          h: 16,
+          solid: true,
+          sprite: 'sign',
+          onInteractId: 'sign_hotland_conveyor',
+        },
+        {
+          id: 'hl_conv_1',
+          x: 112,
+          y: 52,
+          w: 16,
+          h: 16,
+          solid: true,
+          sprite: (Number(flags.hotlandConveyorMask ?? 0) & 1) || flags.hotlandConveyorSolved ? 'switch_on' : 'switch_marked_off',
+          onInteractId: 'toggle_hl_conv_1',
+        },
+        {
+          id: 'hl_conv_2',
+          x: 188,
+          y: 112,
+          w: 16,
+          h: 16,
+          solid: true,
+          sprite: (Number(flags.hotlandConveyorMask ?? 0) & 2) || flags.hotlandConveyorSolved ? 'switch_on' : 'switch_marked_off',
+          onInteractId: 'toggle_hl_conv_2',
+        },
+        {
+          id: 'hl_conv_3',
+          x: 256,
+          y: 176,
+          w: 16,
+          h: 16,
+          solid: true,
+          sprite: (Number(flags.hotlandConveyorMask ?? 0) & 4) || flags.hotlandConveyorSolved ? 'switch_on' : 'switch_marked_off',
+          onInteractId: 'toggle_hl_conv_3',
+        },
+        {
+          id: 'hl_conv_terminal',
+          x: 120,
+          y: 176,
+          w: 18,
+          h: 20,
+          solid: true,
+          sprite: 'terminal',
+          onInteractId: 'inspect_hl_conv_terminal',
+        },
+      ],
+      triggers: [],
+    },
+
     hotland_muffet_lair: {
       id: 'hotland_muffet_lair',
       name: 'Hotland — Salão das Aranhas',
@@ -738,8 +1169,8 @@ export function buildHotlandRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
           y: 96,
           w: 18,
           h: 64,
-          targetRoom: 'hotland_news_studio',
-          spawnX: 334,
+          targetRoom: 'hotland_conveyor_puzzle',
+          spawnX: 368,
           spawnY: 112,
           spawnFacing: 'left',
         },
@@ -842,6 +1273,16 @@ export function buildHotlandRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
           spawnFacing: 'up',
         },
         {
+          x: 192,
+          y: 302,
+          w: 64,
+          h: 18,
+          targetRoom: 'mtt_resort_alley',
+          spawnX: 168,
+          spawnY: 32,
+          spawnFacing: 'down',
+        },
+        {
           x: 430,
           y: 144,
           w: 18,
@@ -890,7 +1331,7 @@ export function buildHotlandRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
           w: 18,
           h: 20,
           solid: true,
-          sprite: 'resort_npc',
+          sprite: 'burgerpants_npc',
           onInteractId: 'talk_burgerpants_shop',
         },
         {
@@ -927,6 +1368,70 @@ export function buildHotlandRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
           id: 'resort_crack',
           x: 40,
           y: 54,
+          w: 24,
+          h: 24,
+          solid: false,
+          sprite: 'crack_lore',
+          onInteractId: 'inspect_resort_crack',
+        },
+      ],
+      triggers: [],
+    },
+
+    mtt_resort_alley: {
+      id: 'mtt_resort_alley',
+      name: 'MTT Resort — Beco das Compras',
+      width: 22,
+      height: 16,
+      tiles: alleyGrid,
+      music: 'town',
+      doors: [
+        {
+          x: 144,
+          y: 0,
+          w: 64,
+          h: 18,
+          targetRoom: 'mtt_resort_lobby',
+          spawnX: 216,
+          spawnY: 274,
+          spawnFacing: 'up',
+        },
+      ],
+      objects: [
+        {
+          id: 'alley_bratty_npc',
+          x: 112,
+          y: 108,
+          w: 18,
+          h: 22,
+          solid: true,
+          sprite: 'bratty_npc',
+          onInteractId: 'talk_bratty_alley',
+        },
+        {
+          id: 'alley_catty_npc',
+          x: 214,
+          y: 108,
+          w: 18,
+          h: 22,
+          solid: true,
+          sprite: 'catty_npc',
+          onInteractId: 'talk_catty_alley',
+        },
+        {
+          id: 'alley_sign',
+          x: 164,
+          y: 158,
+          w: 16,
+          h: 16,
+          solid: true,
+          sprite: 'sign',
+          onInteractId: 'inspect_alley_sign',
+        },
+        {
+          id: 'alley_crack',
+          x: 68,
+          y: 176,
           w: 24,
           h: 24,
           solid: false,
@@ -1062,10 +1567,12 @@ export function buildHotlandRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
           y: 112,
           w: 18,
           h: 64,
-          targetRoom: 'core_puzzle_nexus',
+          targetRoom: 'core_crossroads',
           spawnX: 28,
-          spawnY: 128,
+          spawnY: 112,
           spawnFacing: 'right',
+          requiredFlag: 'coreBranchesSolved',
+          lockedMessage: 'O portão para a Encruzilhada está bloqueado! Ative primeiro os dois nós nas Alas Oeste (Energia) e Leste (Espelhos).',
         },
       ],
       objects: [
@@ -1197,6 +1704,275 @@ export function buildHotlandRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
       triggers: [],
     },
 
+    core_crossroads: {
+      id: 'core_crossroads',
+      name: 'CORE — Encruzilhada Cibernética',
+      width: 24,
+      height: 16,
+      tiles: coreCrossroadsGrid,
+      music: 'core',
+      encounterPool: ['final_froggit', 'knight_knight'],
+      encounterRate: 0.006,
+      doors: [
+        {
+          x: 0,
+          y: 96,
+          w: 18,
+          h: 64,
+          targetRoom: 'core_entrance',
+          spawnX: 334,
+          spawnY: 128,
+          spawnFacing: 'left',
+        },
+        {
+          x: 366,
+          y: 96,
+          w: 18,
+          h: 64,
+          targetRoom: 'core_sage_chamber',
+          spawnX: 28,
+          spawnY: 112,
+          spawnFacing: 'right',
+          requiredFlag: 'coreConduitsSolved',
+          lockedMessage: 'O portão leste do CORE está bloqueado! Ative os 3 relés de energia nesta encruzilhada primeiro.',
+        },
+        {
+          x: 160,
+          y: 0,
+          w: 64,
+          h: 18,
+          targetRoom: 'core_secret_vault',
+          spawnX: 152,
+          spawnY: 168,
+          spawnFacing: 'up',
+          requiredFlag: 'coreConduitsSolved',
+          lockedMessage: 'O Cofre do Núcleo está trancado! Ative os 3 relés de energia nesta encruzilhada.',
+        },
+      ],
+      objects: [
+        {
+          id: 'core_crossroads_terminal',
+          x: 208,
+          y: 44,
+          w: 18,
+          h: 20,
+          solid: true,
+          sprite: 'terminal',
+          onInteractId: 'inspect_core_crossroads_console',
+        },
+        {
+          id: 'core_conduit_1_obj',
+          x: 56,
+          y: 52,
+          w: 16,
+          h: 16,
+          solid: true,
+          sprite: flags.coreConduit1 ? 'switch_on' : 'switch_off',
+          onInteractId: 'toggle_core_conduit_1',
+        },
+        {
+          id: 'core_conduit_2_obj',
+          x: 296,
+          y: 52,
+          w: 16,
+          h: 16,
+          solid: true,
+          sprite: flags.coreConduit2 ? 'switch_on' : 'switch_off',
+          onInteractId: 'toggle_core_conduit_2',
+        },
+        {
+          id: 'core_conduit_3_obj',
+          x: 112,
+          y: 192,
+          w: 16,
+          h: 16,
+          solid: true,
+          sprite: flags.coreConduit3 ? 'switch_on' : 'switch_off',
+          onInteractId: 'toggle_core_conduit_3',
+        },
+        {
+          id: 'core_crossroads_crack',
+          x: 244,
+          y: 176,
+          w: 24,
+          h: 24,
+          solid: false,
+          sprite: 'crack_lore',
+          onInteractId: 'inspect_core_observatory_crack',
+        },
+      ],
+      triggers: [],
+    },
+
+    core_sage_chamber: {
+      id: 'core_sage_chamber',
+      name: 'CORE — Caminho do Sábio',
+      width: 24,
+      height: 16,
+      tiles: coreSageGrid,
+      music: 'core',
+      encounterPool: ['final_froggit', 'madjick', 'vulkin_tsunderplane'],
+      encounterRate: 0.008,
+      doors: [
+        {
+          x: 0,
+          y: 96,
+          w: 18,
+          h: 64,
+          targetRoom: 'core_crossroads',
+          spawnX: 334,
+          spawnY: 112,
+          spawnFacing: 'left',
+        },
+        {
+          x: 366,
+          y: 96,
+          w: 18,
+          h: 64,
+          targetRoom: 'core_warrior_arena',
+          spawnX: 28,
+          spawnY: 112,
+          spawnFacing: 'right',
+        },
+      ],
+      objects: [
+        {
+          id: 'core_sage_sign',
+          x: 176,
+          y: 52,
+          w: 16,
+          h: 16,
+          solid: true,
+          sprite: 'sign',
+          onInteractId: 'inspect_core_nexus_console',
+        },
+        {
+          id: 'core_sage_terminal',
+          x: 176,
+          y: 114,
+          w: 22,
+          h: 20,
+          solid: true,
+          sprite: 'terminal',
+          onInteractId: 'inspect_core_west_terminal',
+        },
+      ],
+      triggers: [],
+    },
+
+    core_warrior_arena: {
+      id: 'core_warrior_arena',
+      name: 'CORE — Passarela do Guerreiro',
+      width: 24,
+      height: 16,
+      tiles: coreWarriorGrid,
+      music: 'core',
+      encounterPool: ['knight_knight', 'final_froggit', 'vulkin_tsunderplane'],
+      encounterRate: 0.011,
+      doors: [
+        {
+          x: 0,
+          y: 96,
+          w: 18,
+          h: 64,
+          targetRoom: 'core_sage_chamber',
+          spawnX: 334,
+          spawnY: 112,
+          spawnFacing: 'left',
+        },
+        {
+          x: 366,
+          y: 96,
+          w: 18,
+          h: 64,
+          targetRoom: 'core_laser_bridge',
+          spawnX: 28,
+          spawnY: 108,
+          spawnFacing: 'right',
+        },
+      ],
+      objects: [
+        {
+          id: 'core_warrior_starfait',
+          x: 184,
+          y: 114,
+          w: 16,
+          h: 16,
+          solid: false,
+          sprite: 'ribbon_sparkle',
+          hiddenIfFlag: 'coreEastLootTaken',
+          onInteractId: 'pickup_core_starfait',
+        },
+      ],
+      triggers: [],
+    },
+
+    core_laser_bridge: {
+      id: 'core_laser_bridge',
+      name: 'CORE — Ponte dos Lasers',
+      width: 26,
+      height: 15,
+      tiles: coreLaserGrid,
+      music: 'core',
+      encounterPool: ['madjick', 'knight_knight', 'vulkin_tsunderplane'],
+      encounterRate: 0.0085,
+      doors: [
+        {
+          x: 0,
+          y: 96,
+          w: 18,
+          h: 64,
+          targetRoom: 'core_warrior_arena',
+          spawnX: 334,
+          spawnY: 112,
+          spawnFacing: 'left',
+        },
+        {
+          x: 398,
+          y: 96,
+          w: 18,
+          h: 64,
+          targetRoom: 'core_puzzle_nexus',
+          spawnX: 28,
+          spawnY: 128,
+          spawnFacing: 'right',
+        },
+      ],
+      objects: [
+        {
+          id: 'core_laser_emitter_obj',
+          x: 196,
+          y: 80,
+          w: 18,
+          h: 18,
+          solid: false,
+          sprite: 'laser_emitter',
+          onInteractId: 'inspect_core_laser_console',
+        },
+        {
+          id: 'core_laser_sign',
+          x: 82,
+          y: 80,
+          w: 16,
+          h: 16,
+          solid: false,
+          sprite: 'sign',
+          onInteractId: 'inspect_core_laser_console',
+        },
+        {
+          id: 'core_laser_override_terminal',
+          x: 312,
+          y: 90,
+          w: 18,
+          h: 20,
+          solid: true,
+          sprite: 'terminal',
+          onInteractId: 'core_laser_override_action',
+        },
+      ],
+      triggers: [],
+    },
+
     core_puzzle_nexus: {
       id: 'core_puzzle_nexus',
       name: 'CORE — Núcleo de Controle',
@@ -1210,10 +1986,20 @@ export function buildHotlandRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
           y: 112,
           w: 18,
           h: 64,
-          targetRoom: 'core_entrance',
-          spawnX: 334,
-          spawnY: 128,
+          targetRoom: 'core_laser_bridge',
+          spawnX: 368,
+          spawnY: 108,
           spawnFacing: 'left',
+        },
+        {
+          x: 160,
+          y: 0,
+          w: 64,
+          h: 18,
+          targetRoom: 'core_observatory',
+          spawnX: 168,
+          spawnY: 190,
+          spawnFacing: 'up',
         },
         {
           x: 366,
@@ -1248,6 +2034,105 @@ export function buildHotlandRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
           solid: true,
           sprite: 'terminal',
           onInteractId: 'inspect_core_nexus_console',
+        },
+      ],
+      triggers: [],
+    },
+
+    core_observatory: {
+      id: 'core_observatory',
+      name: 'CORE — Mirante do Núcleo',
+      width: 22,
+      height: 15,
+      tiles: coreObsGrid,
+      music: 'core',
+      doors: [
+        {
+          x: 144,
+          y: 222,
+          w: 64,
+          h: 18,
+          targetRoom: 'core_puzzle_nexus',
+          spawnX: 184,
+          spawnY: 34,
+          spawnFacing: 'down',
+        },
+      ],
+      objects: [
+        {
+          id: 'core_obs_terminal',
+          x: 164,
+          y: 88,
+          w: 18,
+          h: 20,
+          solid: true,
+          sprite: 'terminal',
+          onInteractId: 'inspect_core_observatory_terminal',
+        },
+        {
+          id: 'core_obs_crack',
+          x: 108,
+          y: 120,
+          w: 24,
+          h: 24,
+          solid: false,
+          sprite: 'crack_lore',
+          onInteractId: 'inspect_core_observatory_crack',
+        },
+      ],
+      triggers: [],
+    },
+
+    core_secret_vault: {
+      id: 'core_secret_vault',
+      name: 'CORE — Cofre Científico Secreto',
+      width: 20,
+      height: 14,
+      tiles: coreVaultGrid,
+      music: 'core',
+      doors: [
+        {
+          x: 128,
+          y: 206,
+          w: 64,
+          h: 18,
+          targetRoom: 'core_crossroads',
+          spawnX: 184,
+          spawnY: 36,
+          spawnFacing: 'down',
+        },
+      ],
+      objects: [
+        {
+          id: 'core_vault_archive',
+          x: 150,
+          y: 62,
+          w: 22,
+          h: 20,
+          solid: true,
+          sprite: 'terminal',
+          onInteractId: 'inspect_core_vault_archive',
+        },
+        {
+          id: 'core_vault_cache',
+          x: 96,
+          y: 108,
+          w: 16,
+          h: 16,
+          solid: false,
+          sprite: 'ribbon_sparkle',
+          hiddenIfFlag: 'coreVaultLootTaken',
+          onInteractId: 'pickup_core_vault_loot',
+        },
+        {
+          id: 'core_vault_crack',
+          x: 208,
+          y: 108,
+          w: 24,
+          h: 24,
+          solid: false,
+          sprite: 'crack_lore',
+          onInteractId: 'inspect_core_observatory_crack',
         },
       ],
       triggers: [],

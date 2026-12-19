@@ -54,10 +54,10 @@ export function hotlandAct(b: HotBattle, act: string, tone: StoryRouteTone, wall
   }
 }
 
-/** Muffet: só termina depois de ~17 turnos, quando chega o telegrama (Pacifista e Neutra). Na Genocida ela luta até o fim. */
+/** Muffet: telegrama chega no turno 17 (Pacifista/Neutra), igual ao original. Na Genocida ela luta até o fim. */
 export function muffetTelegram(b: HotBattle, tone: StoryRouteTone): boolean {
   if (b.enemyId !== 'muffet_boss' || tone === 'genocide' || b.turnNumber < 17) return false;
-  b.messageText = '* Um telegrama chega para Muffet. Ela lê, suspira e deixa você passar.';
+  b.messageText = '* Um telegrama chega das aranhas das Ruínas! Muffet lê, sorri de lado e deixa você passar.';
   b.subPhase = 'end_wait';
   b.onWinAction = 'fled';
   return true;

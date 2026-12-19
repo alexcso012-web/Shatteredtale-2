@@ -22,6 +22,45 @@ function px(
   }
 }
 
+function fillEllipseSafe(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  rx: number,
+  ry: number,
+  rotation = 0
+): void {
+  if (typeof ctx.ellipse === 'function') {
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx, ry, rotation, 0, Math.PI * 2);
+    ctx.fill();
+    return;
+  }
+  ctx.save();
+  ctx.translate(cx, cy);
+  if (rotation) ctx.rotate(rotation);
+  ctx.scale(1, ry / Math.max(0.001, rx));
+  ctx.beginPath();
+  ctx.arc(0, 0, rx, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function quadCurveSafe(
+  ctx: CanvasRenderingContext2D,
+  cpx: number,
+  cpy: number,
+  x: number,
+  y: number
+): void {
+  if (typeof ctx.quadraticCurveTo === 'function') {
+    ctx.quadraticCurveTo(cpx, cpy, x, y);
+  } else {
+    ctx.lineTo(cpx, cpy);
+    ctx.lineTo(x, y);
+  }
+}
+
 export function drawTile(
   ctx: CanvasRenderingContext2D,
   tile: TileType,
@@ -35,31 +74,45 @@ export function drawTile(
 
   switch (tile) {
     case 0: {
-      // Ruins stone floor
+      // Ruins stone floor (beveled flagstones with subtle cracks)
       px(ctx, x, y, 16, 16, checker ? COLORS.ruinsFloor : COLORS.ruinsFloorAlt);
+      px(ctx, x, y + 15, 16, 1, 'rgba(0,0,0,0.22)');
+      px(ctx, x + 15, y, 1, 16, 'rgba(0,0,0,0.18)');
+      px(ctx, x + 1, y + 1, 13, 1, 'rgba(255,210,255,0.06)');
       if ((tx * 7 + ty * 13) % 5 === 0) {
         px(ctx, x + 3, y + 4, 4, 2, COLORS.ruinsFloorAccent);
         px(ctx, x + 9, y + 11, 3, 2, COLORS.ruinsFloorAccent);
+      } else if ((tx * 3 + ty * 11) % 9 === 0) {
+        px(ctx, x + 4, y + 9, 2, 1, '#1e0e29');
+        px(ctx, x + 6, y + 10, 3, 1, '#1e0e29');
       }
       break;
     }
     case 1: {
-      // Purple Ruins brick wall
+      // Purple Ruins brick wall (layered relief + bevel highlights)
       px(ctx, x, y, 16, 16, COLORS.ruinsWallMid);
       px(ctx, x, y, 16, 2, COLORS.ruinsWallLight);
-      px(ctx, x, y + 14, 16, 2, COLORS.ruinsWallDark);
-      px(ctx, x + 7, y + 2, 1, 6, COLORS.ruinsWallDark);
+      px(ctx, x, y + 2, 16, 1, '#8c54ab');
+      px(ctx, x, y + 13, 16, 3, COLORS.ruinsWallDark);
+      px(ctx, x + 7, y + 3, 1, 5, COLORS.ruinsWallDark);
       px(ctx, x, y + 8, 16, 1, COLORS.ruinsWallDark);
-      px(ctx, x + 15, y + 9, 1, 5, COLORS.ruinsWallDark);
+      px(ctx, x + 15, y + 9, 1, 4, COLORS.ruinsWallDark);
+      px(ctx, x + 2, y + 4, 3, 1, 'rgba(255,255,255,0.12)');
+      px(ctx, x + 9, y + 10, 4, 1, 'rgba(255,255,255,0.1)');
+      if ((tx + ty * 3) % 7 === 0) {
+        px(ctx, x + 4, y + 9, 2, 2, '#4a6b48'); // subtle mossy tuft
+      }
       break;
     }
     case 2: {
-      // Autumn leaves / mossy Ruins path
+      // Autumn leaves / mossy Ruins path (rich scattered leaf palette)
       px(ctx, x, y, 16, 16, COLORS.ruinsFloor);
-      px(ctx, x + 2, y + 3, 5, 4, COLORS.leavesRed);
-      px(ctx, x + 8, y + 8, 5, 4, COLORS.leavesGold);
-      px(ctx, x + 4, y + 10, 3, 3, COLORS.leavesRed);
-      px(ctx, x + 10, y + 2, 3, 3, COLORS.leavesGold);
+      px(ctx, x + 1, y + 2, 6, 4, COLORS.leavesRed);
+      px(ctx, x + 2, y + 3, 3, 2, '#b8394c');
+      px(ctx, x + 8, y + 7, 6, 5, COLORS.leavesGold);
+      px(ctx, x + 9, y + 8, 3, 2, '#f0b84f');
+      px(ctx, x + 3, y + 10, 4, 4, COLORS.leavesRed);
+      px(ctx, x + 10, y + 2, 4, 3, COLORS.leavesGold);
       break;
     }
     case 3: {
@@ -144,111 +197,134 @@ export function drawTile(
       break;
     }
     case 13: {
-      // Snowdin snow floor
-      px(ctx, x, y, 16, 16, checker ? COLORS.snowBase : '#e1ecfd');
-      if ((tx * 5 + ty * 11) % 7 === 0) {
-        px(ctx, x + 4, y + 5, 3, 2, COLORS.snowShade);
-        px(ctx, x + 10, y + 11, 2, 2, '#ffffff');
+      // Snowdin snow floor (soft drifts & sparkle glint)
+      px(ctx, x, y, 16, 16, checker ? COLORS.snowBase : '#dfebfc');
+      if ((tx * 5 + ty * 11) % 5 === 0) {
+        px(ctx, x + 2, y + 6, 5, 2, COLORS.snowShade);
+        px(ctx, x + 10, y + 11, 3, 2, '#f5f9ff');
+      }
+      if ((tx + ty * 3) % 13 === 0) {
+        const twinkle = Math.sin(time * 3 + tx) > 0.4;
+        px(ctx, x + 12, y + 3, 2, 2, twinkle ? '#ffffff' : '#c6dbf5');
       }
       break;
     }
     case 14: {
-      // Snowdin packed snow trail
-      px(ctx, x, y, 16, 16, checker ? COLORS.snowTrail : '#c1d4f0');
-      px(ctx, x + 3, y + 3, 3, 2, '#9fb6db');
-      px(ctx, x + 10, y + 10, 3, 2, '#9fb6db');
+      // Snowdin packed snow trail (trodden boot edge)
+      px(ctx, x, y, 16, 16, checker ? COLORS.snowTrail : '#bcd0ed');
+      px(ctx, x, y, 16, 1, '#9cb5db');
+      px(ctx, x + 2, y + 4, 4, 2, '#9ab2d9');
+      px(ctx, x + 9, y + 10, 4, 2, '#9ab2d9');
+      px(ctx, x + 6, y + 2, 3, 1, '#e8f1ff');
       break;
     }
     case 15: {
-      // Frozen reflective ice floor
-      px(ctx, x, y, 16, 16, COLORS.iceLight);
-      px(ctx, x + 2, y + 2, 5, 2, '#ffffff');
-      px(ctx, x + 7, y + 10, 6, 2, COLORS.iceDark);
+      // Frozen reflective ice floor (crystalline cracks & diagonal shine)
+      px(ctx, x, y, 16, 16, checker ? COLORS.iceLight : '#8fd6f7');
+      px(ctx, x + 1, y + 2, 6, 2, '#e6f9ff');
+      px(ctx, x + 3, y + 4, 4, 1, '#ffffff');
+      px(ctx, x + 8, y + 10, 6, 2, COLORS.iceDark);
+      px(ctx, x + 11, y + 8, 2, 2, '#d1f3ff');
       px(ctx, x, y + 15, 16, 1, COLORS.iceDark);
       break;
     }
     case 16: {
-      // Snow-covered pine tree wall (layered evergreen canopy with snow caps)
-      px(ctx, x, y, 16, 16, '#132620');
-      // Bottom pine tier
+      // Snow-covered pine tree wall (layered evergreen canopy with snow caps & depth)
+      px(ctx, x, y, 16, 16, '#10211c');
       px(ctx, x + 1, y + 9, 14, 5, COLORS.pineDark);
-      px(ctx, x + 2, y + 9, 12, 2, '#bdd4f2');
-      // Middle pine tier
+      px(ctx, x + 1, y + 9, 14, 2, '#b8d1f0');
       px(ctx, x + 3, y + 5, 10, 5, COLORS.pineMid);
       px(ctx, x + 3, y + 5, 10, 2, COLORS.pineSnow);
-      // Top pine crown
       px(ctx, x + 5, y + 1, 6, 4, COLORS.pineMid);
-      px(ctx, x + 6, y + 0, 4, 3, '#ffffff');
+      px(ctx, x + 6, y, 4, 3, '#ffffff');
       px(ctx, x + 5, y + 2, 6, 1, COLORS.pineSnow);
-      // Dark trunk hint at bottom center
       px(ctx, x + 6, y + 14, 4, 2, '#3d281a');
+      px(ctx, x + 2, y + 12, 2, 1, '#6899d6');
       break;
     }
     case 17: {
       // Frozen river / icy gorge
       px(ctx, x, y, 16, 16, COLORS.riverDeep);
-      const shimmer = Math.floor((time * 2 + tx) % 4);
-      px(ctx, x + 2 + shimmer * 2, y + 4, 6, 1, COLORS.riverIce);
-      px(ctx, x + 6 - shimmer, y + 11, 5, 1, '#79a6e8');
+      const shimmer = Math.floor((time * 2.2 + tx) % 4);
+      px(ctx, x + 2 + shimmer * 2, y + 3, 6, 1, COLORS.riverIce);
+      px(ctx, x + 6 - shimmer, y + 10, 6, 1, '#82b3f5');
+      px(ctx, x + 1, y + 14, 14, 1, '#102a52');
       break;
     }
     case 18: {
-      // Wooden Snowdin bridge planks
+      // Wooden Snowdin bridge planks (frost edge + iron nails)
       px(ctx, x, y, 16, 16, COLORS.woodBridge);
       px(ctx, x, y + 3, 16, 1, COLORS.woodBridgeAlt);
       px(ctx, x, y + 8, 16, 1, COLORS.woodBridgeAlt);
       px(ctx, x, y + 13, 16, 1, COLORS.woodBridgeAlt);
-      px(ctx, x, y, 16, 1, '#dce9fc');
+      px(ctx, x, y, 16, 2, '#dce9fc');
+      px(ctx, x + 2, y + 5, 1, 1, '#2a1a12');
+      px(ctx, x + 13, y + 5, 1, 1, '#2a1a12');
+      px(ctx, x + 2, y + 10, 1, 1, '#2a1a12');
+      px(ctx, x + 13, y + 10, 1, 1, '#2a1a12');
       break;
     }
     case 19: {
-      // Snowdin wooden cabin wall
+      // Snowdin wooden cabin wall (beveled logs + snow roof overhang)
       px(ctx, x, y, 16, 16, COLORS.cabinWall);
       px(ctx, x, y, 16, 4, '#e6f0ff');
-      px(ctx, x, y + 7, 16, 1, '#3d2418');
+      px(ctx, x, y + 4, 16, 1, '#9ab5d9');
+      px(ctx, x, y + 8, 16, 1, '#3d2418');
+      px(ctx, x, y + 12, 16, 1, '#3d2418');
       px(ctx, x, y + 13, 16, 3, COLORS.cabinTrim);
+      if (tx % 2 === 0) px(ctx, x + 14, y + 5, 2, 10, '#4f3122');
       break;
     }
     case 20: {
       // Grillby's / Inn warm wood floor
-      px(ctx, x, y, 16, 16, checker ? COLORS.tavernFloor : '#3c231a');
-      px(ctx, x, y + 7, 16, 1, '#2b1811');
+      px(ctx, x, y, 16, 16, checker ? COLORS.tavernFloor : '#42271d');
+      px(ctx, x, y + 7, 16, 1, '#291610');
+      px(ctx, x + 8, y, 1, 16, '#291610');
+      px(ctx, x + 2, y + 2, 4, 1, '#5e3a2c');
       break;
     }
     case 21: {
-      // Waterfall dark slate cavern floor
+      // Waterfall dark slate cavern floor (bioluminescent pebble specks)
       px(ctx, x, y, 16, 16, checker ? COLORS.wfStone : COLORS.wfStoneAlt);
-      if ((tx * 5 + ty * 3) % 7 === 0) {
-        px(ctx, x + 5, y + 7, 2, 1, '#25395e');
-        px(ctx, x + 9, y + 11, 2, 1, '#2d4775');
+      if ((tx * 5 + ty * 3) % 5 === 0) {
+        px(ctx, x + 4, y + 6, 3, 2, '#25395e');
+        px(ctx, x + 9, y + 11, 2, 1, '#325a94');
+      }
+      if ((tx * 3 + ty * 7) % 11 === 0) {
+        const g = Math.sin(time * 3 + tx) > 0;
+        px(ctx, x + 11, y + 4, 2, 2, g ? '#58e2ff' : '#2a7da6');
       }
       break;
     }
     case 22: {
-      // Waterfall deep glowing cavern wall
+      // Waterfall deep glowing cavern wall (mineral crystal veins)
       px(ctx, x, y, 16, 16, COLORS.wfWall);
       px(ctx, x, y, 16, 4, COLORS.wfWallTop);
-      px(ctx, x, y + 14, 16, 2, '#060c1a');
+      px(ctx, x, y + 4, 16, 1, '#296599');
+      px(ctx, x, y + 14, 16, 2, '#050b18');
       if ((tx + ty) % 3 === 0) {
-        px(ctx, x + 5, y + 7, 3, 2, '#1f4978');
-        px(ctx, x + 6, y + 7, 1, 1, '#58cfff');
+        const glow = Math.sin(time * 2.5 + tx * 2) > 0;
+        px(ctx, x + 4, y + 7, 4, 3, '#1f4978');
+        px(ctx, x + 5, y + 7, 2, 2, glow ? '#85f0ff' : '#40b4e6');
       }
       break;
     }
     case 23: {
       // Animated bioluminescent shallow water
       px(ctx, x, y, 16, 16, COLORS.wfWaterDark);
-      const shimmer = Math.floor((time * 2.6 + tx + ty * 0.5) % 4);
+      const shimmer = Math.floor((time * 2.8 + tx + ty * 0.5) % 4);
       px(ctx, x + 2 + shimmer * 2, y + 4, 5, 1, COLORS.wfWaterGlow);
-      px(ctx, x + 7 - shimmer, y + 11, 6, 1, '#3196c4');
+      px(ctx, x + 7 - shimmer, y + 10, 6, 1, '#38b6ff');
+      px(ctx, x + 12 - shimmer, y + 7, 2, 1, '#a6f3ff');
       break;
     }
     case 24: {
       // Rushing chasm / waterfall basin (solid)
-      px(ctx, x, y, 16, 16, '#05152e');
-      const flow = Math.floor((time * 7 + ty * 3) % 8);
-      px(ctx, x + 3, y + flow, 2, 4, '#2b86bd');
-      px(ctx, x + 10, y + ((flow + 4) % 8), 2, 4, '#5cf2ff');
+      px(ctx, x, y, 16, 16, '#05142b');
+      const flow = Math.floor((time * 8 + ty * 3) % 8);
+      px(ctx, x + 2, y + flow, 3, 5, '#2b86bd');
+      px(ctx, x + 9, y + ((flow + 4) % 8), 3, 5, '#5cf2ff');
+      px(ctx, x + 10, y + ((flow + 5) % 8), 1, 2, '#e6fcff');
       break;
     }
     case 25: {
@@ -256,9 +332,10 @@ export function drawTile(
       px(ctx, x, y, 16, 16, COLORS.wfBoardwalk);
       px(ctx, x, y + 4, 16, 1, COLORS.wfBoardwalkAlt);
       px(ctx, x, y + 9, 16, 1, COLORS.wfBoardwalkAlt);
-      px(ctx, x, y + 14, 16, 1, '#241a24');
-      px(ctx, x + 2, y + 2, 1, 1, '#6e6485');
-      px(ctx, x + 13, y + 11, 1, 1, '#6e6485');
+      px(ctx, x, y + 14, 16, 1, '#1f1621');
+      px(ctx, x + 2, y + 2, 1, 1, '#7a7096');
+      px(ctx, x + 13, y + 11, 1, 1, '#7a7096');
+      px(ctx, x + 5, y + 6, 5, 1, '#3f6e8c');
       break;
     }
     case 26: {
@@ -269,6 +346,7 @@ export function drawTile(
         const rx = x + 2 + i * 3 + (i % 2 === 0 ? sway : 0);
         px(ctx, rx, y + 3, 2, 12, '#0e475c');
         px(ctx, rx, y + 2, 2, 3, COLORS.wfReedLight);
+        if (i === 1) px(ctx, rx, y + 1, 1, 1, '#d4fbff');
       }
       break;
     }
@@ -278,103 +356,124 @@ export function drawTile(
       px(ctx, x + 1, y + 1, 14, 14, COLORS.wfLotus);
       px(ctx, x + 3, y + 3, 10, 10, '#62f2c8');
       px(ctx, x + 6, y + 6, 4, 4, '#e0fff6');
+      px(ctx, x + 7, y + 1, 2, 2, '#b8ffe9');
       break;
     }
     case 28: {
-      // Gaster Limbo monochrome floor
-      px(ctx, x, y, 16, 16, checker ? '#15151a' : '#101014');
+      // Gaster Limbo monochrome void tile
+      px(ctx, x, y, 16, 16, checker ? '#16161c' : '#0f0f14');
       if ((tx + ty) % 5 === 0) {
-        px(ctx, x + 7, y + 7, 2, 2, '#282830');
+        px(ctx, x + 7, y + 7, 2, 2, Math.sin(time * 3 + tx) > 0.5 ? '#3a3a4a' : '#24242e');
       }
       break;
     }
     case 29: {
-      // Hotland industrial steel catwalk floor
+      // Hotland industrial steel catwalk floor (rivets + warm underglow)
       px(ctx, x, y, 16, 16, checker ? COLORS.hotlandFloor : COLORS.hotlandFloorAlt);
+      px(ctx, x, y, 16, 1, '#8c4438');
       px(ctx, x, y + 15, 16, 1, '#260d0b');
-      if ((tx + ty) % 4 === 0) {
-        px(ctx, x + 2, y + 2, 2, 2, '#6e3229');
-        px(ctx, x + 12, y + 11, 2, 2, '#6e3229');
+      if ((tx + ty) % 3 === 0) {
+        px(ctx, x + 2, y + 2, 2, 2, '#421a16');
+        px(ctx, x + 12, y + 11, 2, 2, '#421a16');
       }
       break;
     }
     case 30: {
       // Hotland bubbling magma chasm (solid)
       px(ctx, x, y, 16, 16, COLORS.hotlandLava);
-      const pulse = Math.floor((time * 3 + tx + ty) % 4);
+      const pulse = Math.floor((time * 3.5 + tx + ty) % 4);
       px(ctx, x + 2 + pulse * 2, y + 4, 5, 2, COLORS.hotlandLavaGlow);
-      px(ctx, x + 7 - pulse, y + 10, 4, 2, '#ffe44d');
+      px(ctx, x + 7 - pulse, y + 10, 5, 2, '#ffe44d');
+      px(ctx, x + 9 - pulse, y + 10, 2, 1, '#ffffff');
       break;
     }
     case 31: {
-      // Hotland steel crimson wall
+      // Hotland steel crimson wall (bevel + caution stripe)
       px(ctx, x, y, 16, 16, COLORS.hotlandWall);
-      px(ctx, x, y, 16, 3, '#522227');
+      px(ctx, x, y, 16, 3, '#61282e');
       px(ctx, x, y + 14, 16, 2, '#140608');
-      px(ctx, x + 6, y + 6, 4, 4, '#451c20');
+      px(ctx, x + 5, y + 6, 6, 4, '#4d1f24');
+      px(ctx, x + 6, y + 7, 4, 2, '#7d3038');
+      if (tx % 3 === 0) px(ctx, x + 2, y + 12, 12, 1, '#b85b33');
       break;
     }
     case 32: {
       // Hotland steam vent metal grate
       px(ctx, x, y, 16, 16, COLORS.hotlandVent);
       for (let gy = 2; gy <= 12; gy += 4) {
-        px(ctx, x + 2, y + gy, 12, 2, '#241418');
+        px(ctx, x + 2, y + gy, 12, 2, '#1f1014');
+        px(ctx, x + 2, y + gy + 2, 12, 1, '#6e474b');
       }
-      if (Math.sin(time * 5 + tx) > 0.75) {
-        px(ctx, x + 5, y + 3, 6, 2, 'rgba(255,255,255,0.4)');
+      if (Math.sin(time * 5 + tx) > 0.65) {
+        px(ctx, x + 4, y + 3, 8, 2, 'rgba(255,240,220,0.45)');
       }
       break;
     }
     case 33: {
       // Active red laser barrier (solid!)
       px(ctx, x, y, 16, 16, COLORS.hotlandFloorAlt);
-      const beamColor = Math.sin(time * 18) > 0 ? '#ff3344' : '#ff8899';
+      const beamColor = Math.sin(time * 20) > 0 ? '#ff2940' : '#ff8090';
+      px(ctx, x + 5, y, 6, 16, 'rgba(255,50,70,0.35)');
       px(ctx, x + 6, y, 4, 16, beamColor);
       px(ctx, x + 7, y, 2, 16, '#ffffff');
       break;
     }
     case 34: {
-      // MTT Resort marble / studio tile
+      // MTT Resort marble / studio tile (glossy checkered glint)
       px(ctx, x, y, 16, 16, checker ? COLORS.resortMarble : COLORS.resortMarbleAlt);
+      px(ctx, x, y + 15, 16, 1, 'rgba(0,0,0,0.22)');
       if ((tx * 3 + ty) % 5 === 0) {
-        px(ctx, x + 3, y + 4, 4, 1, '#6e4e7d');
+        px(ctx, x + 2, y + 3, 5, 1, '#a67db8');
+        px(ctx, x + 4, y + 4, 3, 1, '#d8b4e8');
       }
       break;
     }
     case 35: {
-      // CORE glowing cyber grid floor
-      px(ctx, x, y, 16, 16, checker ? COLORS.coreFloor : '#112547');
+      // CORE glowing cyber grid floor (animated circuit pulses)
+      px(ctx, x, y, 16, 16, checker ? COLORS.coreFloor : '#0e1f40');
       px(ctx, x, y, 16, 1, COLORS.coreGrid);
       px(ctx, x, y, 1, 16, COLORS.coreGrid);
+      const pulseOn = Math.sin(time * 4 + (tx + ty) * 0.7) > 0.4;
       if ((tx + ty) % 4 === 0) {
-        px(ctx, x + 6, y + 6, 4, 4, '#24588f');
+        px(ctx, x + 5, y + 5, 6, 6, '#1f4f85');
+        px(ctx, x + 6, y + 6, 4, 4, pulseOn ? '#5cf2ff' : '#2c7cc4');
+      } else if ((tx * 3 + ty) % 7 === 0) {
+        px(ctx, x + 2, y + 8, 12, 1, pulseOn ? '#48b8ff' : '#1b3d6b');
       }
       break;
     }
     case 36: {
-      // CORE dark cyber wall
+      // CORE dark cyber wall (machined steel + glowing data strips)
       px(ctx, x, y, 16, 16, COLORS.coreWall);
-      px(ctx, x, y, 16, 3, '#1f4478');
+      px(ctx, x, y, 16, 3, '#255291');
+      px(ctx, x, y + 3, 16, 1, '#58bfff');
       px(ctx, x, y + 14, 16, 2, '#040a17');
       if ((tx + ty) % 2 === 0) {
-        px(ctx, x + 6, y + 6, 4, 3, '#38b6ff');
+        const blink = Math.sin(time * 5 + tx * 2 + ty) > 0;
+        px(ctx, x + 5, y + 6, 6, 4, '#13284a');
+        px(ctx, x + 6, y + 7, 4, 2, blink ? '#66f2ff' : '#2b88d9');
       }
       break;
     }
     case 37: {
-      // True Lab dark cold metal floor
-      px(ctx, x, y, 16, 16, checker ? COLORS.trueLabFloor : '#11161f');
-      px(ctx, x, y + 15, 16, 1, '#090c12');
+      // True Lab dark cold metal floor (sterile panel seams & faint sheen)
+      px(ctx, x, y, 16, 16, checker ? COLORS.trueLabFloor : '#121822');
+      px(ctx, x, y + 15, 16, 1, '#080a0f');
+      px(ctx, x + 15, y, 1, 16, '#080a0f');
       if ((tx + ty) % 5 === 0) {
-        px(ctx, x + 4, y + 4, 3, 2, '#1f2b3a');
+        px(ctx, x + 4, y + 4, 4, 2, '#223142');
       }
       break;
     }
     case 38: {
-      // True Lab dark reinforced wall
+      // True Lab dark reinforced wall (warning light & conduit)
       px(ctx, x, y, 16, 16, COLORS.trueLabWall);
-      px(ctx, x, y, 16, 3, '#334154');
+      px(ctx, x, y, 16, 3, '#38475c');
       px(ctx, x, y + 14, 16, 2, '#07090d');
+      if ((tx + ty) % 4 === 0) {
+        const led = Math.sin(time * 3 + tx) > 0.2 ? '#44e0a0' : '#1b473a';
+        px(ctx, x + 7, y + 6, 2, 2, led);
+      }
       break;
     }
     case 39: {
@@ -382,40 +481,47 @@ export function drawTile(
       px(ctx, x, y, 16, 16, checker ? COLORS.newHomeFloor : COLORS.newHomeFloorAlt);
       px(ctx, x, y + 15, 16, 1, '#2d313d');
       px(ctx, x + 15, y, 1, 16, '#2d313d');
+      if ((tx * 3 + ty) % 7 === 0) px(ctx, x + 3, y + 4, 4, 2, '#73798c');
       break;
     }
     case 40: {
       // New Home gray architectural wall / arch
       px(ctx, x, y, 16, 16, COLORS.newHomeWall);
-      px(ctx, x, y, 16, 3, '#575d6e');
+      px(ctx, x, y, 16, 3, '#62687a');
+      px(ctx, x, y + 3, 16, 1, '#393d4a');
       px(ctx, x, y + 14, 16, 2, '#14171f');
       break;
     }
     case 41: {
       // Asgore's House gray-gold floor
-      px(ctx, x, y, 16, 16, checker ? '#4f5461' : '#454954');
+      px(ctx, x, y, 16, 16, checker ? '#525766' : '#454954');
       px(ctx, x, y + 15, 16, 1, '#31343d');
+      px(ctx, x + 15, y, 1, 16, '#383c47');
       break;
     }
     case 42: {
       // Asgore's House gray-gold wall
       px(ctx, x, y, 16, 16, '#2b2e38');
-      px(ctx, x, y, 16, 3, '#636878');
+      px(ctx, x, y, 16, 3, '#72788a');
+      px(ctx, x, y + 3, 16, 1, '#a68737');
       px(ctx, x, y + 14, 16, 2, '#16181f');
       break;
     }
     case 43: {
       // Asgore's House warm golden amber rug
       px(ctx, x, y, 16, 16, checker ? '#8f722e' : '#7d6224');
+      px(ctx, x, y, 16, 1, '#c9a145');
       if (tx % 2 === 0) {
         px(ctx, x + 3, y + 3, 10, 10, '#a68737');
+        px(ctx, x + 6, y + 6, 4, 4, '#d9b555');
       }
       break;
     }
     case 44: {
-      // Judgement Hall sunlit golden & gray floor
+      // Judgement Hall sunlit golden & gray floor (dramatic warm shafts)
       const sunBand = tx % 4 === 1 || tx % 4 === 2;
       px(ctx, x, y, 16, 16, sunBand ? COLORS.judgementGoldFloor : '#4a4e5c');
+      if (sunBand && (tx + ty) % 3 === 0) px(ctx, x + 2, y + 3, 6, 2, '#ffeb9e');
       px(ctx, x, y + 15, 16, 1, sunBand ? '#967c33' : '#2e313b');
       break;
     }
@@ -423,40 +529,45 @@ export function drawTile(
       // Judgement Hall tall golden pillar/wall
       px(ctx, x, y, 16, 16, COLORS.judgementPillar);
       px(ctx, x + 2, y, 12, 16, '#8f7934');
-      px(ctx, x + 5, y + 2, 6, 12, '#d4b550');
+      px(ctx, x + 5, y + 1, 6, 13, '#e3c35c');
+      px(ctx, x + 6, y + 2, 2, 11, '#fff0a8');
       px(ctx, x, y + 14, 16, 2, '#2b2310');
       break;
     }
     case 46: {
       // Throne Room golden flower bed border
       px(ctx, x, y, 16, 16, checker ? '#4c5434' : '#3e4729');
+      const sway = Math.sin(time * 2 + tx) > 0 ? 1 : 0;
       if ((tx * 5 + ty * 3) % 3 === 0) {
-        px(ctx, x + 4, y + 5, 4, 4, '#ffdf38');
-        px(ctx, x + 9, y + 9, 3, 3, '#ffdf38');
+        px(ctx, x + 4 + sway, y + 5, 4, 4, '#ffdf38');
+        px(ctx, x + 9 - sway, y + 9, 3, 3, '#ffe97d');
+        px(ctx, x + 6, y + 11, 2, 2, '#2a6b31');
       }
       break;
     }
     case 47: {
       // Barrier white-gold radiant floor
       px(ctx, x, y, 16, 16, checker ? COLORS.barrierFloor : '#aeb2bf');
+      const glint = Math.sin(time * 4 + tx + ty) > 0.3;
       if ((tx + ty) % 3 === 0) {
-        px(ctx, x + 5, y + 5, 6, 6, '#e3e7f2');
+        px(ctx, x + 5, y + 5, 6, 6, glint ? '#ffffff' : '#dce2f0');
       }
       break;
     }
     case 48: {
       // Surface lush sunlit grass
       px(ctx, x, y, 16, 16, checker ? COLORS.surfaceGrass : COLORS.surfaceGrassAlt);
-      if ((tx + ty) % 4 === 0) {
-        px(ctx, x + 3, y + 6, 2, 2, '#99f073');
-        px(ctx, x + 10, y + 11, 2, 2, '#ffe44d');
+      if ((tx + ty) % 3 === 0) {
+        px(ctx, x + 3, y + 5, 2, 3, '#99f073');
+        px(ctx, x + 10, y + 10, 2, 2, tx % 2 === 0 ? '#ffe44d' : '#ff99cc');
       }
       break;
     }
     case 49: {
       // Surface horizon cliff edge (solid)
-      px(ctx, x, y, 16, 16, '#d97852');
+      px(ctx, x, y, 16, 16, '#c76944');
       px(ctx, x, y, 16, 7, '#ffad66');
+      px(ctx, x, y + 6, 16, 2, '#eb864b');
       px(ctx, x, y + 12, 16, 4, '#3d592d');
       break;
     }
@@ -765,11 +876,119 @@ export function drawRoomObject(
       px(ctx, x + 1, y + 1, w - 2, h - 2, '#69412b');
       px(ctx, x + 2, y + 2, w - 4, 6, '#f2e8d5');
       px(ctx, x + 2, y + 8, w - 4, h - 10, '#8c3142');
+      px(ctx, x + 2, y + 8, w - 4, 2, '#b84f63');
+      break;
+    case 'toriel_bed':
+      px(ctx, x, y, w, h, '#593321');
+      px(ctx, x + 2, y + 2, w - 4, 8, '#f5efe6');
+      px(ctx, x + 4, y + 3, Math.floor((w - 10) / 2), 5, '#e8dfd1');
+      px(ctx, x + Math.floor(w / 2) + 1, y + 3, Math.floor((w - 10) / 2), 5, '#e8dfd1');
+      px(ctx, x + 2, y + 10, w - 4, h - 12, '#603578');
+      px(ctx, x + 2, y + 10, w - 4, 3, '#8952a8');
+      px(ctx, x + 4, y + h - 6, w - 8, 2, '#e3c062');
       break;
     case 'table_pie':
       px(ctx, x + 1, y + 2, w - 2, h - 4, '#7d4d30');
-      px(ctx, x + 5, y + 4, 6, 5, '#f0c869');
+      px(ctx, x + 3, y + 4, w - 6, h - 8, '#a06743');
+      px(ctx, x + 6, y + 4, 8, 6, '#f0c869');
+      px(ctx, x + 8, y + 5, 4, 3, '#c9883c');
       break;
+    case 'mirror':
+      px(ctx, x + 1, y, w - 2, h, '#6e492e');
+      px(ctx, x + 3, y + 2, w - 6, h - 4, '#92b4cc');
+      px(ctx, x + 4, y + 3, 2, h - 8, '#d4ebfa');
+      px(ctx, x + 7, y + 5, 2, 3, '#cbe3f5');
+      px(ctx, x, y + h - 3, w, 3, '#4f321e');
+      break;
+    case 'flower_vase':
+      px(ctx, x + 4, y + 8, 8, 7, '#d9cfc1');
+      px(ctx, x + 5, y + 9, 6, 4, '#9c6e8f');
+      px(ctx, x + 6, y + 4, 1, 4, '#4e8a41');
+      px(ctx, x + 9, y + 3, 1, 5, '#4e8a41');
+      px(ctx, x + 5, y + 2, 3, 3, '#ffd942');
+      px(ctx, x + 8, y + 1, 3, 3, '#ffe878');
+      break;
+    case 'toy_chest':
+      px(ctx, x + 1, y + 3, w - 2, h - 4, '#945331');
+      px(ctx, x + 1, y + 3, w - 2, 4, '#b86c43');
+      px(ctx, x + 2, y + 7, w - 4, 1, '#472512');
+      px(ctx, x + Math.floor(w / 2) - 2, y + 6, 4, 3, '#f0c869');
+      px(ctx, x + 4, y + 10, 4, 3, '#5798d4');
+      px(ctx, x + 11, y + 10, 4, 3, '#d95b6e');
+      break;
+    case 'family_frame':
+      px(ctx, x, y + 1, w, h - 2, '#9e7438');
+      px(ctx, x + 2, y + 3, w - 4, h - 6, '#36293d');
+      px(ctx, x + 4, y + 5, 4, 5, '#f2ede4');
+      px(ctx, x + 10, y + 4, 4, 6, '#e6b85c');
+      px(ctx, x + 7, y + 7, 3, 3, '#72b859');
+      px(ctx, x + 3, y + h - 4, w - 6, 1, '#d9aa4e');
+      break;
+    case 'garden_bench':
+      px(ctx, x, y + 2, w, 4, '#7d4d30');
+      px(ctx, x, y + 7, w, 5, '#99623d');
+      px(ctx, x + 2, y + 12, 3, 4, '#472b19');
+      px(ctx, x + w - 5, y + 12, 3, 4, '#472b19');
+      break;
+    case 'watering_can':
+      px(ctx, x + 4, y + 6, 8, 7, '#5fa395');
+      px(ctx, x + 5, y + 7, 6, 2, '#86ccc0');
+      px(ctx, x + 11, y + 7, 4, 2, '#4c8579');
+      px(ctx, x + 14, y + 6, 2, 2, '#d8f0ec');
+      px(ctx, x + 2, y + 7, 2, 4, '#4c8579');
+      break;
+    case 'cactus':
+      px(ctx, x + 4, y + 12, 8, 6, '#a65c3a');
+      px(ctx, x + 3, y + 11, 10, 2, '#c7754e');
+      px(ctx, x + 6, y + 3, 4, 9, '#4c9954');
+      px(ctx, x + 3, y + 5, 3, 2, '#3d7d44');
+      px(ctx, x + 3, y + 3, 2, 3, '#4c9954');
+      px(ctx, x + 10, y + 6, 3, 2, '#3d7d44');
+      px(ctx, x + 11, y + 4, 2, 3, '#4c9954');
+      px(ctx, x + 7, y + 1, 2, 2, '#ff8cb3');
+      break;
+    case 'pantry':
+      px(ctx, x, y, w, h, '#69412b');
+      px(ctx, x + 2, y + 3, w - 4, 5, '#3d2417');
+      px(ctx, x + 3, y + 4, 3, 4, '#d9534f');
+      px(ctx, x + 8, y + 4, 3, 4, '#f0c869');
+      px(ctx, x + 13, y + 4, 3, 4, '#7d52a8');
+      px(ctx, x + 2, y + 10, w - 4, 5, '#3d2417');
+      px(ctx, x + 4, y + 11, 4, 4, '#a6cf82');
+      px(ctx, x + 10, y + 11, 4, 4, '#e6d8b8');
+      break;
+    case 'wardrobe':
+      px(ctx, x + 1, y, w - 2, h, '#6e492e');
+      px(ctx, x + 3, y + 2, Math.floor((w - 7) / 2), h - 4, '#875c3c');
+      px(ctx, x + Math.floor(w / 2) + 1, y + 2, Math.floor((w - 7) / 2), h - 4, '#875c3c');
+      px(ctx, x + Math.floor(w / 2) - 2, y + Math.floor(h / 2), 1, 2, '#f0c869');
+      px(ctx, x + Math.floor(w / 2) + 2, y + Math.floor(h / 2), 1, 2, '#f0c869');
+      break;
+    case 'diary_desk':
+      px(ctx, x, y + 3, w, h - 3, '#73482e');
+      px(ctx, x + 2, y + 5, w - 4, 4, '#946243');
+      px(ctx, x + 4, y + 3, 7, 5, '#f2e8d5');
+      px(ctx, x + 5, y + 4, 5, 1, '#5e3c6e');
+      px(ctx, x + 14, y + 2, 3, 4, '#d95b6e');
+      px(ctx, x + 2, y + h - 4, 3, 4, '#452818');
+      px(ctx, x + w - 5, y + h - 4, 3, 4, '#452818');
+      break;
+    case 'window_ruins':
+      px(ctx, x, y, w, h, '#6e492e');
+      px(ctx, x + 2, y + 2, w - 4, h - 4, '#36214d');
+      px(ctx, x + 2, y + 2, w - 4, Math.floor((h - 4) / 2), '#523273');
+      px(ctx, x + Math.floor(w / 2), y + 2, 1, h - 4, '#6e492e');
+      px(ctx, x + 2, y + Math.floor(h / 2), w - 4, 1, '#6e492e');
+      px(ctx, x + 4, y + 4, 2, 2, '#e6d39c');
+      break;
+    case 'lamp_warm': {
+      const glow = Math.sin(time * 2.5) > 0 ? 1 : 0;
+      px(ctx, x + 3, y + 2, 10, 6, glow ? '#ffe89e' : '#f5d273');
+      px(ctx, x + 2, y + 6, 12, 2, '#e0a943');
+      px(ctx, x + 7, y + 8, 2, 6, '#5c3c29');
+      px(ctx, x + 5, y + 13, 6, 2, '#472c1d');
+      break;
+    }
     case 'ribbon_sparkle':
     case 'knife_sparkle': {
       const blink = Math.sin(time * 6) > 0;
@@ -800,43 +1019,53 @@ export function drawRoomObject(
       drawToriel(ctx, x, y, 'down', 0, false);
       break;
     case 'blue_npc': {
-      // Blue Natsuki: human boy with wolf ears & tail, blue hoodie, cyan eye accent
-      px(ctx, x + 2, y + 16, 12, 2, 'rgba(0,0,0,0.4)');
-      // Wolf tail wagging slightly
-      const wag = Math.round(Math.sin(time * 3) * 1);
-      px(ctx, x + 12, y + 11 + wag, 4, 3, '#4c658f');
-      // Wolf ears
-      px(ctx, x + 3, y - 5, 3, 5, '#4c658f');
-      px(ctx, x + 10, y - 5, 3, 5, '#4c658f');
-      // Hair & head
-      px(ctx, x + 3, y - 2, 10, 8, '#283652');
-      px(ctx, x + 4, y + 1, 8, 5, '#f2d9c2');
-      px(ctx, x + 5, y + 3, 2, 1, '#1a2336');
-      px(ctx, x + 9, y + 3, 2, 2, '#38b6ff'); // glowing cyan eye
-      // Blue hoodie + fur collar
+      // Blue Natsuki (AU): 16yo human boy, wolf ears & fluffy tail, Sans-style expressive eye sockets, blue hoodie with white fur trim!
+      px(ctx, x + 2, y + 16, 12, 2, 'rgba(0,0,0,0.42)');
+      const wag = Math.round(Math.sin(time * 3.5) * 1.5);
+      // Fluffy wolf tail
+      px(ctx, x + 12, y + 10 + wag, 5, 4, '#3f5a87');
+      px(ctx, x + 15, y + 10 + wag, 2, 2, '#dce9fc');
+      // Wolf ears with inner fur
+      px(ctx, x + 2, y - 6, 4, 6, '#3f5a87');
+      px(ctx, x + 3, y - 4, 2, 3, '#b8d0f2');
+      px(ctx, x + 10, y - 6, 4, 6, '#3f5a87');
+      px(ctx, x + 11, y - 4, 2, 3, '#b8d0f2');
+      // Messy dark blue-black hair & human face
+      px(ctx, x + 2, y - 3, 12, 6, '#1f2b45');
+      px(ctx, x + 4, y + 1, 8, 5, '#f4dcc7');
+      // Sans-style dark eye sockets + lazy grin + subtle cyan half-soul glint
+      px(ctx, x + 4, y + 2, 3, 2, '#101624');
+      px(ctx, x + 9, y + 2, 3, 2, '#101624');
+      px(ctx, x + 10, y + 2, 1, 1, '#5cf2ff');
+      px(ctx, x + 6, y + 5, 4, 1, '#261f2e');
+      // Signature blue hoodie + fur collar + pocket trim
       px(ctx, x + 2, y + 6, 12, 7, '#2759a8');
-      px(ctx, x + 4, y + 6, 8, 2, '#dce9fc');
-      // Shorts / sneakers
+      px(ctx, x + 4, y + 6, 8, 2, '#edf4ff');
+      px(ctx, x + 3, y + 10, 10, 1, '#1a3c75');
       px(ctx, x + 4, y + 13, 3, 4, '#1b2233');
       px(ctx, x + 9, y + 13, 3, 4, '#1b2233');
+      px(ctx, x + 4, y + 16, 3, 1, '#e8eefc');
+      px(ctx, x + 9, y + 16, 3, 1, '#e8eefc');
       break;
     }
     case 'zack_npc': {
-      // Zack: younger brother in Royal Guard armor & flowing bright red scarf!
-      px(ctx, x + 2, y + 16, 12, 2, 'rgba(0,0,0,0.4)');
-      // Flowing red scarf tail
-      const flutter = Math.round(Math.sin(time * 5) * 1);
-      px(ctx, x + 12, y + 6 + flutter, 4, 5, '#e84338');
-      // Hair / ears
-      px(ctx, x + 4, y - 3, 8, 4, '#3a2b28');
-      px(ctx, x + 4, y, 8, 6, '#f4dec8');
-      px(ctx, x + 5, y + 2, 2, 1, '#261a18');
-      px(ctx, x + 9, y + 2, 2, 1, '#261a18');
-      // Red scarf & Royal Guard armor chestplate
+      // Zack (AU): 15yo Royal Guard rookie, energetic human face, bright red scarf, white armor & gold crest!
+      px(ctx, x + 2, y + 16, 12, 2, 'rgba(0,0,0,0.42)');
+      const flutter = Math.round(Math.sin(time * 5.2) * 1.5);
+      // Long flowing red scarf tail
+      px(ctx, x + 12, y + 6 + flutter, 5, 4, '#e84338');
+      px(ctx, x + 14, y + 9 + flutter, 3, 3, '#c4271d');
+      // Energetic dark brown hair & human face
+      px(ctx, x + 3, y - 4, 10, 5, '#3b2824');
+      px(ctx, x + 4, y, 8, 6, '#f6e0cc');
+      px(ctx, x + 5, y + 2, 2, 2, '#241814');
+      px(ctx, x + 9, y + 2, 2, 2, '#241814');
+      px(ctx, x + 6, y + 5, 4, 1, '#8c3d32'); // cheerful grin
+      // Red scarf & white Royal Guard armor chestplate with gold badge
       px(ctx, x + 3, y + 5, 10, 3, '#e84338');
-      px(ctx, x + 3, y + 8, 10, 5, '#e6eaf2');
+      px(ctx, x + 3, y + 8, 10, 5, '#edf1f7');
       px(ctx, x + 6, y + 9, 4, 2, '#ffe44d');
-      // Red gloves & boots
+      // Red gloves & sturdy boots
       px(ctx, x + 1, y + 8, 2, 4, '#e84338');
       px(ctx, x + 13, y + 8, 2, 4, '#e84338');
       px(ctx, x + 4, y + 13, 3, 4, '#d13026');
@@ -844,65 +1073,117 @@ export function drawRoomObject(
       break;
     }
     case 'doggo_npc':
+      px(ctx, x + 2, y + 16, 14, 2, 'rgba(0,0,0,0.35)');
+      px(ctx, x + 1, y + 1, 16, 16, '#0d0812');
       px(ctx, x + 2, y + 2, 14, 14, '#f2f2f7');
-      px(ctx, x + 4, y - 1, 3, 4, '#d4d4df');
-      px(ctx, x + 11, y - 1, 3, 4, '#d4d4df');
-      px(ctx, x + 4, y + 4, 10, 3, '#1f1c29'); // shades
-      px(ctx, x + 5, y + 10, 8, 6, '#3b588f');
+      px(ctx, x + 4, y - 2, 3, 5, '#0d0812');
+      px(ctx, x + 5, y - 1, 2, 3, '#d4d4df');
+      px(ctx, x + 11, y - 2, 3, 5, '#0d0812');
+      px(ctx, x + 11, y - 1, 2, 3, '#d4d4df');
+      px(ctx, x + 3, y + 4, 12, 3, '#1f1c29'); // shades
+      px(ctx, x + 4, y + 4, 4, 1, '#5c6b85');
+      px(ctx, x + 7, y + 8, 4, 2, '#222');
+      px(ctx, x + 4, y + 10, 10, 6, '#3b588f');
+      px(ctx, x + 7, y + 11, 4, 2, '#ffe44d');
       break;
-    case 'lesser_dog_npc':
-      px(ctx, x + 3, y + 2, 12, 14, '#dfe6f2');
-      px(ctx, x + 5, y - 1, 8, 6, '#ffffff');
-      px(ctx, x + 6, y + 1, 2, 2, '#222');
-      px(ctx, x + 10, y + 1, 2, 2, '#222');
-      px(ctx, x + 4, y + 8, 10, 8, '#90a4c2');
+    case 'lesser_dog_npc': {
+      const nod = Math.sin(time * 3) > 0.5 ? -1 : 0;
+      px(ctx, x + 2, y + 16, 14, 2, 'rgba(0,0,0,0.35)');
+      px(ctx, x + 2, y + 1, 14, 16, '#0d0812');
+      px(ctx, x + 3, y + 2, 12, 14, '#90a4c2');
+      px(ctx, x + 4, y - 2 + nod, 10, 8, '#0d0812');
+      px(ctx, x + 5, y - 1 + nod, 8, 6, '#ffffff');
+      px(ctx, x + 6, y + 1 + nod, 2, 2, '#1a1721');
+      px(ctx, x + 10, y + 1 + nod, 2, 2, '#1a1721');
+      px(ctx, x + 8, y + 3 + nod, 2, 2, '#ff6688');
+      px(ctx, x + 5, y + 9, 8, 5, '#c7d3e6');
       break;
+    }
     case 'dogs_couple_npc':
-      // Twin cloaked royal guard dogs
-      px(ctx, x + 1, y + 2, 10, 14, '#d67890');
-      px(ctx, x + 13, y + 2, 10, 14, '#6b87b8');
-      px(ctx, x + 3, y + 4, 6, 4, '#ffffff');
-      px(ctx, x + 15, y + 4, 6, 4, '#ffffff');
+      // Twin armored royal guard dogs with tiny axes
+      px(ctx, x, y + 16, 24, 2, 'rgba(0,0,0,0.35)');
+      px(ctx, x, y + 1, 11, 16, '#0d0812');
+      px(ctx, x + 1, y + 2, 9, 14, '#d67890');
+      px(ctx, x + 2, y + 3, 7, 5, '#ffffff');
+      px(ctx, x + 3, y + 4, 2, 2, '#1a1721');
+      px(ctx, x + 6, y + 4, 2, 2, '#1a1721');
+      px(ctx, x + 12, y + 1, 11, 16, '#0d0812');
+      px(ctx, x + 13, y + 2, 9, 14, '#6b87b8');
+      px(ctx, x + 14, y + 3, 7, 5, '#ffffff');
+      px(ctx, x + 15, y + 4, 2, 2, '#1a1721');
+      px(ctx, x + 18, y + 4, 2, 2, '#1a1721');
       break;
-    case 'greater_dog_npc':
-      px(ctx, x + 1, y + 2, 22, 18, '#cfd9eb');
+    case 'greater_dog_npc': {
+      const pant = Math.sin(time * 6) > 0 ? 1 : 0;
+      px(ctx, x + 1, y + 19, 22, 3, 'rgba(0,0,0,0.35)');
+      px(ctx, x, y + 1, 24, 20, '#0d0812');
+      px(ctx, x + 1, y + 2, 22, 18, '#b8c8e0');
+      px(ctx, x + 3, y + 4, 18, 12, '#dce5f5');
+      px(ctx, x + 5, y - 3, 14, 10, '#0d0812');
       px(ctx, x + 6, y - 2, 12, 8, '#ffffff');
-      px(ctx, x + 8, y + 1, 2, 2, '#222');
-      px(ctx, x + 14, y + 1, 2, 2, '#222');
-      px(ctx, x + 10, y + 4, 4, 2, '#ff7788');
+      px(ctx, x + 8, y + 1, 2, 2, '#1a1721');
+      px(ctx, x + 14, y + 1, 2, 2, '#1a1721');
+      px(ctx, x + 10, y + 4, 4, 2 + pant, '#ff7788');
       break;
+    }
     case 'grillby_npc': {
       const flicker = Math.sin(time * 8) > 0 ? 1 : 0;
+      px(ctx, x + 2, y + 19, 14, 2, 'rgba(0,0,0,0.4)');
+      px(ctx, x + 3, y - 3 - flicker, 12, 12, '#0d0812');
       px(ctx, x + 4, y - 2 - flicker, 10, 10, '#ff9632');
-      px(ctx, x + 6, y - 4, 6, 4, '#ffe44d');
-      px(ctx, x + 5, y + 3, 3, 2, '#ffffff');
-      px(ctx, x + 10, y + 3, 3, 2, '#ffffff');
-      px(ctx, x + 3, y + 8, 12, 12, '#1c1824');
+      px(ctx, x + 6, y - 5 - flicker, 6, 4, '#ffe44d');
+      px(ctx, x + 5, y + 2, 3, 2, '#ffffff');
+      px(ctx, x + 10, y + 2, 3, 2, '#ffffff');
+      px(ctx, x + 2, y + 7, 14, 13, '#0d0812');
+      px(ctx, x + 3, y + 8, 12, 11, '#1c1824');
       px(ctx, x + 7, y + 8, 4, 8, '#ffffff');
+      px(ctx, x + 8, y + 9, 2, 6, '#383045');
       break;
     }
     case 'shopkeeper_npc':
     case 'innkeeper_npc':
     case 'town_bunny':
-      px(ctx, x + 4, y - 4, 3, 6, '#e8d7c5');
-      px(ctx, x + 9, y - 4, 3, 6, '#e8d7c5');
+      px(ctx, x + 2, y + 16, 12, 2, 'rgba(0,0,0,0.35)');
+      px(ctx, x + 3, y - 5, 4, 7, '#0d0812');
+      px(ctx, x + 9, y - 5, 4, 7, '#0d0812');
+      px(ctx, x + 4, y - 4, 2, 6, '#e8d7c5');
+      px(ctx, x + 10, y - 4, 2, 6, '#e8d7c5');
+      px(ctx, x + 3, y + 1, 10, 8, '#0d0812');
       px(ctx, x + 4, y + 2, 8, 6, '#f7ebde');
-      px(ctx, x + 3, y + 8, 10, 9, sprite === 'shopkeeper_npc' ? '#9e4762' : '#4a7a9c');
+      px(ctx, x + 5, y + 4, 2, 2, '#2e221b');
+      px(ctx, x + 9, y + 4, 2, 2, '#2e221b');
+      px(ctx, x + 2, y + 8, 12, 9, '#0d0812');
+      px(ctx, x + 3, y + 9, 10, 7, sprite === 'shopkeeper_npc' ? '#9e4762' : sprite === 'innkeeper_npc' ? '#4a7a9c' : '#6f9c54');
+      px(ctx, x + 5, y + 10, 6, 2, '#ffe44d');
       break;
     case 'town_bear':
+      px(ctx, x + 1, y + 18, 16, 2, 'rgba(0,0,0,0.35)');
+      px(ctx, x + 1, y - 1, 16, 20, '#0d0812');
       px(ctx, x + 2, y, 14, 8, '#7a5138');
-      px(ctx, x + 2, y + 8, 14, 11, '#3d7052');
+      px(ctx, x + 5, y + 3, 2, 2, '#1f1512');
+      px(ctx, x + 11, y + 3, 2, 2, '#1f1512');
+      px(ctx, x + 6, y + 5, 6, 2, '#c9a68b');
+      px(ctx, x + 2, y + 8, 14, 10, '#3d7052');
+      px(ctx, x + 4, y + 9, 10, 3, '#5c9c73');
       break;
     case 'town_kid':
+      px(ctx, x + 2, y + 16, 12, 2, 'rgba(0,0,0,0.35)');
+      px(ctx, x + 3, y, 10, 16, '#0d0812');
       px(ctx, x + 4, y + 1, 8, 7, '#f2c849');
-      px(ctx, x + 3, y + 8, 10, 8, '#d97b29');
+      px(ctx, x + 5, y + 3, 2, 2, '#1e1b18');
+      px(ctx, x + 9, y + 3, 2, 2, '#1e1b18');
+      px(ctx, x + 3, y + 8, 10, 7, '#d97b29');
+      px(ctx, x + 3, y + 11, 10, 2, '#ffe44d');
       break;
     case 'snowman':
-      px(ctx, x + 3, y + 10, 12, 10, '#ffffff');
-      px(ctx, x + 5, y + 3, 8, 8, '#ffffff');
-      px(ctx, x + 7, y + 5, 1, 1, '#222');
-      px(ctx, x + 10, y + 5, 1, 1, '#222');
-      px(ctx, x + 8, y + 7, 3, 1, '#ff7722');
+      px(ctx, x + 2, y + 19, 14, 2, 'rgba(0,0,0,0.35)');
+      px(ctx, x + 2, y + 9, 14, 11, '#0d0812');
+      px(ctx, x + 3, y + 10, 12, 9, '#f2f7ff');
+      px(ctx, x + 4, y + 2, 10, 9, '#0d0812');
+      px(ctx, x + 5, y + 3, 8, 7, '#ffffff');
+      px(ctx, x + 7, y + 5, 1, 2, '#222');
+      px(ctx, x + 10, y + 5, 1, 2, '#222');
+      px(ctx, x + 8, y + 7, 4, 2, '#ff7722');
       break;
     case 'holiday_tree':
       px(ctx, x + 11, y + 26, 6, 10, '#593722');
@@ -1157,14 +1438,35 @@ export function drawRoomObject(
       break;
     }
     case 'muffet_npc': {
-      px(ctx, x + 3, y + 18, 12, 2, 'rgba(0,0,0,0.4)');
-      px(ctx, x + 4, y - 2, 10, 9, '#d6b8eb'); // lavender face
-      px(ctx, x + 2, y - 4, 4, 4, '#ff4d6d'); // hair bows
-      px(ctx, x + 12, y - 4, 4, 4, '#ff4d6d');
-      px(ctx, x + 6, y + 1, 2, 2, '#1e1129');
-      px(ctx, x + 10, y + 1, 2, 2, '#1e1129');
-      px(ctx, x + 8, y + 0, 2, 1, '#1e1129');
-      px(ctx, x + 3, y + 7, 12, 11, '#78264b'); // dress
+      const sway = Math.sin(time * 3.2) > 0 ? 1 : 0;
+      ctx.save();
+      ctx.fillStyle = 'rgba(0,0,0,0.42)';
+      fillEllipseSafe(ctx, x + 9, y + 19, 6, 2);
+      // Flared skirt + lace hem
+      ctx.fillStyle = '#0d0812';
+      ctx.beginPath(); ctx.moveTo(x + 4, y + 10); ctx.lineTo(x + 14, y + 10); ctx.lineTo(x + 16, y + 18); ctx.lineTo(x + 2, y + 18); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#8b2957';
+      ctx.beginPath(); ctx.moveTo(x + 5, y + 10); ctx.lineTo(x + 13, y + 10); ctx.lineTo(x + 15, y + 17); ctx.lineTo(x + 3, y + 17); ctx.closePath(); ctx.fill();
+      px(ctx, x + 4, y + 16, 10, 1, '#f4d9ec');
+      // Slender arms + tiny teacup
+      px(ctx, x + 1, y + 8 + sway, 4, 2, '#d8b7ed');
+      px(ctx, x + 13, y + 9 - sway, 4, 2, '#d8b7ed');
+      px(ctx, x + 16, y + 8 - sway, 3, 2, '#fff5fa');
+      // Sculpted hair buns + red ribbons
+      ctx.fillStyle = '#0d0812';
+      ctx.beginPath(); ctx.arc(x + 3, y - 2, 3.2, 0, Math.PI * 2); ctx.arc(x + 15, y - 2, 3.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ff4d7d';
+      ctx.beginPath(); ctx.arc(x + 3, y - 2, 2.2, 0, Math.PI * 2); ctx.arc(x + 15, y - 2, 2.2, 0, Math.PI * 2); ctx.fill();
+      // Rounded lilac head
+      ctx.fillStyle = '#0d0812';
+      ctx.beginPath(); ctx.arc(x + 9, y + 2.5, 6.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#e5c9f7';
+      ctx.beginPath(); ctx.arc(x + 9, y + 2.5, 5.2, 0, Math.PI * 2); ctx.fill();
+      px(ctx, x + 6, y + 2, 2, 2, '#1f102e');
+      px(ctx, x + 10, y + 2, 2, 2, '#1f102e');
+      px(ctx, x + 8, y + 0, 2, 1, '#1f102e');
+      px(ctx, x + 7, y + 5, 4, 1, '#4a183b');
+      ctx.restore();
       break;
     }
     case 'rg_guard_npc': {
@@ -1311,6 +1613,113 @@ export function drawRoomObject(
       px(ctx, x + 6, y + 7, 6, 6, col);
       break;
     }
+    case 'nicecream_npc': {
+      const hop = Math.sin(time * 4) > 0.6 ? -1 : 0;
+      px(ctx, x + 3, y + 15, 10, 2, 'rgba(0,0,0,0.4)');
+      px(ctx, x + 5, y - 4 + hop, 2, 6, '#38b6ff'); // blue bunny ear
+      px(ctx, x + 9, y - 4 + hop, 2, 6, '#38b6ff');
+      px(ctx, x + 4, y + 2 + hop, 8, 6, '#5cd1ff');
+      px(ctx, x + 5, y + 4 + hop, 2, 2, '#14263d');
+      px(ctx, x + 9, y + 4 + hop, 2, 2, '#14263d');
+      px(ctx, x + 3, y + 8 + hop, 10, 7, '#f7f7fc'); // apron
+      px(ctx, x + 5, y + 9 + hop, 6, 3, '#ff6699'); // bow tie
+      break;
+    }
+    case 'bratty_npc': {
+      const bob = Math.sin(time * 2.5) > 0 ? 0 : 1;
+      px(ctx, x + 2, y + 17, 14, 2, 'rgba(0,0,0,0.4)');
+      px(ctx, x + 4, y + 1 + bob, 10, 7, '#4fa357'); // green alligator head
+      px(ctx, x + 6, y + 3 + bob, 2, 2, '#1a2e1c');
+      px(ctx, x + 10, y + 3 + bob, 2, 2, '#1a2e1c');
+      px(ctx, x + 3, y + 8 + bob, 12, 9, '#ff59a6'); // pink crop top
+      px(ctx, x + 4, y + 13 + bob, 10, 4, '#242030');
+      break;
+    }
+    case 'catty_npc': {
+      const bob = Math.sin(time * 2.5 + 1.2) > 0 ? 0 : 1;
+      px(ctx, x + 2, y + 17, 14, 2, 'rgba(0,0,0,0.4)');
+      px(ctx, x + 3, y - 1 + bob, 3, 4, '#a66bd6'); // cat ears
+      px(ctx, x + 11, y - 1 + bob, 3, 4, '#a66bd6');
+      px(ctx, x + 4, y + 2 + bob, 10, 7, '#c78ef5');
+      px(ctx, x + 6, y + 4 + bob, 2, 2, '#1f1629');
+      px(ctx, x + 10, y + 4 + bob, 2, 2, '#1f1629');
+      px(ctx, x + 3, y + 9 + bob, 12, 8, '#38b6ff'); // teal hoodie
+      break;
+    }
+    case 'heats_npc': {
+      const flicker = Math.sin(time * 9) > 0 ? '#ffe44d' : '#ff7a2a';
+      px(ctx, x + 3, y + 16, 10, 2, 'rgba(0,0,0,0.4)');
+      px(ctx, x + 5, y - 3, 6, 4, flicker); // flame hair!
+      px(ctx, x + 4, y + 1, 8, 7, '#ff9632');
+      px(ctx, x + 5, y + 3, 2, 2, '#24140a');
+      px(ctx, x + 9, y + 3, 2, 2, '#24140a');
+      px(ctx, x + 3, y + 8, 10, 8, '#4a6b48'); // green shirt
+      break;
+    }
+    case 'burgerpants_npc': {
+      px(ctx, x + 3, y + 16, 10, 2, 'rgba(0,0,0,0.4)');
+      px(ctx, x + 3, y - 2, 10, 18, '#0d0812');
+      px(ctx, x + 4, y - 1, 8, 4, '#e6b83c'); // MTT hat
+      px(ctx, x + 4, y + 3, 8, 6, '#e6c29c');
+      px(ctx, x + 5, y + 5, 2, 2, '#1f1812'); // tired eyes
+      px(ctx, x + 9, y + 5, 2, 2, '#1f1812');
+      px(ctx, x + 3, y + 9, 10, 7, '#d94545'); // red uniform
+      px(ctx, x + 6, y + 10, 4, 2, '#ffe44d');
+      break;
+    }
+    case 'gerson_npc': {
+      // Classic elder turtle shopkeeper: green shell, round glasses, warm beard
+      const blink = Math.sin(time * 1.8) > 0.92 ? 1 : 0;
+      px(ctx, x + 1, y + 17, 16, 2, 'rgba(0,0,0,0.4)');
+      px(ctx, x + 1, y + 4, 16, 13, '#0d0812');
+      px(ctx, x + 2, y + 5, 14, 11, '#5e442c'); // turtle shell
+      px(ctx, x + 4, y + 6, 10, 8, '#7a593a');
+      px(ctx, x + 3, y - 1, 12, 9, '#0d0812');
+      px(ctx, x + 4, y, 10, 7, '#73a86b'); // green head
+      px(ctx, x + 5, y + 2, 8, 3, '#dce4ed'); // glasses
+      px(ctx, x + 6, y + 2 + blink, 2, 2 - blink, '#1a2419');
+      px(ctx, x + 10, y + 2 + blink, 2, 2 - blink, '#1a2419');
+      px(ctx, x + 5, y + 6, 8, 2, '#e3e8df'); // white stubble
+      break;
+    }
+    case 'clam_girl_npc': {
+      // Iconic mysterious Waterfall clam-headed NPC hinting at backup timeline
+      const pulse = Math.sin(time * 2.4) > 0 ? 1 : 0;
+      px(ctx, x + 2, y + 18, 14, 2, 'rgba(0,0,0,0.4)');
+      px(ctx, x + 2, y, 14, 18, '#0d0812');
+      px(ctx, x + 3, y + 1, 12, 8, pulse ? '#c7d9e8' : '#b2c8db'); // clam head
+      px(ctx, x + 4, y + 4, 10, 2, '#5c6e80'); // shell seam
+      px(ctx, x + 6, y + 2, 2, 2, '#1f2630');
+      px(ctx, x + 10, y + 2, 2, 2, '#1f2630');
+      px(ctx, x + 3, y + 9, 12, 8, '#8fa3b8'); // pale dress
+      break;
+    }
+    case 'river_person_npc': {
+      // Cloaked mysterious ferryman drifting on a wooden boat
+      const bob = Math.round(Math.sin(time * 2.6) * 1.5);
+      px(ctx, x, y + 13 + bob, 24, 6, '#0d0812');
+      px(ctx, x + 1, y + 14 + bob, 22, 4, '#6e452d'); // boat
+      px(ctx, x + 4, y + 15 + bob, 16, 2, '#8f5d3e');
+      px(ctx, x + 6, y - 3 + bob, 12, 18, '#0d0812');
+      px(ctx, x + 7, y - 2 + bob, 10, 16, '#2f3547'); // hooded cloak
+      px(ctx, x + 9, y + 2 + bob, 6, 4, '#08090f'); // shadowed hood interior
+      px(ctx, x + 10, y + 4 + bob, 1, 1, '#5cf2ff'); // faint glint
+      px(ctx, x + 13, y + 4 + bob, 1, 1, '#5cf2ff');
+      break;
+    }
+    case 'fuku_fire_npc': {
+      // Flame schoolgirl from Hotland!
+      const flicker = Math.sin(time * 8) > 0 ? '#ffe44d' : '#ff9632';
+      px(ctx, x + 2, y + 17, 12, 2, 'rgba(0,0,0,0.4)');
+      px(ctx, x + 3, y - 3, 10, 20, '#0d0812');
+      px(ctx, x + 5, y - 4, 6, 4, flicker);
+      px(ctx, x + 4, y, 8, 8, '#44b855'); // green flame head
+      px(ctx, x + 5, y + 3, 2, 2, '#142617');
+      px(ctx, x + 9, y + 3, 2, 2, '#142617');
+      px(ctx, x + 4, y + 8, 8, 8, '#385185'); // sailor uniform
+      px(ctx, x + 5, y + 9, 6, 2, '#ff6699');
+      break;
+    }
     default:
       break;
   }
@@ -1388,17 +1797,131 @@ export function drawPortrait(
   }
 
   if (portrait.startsWith('chara')) {
-    // Ghostly Chara portrait
-    px(ctx, gx + 9, y + 5, 20, 16, '#5c3c24');
-    px(ctx, gx + 11, y + 10, 16, 14, '#ede2d0');
+    // Enhanced Ghostly Chara portrait (distinct neutral/amused/cold expressions + red glint!)
+    px(ctx, gx + 8, y + 4, 22, 17, '#4d301c');
+    px(ctx, gx + 9, y + 6, 20, 14, '#6b452a');
+    px(ctx, gx + 11, y + 10, 16, 14, '#f5ebd8');
     px(ctx, gx + 11, y + 24, 16, 12, '#4d8c4d');
-    px(ctx, gx + 11, y + 28, 16, 3, '#e8e089');
-    const eyeColor = portrait === 'chara_cold' ? '#d92638' : '#5e1724';
-    px(ctx, gx + 14, y + 15, 2, 3, eyeColor);
-    px(ctx, gx + 22, y + 15, 2, 3, eyeColor);
-    px(ctx, gx + 13, y + 19, 2, 1, '#e88b94');
-    px(ctx, gx + 23, y + 19, 2, 1, '#e88b94');
-    px(ctx, gx + 16, y + 21, 6, 1, '#4d1a22');
+    px(ctx, gx + 11, y + 28, 16, 3, '#f2e88a');
+    const eyeColor = portrait === 'chara_cold' ? '#ff2233' : '#5e1724';
+    px(ctx, gx + 14, y + 14, 2, portrait === 'chara_cold' ? 4 : 3, eyeColor);
+    px(ctx, gx + 22, y + 14, 2, portrait === 'chara_cold' ? 4 : 3, eyeColor);
+    if (portrait === 'chara_cold') {
+      px(ctx, gx + 14, y + 15, 1, 1, '#ffffff');
+      px(ctx, gx + 22, y + 15, 1, 1, '#ffffff');
+    }
+    px(ctx, gx + 12, y + 19, 3, 2, '#f09ca8');
+    px(ctx, gx + 23, y + 19, 3, 2, '#f09ca8');
+    if (portrait === 'chara_amused') {
+      px(ctx, gx + 15, y + 21, 8, 2, '#4d1a22');
+      px(ctx, gx + 16, y + 22, 6, 1, '#f5ebd8');
+    } else if (portrait === 'chara_cold') {
+      px(ctx, gx + 15, y + 21, 8, 2, '#ff2233');
+    } else {
+      px(ctx, gx + 16, y + 21, 6, 1, '#4d1a22');
+    }
+    return;
+  }
+
+  if (portrait === 'temmie') {
+    px(ctx, gx + 8, y + 4, 5, 6, '#f5f5fc');
+    px(ctx, gx + 25, y + 4, 5, 6, '#f5f5fc');
+    px(ctx, gx + 9, y + 8, 20, 17, '#ffffff');
+    px(ctx, gx + 10, y + 9, 18, 5, '#474754'); // bowl hair
+    px(ctx, gx + 13, y + 16, 3, 3, '#1a1721');
+    px(ctx, gx + 22, y + 16, 3, 3, '#1a1721');
+    px(ctx, gx + 16, y + 21, 6, 2, '#1a1721');
+    px(ctx, gx + 10, y + 25, 18, 11, '#38b6ff');
+    px(ctx, gx + 10, y + 29, 18, 3, '#ffe44d');
+    return;
+  }
+  if (portrait === 'nicecream') {
+    px(ctx, gx + 10, y + 2, 5, 9, '#38b6ff');
+    px(ctx, gx + 23, y + 2, 5, 9, '#38b6ff');
+    px(ctx, gx + 9, y + 10, 20, 16, '#5cd1ff');
+    px(ctx, gx + 14, y + 15, 3, 3, '#14263d');
+    px(ctx, gx + 21, y + 15, 3, 3, '#14263d');
+    px(ctx, gx + 15, y + 21, 8, 2, '#14263d');
+    px(ctx, gx + 9, y + 26, 20, 10, '#f7f7fc');
+    px(ctx, gx + 15, y + 27, 8, 3, '#ff6699');
+    return;
+  }
+  if (portrait === 'bratty') {
+    px(ctx, gx + 9, y + 7, 20, 19, '#4fa357');
+    px(ctx, gx + 12, y + 13, 4, 4, '#ffe44d');
+    px(ctx, gx + 22, y + 13, 4, 4, '#ffe44d');
+    px(ctx, gx + 14, y + 15, 2, 2, '#142014');
+    px(ctx, gx + 24, y + 15, 2, 2, '#142014');
+    px(ctx, gx + 14, y + 21, 10, 2, '#ff59a6');
+    px(ctx, gx + 9, y + 26, 20, 10, '#ff59a6');
+    return;
+  }
+  if (portrait === 'catty') {
+    px(ctx, gx + 9, y + 3, 5, 6, '#a66bd6');
+    px(ctx, gx + 24, y + 3, 5, 6, '#a66bd6');
+    px(ctx, gx + 9, y + 8, 20, 18, '#c78ef5');
+    px(ctx, gx + 13, y + 14, 4, 4, '#1f1629');
+    px(ctx, gx + 21, y + 14, 4, 4, '#1f1629');
+    px(ctx, gx + 16, y + 21, 6, 2, '#1f1629');
+    px(ctx, gx + 9, y + 26, 20, 10, '#38b6ff');
+    return;
+  }
+  if (portrait === 'heats') {
+    px(ctx, gx + 12, y + 2, 14, 7, '#ffe44d');
+    px(ctx, gx + 9, y + 8, 20, 18, '#ff9632');
+    px(ctx, gx + 13, y + 14, 3, 3, '#24140a');
+    px(ctx, gx + 22, y + 14, 3, 3, '#24140a');
+    px(ctx, gx + 14, y + 21, 10, 3, '#24140a');
+    px(ctx, gx + 9, y + 26, 20, 10, '#4a6b48');
+    return;
+  }
+  if (portrait === 'burgerpants') {
+    px(ctx, gx + 8, y + 3, 22, 34, '#0d0812');
+    px(ctx, gx + 9, y + 4, 20, 6, '#e6b83c');
+    px(ctx, gx + 9, y + 10, 20, 16, '#e6c29c');
+    px(ctx, gx + 13, y + 15, 4, 3, '#1f1812');
+    px(ctx, gx + 21, y + 15, 4, 3, '#1f1812');
+    px(ctx, gx + 14, y + 21, 10, 2, '#5c3c24');
+    px(ctx, gx + 9, y + 26, 20, 10, '#d94545');
+    return;
+  }
+  if (portrait === 'gerson') {
+    px(ctx, gx + 7, y + 5, 24, 31, '#0d0812');
+    px(ctx, gx + 8, y + 6, 22, 20, '#73a86b');
+    px(ctx, gx + 10, y + 12, 18, 6, '#dce4ed');
+    px(ctx, gx + 13, y + 13, 3, 4, '#1a2419');
+    px(ctx, gx + 22, y + 13, 3, 4, '#1a2419');
+    px(ctx, gx + 11, y + 21, 16, 4, '#e3e8df');
+    px(ctx, gx + 8, y + 26, 22, 10, '#5e442c');
+    px(ctx, gx + 13, y + 27, 12, 6, '#7a593a');
+    return;
+  }
+  if (portrait === 'clam_girl') {
+    px(ctx, gx + 7, y + 4, 24, 32, '#0d0812');
+    px(ctx, gx + 8, y + 5, 22, 21, '#c7d9e8');
+    px(ctx, gx + 9, y + 14, 20, 3, '#5c6e80');
+    px(ctx, gx + 13, y + 10, 3, 3, '#1f2630');
+    px(ctx, gx + 22, y + 10, 3, 3, '#1f2630');
+    px(ctx, gx + 9, y + 26, 20, 10, '#8fa3b8');
+    return;
+  }
+  if (portrait === 'river_person') {
+    px(ctx, gx + 7, y + 3, 24, 33, '#0d0812');
+    px(ctx, gx + 8, y + 4, 22, 32, '#2f3547');
+    px(ctx, gx + 11, y + 9, 16, 14, '#090a10');
+    px(ctx, gx + 14, y + 15, 2, 2, '#5cf2ff');
+    px(ctx, gx + 22, y + 15, 2, 2, '#5cf2ff');
+    return;
+  }
+  if (portrait === 'fuku_fire') {
+    px(ctx, gx + 11, y + 1, 16, 8, '#ffe44d');
+    px(ctx, gx + 8, y + 6, 22, 30, '#0d0812');
+    px(ctx, gx + 9, y + 7, 20, 19, '#44b855');
+    px(ctx, gx + 13, y + 13, 3, 4, '#142617');
+    px(ctx, gx + 22, y + 13, 3, 4, '#142617');
+    px(ctx, gx + 15, y + 20, 8, 2, '#142617');
+    px(ctx, gx + 9, y + 26, 20, 10, '#385185');
+    px(ctx, gx + 14, y + 27, 10, 3, '#ff6699');
     return;
   }
 
@@ -1480,14 +2003,31 @@ export function drawPortrait(
   }
 
   if (portrait.startsWith('kid')) {
-    px(ctx, gx + 11, y + 6, 4, 5, '#e6b83c');
-    px(ctx, gx + 23, y + 6, 4, 5, '#e6b83c');
-    px(ctx, gx + 10, y + 10, 18, 15, '#f2c849');
-    px(ctx, gx + 10, y + 25, 18, 11, '#e6952e');
-    px(ctx, gx + 10, y + 29, 18, 3, '#a35b1d');
-    px(ctx, gx + 14, y + 15, 3, 3, '#1e1b18');
-    px(ctx, gx + 21, y + 15, 3, 3, '#1e1b18');
-    px(ctx, gx + 16, y + 21, 6, portrait === 'kid_worried' ? 2 : 3, '#1e1b18');
+    // Retrato exclusivo de Monster Kid (lagarto amarelo listrado, sem orelhas de coelho!)
+    px(ctx, gx + 6, y + 7, 26, 29, '#0d0812');
+    // Cristas pequenas na cabeça
+    px(ctx, gx + 10, y + 4, 4, 4, '#d99e26');
+    px(ctx, gx + 16, y + 3, 5, 5, '#d99e26');
+    px(ctx, gx + 23, y + 4, 4, 4, '#d99e26');
+    // Cabeça arredondada e focinho
+    px(ctx, gx + 8, y + 8, 22, 16, '#f7cd46');
+    px(ctx, gx + 12, y + 16, 16, 8, '#ffe073');
+    // Olhos expressivos
+    px(ctx, gx + 12, y + 12, 4, portrait === 'kid_worried' ? 4 : 3, '#1e160e');
+    px(ctx, gx + 22, y + 12, 4, portrait === 'kid_worried' ? 4 : 3, '#1e160e');
+    px(ctx, gx + 13, y + 13, 1, 1, '#ffffff');
+    px(ctx, gx + 23, y + 13, 1, 1, '#ffffff');
+    // Sorriso ou preocupação
+    if (portrait === 'kid_worried') {
+      px(ctx, gx + 15, y + 20, 8, 2, '#5c3b14');
+    } else {
+      px(ctx, gx + 14, y + 19, 10, 3, '#1e160e');
+      px(ctx, gx + 15, y + 20, 8, 1, '#ff9aa8');
+    }
+    // Camiseta listrada clássica sem braços
+    px(ctx, gx + 10, y + 24, 18, 11, '#f29224');
+    px(ctx, gx + 10, y + 27, 18, 3, '#8f4716');
+    px(ctx, gx + 10, y + 32, 18, 2, '#8f4716');
     return;
   }
 
@@ -1698,7 +2238,32 @@ export function drawPortrait(
     return;
   }
 
-  // Snowdin shopkeeper / townsfolk fallback portrait
+  if (portrait === 'snowdin_npc') {
+    // Snowdin winter townsfolk (scarf + knit beanie, NO bunny ears)
+    px(ctx, gx + 10, y + 3, 18, 8, '#385d8a'); // beanie
+    px(ctx, gx + 15, y + 1, 8, 3, '#e8f1ff'); // pom-pom
+    px(ctx, gx + 9, y + 10, 20, 15, '#c2d8f2'); // frosty blue-grey face
+    px(ctx, gx + 13, y + 15, 3, 3, '#1a2333');
+    px(ctx, gx + 22, y + 15, 3, 3, '#1a2333');
+    px(ctx, gx + 15, y + 21, 8, 2, '#1a2333');
+    px(ctx, gx + 8, y + 24, 22, 5, '#d94c4c'); // red scarf
+    px(ctx, gx + 10, y + 29, 18, 7, '#4d6f94');
+    return;
+  }
+
+  if (portrait === 'town_npc') {
+    // Friendly rounded monster villager (NO bunny ears)
+    px(ctx, gx + 9, y + 7, 20, 18, '#a6cfa0');
+    px(ctx, gx + 12, y + 5, 5, 3, '#729e6c');
+    px(ctx, gx + 21, y + 5, 5, 3, '#729e6c');
+    px(ctx, gx + 13, y + 13, 3, 3, '#1d2b1c');
+    px(ctx, gx + 22, y + 13, 3, 3, '#1d2b1c');
+    px(ctx, gx + 15, y + 19, 8, 2, '#1d2b1c');
+    px(ctx, gx + 10, y + 25, 18, 11, '#8c6943');
+    return;
+  }
+
+  // Snowdin bunny shopkeeper portrait (exclusivo para snowdin_shop e personagens coelhos)
   px(ctx, gx + 10, y + 4, 5, 10, '#e8d7c5');
   px(ctx, gx + 23, y + 4, 5, 10, '#e8d7c5');
   px(ctx, gx + 11, y + 12, 16, 15, '#f7ebde');
@@ -1753,312 +2318,492 @@ export function drawBattleSprite(
       break;
     }
     case 'dummy': {
-      px(ctx, x - 5, y + 14, 10, 18, '#6b4e35');
-      px(ctx, x - 14, y - 4, 28, 20, '#d9c598');
-      px(ctx, x - 10, y - 22, 20, 18, '#e8d7ad');
-      px(ctx, x - 6, y - 15, 3, 4, '#3b2c1a');
-      px(ctx, x + 3, y - 15, 3, 4, '#3b2c1a');
-      px(ctx, x - 4, y - 8, 8, 2, '#3b2c1a');
+      const wobble = hurtTimer > 0 ? Math.round(Math.sin(time * 50) * 3) : 0;
+      px(ctx, x - 7, y + 12, 14, 20, '#0d0812');
+      px(ctx, x - 5, y + 14, 10, 16, '#6b4e35');
+      px(ctx, x - 16 + wobble, y - 6, 32, 22, '#0d0812');
+      px(ctx, x - 14 + wobble, y - 4, 28, 18, '#d9c598');
+      px(ctx, x - 12 + wobble, y - 2, 10, 6, '#ede0be');
+      px(ctx, x - 12 + wobble, y - 24, 24, 20, '#0d0812');
+      px(ctx, x - 10 + wobble, y - 22, 20, 16, '#e8d7ad');
+      px(ctx, x - 6 + wobble, y - 16, 4, 5, '#3b2c1a');
+      px(ctx, x + 2 + wobble, y - 16, 4, 5, '#3b2c1a');
+      px(ctx, x - 5 + wobble, y - 9, 10, spareable ? 3 : 2, spareable ? '#5e4326' : '#3b2c1a');
       break;
     }
     case 'froggit': {
-      px(ctx, x - 18, y - 6, 36, 26, '#f4f4f6');
-      px(ctx, x - 14, y - 16, 10, 10, '#ffffff');
-      px(ctx, x + 4, y - 16, 10, 10, '#ffffff');
-      px(ctx, x - 10, y - 12, 3, 3, '#111');
-      px(ctx, x + 7, y - 12, 3, 3, '#111');
-      px(ctx, x - 10, y + 8, 20, 3, '#999');
-      px(ctx, x - 24, y + 14, 10, 8, '#ddd');
-      px(ctx, x + 14, y + 14, 10, 8, '#ddd');
+      const hop = mood === 'attacking' ? -3 : Math.round(Math.abs(Math.sin(time * 3)) * 2);
+      const fy = y - hop;
+      px(ctx, x - 26, fy + 12, 14, 12, '#0d0812');
+      px(ctx, x + 12, fy + 12, 14, 12, '#0d0812');
+      px(ctx, x - 24, fy + 14, 10, 8, '#cfd4e0');
+      px(ctx, x + 14, fy + 14, 10, 8, '#cfd4e0');
+      px(ctx, x - 20, fy - 8, 40, 30, '#0d0812');
+      px(ctx, x - 18, fy - 6, 36, 26, spareable ? '#fffbe0' : '#f4f4f8');
+      px(ctx, x - 14, fy + 10, 28, 8, '#cfd6e3');
+      px(ctx, x - 16, fy - 18, 14, 14, '#0d0812');
+      px(ctx, x + 2, fy - 18, 14, 14, '#0d0812');
+      px(ctx, x - 14, fy - 16, 10, 10, '#ffffff');
+      px(ctx, x + 4, fy - 16, 10, 10, '#ffffff');
+      px(ctx, x - 10, fy - 12, 3, hurtTimer > 0 ? 5 : 3, '#111');
+      px(ctx, x + 7, fy - 12, 3, hurtTimer > 0 ? 5 : 3, '#111');
+      px(ctx, x - 11, fy + 4, 22, spareable ? 4 : 3, spareable ? '#7d6833' : '#6f7785');
+      if (spareable) {
+        px(ctx, x - 14, fy, 4, 2, '#ff99aa');
+        px(ctx, x + 10, fy, 4, 2, '#ff99aa');
+      }
       break;
     }
     case 'whimsun': {
-      const flap = Math.sin(time * 12) * 4;
+      const flap = Math.round(Math.sin(time * 12) * 4);
+      px(ctx, x - 28, y - 12 + flap, 20, 18, '#0d0812');
+      px(ctx, x + 8, y - 12 + flap, 20, 18, '#0d0812');
       px(ctx, x - 26, y - 10 + flap, 16, 14, '#d9d0eb');
       px(ctx, x + 10, y - 10 + flap, 16, 14, '#d9d0eb');
-      px(ctx, x - 10, y - 16, 20, 28, '#f5f2fc');
-      px(ctx, x - 5, y - 8, 3, 4, '#241c33');
-      px(ctx, x + 2, y - 8, 3, 4, '#241c33');
-      px(ctx, x - 3, y + 2, 6, 2, '#241c33');
+      px(ctx, x - 12, y - 18, 24, 32, '#0d0812');
+      px(ctx, x - 10, y - 16, 20, 28, spareable ? '#fff7d6' : '#f5f2fc');
+      px(ctx, x - 6, y - 22, 3, 5, '#b8a9d6');
+      px(ctx, x + 3, y - 22, 3, 5, '#b8a9d6');
+      px(ctx, x - 5, y - 8, 3, hurtTimer > 0 ? 5 : 4, '#241c33');
+      px(ctx, x + 2, y - 8, 3, hurtTimer > 0 ? 5 : 4, '#241c33');
+      if (!spareable) px(ctx, x - 4, y - 3, 2, 4, '#7ab0ff');
+      px(ctx, x - 4, y + 3, 8, 2, spareable ? '#5e4c2a' : '#241c33');
       break;
     }
     case 'moldsmal': {
-      const squish = Math.sin(time * 4) * 3;
-      px(ctx, x - 18 - squish, y - 4 + squish, 36 + squish * 2, 24 - squish, '#8dd4b0');
-      px(ctx, x - 12, y - 12 + squish, 24, 10, '#a6e8c7');
-      px(ctx, x - 6, y + 2, 3, 3, '#2d5c45');
-      px(ctx, x + 3, y + 2, 3, 3, '#2d5c45');
+      const squish = Math.round(Math.sin(time * 4) * 3);
+      px(ctx, x - 20 - squish, y - 6 + squish, 40 + squish * 2, 28 - squish, '#0d0812');
+      px(ctx, x - 18 - squish, y - 4 + squish, 36 + squish * 2, 24 - squish, spareable ? '#aef2cf' : '#8dd4b0');
+      px(ctx, x - 14, y - 14 + squish, 28, 12, '#0d0812');
+      px(ctx, x - 12, y - 12 + squish, 24, 10, '#c0f5dc');
+      px(ctx, x - 7, y + 1, 4, 4, '#234a37');
+      px(ctx, x + 3, y + 1, 4, 4, '#234a37');
+      px(ctx, x - 3, y + 8, 6, 2, spareable ? '#1a4f34' : '#3a7a5a');
       break;
     }
     case 'loox': {
-      px(ctx, x - 16, y - 16, 32, 34, '#e6b89c');
+      const angry = mood === 'attacking' || mood === 'angry';
+      px(ctx, x - 14, y - 26, 8, 12, '#0d0812');
+      px(ctx, x + 6, y - 26, 8, 12, '#0d0812');
       px(ctx, x - 12, y - 24, 4, 8, '#c98e6b');
       px(ctx, x + 8, y - 24, 4, 8, '#c98e6b');
+      px(ctx, x - 18, y - 18, 36, 38, '#0d0812');
+      px(ctx, x - 16, y - 16, 32, 34, '#e6b89c');
+      px(ctx, x - 12, y - 10, 24, 18, '#0d0812');
       px(ctx, x - 10, y - 8, 20, 14, '#ffffff');
-      px(ctx, x - 4, y - 4, 8, 8, '#1f1512');
-      px(ctx, x - 8, y + 10, 16, 3, '#1f1512');
+      px(ctx, x - 4, y - 4 + (angry ? 1 : 0), 8, angry ? 6 : 8, angry ? '#b81d2c' : '#1f1512');
+      px(ctx, x - 2, y - 2, 2, 2, '#ffffff');
+      px(ctx, x - 8, y + 10, 16, 3, spareable ? '#4a3629' : '#1f1512');
       break;
     }
     case 'vegetoid': {
+      px(ctx, x - 12, y - 30, 10, 14, '#0d0812');
+      px(ctx, x + 2, y - 30, 10, 14, '#0d0812');
       px(ctx, x - 10, y - 28, 6, 10, '#44b855');
-      px(ctx, x + 2, y - 28, 6, 10, '#44b855');
+      px(ctx, x + 4, y - 28, 6, 10, '#44b855');
+      px(ctx, x - 16, y - 20, 32, 40, '#0d0812');
       px(ctx, x - 14, y - 18, 28, 36, '#f29a38');
+      px(ctx, x - 12, y - 16, 10, 30, '#ffb85c');
       px(ctx, x - 8, y - 8, 4, 4, '#2b1908');
       px(ctx, x + 4, y - 8, 4, 4, '#2b1908');
-      px(ctx, x - 6, y + 4, 12, 4, '#2b1908');
+      px(ctx, x - 7, y + 3, 14, spareable ? 5 : 4, '#2b1908');
+      px(ctx, x - 5, y + 4, 10, 2, '#ffffff');
       break;
     }
     case 'napstablook': {
+      px(ctx, x - 18, y - 24, 36, 48, '#0d0812');
       px(ctx, x - 16, y - 22, 32, 42, '#f2f2fa');
-      px(ctx, x - 16, y + 20, 8, 6, '#f2f2fa');
-      px(ctx, x - 4, y + 20, 8, 6, '#f2f2fa');
-      px(ctx, x + 8, y + 20, 8, 6, '#f2f2fa');
+      px(ctx, x - 16, y + 19, 8, 6, '#f2f2fa');
+      px(ctx, x - 4, y + 19, 8, 6, '#f2f2fa');
+      px(ctx, x + 8, y + 19, 8, 6, '#f2f2fa');
       px(ctx, x - 8, y - 8, 4, 5, '#191624');
       px(ctx, x + 4, y - 8, 4, 5, '#191624');
-      px(ctx, x - 7, y - 2, 2, 16, '#75afff');
-      px(ctx, x + 5, y - 2, 2, 16, '#75afff');
+      px(ctx, x - 7, y - 2, 2, spareable ? 6 : 16, '#75afff');
+      px(ctx, x + 5, y - 2, 2, spareable ? 6 : 16, '#75afff');
       if (spareable) {
-        // Dapper top hat!
-        px(ctx, x - 12, y - 26, 24, 4, '#2b2538');
-        px(ctx, x - 8, y - 38, 16, 12, '#3d344f');
+        px(ctx, x - 14, y - 28, 28, 6, '#0d0812');
+        px(ctx, x - 12, y - 26, 24, 4, '#3d344f');
+        px(ctx, x - 10, y - 40, 20, 14, '#0d0812');
+        px(ctx, x - 8, y - 38, 16, 12, '#4d4163');
+        px(ctx, x - 8, y - 29, 16, 3, '#ffe44d');
       }
       break;
     }
     case 'toriel_boss': {
-      // Grand Boss Toriel sprite
-      // Ears
+      // Fallback kept rich & outlined
       px(ctx, x - 26, y - 26, 8, 26, '#e8e3f0');
       px(ctx, x + 18, y - 26, 8, 26, '#e8e3f0');
-      // Horns
-      px(ctx, x - 14, y - 40, 6, 10, '#d6cfb8');
-      px(ctx, x + 8, y - 40, 6, 10, '#d6cfb8');
-      // Head
       px(ctx, x - 18, y - 32, 36, 26, '#ffffff');
-      px(ctx, x - 10, y - 22, 5, 5, '#5c182a');
-      px(ctx, x + 5, y - 22, 5, 5, '#5c182a');
-      px(ctx, x - 6, y - 12, 12, 2, '#5c182a');
-      // Robe
       px(ctx, x - 24, y - 6, 48, 36, '#5b2a82');
-      px(ctx, x - 16, y - 6, 32, 10, '#f2eef7');
-      // Delta Rune
-      px(ctx, x - 6, y + 8, 12, 8, '#e0d6ed');
-      px(ctx, x - 2, y + 18, 4, 6, '#e0d6ed');
-      // Fire glow in palms when attacking
-      if (mood === 'attacking') {
-        px(ctx, x - 34, y + 4, 8, 8, '#ff9632');
-        px(ctx, x + 26, y + 4, 8, 8, '#ff9632');
-      }
       break;
     }
     case 'snowdrake': {
+      const flap = Math.round(Math.sin(time * 5) * 2);
+      px(ctx, x - 28, y - 6 + flap, 12, 18, '#0d0812');
+      px(ctx, x + 16, y - 6 - flap, 12, 18, '#0d0812');
+      px(ctx, x - 26, y - 4 + flap, 10, 14, '#b8dcf5');
+      px(ctx, x + 16, y - 4 - flap, 10, 14, '#b8dcf5');
+      px(ctx, x - 20, y - 12, 40, 34, '#0d0812');
       px(ctx, x - 18, y - 10, 36, 30, '#e6f4ff');
-      px(ctx, x - 26, y - 4, 10, 14, '#b8dcf5');
-      px(ctx, x + 16, y - 4, 10, 14, '#b8dcf5');
+      px(ctx, x - 10, y - 22, 20, 14, '#0d0812');
       px(ctx, x - 8, y - 20, 16, 12, '#ffffff');
-      px(ctx, x - 4, y - 15, 3, 3, '#1a2736');
-      px(ctx, x + 2, y - 15, 3, 3, '#1a2736');
-      px(ctx, x - 4, y - 10, 8, 3, '#ffaa33');
+      px(ctx, x - 5, y - 16, 4, 4, '#1a2736');
+      px(ctx, x + 2, y - 16, 4, 4, '#1a2736');
+      px(ctx, x - 5, y - 10, 10, 4, '#ffaa33');
+      if (spareable) px(ctx, x - 10, y - 12, 4, 2, '#ff88aa');
       break;
     }
     case 'icecap':
     case 'chilldrake': {
-      const capColor = enemyId === 'chilldrake' ? '#7cd4ff' : '#d6f2ff';
+      const capColor = enemyId === 'chilldrake' ? '#6ccaff' : '#d6f2ff';
+      px(ctx, x - 16, y - 4, 32, 28, '#0d0812');
       px(ctx, x - 14, y - 2, 28, 24, '#c4d8f2');
-      px(ctx, x - 20, y - 16, 40, 14, capColor);
+      px(ctx, x - 22, y - 18, 44, 16, '#0d0812');
+      px(ctx, x - 20, y - 16, 40, 13, capColor);
+      px(ctx, x - 10, y - 32, 20, 16, '#0d0812');
       px(ctx, x - 8, y - 30, 16, 14, capColor);
-      px(ctx, x - 7, y + 4, 4, 3, enemyId === 'chilldrake' ? '#111118' : '#24344d');
-      px(ctx, x + 3, y + 4, 4, 3, enemyId === 'chilldrake' ? '#111118' : '#24344d');
+      px(ctx, x - 2, y - 26, 4, 8, '#ffffff');
+      if (enemyId === 'chilldrake') {
+        px(ctx, x - 10, y + 2, 20, 5, '#111118'); // sunglasses
+        px(ctx, x - 8, y + 3, 5, 2, '#5cf2ff');
+      } else {
+        px(ctx, x - 7, y + 4, 4, 4, '#24344d');
+        px(ctx, x + 3, y + 4, 4, 4, '#24344d');
+      }
+      px(ctx, x - 5, y + 12, 10, 2, spareable ? '#2c7cc4' : '#24344d');
       break;
     }
     case 'doggo': {
+      px(ctx, x - 20, y - 8, 40, 36, '#0d0812');
       px(ctx, x - 18, y - 6, 36, 32, '#415f96');
-      px(ctx, x - 14, y - 26, 28, 22, '#ffffff');
-      px(ctx, x - 12, y - 34, 6, 8, '#e3e8f2');
-      px(ctx, x + 6, y - 34, 6, 8, '#e3e8f2');
-      px(ctx, x - 12, y - 20, 24, 6, '#181521'); // cool shades
+      px(ctx, x - 14, y + 2, 28, 12, '#2d4570');
+      px(ctx, x - 14, y - 36, 8, 10, '#0d0812');
+      px(ctx, x + 6, y - 36, 8, 10, '#0d0812');
+      px(ctx, x - 12, y - 34, 5, 8, '#e3e8f2');
+      px(ctx, x + 7, y - 34, 5, 8, '#e3e8f2');
+      px(ctx, x - 16, y - 28, 32, 24, '#0d0812');
+      px(ctx, x - 14, y - 26, 28, 21, '#ffffff');
+      px(ctx, x - 13, y - 20, 26, 6, '#181521');
+      px(ctx, x - 11, y - 19, 8, 2, '#5c6b85');
       px(ctx, x - 3, y - 10, 6, 3, '#222');
+      if (mood === 'attacking') {
+        px(ctx, x - 30, y - 14, 4, 32, '#38b6ff');
+        px(ctx, x - 33, y - 16, 10, 4, '#ffffff');
+      }
       break;
     }
     case 'lesser_dog': {
       const neckExtra =
         mood === 'pet_1' ? 8 : mood === 'pet_2' ? 18 : mood === 'pet_3' ? 30 : 0;
+      px(ctx, x - 18, y - 6, 36, 32, '#0d0812');
       px(ctx, x - 16, y - 4, 32, 28, '#95a9c9');
-      px(ctx, x - 6, y - 12 - neckExtra, 12, 10 + neckExtra, '#ffffff');
+      px(ctx, x - 8, y - 12 - neckExtra, 16, 12 + neckExtra, '#0d0812');
+      px(ctx, x - 6, y - 12 - neckExtra, 12, 11 + neckExtra, '#ffffff');
+      px(ctx, x - 14, y - 30 - neckExtra, 28, 22, '#0d0812');
       px(ctx, x - 12, y - 28 - neckExtra, 24, 18, '#ffffff');
       px(ctx, x - 6, y - 22 - neckExtra, 3, 3, '#1f1c26');
       px(ctx, x + 3, y - 22 - neckExtra, 3, 3, '#1f1c26');
-      px(ctx, x - 2, y - 16 - neckExtra, 4, 3, '#ff6688');
+      px(ctx, x - 3, y - 16 - neckExtra, 6, 4, '#ff6688');
       break;
     }
     case 'dogamy_dogaressa': {
-      // Twin armored dogs side by side
-      px(ctx, x - 30, y - 16, 24, 36, '#cc6885');
-      px(ctx, x + 6, y - 16, 24, 36, '#5c78ad');
+      const bob = Math.round(Math.sin(time * 3) * 1.5);
+      // Axes
+      px(ctx, x - 39, y - 19 + bob, 5, 34, '#0d0812');
+      px(ctx, x - 38, y - 18 + bob, 3, 32, '#8b6240');
+      px(ctx, x - 45, y - 23 + bob, 12, 14, '#0d0812');
+      px(ctx, x - 44, y - 22 + bob, 10, 12, '#dce4f2');
+      px(ctx, x + 34, y - 19 - bob, 5, 34, '#0d0812');
+      px(ctx, x + 35, y - 18 - bob, 3, 32, '#8b6240');
+      px(ctx, x + 33, y - 23 - bob, 12, 14, '#0d0812');
+      px(ctx, x + 34, y - 22 - bob, 10, 12, '#dce4f2');
+      // Dogaressa
+      px(ctx, x - 32, y - 18, 28, 38, '#0d0812');
+      px(ctx, x - 30, y - 16, 24, 34, '#cc6885');
+      px(ctx, x - 28, y - 28, 20, 18, '#0d0812');
       px(ctx, x - 26, y - 26, 16, 14, '#ffffff');
-      px(ctx, x + 10, y - 26, 16, 14, '#ffffff');
       px(ctx, x - 22, y - 21, 3, 3, '#1a1721');
-      px(ctx, x + 15, y - 21, 3, 3, '#1a1721');
+      px(ctx, x - 15, y - 21, 3, 3, '#1a1721');
+      px(ctx, x - 19, y - 16, 4, 2, '#1a1721');
+      // Dogamy
+      px(ctx, x + 4, y - 18, 28, 38, '#0d0812');
+      px(ctx, x + 6, y - 16, 24, 34, '#5c78ad');
+      px(ctx, x + 8, y - 28, 20, 18, '#0d0812');
+      px(ctx, x + 10, y - 26, 16, 14, '#ffffff');
+      px(ctx, x + 14, y - 21, 3, 3, '#1a1721');
+      px(ctx, x + 21, y - 21, 3, 3, '#1a1721');
+      px(ctx, x + 17, y - 16, 4, 2, '#1a1721');
+      if (spareable) px(ctx, x - 4, y - 28 + bob, 8, 6, '#ff6699');
       break;
     }
     case 'greater_dog': {
+      px(ctx, x - 30, y - 14, 60, 44, '#0d0812');
       px(ctx, x - 28, y - 12, 56, 40, '#c7d3e6');
+      px(ctx, x - 22, y - 6, 44, 26, '#e3ecfa');
+      px(ctx, x - 16, y - 30, 32, 24, '#0d0812');
       px(ctx, x - 14, y - 28, 28, 20, '#ffffff');
       px(ctx, x - 7, y - 22, 4, 4, '#222');
       px(ctx, x + 3, y - 22, 4, 4, '#222');
-      px(ctx, x - 3, y - 15, 6, 4, '#ff6b85');
+      px(ctx, x - 3, y - 15, 6, spareable ? 6 : 4, '#ff6b85');
       break;
     }
     case 'zack_boss': {
-      // Zack Heroic Boss Battle Sprite!
-      const flutter = Math.round(Math.sin(time * 6) * 3);
-      // Scarf tails
-      px(ctx, x + 16, y - 8 + flutter, 18, 8, '#e84338');
-      px(ctx, x + 22, y + flutter, 12, 6, '#c72c22');
-      // Hair & head
-      px(ctx, x - 12, y - 34, 24, 10, '#3a2b28');
-      px(ctx, x - 10, y - 26, 20, 16, '#f4dec8');
-      px(ctx, x - 6, y - 20, 4, 4, '#241a18');
-      px(ctx, x + 2, y - 20, 4, 4, '#241a18');
-      px(ctx, x - 5, y - 13, 10, 2, '#241a18');
-      // Red scarf & Royal Guard armor
+      // Fallback
       px(ctx, x - 16, y - 10, 32, 8, '#e84338');
       px(ctx, x - 18, y - 2, 36, 26, '#e6eaf2');
-      px(ctx, x - 8, y + 4, 16, 5, '#ffe44d');
-      // Boots & gloves
-      px(ctx, x - 26, y + 2, 8, 10, '#e84338');
-      px(ctx, x + 18, y + 2, 8, 10, '#e84338');
-      // Raised glowing cyan/orange bone in hand!
-      px(ctx, x - 32, y - 18, 4, 24, mood === 'attacking' ? '#38b6ff' : '#ffffff');
-      px(ctx, x - 35, y - 20, 10, 4, mood === 'attacking' ? '#38b6ff' : '#ffffff');
       break;
     }
     case 'aaron': {
       const flex = Math.round(Math.sin(time * 5) * 2);
-      px(ctx, x - 14, y - 18, 28, 38, '#a6d0f5');
+      px(ctx, x - 28, y - 14 - flex, 14, 16, '#0d0812');
+      px(ctx, x + 14, y - 14 - flex, 14, 16, '#0d0812');
       px(ctx, x - 26, y - 12 - flex, 12, 12, '#7db2e3');
       px(ctx, x + 14, y - 12 - flex, 12, 12, '#7db2e3');
+      px(ctx, x - 16, y - 20, 32, 42, '#0d0812');
+      px(ctx, x - 14, y - 18, 28, 38, '#a6d0f5');
+      px(ctx, x - 14, y - 30, 28, 16, '#0d0812');
       px(ctx, x - 12, y - 28, 24, 12, '#cce6ff');
       px(ctx, x - 6, y - 22, 3, 3, '#1a2736');
-      px(ctx, x + 3, y - 22, 3, 2, '#1a2736'); // wink
+      px(ctx, x + 3, y - 22, 4, 2, '#1a2736');
+      px(ctx, x - 5, y - 16, 10, 2, '#2d5c8f');
       break;
     }
     case 'woshua': {
+      px(ctx, x - 20, y - 12, 40, 32, '#0d0812');
       px(ctx, x - 18, y - 10, 36, 28, '#eaf8ff');
+      px(ctx, x - 14, y - 20, 28, 12, '#0d0812');
       px(ctx, x - 12, y - 18, 24, 10, '#8fe3ff');
-      px(ctx, x - 6, y - 26, 10, 8, '#ffe44d'); // duck/bird on head
+      px(ctx, x - 8, y - 28, 14, 10, '#0d0812');
+      px(ctx, x - 6, y - 26, 10, 8, '#ffe44d'); // duck
       px(ctx, x - 7, y + 2, 4, 4, '#1c3b52');
       px(ctx, x + 3, y + 2, 4, 4, '#1c3b52');
+      if (spareable) px(ctx, x - 10, y - 8, 4, 4, '#ffffff');
       break;
     }
     case 'moldbygg': {
       const wob = Math.round(Math.sin(time * 5) * 3);
+      px(ctx, x - 20 - wob, y, 40 + wob * 2, 24, '#0d0812');
       px(ctx, x - 18 - wob, y + 2, 36 + wob * 2, 20, '#5fd6b5');
+      px(ctx, x - 16 + wob, y - 16, 32 - wob * 2, 22, '#0d0812');
       px(ctx, x - 14 + wob, y - 14, 28 - wob * 2, 18, '#85f2d4');
       px(ctx, x - 6, y - 6, 4, 4, '#17473a');
       px(ctx, x + 2, y - 6, 4, 4, '#17473a');
       break;
     }
     case 'shyren': {
+      const bob = Math.round(Math.sin(time * 4) * 2);
+      px(ctx, x - 24, y - 8 + bob, 10, 16, '#0d0812');
+      px(ctx, x + 14, y - 8 - bob, 10, 16, '#0d0812');
+      px(ctx, x - 22, y - 6 + bob, 8, 12, '#62b3db');
+      px(ctx, x + 14, y - 6 - bob, 8, 12, '#62b3db');
+      px(ctx, x - 16, y - 22, 32, 46, '#0d0812');
       px(ctx, x - 14, y - 20, 28, 26, '#90d5f5');
-      px(ctx, x - 22, y - 6, 8, 12, '#62b3db');
-      px(ctx, x + 14, y - 6, 8, 12, '#62b3db');
-      px(ctx, x - 6, y - 12, 3, 3, '#1d2d45');
-      px(ctx, x + 3, y - 12, 3, 3, '#1d2d45');
-      px(ctx, x - 12, y + 8, 24, 14, '#5496ba');
+      px(ctx, x - 12, y + 6, 24, 16, '#5496ba');
+      px(ctx, x - 6, y - 12, 3, 4, '#1d2d45');
+      px(ctx, x + 3, y - 12, 3, 4, '#1d2d45');
+      if (spareable) {
+        px(ctx, x + 18, y - 26 + bob, 4, 6, '#ffe44d');
+      }
       break;
     }
     case 'mad_dummy': {
+      const shake = mood === 'attacking' ? Math.round(Math.sin(time * 35) * 2) : 0;
+      px(ctx, x - 10, y + 12, 20, 20, '#0d0812');
       px(ctx, x - 8, y + 14, 16, 16, '#6b4e35');
-      px(ctx, x - 18, y - 4, 36, 20, '#e3be86');
-      px(ctx, x - 12, y - 24, 24, 20, '#f2d5a0');
-      px(ctx, x - 8, y - 16, 5, 4, '#c91c2b');
-      px(ctx, x + 3, y - 16, 5, 4, '#c91c2b');
-      px(ctx, x - 7, y - 8, 14, 4, '#3b2416');
+      px(ctx, x - 20 + shake, y - 6, 40, 24, '#0d0812');
+      px(ctx, x - 18 + shake, y - 4, 36, 20, '#e3be86');
+      px(ctx, x - 14 + shake, y - 26, 28, 24, '#0d0812');
+      px(ctx, x - 12 + shake, y - 24, 24, 20, '#f2d5a0');
+      px(ctx, x - 9 + shake, y - 17, 6, 5, '#c91c2b');
+      px(ctx, x + 3 + shake, y - 17, 6, 5, '#c91c2b');
+      px(ctx, x - 8 + shake, y - 8, 16, 5, '#3b2416');
+      px(ctx, x - 6 + shake, y - 7, 12, 2, '#ffffff');
       break;
     }
     case 'undyne_boss': {
-      // Undyne Captain Boss Sprite with glowing cyan spear!
-      const hairWave = Math.round(Math.sin(time * 7) * 3);
-      // Flowing red ponytail
-      px(ctx, x + 14, y - 34 + hairWave, 14, 20, '#c72a2a');
-      px(ctx, x + 22, y - 24 + hairWave, 10, 14, '#e33b3b');
-      // Head & hair
       px(ctx, x - 12, y - 36, 24, 10, '#e33b3b');
       px(ctx, x - 11, y - 28, 22, 18, '#4ea6db');
-      px(ctx, x - 8, y - 22, 8, 6, '#141724'); // eyepatch
-      px(ctx, x - 10, y - 23, 20, 2, '#141724'); // strap
-      px(ctx, x + 3, y - 21, 5, 5, '#ffe44d'); // glowing fierce eye
-      px(ctx, x + 5, y - 19, 2, 2, '#141724');
-      if (mood === 'blush') {
-        px(ctx, x - 9, y - 15, 5, 2, '#ff7b9c');
-        px(ctx, x + 4, y - 15, 5, 2, '#ff7b9c');
-      }
-      px(ctx, x - 6, y - 13, 12, 3, '#ffffff');
-      // Heavy Guard Armor
       px(ctx, x - 20, y - 10, 40, 32, '#7892b5');
-      px(ctx, x - 14, y - 6, 28, 16, '#243c6b');
-      px(ctx, x - 6, y - 2, 12, 6, '#5cf2ff');
-      // Boots / gauntlets
-      px(ctx, x - 26, y - 2, 8, 14, '#5e7699');
-      px(ctx, x + 18, y - 2, 8, 14, '#5e7699');
-      // Energy Spear held high!
-      px(ctx, x - 32, y - 34, 4, 58, mood === 'attacking' ? '#ffe44d' : '#5cf2ff');
-      px(ctx, x - 36, y - 40, 12, 8, mood === 'attacking' ? '#ffe44d' : '#5cf2ff');
       break;
     }
     case 'vulkin': {
+      const steam = Math.round(Math.sin(time * 6) * 2);
+      px(ctx, x - 20, y - 8, 40, 32, '#0d0812');
       px(ctx, x - 18, y - 6, 36, 28, '#cf6b4e');
+      px(ctx, x - 14, y - 18, 28, 14, '#0d0812');
       px(ctx, x - 12, y - 16, 24, 12, '#ff8833');
-      px(ctx, x - 6, y - 22, 12, 6, '#ffe44d');
+      px(ctx, x - 6, y - 24 - Math.abs(steam), 12, 6, '#ffe44d');
       px(ctx, x - 7, y + 2, 4, 4, '#24120c');
       px(ctx, x + 3, y + 2, 4, 4, '#24120c');
-      px(ctx, x - 4, y + 10, 8, 2, '#24120c');
+      px(ctx, x - 5, y + 10, 10, spareable ? 3 : 2, '#24120c');
+      if (spareable) { px(ctx, x - 11, y + 6, 4, 2, '#ff88aa'); px(ctx, x + 7, y + 6, 4, 2, '#ff88aa'); }
       break;
     }
     case 'tsunderplane': {
-      px(ctx, x - 28, y - 4, 56, 10, '#d8e6f8');
-      px(ctx, x - 12, y - 16, 24, 24, '#f5f8fc');
-      px(ctx, x - 6, y - 10, 3, 3, '#1f2b3d');
-      px(ctx, x + 3, y - 10, 3, 3, '#1f2b3d');
-      px(ctx, x - 9, y - 5, 4, 2, '#ff7b9c');
-      px(ctx, x + 5, y - 5, 4, 2, '#ff7b9c');
+      const sway = Math.round(Math.sin(time * 5) * 2);
+      px(ctx, x - 30, y - 6 + sway, 60, 14, '#0d0812');
+      px(ctx, x - 28, y - 4 + sway, 56, 10, '#d8e6f8');
+      px(ctx, x - 14, y - 18 + sway, 28, 28, '#0d0812');
+      px(ctx, x - 12, y - 16 + sway, 24, 24, '#f5f8fc');
+      px(ctx, x - 6, y - 10 + sway, 3, 3, '#1f2b3d');
+      px(ctx, x + 3, y - 10 + sway, 3, 3, '#1f2b3d');
+      px(ctx, x - 10, y - 5 + sway, 5, 2, '#ff7b9c');
+      px(ctx, x + 5, y - 5 + sway, 5, 2, '#ff7b9c');
       break;
     }
     case 'pyrope': {
+      const flick = Math.sin(time * 12) > 0 ? '#ffe44d' : '#ff7722';
+      px(ctx, x - 18, y - 20, 36, 40, '#0d0812');
       px(ctx, x - 16, y - 18, 32, 36, '#e89643');
-      px(ctx, x - 8, y - 26, 16, 10, '#ffe44d');
+      px(ctx, x - 10, y - 28, 20, 12, '#0d0812');
+      px(ctx, x - 8, y - 26, 16, 10, flick);
       px(ctx, x - 7, y - 6, 5, 5, '#1e1008');
       px(ctx, x + 2, y - 6, 5, 5, '#1e1008');
       px(ctx, x - 8, y + 5, 16, 4, '#1e1008');
+      px(ctx, x - 6, y + 6, 12, 2, '#ffdf38');
       break;
     }
     case 'royal_guards': {
-      // RG 01 & RG 02 side-by-side in armor
+      px(ctx, x - 36, y - 18, 30, 42, '#0d0812');
+      px(ctx, x + 6, y - 18, 30, 42, '#0d0812');
       px(ctx, x - 34, y - 16, 26, 38, '#9db0cc');
       px(ctx, x + 8, y - 16, 26, 38, '#b4c5e0');
+      px(ctx, x - 28, y - 28, 14, 12, '#0d0812');
+      px(ctx, x + 14, y - 28, 14, 12, '#0d0812');
       px(ctx, x - 26, y - 26, 10, 10, '#e33b3b');
       px(ctx, x + 16, y - 26, 10, 10, '#44b8ff');
       px(ctx, x - 28, y - 10, 14, 4, '#161b26');
       px(ctx, x + 14, y - 10, 14, 4, '#161b26');
+      if (spareable) px(ctx, x - 5, y - 24, 10, 8, '#ff6699');
       break;
     }
     case 'muffet_boss': {
-      // Muffet: 6-armed spider baker with teacup!
-      px(ctx, x - 30, y - 6, 14, 5, '#d6b8eb');
-      px(ctx, x + 16, y - 6, 14, 5, '#d6b8eb');
-      px(ctx, x - 28, y + 8, 12, 5, '#d6b8eb');
-      px(ctx, x + 16, y + 8, 12, 5, '#d6b8eb');
-      px(ctx, x - 14, y - 28, 28, 22, '#e2c7f5');
-      px(ctx, x - 18, y - 32, 8, 6, '#ff4d6d');
-      px(ctx, x + 10, y - 32, 8, 6, '#ff4d6d');
-      px(ctx, x - 8, y - 18, 4, 4, '#1a1126');
-      px(ctx, x + 4, y - 18, 4, 4, '#1a1126');
-      px(ctx, x - 2, y - 22, 4, 3, '#1a1126');
-      px(ctx, x - 18, y - 6, 36, 30, '#78264b');
+      // True Muffet remake: curved silhouette, round head, sculpted buns with crimson bows,
+      // 5 spider eyes, 6 slender articulated arms holding a pouring teapot & cup, flared skirt!
+      const sip = Math.sin(time * 3.2) * 2.5;
+      const blink = Math.sin(time * 1.4) > 0.96;
+      ctx.save();
+      // Subtle ambient web halo
+      ctx.strokeStyle = 'rgba(216,183,237,0.16)';
+      ctx.lineWidth = 1;
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        ctx.beginPath(); ctx.moveTo(x, y - 6); ctx.lineTo(x + Math.cos(a) * 44, y - 6 + Math.sin(a) * 38); ctx.stroke();
+      }
+      // 6 slender articulated legs & pointed boots
+      for (const side of [-1, 1]) {
+        ctx.strokeStyle = '#0d0812'; ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(x + side * 6, y + 14);
+        ctx.lineTo(x + side * 10, y + 28);
+        ctx.stroke();
+        ctx.strokeStyle = '#d8b7ed'; ctx.lineWidth = 2.5;
+        ctx.stroke();
+        ctx.fillStyle = '#4f1b3d';
+        fillEllipseSafe(ctx, x + side * 11, y + 29, 4.5, 2.5);
+      }
+      // 6 delicate curved arms (left/right upper, mid, lower)
+      const armPairs: Array<[number, number, number, number, number]> = [
+        [-10, -2, -26, -14 + sip, -33], // upper left holding teapot
+        [10, -2, 26, -10 - sip, 34],   // upper right holding teacup
+        [-12, 2, -30, 2 - sip * 0.6, -34], // mid left
+        [12, 2, 30, 2 + sip * 0.6, 34],    // mid right
+        [-11, 6, -24, 14 + sip * 0.5, -26], // lower left
+        [11, 6, 24, 14 - sip * 0.5, 26],    // lower right
+      ];
+      for (const [x1, y1, mx, my, x2] of armPairs) {
+        ctx.strokeStyle = '#0d0812'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(x + x1, y + y1); quadCurveSafe(ctx, x + mx, y + my - 6, x + x2, y + my); ctx.stroke();
+        ctx.strokeStyle = '#e5c9f7'; ctx.lineWidth = 2.5;
+        ctx.stroke();
+      }
+      // Teapot (left hand) & teacup + rising steam (right hand)
+      ctx.fillStyle = '#ff6699';
+      fillEllipseSafe(ctx, x - 33, y - 16 + sip, 6, 4.5, -0.2);
+      ctx.strokeStyle = '#0d0812'; ctx.lineWidth = 1.2; ctx.stroke();
+      ctx.fillStyle = '#ffe4ef';
+      ctx.beginPath(); ctx.arc(x + 34, y - 11 - sip, 4, 0, Math.PI); ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.6)';
+      ctx.fillRect(x + 32 + Math.round(Math.sin(time * 5)), y - 20 - sip, 2, 4);
+      // Flared ruffled burgundy skirt + scalloped lace hem
+      ctx.fillStyle = '#0d0812';
+      ctx.beginPath();
+      ctx.moveTo(x - 9, y + 4);
+      ctx.lineTo(x + 9, y + 4);
+      quadCurveSafe(ctx, x + 22, y + 12, x + 20, y + 22);
+      quadCurveSafe(ctx, x, y + 26, x - 20, y + 22);
+      quadCurveSafe(ctx, x - 22, y + 12, x - 9, y + 4);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#8b2957';
+      ctx.beginPath();
+      ctx.moveTo(x - 7, y + 5);
+      ctx.lineTo(x + 7, y + 5);
+      quadCurveSafe(ctx, x + 19, y + 12, x + 17, y + 20);
+      quadCurveSafe(ctx, x, y + 24, x - 17, y + 20);
+      quadCurveSafe(ctx, x - 19, y + 12, x - 7, y + 5);
+      ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#ffe6f2'; ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      for (let i = -15; i <= 15; i += 6) {
+        ctx.arc(x + i, y + 20, 3, 0, Math.PI);
+      }
+      ctx.stroke();
+      // Puff blouse torso & waist ribbon
+      ctx.fillStyle = '#0d0812';
+      fillEllipseSafe(ctx, x, y, 10, 8);
+      ctx.fillStyle = '#f8e6f4';
+      fillEllipseSafe(ctx, x, y, 8.5, 6.5);
+      px(ctx, x - 6, y + 4, 12, 3, '#ff4d7d');
+      // Sculpted side hair buns & bright crimson bows
+      for (const side of [-1, 1]) {
+        ctx.fillStyle = '#0d0812';
+        ctx.beginPath(); ctx.arc(x + side * 16, y - 24, 8, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#331c42';
+        ctx.beginPath(); ctx.arc(x + side * 16, y - 24, 6.2, 0, Math.PI * 2); ctx.fill();
+        // Bow
+        ctx.fillStyle = '#ff4d7d';
+        ctx.beginPath();
+        ctx.moveTo(x + side * 12, y - 29);
+        ctx.lineTo(x + side * 20, y - 34);
+        ctx.lineTo(x + side * 20, y - 24);
+        ctx.closePath(); ctx.fill();
+      }
+      // Rounded lavender head + dark bangs
+      ctx.fillStyle = '#0d0812';
+      fillEllipseSafe(ctx, x, y - 19, 15.5, 13.5);
+      ctx.fillStyle = '#e8cdf9';
+      fillEllipseSafe(ctx, x, y - 19, 13.8, 11.8);
+      ctx.fillStyle = '#331c42';
+      ctx.beginPath(); ctx.arc(x, y - 22, 13.2, Math.PI, Math.PI * 2); ctx.fill();
+      // 5 expressive spider eyes
+      if (!blink) {
+        const eyePts = [[-6.5, -17, 2.5], [6.5, -17, 2.5], [-2.5, -21, 1.8], [2.5, -21, 1.8], [0, -23.5, 1.5]];
+        for (const [ex, ey, er] of eyePts) {
+          ctx.fillStyle = '#190e26';
+          ctx.beginPath(); ctx.arc(x + ex, y + ey, er, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(Math.round(x + ex - 1), Math.round(y + ey - 1), 1, 1);
+        }
+      } else {
+        px(ctx, x - 9, y - 17, 5, 1, '#190e26');
+        px(ctx, x + 4, y - 17, 5, 1, '#190e26');
+      }
+      // Rosy blush & sly smile
+      ctx.fillStyle = 'rgba(255,102,153,0.45)';
+      ctx.fillRect(x - 11, y - 13, 3, 2);
+      ctx.fillRect(x + 8, y - 13, 3, 2);
+      ctx.strokeStyle = spareable ? '#ff4d88' : '#3d1533';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.arc(x, y - 14, 5, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+      ctx.restore();
       break;
     }
     case 'final_froggit': {
-      px(ctx, x - 20, y - 8, 40, 28, '#ffffff');
+      px(ctx, x - 22, y - 10, 44, 32, '#0d0812');
+      px(ctx, x - 20, y - 8, 40, 28, '#f5f8ff');
+      px(ctx, x - 16, y - 22, 14, 16, '#0d0812');
+      px(ctx, x + 2, y - 22, 14, 16, '#0d0812');
       px(ctx, x - 14, y - 20, 10, 12, '#e6eef8');
       px(ctx, x + 4, y - 20, 10, 12, '#e6eef8');
       px(ctx, x - 10, y - 15, 4, 4, '#152033');
@@ -2067,45 +2812,65 @@ export function drawBattleSprite(
       break;
     }
     case 'knight_knight': {
+      px(ctx, x - 24, y - 20, 48, 46, '#0d0812');
       px(ctx, x - 22, y - 18, 44, 42, '#cfd8eb');
+      px(ctx, x - 16, y - 34, 32, 20, '#0d0812');
       px(ctx, x - 14, y - 32, 28, 16, '#899ec2');
+      px(ctx, x + 16, y - 24, 16, 16, '#0d0812');
       px(ctx, x + 18, y - 22, 12, 12, '#ffe44d'); // sun mace
       px(ctx, x - 8, y - 22, 16, 4, '#1f283b');
+      if (spareable) px(ctx, x + 4, y - 28, 6, 4, '#85f4ff');
       break;
     }
     case 'madjick': {
+      const orbY = Math.round(Math.sin(time * 6) * 4);
+      px(ctx, x - 18, y - 26, 36, 48, '#0d0812');
       px(ctx, x - 16, y - 24, 32, 44, '#36265c');
       px(ctx, x - 10, y - 16, 20, 14, '#1c1333');
       px(ctx, x - 6, y - 11, 4, 4, '#5cf2ff');
       px(ctx, x + 2, y - 11, 4, 4, '#5cf2ff');
-      px(ctx, x + 20, y - 18, 10, 10, '#ffe44d'); // floating orb
+      px(ctx, x + 18, y - 20 + orbY, 14, 14, '#0d0812');
+      px(ctx, x + 20, y - 18 + orbY, 10, 10, '#ffe44d');
       break;
     }
     case 'mettaton_boss': {
-      // Mettaton EX glamorous star pose!
-      const sway = Math.round(Math.sin(time * 5) * 2);
-      px(ctx, x - 16, y - 36 + sway, 32, 18, '#191724'); // spiky glam hair
+      const sway = Math.round(Math.sin(time * 5.2) * 2.5);
+      const heartPulse = Math.sin(time * 8) > 0 ? 1 : 0;
+      const missingLimbs = mood === 'limbs_off';
+      ctx.fillStyle = 'rgba(255, 102, 178, 0.16)';
+      ctx.beginPath();
+      ctx.arc(x, y - 6, 36 + heartPulse * 3, 0, Math.PI * 2);
+      ctx.fill();
+      px(ctx, x - 16, y - 36 + sway, 32, 18, '#191724');
       px(ctx, x - 12, y - 26 + sway, 24, 16, '#f7f7fc');
-      px(ctx, x - 12, y - 28 + sway, 10, 12, '#191724'); // bangs over eye
-      px(ctx, x + 3, y - 20 + sway, 4, 4, '#ff66b2');
-      // Pink shoulder pads & chestplate with heart core!
+      px(ctx, x - 12, y - 28 + sway, 10, 12, '#191724');
+      px(ctx, x + 3, y - 20 + sway, 4, 4, spareable ? '#ffe44d' : '#ff66b2');
       px(ctx, x - 26, y - 10, 52, 14, '#ff66b2');
       px(ctx, x - 14, y - 8, 28, 22, '#242038');
-      px(ctx, x - 5, y - 2, 10, 9, '#ff66b2'); // glowing heart core
-      // Arms striking dramatic pose
-      px(ctx, x - 34, y - 2, 10, 16, '#e0e2eb');
-      px(ctx, x + 24, y - 24, 10, 20, '#e0e2eb');
-      // Tall boots
-      px(ctx, x - 12, y + 14, 9, 18, '#191724');
-      px(ctx, x + 3, y + 14, 9, 18, '#191724');
+      px(ctx, x - 5 - heartPulse, y - 2 - heartPulse, 10 + heartPulse * 2, 9 + heartPulse * 2, spareable ? '#ffe44d' : '#ff66b2');
+      if (!missingLimbs) {
+        px(ctx, x - 34, y - 2 - sway, 10, 16, '#e8eaf2');
+        px(ctx, x + 24, y - 24 + sway, 10, 20, '#e8eaf2');
+        px(ctx, x - 12, y + 14, 9, 18, '#191724');
+        px(ctx, x + 3, y + 14, 9, 18, '#191724');
+        px(ctx, x - 12, y + 27, 9, 4, '#ff66b2');
+        px(ctx, x + 3, y + 27, 9, 4, '#ff66b2');
+      } else {
+        px(ctx, x - 18, y - 2, 4, 6, '#ffe44d');
+        px(ctx, x + 14, y - 2, 4, 6, '#ffe44d');
+        px(ctx, x - 10, y + 14, 6, 4, '#9ea4b8');
+        px(ctx, x + 4, y + 14, 6, 4, '#9ea4b8');
+      }
       break;
     }
     case 'amalgamate_endogeny': {
       const melt = Math.round(Math.sin(time * 6) * 2);
+      px(ctx, x - 26, y - 16 + melt, 52, 34, '#0d0812');
       px(ctx, x - 24, y - 14 + melt, 48, 30, '#e8eeff');
+      px(ctx, x - 16, y - 30 - melt, 32, 22, '#0d0812');
       px(ctx, x - 14, y - 28 - melt, 28, 18, '#ffffff');
-      px(ctx, x - 8, y - 22, 4, 5, '#191d2b');
-      px(ctx, x + 4, y - 22, 4, 5, '#191d2b');
+      px(ctx, x - 8, y - 22 - melt, 4, 5, '#191d2b');
+      px(ctx, x + 4, y - 22 - melt, 4, 5, '#191d2b');
       px(ctx, x - 20, y + 14, 10, 12, '#cfd8f0');
       px(ctx, x + 10, y + 14, 10, 12, '#cfd8f0');
       break;
@@ -2113,24 +2878,54 @@ export function drawBattleSprite(
     case 'blue_boss': {
       const dodgeOffset = mood === 'hurt' ? 22 : Math.round(Math.sin(time * 4) * 2);
       const bx = x + dodgeOffset;
-      // Wolf ears & blue hoodie with golden accent
-      px(ctx, bx - 12, y - 34, 6, 8, '#3f5278');
-      px(ctx, bx + 6, y - 34, 6, 8, '#3f5278');
-      px(ctx, bx - 11, y - 26, 22, 18, '#eef3ff'); // Head
-      px(ctx, bx - 11, y - 28, 22, 6, '#232838'); // Dark messy hair
-      // Glowing cyan/gold half-soul eye!
-      px(ctx, bx - 6, y - 19, 4, 4, mood === 'spared' ? '#222' : '#38b6ff');
-      px(ctx, bx + 3, y - 19, 4, 4, mood === 'spared' ? '#222' : '#ffe44d');
-      px(ctx, bx - 4, y - 12, 8, 2, '#1f2330');
-      // Blue jacket + white fur collar + wolf tail
-      px(ctx, bx - 18, y - 8, 36, 24, '#24478f');
-      px(ctx, bx - 10, y - 8, 20, 6, '#e6eefc');
-      px(ctx, bx + 18, y + 8, 10, 6, '#3f5278');
+      const wag = Math.round(Math.sin(time * 5) * 3);
+      // Wolf tail & ears with inner fur
+      px(ctx, bx + 16, y + 6 + wag, 12, 7, '#3f5a87');
+      px(ctx, bx + 25, y + 6 + wag, 4, 4, '#dce9fc');
+      px(ctx, bx - 13, y - 36, 7, 10, '#3f5a87');
+      px(ctx, bx - 11, y - 33, 3, 5, '#b8d0f2');
+      px(ctx, bx + 6, y - 36, 7, 10, '#3f5a87');
+      px(ctx, bx + 8, y - 33, 3, 5, '#b8d0f2');
+      // Human head + messy dark hair
+      px(ctx, bx - 12, y - 28, 24, 9, '#1f2b45');
+      px(ctx, bx - 11, y - 23, 22, 16, '#f4dcc7');
+      // Sans-style dark eye sockets + glowing cyan/gold half-human half-monster soul!
+      px(ctx, bx - 8, y - 19, 6, 5, '#101421');
+      px(ctx, bx + 2, y - 19, 6, 5, '#101421');
+      if (mood !== 'spared') {
+        px(ctx, bx - 6, y - 18, 3, 3, mood === 'tired' ? '#70c4ff' : '#38b6ff');
+        px(ctx, bx + 4, y - 18, 3, 3, '#ffe44d');
+      }
+      px(ctx, bx - 4, y - 11, 8, 2, '#1f2330');
+      // Signature blue hoodie + white fur collar
+      px(ctx, bx - 18, y - 7, 36, 25, '#24478f');
+      px(ctx, bx - 11, y - 7, 22, 6, '#edf4ff');
       // Spectral glowing half-soul sword aura when fighting
       if (mood !== 'spared') {
-        px(ctx, bx - 30, y - 16, 4, 24, '#5cf2ff');
-        px(ctx, bx - 32, y + 4, 8, 3, '#ffe44d');
+        px(ctx, bx - 32, y - 20, 4, 28, '#5cf2ff');
+        px(ctx, bx - 35, y + 6, 10, 3, '#ffe44d');
+        px(ctx, bx - 32, y + 9, 4, 6, '#e8eefc');
       }
+      break;
+    }
+    case 'froggit_whimsun': {
+      if (mood !== 'only_b') drawBattleSprite(ctx, 'froggit', mood === 'only_a' ? x : x - 28, y + 2, time, hurtTimer, spareable, mood);
+      if (mood !== 'only_a') drawBattleSprite(ctx, 'whimsun', mood === 'only_b' ? x : x + 28, y - 4, time, hurtTimer, spareable, mood);
+      break;
+    }
+    case 'snowdrake_icecap': {
+      if (mood !== 'only_b') drawBattleSprite(ctx, 'snowdrake', mood === 'only_a' ? x : x - 28, y + 2, time, hurtTimer, spareable, mood);
+      if (mood !== 'only_a') drawBattleSprite(ctx, 'icecap', mood === 'only_b' ? x : x + 28, y + 2, time, hurtTimer, spareable, mood);
+      break;
+    }
+    case 'aaron_woshua': {
+      if (mood !== 'only_b') drawBattleSprite(ctx, 'aaron', mood === 'only_a' ? x : x - 28, y, time, hurtTimer, spareable, mood);
+      if (mood !== 'only_a') drawBattleSprite(ctx, 'woshua', mood === 'only_b' ? x : x + 28, y + 4, time, hurtTimer, spareable, mood);
+      break;
+    }
+    case 'vulkin_tsunderplane': {
+      if (mood !== 'only_b') drawBattleSprite(ctx, 'vulkin', mood === 'only_a' ? x : x - 28, y + 6, time, hurtTimer, spareable, mood);
+      if (mood !== 'only_a') drawBattleSprite(ctx, 'tsunderplane', mood === 'only_b' ? x : x + 28, y - 4, time, hurtTimer, spareable, mood);
       break;
     }
     case 'asgore_boss': {
@@ -2168,28 +2963,134 @@ export function drawBattleSprite(
       break;
     }
     case 'asriel_boss': {
-      const floatY = Math.round(Math.sin(time * 3.5) * 3);
+      const floatY = Math.round(Math.sin(time * 3.2) * 3);
       const ay = y + floatY;
-      if (mood === 'god') {
-        // Radiant Rainbow Angel of Death Wings!
-        const hue = Math.floor((time * 120) % 360);
-        ctx.fillStyle = `hsla(${hue}, 90%, 65%, 0.45)`;
-        ctx.fillRect(x - 78, ay - 36, 46, 54);
-        ctx.fillRect(x + 32, ay - 36, 46, 54);
-        ctx.fillStyle = `hsla(${(hue + 90) % 360}, 95%, 72%, 0.65)`;
-        ctx.fillRect(x - 66, ay - 26, 36, 36);
-        ctx.fillRect(x + 30, ay - 26, 36, 36);
+      const hue = Math.floor((time * 130) % 360);
+
+      if (mood === 'saved') {
+        // Redeemed young Asriel silhouette with soft golden halo & tears
+        ctx.fillStyle = 'rgba(255, 232, 130, 0.22)';
+        ctx.beginPath();
+        ctx.arc(x, ay - 6, 26, 0, Math.PI * 2);
+        ctx.fill();
+        px(ctx, x - 14, ay - 22, 5, 16, '#e8ecf8'); // Droopy ears
+        px(ctx, x + 9, ay - 22, 5, 16, '#e8ecf8');
+        px(ctx, x - 10, ay - 24, 20, 17, '#ffffff'); // Head
+        px(ctx, x - 6, ay - 16, 3, 2, '#1b1128'); // Gentle closed eyes
+        px(ctx, x + 3, ay - 16, 3, 2, '#1b1128');
+        px(ctx, x - 6, ay - 13, 2, 4, '#87bfff'); // Shimmering tears
+        px(ctx, x + 4, ay - 13, 2, 4, '#87bfff');
+        px(ctx, x - 10, ay - 7, 20, 22, '#2d7a47'); // Green sweater
+        px(ctx, x - 10, ay + 1, 20, 5, '#f2d94e'); // Yellow stripe
+        px(ctx, x - 7, ay + 15, 5, 8, '#3f2e22');
+        px(ctx, x + 2, ay + 15, 5, 8, '#3f2e22');
+        break;
       }
-      // Crown/Horns + Long Ears + Royal Robe with Delta Rune
-      px(ctx, x - 18, ay - 36, 8, 16, '#ffffff');
-      px(ctx, x + 10, ay - 36, 8, 16, '#ffffff');
-      px(ctx, x - 13, ay - 28, 26, 20, '#ffffff');
-      px(ctx, x - 8, ay - 21, 5, 4, '#1b1128');
-      px(ctx, x + 3, ay - 21, 5, 4, '#1b1128');
-      px(ctx, x - 18, ay - 8, 36, 36, '#1f1633');
-      px(ctx, x - 28, ay - 8, 10, 20, '#e8ecff'); // Shoulder pauldrons
-      px(ctx, x + 18, ay - 8, 10, 20, '#e8ecff');
-      px(ctx, x - 8, ay + 2, 16, 12, '#ffe44d'); // Delta Rune glow
+
+      if (mood === 'angel') {
+        // PHASE 2 & 3: ANGEL OF DEATH — Massive geometric prismatic wings + floating gauntlets + glowing core!
+        const wingBeat = Math.round(Math.sin(time * 4.5) * 4);
+        for (let w = 0; w < 5; w++) {
+          const wh = (hue + w * 52) % 360;
+          ctx.fillStyle = `hsla(${wh}, 95%, 64%, ${0.78 - w * 0.1})`;
+          // Left wing blade
+          ctx.beginPath();
+          ctx.moveTo(x - 16, ay - 10);
+          ctx.lineTo(x - 98 + w * 14, ay - 52 + w * 12 + wingBeat);
+          ctx.lineTo(x - 74 + w * 12, ay - 18 + w * 14 + wingBeat);
+          ctx.closePath();
+          ctx.fill();
+          // Right wing blade
+          ctx.beginPath();
+          ctx.moveTo(x + 16, ay - 10);
+          ctx.lineTo(x + 98 - w * 14, ay - 52 + w * 12 + wingBeat);
+          ctx.lineTo(x + 74 - w * 12, ay - 18 + w * 14 + wingBeat);
+          ctx.closePath();
+          ctx.fill();
+        }
+        // Tapered radiant lower body (floating heart/diamond energy core)
+        ctx.fillStyle = `hsla(${(hue + 200) % 360}, 90%, 72%, 0.45)`;
+        ctx.beginPath();
+        ctx.moveTo(x - 22, ay - 2);
+        ctx.lineTo(x + 22, ay - 2);
+        ctx.lineTo(x, ay + 46);
+        ctx.closePath();
+        ctx.fill();
+        px(ctx, x - 16, ay - 4, 32, 16, '#140b24');
+        px(ctx, x - 10, ay + 2, 20, 12, '#2d1a4d');
+        px(ctx, x - 6, ay + 5, 12, 8, `hsl(${hue}, 100%, 76%)`); // Radiant soul core
+        // Floating clawed gauntlets
+        const hx = Math.round(Math.sin(time * 2.8) * 3);
+        px(ctx, x - 54 - hx, ay - 4 - wingBeat, 14, 14, '#ffffff');
+        px(ctx, x - 56 - hx, ay + 10 - wingBeat, 3, 6, '#5cf2ff');
+        px(ctx, x - 48 - hx, ay + 10 - wingBeat, 3, 7, '#5cf2ff');
+        px(ctx, x + 40 + hx, ay - 4 - wingBeat, 14, 14, '#ffffff');
+        px(ctx, x + 42 + hx, ay + 10 - wingBeat, 3, 7, '#ff66b2');
+        px(ctx, x + 50 + hx, ay + 10 - wingBeat, 3, 6, '#ff66b2');
+        // Angel Horned Crowned Head
+        px(ctx, x - 20, ay - 44, 6, 18, '#ffffff'); // Sweeping horns
+        px(ctx, x - 26, ay - 46, 8, 5, '#e8ecff');
+        px(ctx, x + 14, ay - 44, 6, 18, '#ffffff');
+        px(ctx, x + 18, ay - 46, 8, 5, '#e8ecff');
+        px(ctx, x - 14, ay - 34, 28, 26, '#160d26'); // Shadowed face mask
+        px(ctx, x - 11, ay - 31, 22, 20, '#ffffff');
+        px(ctx, x - 8, ay - 24, 6, 5, '#0b0612'); // Black sclerae
+        px(ctx, x + 2, ay - 24, 6, 5, '#0b0612');
+        px(ctx, x - 6, ay - 23, 2, 3, `hsl(${hue}, 100%, 75%)`); // Slit iris
+        px(ctx, x + 4, ay - 23, 2, 3, `hsl(${(hue + 180) % 360}, 100%, 75%)`);
+        // Dark cheek markings
+        px(ctx, x - 10, ay - 18, 2, 5, '#1b1128');
+        px(ctx, x + 8, ay - 18, 2, 5, '#1b1128');
+        // Golden Delta Rune collar
+        px(ctx, x - 18, ay - 9, 36, 5, '#ffe44d');
+        px(ctx, x - 5, ay - 4, 10, 6, '#ffe44d');
+        break;
+      }
+
+      // PHASE 1: GOD OF HYPERDEATH — Tall regal robe, curved horns, cheek marks, locket & Delta Rune!
+      ctx.fillStyle = `hsla(${hue}, 85%, 65%, 0.18)`;
+      ctx.beginPath();
+      ctx.arc(x, ay - 4, 42 + Math.sin(time * 4) * 3, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Long swept goat ears behind head
+      px(ctx, x - 20, ay - 24, 7, 18, '#cfd6f0');
+      px(ctx, x + 13, ay - 24, 7, 18, '#cfd6f0');
+      // Curved white horns
+      px(ctx, x - 17, ay - 42, 6, 15, '#ffffff');
+      px(ctx, x - 21, ay - 45, 7, 5, '#e8ecff');
+      px(ctx, x + 11, ay - 42, 6, 15, '#ffffff');
+      px(ctx, x + 14, ay - 45, 7, 5, '#e8ecff');
+      // Head
+      px(ctx, x - 14, ay - 33, 28, 23, '#ffffff');
+      // Black sclerae & glowing white slit pupils
+      px(ctx, x - 9, ay - 24, 6, 6, '#140b24');
+      px(ctx, x + 3, ay - 24, 6, 6, '#140b24');
+      px(ctx, x - 7, ay - 23, 2, 4, '#ffffff');
+      px(ctx, x + 5, ay - 23, 2, 4, '#ffffff');
+      // Dark triangular cheek markings
+      px(ctx, x - 11, ay - 17, 3, 4, '#1b1128');
+      px(ctx, x + 8, ay - 17, 3, 4, '#1b1128');
+      // Slight fanged smirk
+      px(ctx, x - 5, ay - 15, 10, 2, '#1b1128');
+      px(ctx, x - 4, ay - 14, 2, 2, '#ffffff');
+      px(ctx, x + 2, ay - 14, 2, 2, '#ffffff');
+      // Wide white shoulder pauldrons & royal robe
+      px(ctx, x - 31, ay - 9, 13, 24, '#e8ecff');
+      px(ctx, x + 18, ay - 9, 13, 24, '#e8ecff');
+      px(ctx, x - 28, ay + 14, 8, 8, '#140b24'); // Dark cuffs
+      px(ctx, x + 20, ay + 14, 8, 8, '#140b24');
+      px(ctx, x - 18, ay - 10, 36, 40, '#181029'); // Dark violet robe body
+      px(ctx, x - 16, ay - 10, 32, 6, '#ffffff'); // High collar trim
+      // Heart Locket glow
+      px(ctx, x - 3, ay - 4, 6, 6, '#ffe44d');
+      px(ctx, x - 2, ay - 3, 4, 4, '#ff4d88');
+      // Golden Delta Rune emblem on chest
+      px(ctx, x - 10, ay + 5, 20, 3, '#ffe44d');
+      px(ctx, x - 6, ay + 9, 12, 3, '#ffe44d');
+      px(ctx, x - 3, ay + 13, 6, 3, '#ffe44d');
+      // White robe bottom flare
+      px(ctx, x - 22, ay + 24, 44, 6, '#2a1c47');
       break;
     }
   }
@@ -2427,6 +3328,24 @@ export function drawAmbientParticles(
     }
   }
 
+  // Golden pollen motes drifting softly in Toriel's indoor conservatory
+  if (roomId === 'toriel_home_garden') {
+    for (let i = 0; i < 12; i++) {
+      const pxPos = ((i * 37 + time * (4 + (i % 3))) % (mapW - 24)) + 12;
+      const pyPos = ((i * 29 + Math.sin(time * 1.4 + i) * 14) % (mapH - 28)) + 14;
+      px(ctx, pxPos, Math.abs(pyPos), 2, 2, i % 3 === 0 ? '#fff6b8' : '#ffd84d');
+    }
+  }
+
+  // Cozy sunlit dust motes in hallway & Toriel's room
+  if (roomId === 'toriel_home_hallway' || roomId === 'toriel_home_toriel_room') {
+    for (let i = 0; i < 6; i++) {
+      const mx = ((i * 53 + time * 3) % (mapW - 24)) + 12;
+      const my = ((i * 31 + Math.cos(time * 1.2 + i) * 8) % (mapH - 24)) + 12;
+      px(ctx, mx, Math.abs(my), 1, 1, '#f7e5b7');
+    }
+  }
+
   // Subtle purple crack motes near tile === 11 anomalies
   for (let ty = 0; ty < height; ty++) {
     for (let tx = 0; tx < width; tx++) {
@@ -2496,4 +3415,55 @@ export function drawBattleSlashEffect(
   const label = missLabel ?? `${damage}`;
   ctx.fillText(label, cx - (missLabel ? 16 : 8), cy - 30 - Math.round(progress * 6));
 }
+
+export function drawAsrielKid(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  facing: Direction,
+  walkPhase: number,
+  hugging = false,
+  crying = false
+): void {
+  const step = Math.round(Math.sin(walkPhase) * 1.4);
+  const bx = Math.round(x);
+  const by = Math.round(y);
+  // Shadow
+  ctx.fillStyle = 'rgba(0,0,0,0.28)';
+  fillEllipseSafe(ctx, bx + 8, by + 23, 6, 2.5);
+  // Feet & brown pants
+  px(ctx, bx + 4, by + 18 + (hugging ? 0 : step), 3, 5, '#463120');
+  px(ctx, bx + 9, by + 18 - (hugging ? 0 : step), 3, 5, '#463120');
+  // Green & yellow striped sweater
+  px(ctx, bx + 3, by + 11, 10, 8, '#369952');
+  px(ctx, bx + 3, by + 14, 10, 2, '#f4de4d');
+  // Arms (extended left when hugging Frisk)
+  if (hugging) {
+    px(ctx, bx - 4, by + 11, 8, 3, '#369952');
+    px(ctx, bx - 5, by + 12, 2, 2, '#ffffff');
+  } else {
+    px(ctx, bx + 1, by + 12, 2, 5, '#369952');
+    px(ctx, bx + 13, by + 12, 2, 5, '#369952');
+  }
+  // Droopy white goat ears + rounded head
+  px(ctx, bx + 1, by + 2, 3, 8, '#e3e8f2');
+  px(ctx, bx + 12, by + 2, 3, 8, '#e3e8f2');
+  px(ctx, bx + 3, by + 1, 10, 10, '#ffffff');
+  // Face
+  if (facing === 'left' || hugging) {
+    px(ctx, bx + 4, by + 5, 2, 2, '#1b1128');
+    if (crying) px(ctx, bx + 4, by + 7, 1, 3, '#72c6ff');
+  } else if (facing === 'right') {
+    px(ctx, bx + 10, by + 5, 2, 2, '#1b1128');
+    if (crying) px(ctx, bx + 10, by + 7, 1, 3, '#72c6ff');
+  } else if (facing === 'down') {
+    px(ctx, bx + 5, by + 5, 2, 2, '#1b1128');
+    px(ctx, bx + 9, by + 5, 2, 2, '#1b1128');
+    if (crying) {
+      px(ctx, bx + 5, by + 7, 1, 3, '#72c6ff');
+      px(ctx, bx + 10, by + 7, 1, 3, '#72c6ff');
+    }
+  }
+}
+
 
