@@ -21,12 +21,18 @@ export type RoomId =
   | 'ruins_froggit_hall'
   | 'ruins_plaza'
   | 'ruins_napstablook'
+  | 'ruins_leaf_fall'
   | 'ruins_perspective'
+  | 'ruins_pillars'
+  | 'ruins_mosaic_hall'
   | 'ruins_side_alcove'
   | 'ruins_tree_courtyard'
   | 'toriel_home_foyer'
   | 'toriel_home_kitchen'
+  | 'toriel_home_hallway'
   | 'toriel_home_bedroom'
+  | 'toriel_home_toriel_room'
+  | 'toriel_home_garden'
   | 'ruins_basement'
   | 'ruins_exit_gate'
   | 'ruins_end_flowey'
@@ -34,6 +40,7 @@ export type RoomId =
   | 'snowdin_bridge_path'
   | 'snowdin_doggo_post'
   | 'snowdin_ice_puzzle'
+  | 'snowdin_zack_gauntlet'
   | 'snowdin_dogs_trail'
   | 'snowdin_greater_bridge'
   | 'snowdin_town'
@@ -43,39 +50,60 @@ export type RoomId =
   | 'snowdin_zack_arena'
   | 'snowdin_waterfall_gate'
   | 'snowdin_brothers_house'
+  | 'snowdin_undyne_house'
   | 'waterfall_entry'
   | 'waterfall_caverns'
+  | 'waterfall_gerson_shop'
+  | 'waterfall_temmie_village'
   | 'waterfall_bridge_seeds'
   | 'waterfall_tall_grass'
   | 'waterfall_hub_crossroads'
+  | 'waterfall_echo_grotto'
+  | 'waterfall_piano_hall'
   | 'waterfall_wish_cavern'
   | 'waterfall_mystery_corridor'
   | 'gaster_limbo'
   | 'waterfall_garbage_shore'
+  | 'waterfall_napsta_house'
   | 'waterfall_crystal_puzzle'
   | 'waterfall_quiet_bridge'
   | 'waterfall_undyne_peak'
   | 'waterfall_hotland_gate'
   | 'hotland_entry'
   | 'hotland_lab'
+  | 'hotland_lab_annex'
   | 'hotland_vent_corridor'
+  | 'hotland_box_puzzle'
   | 'hotland_cooking_studio'
   | 'hotland_guards_bridge'
   | 'hotland_news_studio'
+  | 'hotland_conveyor_puzzle'
   | 'hotland_muffet_lair'
   | 'mtt_resort_lobby'
+  | 'mtt_resort_alley'
   | 'hotland_date_terrace'
   | 'core_entrance'
+  | 'core_crossroads'
   | 'core_branch_west'
   | 'core_branch_east'
+  | 'core_sage_chamber'
+  | 'core_warrior_arena'
+  | 'core_laser_bridge'
   | 'core_puzzle_nexus'
+  | 'core_observatory'
+  | 'core_secret_vault'
   | 'core_final_corridor'
   | 'hotland_end_threshold'
   | 'true_lab_entry'
+  | 'true_lab_sinks'
+  | 'true_lab_bedroom'
   | 'true_lab_corridor'
+  | 'true_lab_bath'
   | 'true_lab_power'
   | 'new_home_entry'
+  | 'new_home_garden_memory'
   | 'new_home_house'
+  | 'new_home_library'
   | 'new_home_basement_coffins'
   | 'judgement_hall'
   | 'throne_room'
@@ -144,6 +172,16 @@ export type PortraitId =
   | 'omega_flowey'
   | 'amalgamate'
   | 'town_npc'
+  | 'temmie'
+  | 'nicecream'
+  | 'bratty'
+  | 'catty'
+  | 'heats'
+  | 'burgerpants'
+  | 'gerson'
+  | 'clam_girl'
+  | 'river_person'
+  | 'fuku_fire'
   | 'frisk';
 
 export type SpeakerVoice =
@@ -234,6 +272,7 @@ export interface StoryFlags {
   ribbonTaken: boolean;
   knifeTaken: boolean;
   torielHomeArrived: boolean;
+  torielHomeSecretFound: boolean;
   sleptInBed: boolean;
   gotPie: boolean;
   askedToLeave: boolean;
@@ -345,6 +384,19 @@ export interface StoryFlags {
   coreWestNode: boolean;
   coreEastNode: boolean;
   corePuzzleSolved: boolean;
+  coreConduit1: boolean;
+  coreConduit2: boolean;
+  coreConduit3: boolean;
+  coreConduitsSolved: boolean;
+  coreLaserOverride: boolean;
+  gersonVisited: boolean;
+  clamGirlMet: boolean;
+  lastEnemyId: string;
+  lastEnemyOutcome: 'spared' | 'killed' | 'fled' | '';
+  asrielCheckpoint: boolean;
+  snowdinTrainingDone: boolean;
+  temmieQuestDone: boolean;
+  napstaWaterfallMet: boolean;
   mettatonBossDone: boolean;
   mettatonOutcome: 'none' | 'spared' | 'killed';
   hotlandGasterDoorVisible: boolean;
@@ -379,6 +431,7 @@ export interface StoryFlags {
   genocideCharaChoice: 'none' | 'erase' | 'refuse';
   act5Route: 'none' | 'true_pacifist' | 'neutral' | 'genocide';
   act5Completed: boolean;
+  droppedItemsJson: string;
   [key: string]: boolean | number | string;
 }
 
@@ -491,7 +544,20 @@ export interface RoomObject {
     | 'fridge'
     | 'sink'
     | 'bed'
+    | 'toriel_bed'
     | 'table_pie'
+    | 'mirror'
+    | 'flower_vase'
+    | 'toy_chest'
+    | 'family_frame'
+    | 'garden_bench'
+    | 'watering_can'
+    | 'cactus'
+    | 'pantry'
+    | 'wardrobe'
+    | 'diary_desk'
+    | 'window_ruins'
+    | 'lamp_warm'
     | 'ribbon_sparkle'
     | 'knife_sparkle'
     | 'flowey'
@@ -561,6 +627,15 @@ export interface RoomObject {
     | 'vine_barrier'
     | 'barrier_portal'
     | 'soul_capsule'
+    | 'nicecream_npc'
+    | 'bratty_npc'
+    | 'catty_npc'
+    | 'heats_npc'
+    | 'burgerpants_npc'
+    | 'gerson_npc'
+    | 'clam_girl_npc'
+    | 'river_person_npc'
+    | 'fuku_fire_npc'
     | 'none';
   hiddenIfFlag?: keyof StoryFlags;
   shownIfFlag?: keyof StoryFlags;
@@ -655,6 +730,10 @@ export type EnemyId =
   | 'blue_boss'
   | 'asgore_boss'
   | 'omega_flowey_boss'
+  | 'froggit_whimsun'
+  | 'snowdrake_icecap'
+  | 'aaron_woshua'
+  | 'vulkin_tsunderplane'
   | 'asriel_boss';
 
 export interface ActOption {
@@ -762,7 +841,18 @@ export interface EngineSnapshot {
   inventoryCount: number;
   muted: boolean;
   hasSave: boolean;
-  saveSummary: { roomName: string; lv: number; playTimeSeconds: number } | null;
+  saveSummary: {
+    roomName: string;
+    lv: number;
+    playTimeSeconds: number;
+    unlockedActs: {
+      snowdin: boolean;
+      waterfall: boolean;
+      hotland: boolean;
+      truelab: boolean;
+      newhome: boolean;
+    };
+  } | null;
   endingSummary: {
     chapter: 1 | 2 | 3 | 4 | 5;
     outcome: 'pacifist' | 'neutral' | 'aggressive';

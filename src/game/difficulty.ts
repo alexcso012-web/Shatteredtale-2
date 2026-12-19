@@ -183,10 +183,40 @@ export function zackBattle(turn: number, route: StoryRouteTone, kills: number): 
     return out;
   }
 
+  // Pacifist/Neutral remake: preserves Papyrus-style progression (0-1 white -> 2-3 blue -> 4-5 orange -> 6+ mix)
+  // while adding real Blue Soul gravity jump waves on odd turns (1, 3, 5, 7...)!
   const phase = Math.min(3, turn >> 1);
-  const speed = 74 * (kills > 0 ? 1.12 : 1) * (1 + Math.min(turn, 10) * 0.015);
-  const step = 0.8, gap = 35, n = 5;
+  const isBlueSoulTurn = turn % 2 === 1;
+  const speed = 78 * (kills > 0 ? 1.08 : 1) * (1 + Math.min(turn, 10) * 0.015);
   const out: BattleBullet[] = [];
+
+  if (isBlueSoulTurn) {
+    // Jumpable floor bone waves + phase-matched rule bars (white / blue / orange / mix)
+    const heights = [20, 28, 22, 30];
+    for (let i = 0; i < heights.length; i++) {
+      const h = heights[i];
+      const fromLeft = phase === 3 && i % 2 === 1;
+      out.push(bone(fromLeft ? L - 10 : L + W + 10, T + H - h / 2, (fromLeft ? 1 : -1) * speed * 0.96, 0, 8, h, 0.35 + i * 0.72));
+    }
+    // Tall wall or rule bar ensuring standing still at center always requires dodging/jumping
+    if (phase === 0) {
+      out.push(...wall(CY - 18, 34, speed, 1.8, false));
+    } else if (phase === 1) {
+      out.push(...wall(CY - 16, 34, speed, 1.2, false));
+      out.push(bar('blue', speed * 0.92, 2.75, false));
+    } else if (phase === 2) {
+      out.push(...wall(CY + 16, 34, speed, 1.2, false));
+      out.push(bar('orange', speed * 0.95, 2.75, true));
+    } else {
+      out.push(...wall(CY - 14, 34, speed, 1.1, false));
+      out.push(bar('blue', speed * 0.92, 2.25, false));
+      out.push(bar('orange', speed * 0.96, 3.05, true));
+    }
+    return out;
+  }
+
+  // Even turns: Red Soul signature bone corridors & Blue/Orange rhythm sweeps
+  const step = 0.8, gap = 35, n = 5;
   for (let i = 0; i < n; i++) {
     const d = 0.4 + i * step, left = phase === 3 && i % 3 === 2;
     const gy = CY + GAPS[(i + turn) % GAPS.length];
@@ -195,8 +225,9 @@ export function zackBattle(turn: number, route: StoryRouteTone, kills: number): 
     if (kind === 'wall') out.push(...wall(gy, gap, speed, d, left));
     else out.push(bar(kind as 'blue' | 'orange', speed, d, left));
   }
-  if (phase === 3 && turn % 2 === 1) // varredura horizontal laranja: obriga a atravessar em movimento
+  if (phase === 3) {
     out.push(bone(CX, T - 8, 0, 58, W, 8, 0.4 + (n - 1) * step, 'orange'));
+  }
   return out;
 }
 

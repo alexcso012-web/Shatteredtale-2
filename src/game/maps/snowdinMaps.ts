@@ -78,6 +78,16 @@ export function buildSnowdinRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
   paintRect(puzzleGrid, 2, 7, 4, 2, 14);
   paintRect(puzzleGrid, 20, 7, 4, 2, 14);
 
+  // 4b. snowdin_zack_gauntlet (26x16) — Zack's mandatory guard beacon & bone-gate puzzle
+  const gauntletGrid = makeGrid(26, 16, 13, 16);
+  paintRect(gauntletGrid, 0, 6, 2, 4, 14); // West from ice puzzle
+  paintRect(gauntletGrid, 24, 6, 2, 4, 14); // East to dogs trail
+  paintRect(gauntletGrid, 5, 3, 13, 10, 15); // Ice-marked patrol arena
+  paintRect(gauntletGrid, 20, 1, 1, 14, 16); // Pine barricade
+  paintRect(gauntletGrid, 20, 6, 1, 4, flags.zackGauntletSolved ? 7 : 6); // Retractable gate
+  paintRect(gauntletGrid, 2, 7, 3, 2, 14);
+  paintRect(gauntletGrid, 21, 7, 3, 2, 14);
+
   // 5. snowdin_dogs_trail
   const dogsGrid = makeGrid(26, 17, 13, 16);
   paintRect(dogsGrid, 0, 7, 2, 4, 14); // West
@@ -110,6 +120,12 @@ export function buildSnowdinRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
   paintRect(townGrid, 5, 15, 6, 4, 19); // Librarby exterior
   paintRect(townGrid, 21, 15, 6, 4, 19); // Blue & Zack's House exterior
   paintRect(townGrid, 23, 15, 2, 1, 14); // Brothers' House doorway
+  paintRect(townGrid, 14, 18, 4, 4, 14); // South path to Undyne's House (training yard)
+
+  // 10b. snowdin_undyne_house (24x16) — Casa de Undyne & Pátio de Treino
+  const undyneHouseGrid = makeGrid(24, 16, 20, 19);
+  paintRect(undyneHouseGrid, 10, 0, 4, 2, 20); // North exit back to Snowdin Town
+  paintRect(undyneHouseGrid, 5, 5, 14, 7, 10); // Bold crimson/warm rug
 
   // 8. snowdin_shop
   const shopGrid = makeGrid(18, 14, 20, 19);
@@ -209,8 +225,19 @@ export function buildSnowdinRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
           h: 20,
           solid: true,
           sprite: 'blue_npc',
-          hiddenIfFlag: 'blueFirstMet',
-          onInteractId: 'blue_first_encounter',
+          shownIfFlag: 'blueFirstMet',
+          hiddenIfFlag: 'bridgeBrothersMet',
+          onInteractId: 'talk_blue_entry_followup',
+        },
+        {
+          id: 'nicecream_entry_npc',
+          x: 212,
+          y: 174,
+          w: 18,
+          h: 22,
+          solid: true,
+          sprite: 'nicecream_npc',
+          onInteractId: 'talk_nicecream_guy',
         },
       ],
       triggers: [
@@ -242,7 +269,7 @@ export function buildSnowdinRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
       height: 15,
       tiles: bridgeGrid,
       music: 'snowdin',
-      encounterPool: ['snowdrake', 'icecap'],
+      encounterPool: ['snowdrake', 'icecap', 'snowdrake_icecap'],
       encounterRate: 0.0045,
       doors: [
         {
@@ -330,7 +357,7 @@ export function buildSnowdinRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
       height: 16,
       tiles: doggoGrid,
       music: 'snowdin',
-      encounterPool: ['snowdrake', 'icecap'],
+      encounterPool: ['snowdrake', 'icecap', 'snowdrake_icecap'],
       encounterRate: 0.005,
       doors: [
         {
@@ -427,10 +454,14 @@ export function buildSnowdinRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
           y: 96,
           w: 18,
           h: 64,
-          targetRoom: 'snowdin_dogs_trail',
+          targetRoom: 'snowdin_zack_gauntlet',
           spawnX: 28,
-          spawnY: 128,
+          spawnY: 112,
           spawnFacing: 'right',
+          requiredFlag: flags.zackSeqSolved ? 'icePuzzleSolved' : 'zackSeqSolved',
+          lockedMessage: flags.zackSeqSolved
+            ? 'Os espinhos de gelo bloqueiam o caminho! Puxe as duas alavancas do Zack!'
+            : 'Complete primeiro a ronda das três placas do Zack!',
         },
       ],
       objects: [
@@ -490,6 +521,105 @@ export function buildSnowdinRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
       triggers: [],
     },
 
+    snowdin_zack_gauntlet: {
+      id: 'snowdin_zack_gauntlet',
+      name: 'Snowdin — Circuito de Patrulha do Zack',
+      width: 26,
+      height: 16,
+      tiles: gauntletGrid,
+      music: 'snowdin',
+      encounterPool: ['snowdrake', 'chilldrake', 'icecap'],
+      encounterRate: 0.004,
+      doors: [
+        {
+          x: 0,
+          y: 96,
+          w: 18,
+          h: 64,
+          targetRoom: 'snowdin_ice_puzzle',
+          spawnX: 368,
+          spawnY: 112,
+          spawnFacing: 'left',
+        },
+        {
+          x: 398,
+          y: 96,
+          w: 18,
+          h: 64,
+          targetRoom: 'snowdin_dogs_trail',
+          spawnX: 28,
+          spawnY: 128,
+          spawnFacing: 'right',
+          requiredFlag: 'zackGauntletSolved',
+          lockedMessage: 'O portão de patrulha do Zack só abre quando os três selos de neve estiverem acesos!',
+        },
+      ],
+      objects: [
+        {
+          id: 'zack_gauntlet_sign',
+          x: 48,
+          y: 68,
+          w: 16,
+          h: 16,
+          solid: true,
+          sprite: 'zp_sign',
+          onInteractId: 'sign_zack_gauntlet',
+        },
+        {
+          id: 'zg_node_blue',
+          x: 112,
+          y: 64,
+          w: 16,
+          h: 16,
+          solid: false,
+          sprite: (Number(flags.zackGauntletMask ?? 0) & 1) || flags.zackGauntletSolved ? 'zp_blue_on' : 'zp_blue',
+          onInteractId: 'press_zg_blue',
+        },
+        {
+          id: 'zg_node_orange',
+          x: 188,
+          y: 112,
+          w: 16,
+          h: 16,
+          solid: false,
+          sprite: (Number(flags.zackGauntletMask ?? 0) & 2) || flags.zackGauntletSolved ? 'zp_orange_on' : 'zp_orange',
+          onInteractId: 'press_zg_orange',
+        },
+        {
+          id: 'zg_node_white',
+          x: 248,
+          y: 164,
+          w: 16,
+          h: 16,
+          solid: false,
+          sprite: (Number(flags.zackGauntletMask ?? 0) & 4) || flags.zackGauntletSolved ? 'zp_white_on' : 'zp_white',
+          onInteractId: 'press_zg_white',
+        },
+        {
+          id: 'zack_gauntlet_npc',
+          x: 344,
+          y: 56,
+          w: 16,
+          h: 22,
+          solid: true,
+          sprite: 'zack_npc',
+          hiddenIfFlag: 'zackGauntletSolved',
+          onInteractId: 'talk_zack_gauntlet',
+        },
+        {
+          id: 'blue_gauntlet_npc',
+          x: 56,
+          y: 184,
+          w: 16,
+          h: 20,
+          solid: true,
+          sprite: 'blue_npc',
+          onInteractId: 'talk_blue_gauntlet',
+        },
+      ],
+      triggers: [],
+    },
+
     snowdin_dogs_trail: {
       id: 'snowdin_dogs_trail',
       name: 'Snowdin — Trilha da Guarda Real',
@@ -505,7 +635,7 @@ export function buildSnowdinRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
           y: 112,
           w: 18,
           h: 64,
-          targetRoom: 'snowdin_ice_puzzle',
+          targetRoom: 'snowdin_zack_gauntlet',
           spawnX: 368,
           spawnY: 112,
           spawnFacing: 'left',
@@ -519,6 +649,16 @@ export function buildSnowdinRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
           spawnX: 28,
           spawnY: 112,
           spawnFacing: 'right',
+          requiredFlag: !flags.dogsCoupleDone
+            ? 'dogsCoupleDone'
+            : !flags.zackLampsSolved
+            ? 'zackLampsSolved'
+            : 'lesserDogDone',
+          lockedMessage: !flags.dogsCoupleDone
+            ? 'Dogamy e Dogaressa patrulham esta passagem e não deixam ninguém cruzar!'
+            : !flags.zackLampsSolved
+            ? 'Acenda as quatro lanternas do Zack para iluminar a trilha até a cidade!'
+            : 'Lesser Dog está abanando o rabo no meio da ponte!',
         },
       ],
       objects: [
@@ -566,7 +706,26 @@ export function buildSnowdinRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
           onInteractId: 'lesser_dog_encounter',
         },
       ],
-      triggers: [],
+      triggers: [
+        {
+          id: 'dogs_couple_trigger',
+          x: 146,
+          y: 20,
+          w: 44,
+          h: 230,
+          onceFlag: 'dogsCoupleDone',
+          eventId: 'dogs_couple_encounter',
+        },
+        {
+          id: 'lesser_dog_trigger',
+          x: 304,
+          y: 20,
+          w: 44,
+          h: 230,
+          onceFlag: 'lesserDogDone',
+          eventId: 'lesser_dog_encounter',
+        },
+      ],
     },
 
     snowdin_greater_bridge: {
@@ -703,6 +862,16 @@ export function buildSnowdinRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
           spawnX: 176,
           spawnY: 204,
           spawnFacing: 'up',
+        },
+        {
+          x: 224,
+          y: 334,
+          w: 64,
+          h: 18,
+          targetRoom: 'snowdin_undyne_house',
+          spawnX: 184,
+          spawnY: 36,
+          spawnFacing: 'down',
         },
       ],
       objects: [
@@ -969,6 +1138,56 @@ export function buildSnowdinRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
           sprite: 'town_bear',
           onInteractId: 'talk_patron_grillbys',
         },
+        {
+          id: 'grillbys_fuku_patron',
+          x: 68,
+          y: 132,
+          w: 18,
+          h: 20,
+          solid: true,
+          sprite: 'fuku_fire_npc',
+          onInteractId: 'talk_fuku_grillbys',
+        },
+        {
+          id: 'grillbys_villager_patron',
+          x: 68,
+          y: 174,
+          w: 18,
+          h: 20,
+          solid: true,
+          sprite: 'town_bunny',
+          onInteractId: 'talk_grillbys_villager',
+        },
+        {
+          id: 'grillbys_jukebox',
+          x: 288,
+          y: 44,
+          w: 20,
+          h: 24,
+          solid: true,
+          sprite: 'terminal',
+          onInteractId: 'inspect_grillbys_jukebox',
+        },
+        {
+          id: 'grillbys_menu_board',
+          x: 240,
+          y: 30,
+          w: 24,
+          h: 16,
+          solid: true,
+          sprite: 'sign',
+          onInteractId: 'inspect_grillbys_menu',
+        },
+        {
+          id: 'grillbys_ketchup_rack',
+          x: 34,
+          y: 44,
+          w: 18,
+          h: 20,
+          solid: true,
+          sprite: 'fridge',
+          onInteractId: 'inspect_grillbys_ketchup',
+        },
       ],
       triggers: [],
     },
@@ -1101,6 +1320,16 @@ export function buildSnowdinRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
           sprite: 'sign',
           onInteractId: 'inspect_waterfall_gate_sign',
         },
+        {
+          id: 'river_person_snowdin_npc',
+          x: 224,
+          y: 102,
+          w: 24,
+          h: 20,
+          solid: true,
+          sprite: 'river_person_npc',
+          onInteractId: 'talk_river_person',
+        },
       ],
       triggers: [
         {
@@ -1113,6 +1342,102 @@ export function buildSnowdinRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
           eventId: 'finish_snowdin_gate',
         },
       ],
+    },
+
+    snowdin_undyne_house: {
+      id: 'snowdin_undyne_house',
+      name: 'Casa de Undyne — Posto de Treino',
+      width: 24,
+      height: 16,
+      tiles: undyneHouseGrid,
+      music: 'town',
+      doors: [
+        {
+          x: 160,
+          y: 0,
+          w: 64,
+          h: 18,
+          targetRoom: 'snowdin_town',
+          spawnX: 248,
+          spawnY: 302,
+          spawnFacing: 'up',
+        },
+      ],
+      objects: [
+        {
+          id: 'undyne_house_dummy',
+          x: 68,
+          y: 108,
+          w: 18,
+          h: 22,
+          solid: true,
+          sprite: 'dummy',
+          onInteractId: 'inspect_undyne_training_dummy',
+        },
+        {
+          id: 'undyne_house_spear_rack',
+          x: 52,
+          y: 40,
+          w: 24,
+          h: 22,
+          solid: true,
+          sprite: 'bookshelf',
+          onInteractId: 'inspect_undyne_spear_rack',
+        },
+        {
+          id: 'undyne_house_pot',
+          x: 292,
+          y: 48,
+          w: 22,
+          h: 22,
+          solid: true,
+          sprite: 'counter',
+          onInteractId: 'inspect_undyne_cooking_pot',
+        },
+        {
+          id: 'undyne_house_photo',
+          x: 240,
+          y: 34,
+          w: 18,
+          h: 16,
+          solid: true,
+          sprite: 'sign',
+          onInteractId: 'inspect_undyne_brothers_photo',
+        },
+        {
+          id: 'undyne_house_npc',
+          x: 184,
+          y: 112,
+          w: 18,
+          h: 22,
+          solid: true,
+          sprite: 'undyne_npc',
+          onInteractId: 'talk_undyne_house',
+        },
+        {
+          id: 'blue_training_npc',
+          x: 140,
+          y: 148,
+          w: 16,
+          h: 20,
+          solid: true,
+          sprite: 'blue_npc',
+          shownIfFlag: 'undyneBossDone',
+          onInteractId: 'start_snowdin_training_event',
+        },
+        {
+          id: 'zack_training_npc',
+          x: 228,
+          y: 148,
+          w: 16,
+          h: 20,
+          solid: true,
+          sprite: 'zack_npc',
+          shownIfFlag: 'zackBossDone',
+          onInteractId: 'start_snowdin_training_event',
+        },
+      ],
+      triggers: [],
     },
   };
 }

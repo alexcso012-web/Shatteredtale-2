@@ -317,9 +317,27 @@ export function buildWaterfallRooms(flags: StoryFlags): Partial<Record<RoomId, R
   const cavernGrid = makeGrid(26, 16, 21, 22);
   paintRect(cavernGrid, 0, 6, 2, 4, 21); // West back to entry
   paintRect(cavernGrid, 24, 6, 2, 4, 21); // East to bridge seeds
+  paintRect(cavernGrid, 11, 0, 4, 2, 21); // North secret trail to Temmie Village
+  paintRect(cavernGrid, 11, 14, 4, 2, 21); // South exit to Gerson's shop
   paintRect(cavernGrid, 4, 2, 6, 3, 23);
   paintRect(cavernGrid, 15, 11, 6, 3, 23);
   paintRect(cavernGrid, 2, 7, 22, 2, 25);
+
+  // 2b. waterfall_temmie_village (22x16)
+  const temmieGrid = makeGrid(22, 16, 21, 22);
+  paintRect(temmieGrid, 9, 14, 4, 2, 21); // South exit back to waterfall_caverns
+  paintRect(temmieGrid, 2, 2, 4, 3, 23); // Bioluminescent puddle
+  paintRect(temmieGrid, 16, 2, 4, 3, 23);
+  paintRect(temmieGrid, 9, 6, 4, 8, 25); // Cozy boardwalk path
+  paintRect(temmieGrid, 4, 7, 14, 2, 25);
+
+  // 2c. waterfall_gerson_shop (20x14)
+  const gersonGrid = makeGrid(20, 14, 21, 22);
+  paintRect(gersonGrid, 8, 0, 4, 2, 21); // North door back to waterfall_caverns
+  paintRect(gersonGrid, 2, 2, 4, 2, 23); // Shallow glowing pool
+  paintRect(gersonGrid, 14, 2, 4, 2, 23);
+  paintRect(gersonGrid, 8, 2, 4, 10, 25); // Stone/wood walkway
+  paintRect(gersonGrid, 4, 6, 12, 3, 25); // Counter area
 
   // 3. waterfall_bridge_seeds (26x18)
   const seedsGrid = makeGrid(26, 18, 21, 22);
@@ -351,12 +369,30 @@ export function buildWaterfallRooms(flags: StoryFlags): Partial<Record<RoomId, R
   paintRect(hubGrid, 2, 11, 5, 5, 23); // Onionsan's pool
   paintRect(hubGrid, 2, 9, 22, 2, 25); // East-west boardwalk
   paintRect(hubGrid, 12, 2, 2, 14, 25); // North-south boardwalk
+  paintRect(hubGrid, 2, 2, 4, 4, 25); // Side alcove path to Echo Grotto
+  paintRect(hubGrid, 4, 5, 2, 4, 25);
+
+  // 5b. waterfall_echo_grotto (22x15) — Gruta do Eco (enigma de cristais + recompensa)
+  const echoGrottoGrid = makeGrid(22, 15, 21, 22);
+  paintRect(echoGrottoGrid, 18, 6, 4, 4, 21); // East door back to Hub Crossroads
+  paintRect(echoGrottoGrid, 3, 2, 10, 3, 23); // Shimmering echo pool
+  paintRect(echoGrottoGrid, 4, 6, 14, 4, 25); // Walkable pier
 
   // 6. waterfall_wish_cavern (22x17)
   const wishGrid = makeGrid(22, 17, 21, 22);
   paintRect(wishGrid, 9, 15, 4, 2, 21); // South exit
   paintRect(wishGrid, 3, 2, 16, 3, 23); // Shimmering star-reflection pool
   paintRect(wishGrid, 7, 6, 8, 7, 25); // Pier overlook
+
+  // 6b. waterfall_piano_hall (26x16) — Salão da Melodia das Estátuas
+  const pianoGrid = makeGrid(26, 16, 21, 22);
+  paintRect(pianoGrid, 0, 6, 2, 4, 21); // West -> hub crossroads
+  paintRect(pianoGrid, 24, 6, 2, 4, 21); // East -> mystery corridor
+  paintRect(pianoGrid, 3, 2, 16, 2, 23); // Upper echo reflection pool
+  paintRect(pianoGrid, 2, 7, 18, 2, 25); // Main boardwalk
+  paintRect(pianoGrid, 20, 1, 1, 14, 22); // Gate wall
+  paintRect(pianoGrid, 20, 6, 1, 4, flags.wfPianoSolved ? 7 : 6); // Retractable melody barrier
+  paintRect(pianoGrid, 21, 7, 4, 2, 25);
 
   // 7. waterfall_mystery_corridor (24x15)
   const mysteryGrid = makeGrid(24, 15, 21, 22);
@@ -370,6 +406,13 @@ export function buildWaterfallRooms(flags: StoryFlags): Partial<Record<RoomId, R
   paintRect(garbageGrid, 10, 0, 4, 2, 21); // North back to hub
   paintRect(garbageGrid, 2, 10, 8, 4, 23); // Shallow dump water
   paintRect(garbageGrid, 10, 2, 4, 8, 25);
+  paintRect(garbageGrid, 22, 6, 2, 4, 21); // East door to Napstablook's House
+  paintRect(garbageGrid, 14, 7, 8, 2, 25);
+
+  // 8b. waterfall_napsta_house (20x14) — Casa de Napstablook
+  const napstaHouseGrid = makeGrid(20, 14, 21, 22);
+  paintRect(napstaHouseGrid, 0, 5, 2, 4, 21); // West door back to Garbage Shore
+  paintRect(napstaHouseGrid, 4, 4, 12, 7, 25); // Soft wooden floor
 
   // 9. waterfall_crystal_puzzle (26x16)
   const crystalGrid = makeGrid(26, 16, 21, 22);
@@ -502,7 +545,7 @@ export function buildWaterfallRooms(flags: StoryFlags): Partial<Record<RoomId, R
       height: 16,
       tiles: cavernGrid,
       music: 'waterfall',
-      encounterPool: ['aaron', 'woshua'],
+      encounterPool: ['aaron', 'woshua', 'aaron_woshua'],
       encounterRate: 0.004,
       doors: [
         {
@@ -524,6 +567,26 @@ export function buildWaterfallRooms(flags: StoryFlags): Partial<Record<RoomId, R
           spawnX: 28,
           spawnY: 128,
           spawnFacing: 'right',
+        },
+        {
+          x: 176,
+          y: 0,
+          w: 64,
+          h: 18,
+          targetRoom: 'waterfall_temmie_village',
+          spawnX: 168,
+          spawnY: 196,
+          spawnFacing: 'up',
+        },
+        {
+          x: 176,
+          y: 238,
+          w: 64,
+          h: 18,
+          targetRoom: 'waterfall_gerson_shop',
+          spawnX: 152,
+          spawnY: 36,
+          spawnFacing: 'down',
         },
       ],
       objects: [
@@ -580,6 +643,204 @@ export function buildWaterfallRooms(flags: StoryFlags): Partial<Record<RoomId, R
           eventId: 'kid_first_meeting',
         },
       ],
+    },
+
+    waterfall_gerson_shop: {
+      id: 'waterfall_gerson_shop',
+      name: 'Waterfall — Loja do Gerson',
+      width: 20,
+      height: 14,
+      tiles: gersonGrid,
+      music: 'town',
+      doors: [
+        {
+          x: 128,
+          y: 0,
+          w: 64,
+          h: 18,
+          targetRoom: 'waterfall_caverns',
+          spawnX: 200,
+          spawnY: 204,
+          spawnFacing: 'up',
+        },
+      ],
+      objects: [
+        {
+          id: 'gerson_shop_counter',
+          x: 112,
+          y: 92,
+          w: 96,
+          h: 16,
+          solid: true,
+          sprite: 'counter',
+          onInteractId: 'talk_gerson_shop',
+        },
+        {
+          id: 'gerson_elder_npc',
+          x: 152,
+          y: 70,
+          w: 18,
+          h: 18,
+          solid: true,
+          sprite: 'gerson_npc',
+          onInteractId: 'talk_gerson_shop',
+        },
+        {
+          id: 'gerson_war_sign',
+          x: 78,
+          y: 126,
+          w: 16,
+          h: 16,
+          solid: true,
+          sprite: 'sign',
+          onInteractId: 'inspect_gerson_lore',
+        },
+        {
+          id: 'gerson_crack_lore',
+          x: 222,
+          y: 132,
+          w: 24,
+          h: 24,
+          solid: false,
+          sprite: 'crack_lore',
+          onInteractId: 'inspect_gerson_crack',
+        },
+      ],
+      triggers: [],
+    },
+
+    waterfall_temmie_village: {
+      id: 'waterfall_temmie_village',
+      name: 'Waterfall — Vila da Temmie',
+      width: 22,
+      height: 16,
+      tiles: temmieGrid,
+      music: 'town',
+      doors: [
+        {
+          x: 144,
+          y: 238,
+          w: 64,
+          h: 18,
+          targetRoom: 'waterfall_caverns',
+          spawnX: 200,
+          spawnY: 32,
+          spawnFacing: 'down',
+        },
+      ],
+      objects: [
+        {
+          id: 'temmie_village_shop_npc',
+          x: 166,
+          y: 84,
+          w: 18,
+          h: 18,
+          solid: true,
+          sprite: 'temmie_npc',
+          onInteractId: 'talk_temmie_shop',
+        },
+        {
+          id: 'temmie_village_friend_npc',
+          x: 96,
+          y: 112,
+          w: 18,
+          h: 18,
+          solid: true,
+          sprite: 'temmie_npc',
+          onInteractId: 'talk_temmie_lore',
+        },
+        {
+          id: 'temmie_village_mushroom',
+          x: 256,
+          y: 108,
+          w: 16,
+          h: 16,
+          solid: true,
+          sprite: 'glowing_mushroom',
+          onInteractId: 'inspect_wf_mushroom',
+        },
+        {
+          id: 'temmie_village_echo',
+          x: 244,
+          y: 176,
+          w: 16,
+          h: 18,
+          solid: true,
+          sprite: 'echo_flower',
+          onInteractId: 'echo_temmie_flower',
+        },
+        {
+          id: 'temmie_village_sign',
+          x: 132,
+          y: 178,
+          w: 16,
+          h: 16,
+          solid: true,
+          sprite: 'sign',
+          onInteractId: 'sign_temmie_village',
+        },
+        {
+          id: 'temmie_village_crack',
+          x: 68,
+          y: 168,
+          w: 24,
+          h: 24,
+          solid: false,
+          sprite: 'crack_lore',
+          onInteractId: 'inspect_temmie_crack',
+        },
+        {
+          id: 'temmie_artist_npc',
+          x: 64,
+          y: 72,
+          w: 18,
+          h: 18,
+          solid: true,
+          sprite: 'temmie_npc',
+          onInteractId: 'talk_temmie_artist',
+        },
+        {
+          id: 'temmie_chef_npc',
+          x: 204,
+          y: 128,
+          w: 18,
+          h: 18,
+          solid: true,
+          sprite: 'temmie_npc',
+          onInteractId: 'talk_temmie_chef',
+        },
+        {
+          id: 'temmie_sleepy_npc',
+          x: 56,
+          y: 132,
+          w: 18,
+          h: 18,
+          solid: true,
+          sprite: 'temmie_npc',
+          onInteractId: 'talk_temmie_sleepy',
+        },
+        {
+          id: 'temmie_rival_npc',
+          x: 280,
+          y: 148,
+          w: 18,
+          h: 18,
+          solid: true,
+          sprite: 'temmie_npc',
+          onInteractId: 'talk_temmie_rival',
+        },
+        {
+          id: 'temmie_museum_stash',
+          x: 126,
+          y: 48,
+          w: 20,
+          h: 18,
+          solid: true,
+          sprite: 'counter',
+          onInteractId: 'inspect_temmie_museum',
+        },
+      ],
+      triggers: [],
     },
 
     waterfall_bridge_seeds: {
@@ -724,8 +985,9 @@ export function buildWaterfallRooms(flags: StoryFlags): Partial<Record<RoomId, R
           h: 24,
           solid: true,
           sprite: 'undyne_npc',
-          hiddenIfFlag: 'undyneAmbushDone',
-          onInteractId: 'undyne_tall_grass_ambush',
+          shownIfFlag: 'undyneAmbushDone',
+          hiddenIfFlag: 'undyneBossDone',
+          onInteractId: 'talk_undyne_ambush_followup',
         },
         {
           id: 'ballet_shoes_obj',
@@ -795,7 +1057,7 @@ export function buildWaterfallRooms(flags: StoryFlags): Partial<Record<RoomId, R
           y: 128,
           w: 18,
           h: 64,
-          targetRoom: 'waterfall_mystery_corridor',
+          targetRoom: 'waterfall_piano_hall',
           spawnX: 28,
           spawnY: 112,
           spawnFacing: 'right',
@@ -809,6 +1071,16 @@ export function buildWaterfallRooms(flags: StoryFlags): Partial<Record<RoomId, R
           spawnX: 176,
           spawnY: 32,
           spawnFacing: 'down',
+        },
+        {
+          x: 32,
+          y: 32,
+          w: 48,
+          h: 24,
+          targetRoom: 'waterfall_echo_grotto',
+          spawnX: 282,
+          spawnY: 112,
+          spawnFacing: 'left',
         },
       ],
       objects: [
@@ -871,6 +1143,16 @@ export function buildWaterfallRooms(flags: StoryFlags): Partial<Record<RoomId, R
           solid: true,
           sprite: 'town_kid',
           onInteractId: 'talk_waterfall_resident',
+        },
+        {
+          id: 'river_person_wf_npc',
+          x: 92,
+          y: 96,
+          w: 24,
+          h: 20,
+          solid: true,
+          sprite: 'river_person_npc',
+          onInteractId: 'talk_river_person',
         },
       ],
       triggers: [],
@@ -936,6 +1218,112 @@ export function buildWaterfallRooms(flags: StoryFlags): Partial<Record<RoomId, R
           sprite: 'crystal_pillar',
           onInteractId: 'inspect_wish_ceiling',
         },
+        {
+          id: 'clam_girl_wish_npc',
+          x: 248,
+          y: 102,
+          w: 18,
+          h: 20,
+          solid: true,
+          sprite: 'clam_girl_npc',
+          onInteractId: 'talk_clam_girl',
+        },
+      ],
+      triggers: [],
+    },
+
+    waterfall_piano_hall: {
+      id: 'waterfall_piano_hall',
+      name: 'Waterfall — Salão da Melodia',
+      width: 26,
+      height: 16,
+      tiles: pianoGrid,
+      music: 'waterfall',
+      doors: [
+        {
+          x: 0,
+          y: 96,
+          w: 18,
+          h: 64,
+          targetRoom: 'waterfall_hub_crossroads',
+          spawnX: 368,
+          spawnY: 148,
+          spawnFacing: 'left',
+        },
+        {
+          x: 398,
+          y: 96,
+          w: 18,
+          h: 64,
+          targetRoom: 'waterfall_mystery_corridor',
+          spawnX: 28,
+          spawnY: 112,
+          spawnFacing: 'right',
+          requiredFlag: 'wfPianoSolved',
+          lockedMessage: 'A barreira de cristal ressoa em silêncio. Toque a sequência de quatro notas (Leste → Oeste → Norte → Sul) na ordem certa!',
+        },
+      ],
+      objects: [
+        {
+          id: 'wf_piano_echo_hint',
+          x: 42,
+          y: 74,
+          w: 16,
+          h: 18,
+          solid: true,
+          sprite: 'echo_flower',
+          onInteractId: 'echo_piano_hint',
+        },
+        {
+          id: 'wf_piano_statue',
+          x: 152,
+          y: 44,
+          w: 22,
+          h: 26,
+          solid: true,
+          sprite: 'crystal_pillar',
+          onInteractId: 'inspect_wf_piano_statue',
+        },
+        {
+          id: 'wf_note_1_obj',
+          x: 152,
+          y: 80,
+          w: 16,
+          h: 16,
+          solid: true,
+          sprite: Number(flags.wfPianoStep ?? 0) >= 4 ? 'switch_on' : 'switch_off',
+          onInteractId: 'wf_note_1',
+        },
+        {
+          id: 'wf_note_2_obj',
+          x: 248,
+          y: 114,
+          w: 16,
+          h: 16,
+          solid: true,
+          sprite: Number(flags.wfPianoStep ?? 0) >= 1 ? 'switch_on' : 'switch_off',
+          onInteractId: 'wf_note_2',
+        },
+        {
+          id: 'wf_note_3_obj',
+          x: 88,
+          y: 114,
+          w: 16,
+          h: 16,
+          solid: true,
+          sprite: Number(flags.wfPianoStep ?? 0) >= 2 ? 'switch_on' : 'switch_off',
+          onInteractId: 'wf_note_3',
+        },
+        {
+          id: 'wf_note_4_obj',
+          x: 152,
+          y: 176,
+          w: 16,
+          h: 16,
+          solid: true,
+          sprite: Number(flags.wfPianoStep ?? 0) >= 3 ? 'switch_on' : 'switch_off',
+          onInteractId: 'wf_note_4',
+        },
       ],
       triggers: [],
     },
@@ -953,9 +1341,9 @@ export function buildWaterfallRooms(flags: StoryFlags): Partial<Record<RoomId, R
           y: 96,
           w: 18,
           h: 64,
-          targetRoom: 'waterfall_hub_crossroads',
+          targetRoom: 'waterfall_piano_hall',
           spawnX: 368,
-          spawnY: 148,
+          spawnY: 112,
           spawnFacing: 'left',
         },
         {
@@ -1049,6 +1437,16 @@ export function buildWaterfallRooms(flags: StoryFlags): Partial<Record<RoomId, R
           spawnY: 236,
           spawnFacing: 'up',
         },
+        {
+          x: 366,
+          y: 96,
+          w: 18,
+          h: 64,
+          targetRoom: 'waterfall_napsta_house',
+          spawnX: 30,
+          spawnY: 100,
+          spawnFacing: 'right',
+        },
       ],
       objects: [
         {
@@ -1104,6 +1502,16 @@ export function buildWaterfallRooms(flags: StoryFlags): Partial<Record<RoomId, R
           solid: true,
           sprite: 'echo_flower',
           onInteractId: 'echo_garbage_flower',
+        },
+        {
+          id: 'napstablook_wf_npc',
+          x: 152,
+          y: 148,
+          w: 18,
+          h: 22,
+          solid: true,
+          sprite: 'napstablook',
+          onInteractId: 'talk_napsta_waterfall',
         },
       ],
       triggers: [],
@@ -1403,6 +1811,146 @@ export function buildWaterfallRooms(flags: StoryFlags): Partial<Record<RoomId, R
           eventId: 'cross_into_hotland_milestone',
         },
       ],
+    },
+
+    waterfall_echo_grotto: {
+      id: 'waterfall_echo_grotto',
+      name: 'Waterfall — Gruta do Eco',
+      width: 22,
+      height: 15,
+      tiles: echoGrottoGrid,
+      music: 'waterfall',
+      doors: [
+        {
+          x: 334,
+          y: 96,
+          w: 18,
+          h: 64,
+          targetRoom: 'waterfall_hub_crossroads',
+          spawnX: 72,
+          spawnY: 88,
+          spawnFacing: 'right',
+        },
+      ],
+      objects: [
+        {
+          id: 'echo_grotto_flower_1',
+          x: 84,
+          y: 112,
+          w: 16,
+          h: 18,
+          solid: true,
+          sprite: 'echo_flower',
+          onInteractId: 'echo_grotto_clue',
+        },
+        {
+          id: 'echo_grotto_crystal_1',
+          x: 140,
+          y: 96,
+          w: 16,
+          h: 16,
+          solid: true,
+          sprite: flags.wfEchoGrottoSolved ? 'switch_on' : 'switch_off',
+          onInteractId: 'touch_echo_crystal_1',
+        },
+        {
+          id: 'echo_grotto_crystal_2',
+          x: 212,
+          y: 96,
+          w: 16,
+          h: 16,
+          solid: true,
+          sprite: flags.wfEchoGrottoSolved ? 'switch_on' : 'switch_off',
+          onInteractId: 'touch_echo_crystal_2',
+        },
+        {
+          id: 'echo_grotto_reward',
+          x: 176,
+          y: 156,
+          w: 16,
+          h: 16,
+          solid: false,
+          sprite: 'ribbon_sparkle',
+          shownIfFlag: 'wfEchoGrottoSolved',
+          hiddenIfFlag: 'wfEchoGrottoRewardTaken',
+          onInteractId: 'pickup_echo_grotto_reward',
+        },
+      ],
+      triggers: [],
+    },
+
+    waterfall_napsta_house: {
+      id: 'waterfall_napsta_house',
+      name: 'Casa de Napstablook',
+      width: 20,
+      height: 14,
+      tiles: napstaHouseGrid,
+      music: 'waterfall',
+      doors: [
+        {
+          x: 0,
+          y: 80,
+          w: 18,
+          h: 64,
+          targetRoom: 'waterfall_garbage_shore',
+          spawnX: 332,
+          spawnY: 112,
+          spawnFacing: 'left',
+        },
+      ],
+      objects: [
+        {
+          id: 'napsta_bed',
+          x: 68,
+          y: 66,
+          w: 24,
+          h: 32,
+          solid: true,
+          sprite: 'bed',
+          onInteractId: 'inspect_napsta_bed',
+        },
+        {
+          id: 'napsta_stereo',
+          x: 132,
+          y: 66,
+          w: 20,
+          h: 20,
+          solid: true,
+          sprite: 'terminal',
+          onInteractId: 'toggle_napsta_stereo',
+        },
+        {
+          id: 'napsta_fridge',
+          x: 244,
+          y: 52,
+          w: 20,
+          h: 24,
+          solid: true,
+          sprite: 'fridge',
+          onInteractId: 'inspect_napsta_fridge',
+        },
+        {
+          id: 'napsta_space_poster',
+          x: 186,
+          y: 42,
+          w: 20,
+          h: 16,
+          solid: true,
+          sprite: 'sign',
+          onInteractId: 'inspect_napsta_space_poster',
+        },
+        {
+          id: 'napsta_house_npc',
+          x: 152,
+          y: 122,
+          w: 18,
+          h: 22,
+          solid: true,
+          sprite: 'napstablook',
+          onInteractId: 'talk_napsta_house',
+        },
+      ],
+      triggers: [],
     },
   };
 }

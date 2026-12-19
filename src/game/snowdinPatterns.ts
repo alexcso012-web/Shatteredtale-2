@@ -23,8 +23,23 @@ export function snowdinPatterns(id: EnemyId, turn: number, o: { provoked?: boole
       return [mk('blade', L - 10, CY + (a ? -10 : 12), 150, 0, 0.7, 1.6, { radius: 6, damage: 6, rule: 'blue', color: '#38b6ff' })];
     case 'dogamy_dogaressa':
       return a
-        ? [0, 1].flatMap((i) => [mk('blade', L + 30 + i * 56, T + (i ? 4 : H - 4), 0, i ? 58 : -58, 0.3, 2.6, { radius: 7, color: '#c9a064' }), mk('blade', L + 58 - i * 28, T + (i ? H - 4 : 4), 0, i ? -58 : 58, 1.1, 2.6, { radius: 7, color: '#c9a064' })])
-        : Array.from({ length: 8 }, (_, k) => { const t = (k / 8) * Math.PI * 2, blue = k % 3 === 0; return mk('ring', CX + Math.cos(t) * 62, CY + Math.sin(t) * 44, -Math.cos(t) * 38, -Math.sin(t) * 38, 0.5, 2.8, { radius: 3.5, color: blue ? '#38b6ff' : '#ff6aa0', rule: blue ? 'blue' : undefined }); });
+        ? [
+            // Machados cruzados em tempo justo (dois pares que descem dos lados opostos formando o coração central)
+            mk('blade', L + 6, T + 8, 28, 34, 0.35, 2.8, { radius: 8, damage: 5, color: '#dce4f2' }),
+            mk('blade', L + W - 6, T + 8, -28, 34, 0.35, 2.8, { radius: 8, damage: 5, color: '#dce4f2' }),
+            mk('blade', L + 10, T + 26, 22, 18, 1.35, 2.6, { radius: 7.5, damage: 5, color: '#f2c177' }),
+            mk('blade', L + W - 10, T + 26, -22, 18, 1.35, 2.6, { radius: 7.5, damage: 5, color: '#f2c177' }),
+          ]
+        : Array.from({ length: 8 }, (_, k) => {
+            const t = (k / 8) * Math.PI * 2;
+            const blue = k % 2 === 0;
+            return mk('ring', CX + Math.cos(t) * 60, CY + Math.sin(t) * 42, -Math.cos(t) * 28, -Math.sin(t) * 28, 0.55, 3.2, {
+              radius: 3.8,
+              damage: 5,
+              color: blue ? '#38b6ff' : '#ff6aa0',
+              rule: blue ? 'blue' : undefined,
+            });
+          });
     case 'lesser_dog':
       return a
         ? [mk('paw', L + W + 6, T + H - 8, -46, -70, 0.4, 3, { gravity: 150, bounce: true, radius: 6 })]

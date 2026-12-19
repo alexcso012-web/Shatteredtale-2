@@ -173,9 +173,10 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     goldReward: 0,
     checkText: '* TORIEL - ATK 7 DEF 2. Ela guarda muito poder, mas evita usá-lo contra você.',
     flavorTexts: [
-      '* Toriel olha através de você com tristeza.',
-      '* Toriel segura as próprias mãos para conter o tremor.',
-      '* O calor das chamas enche o corredor.',
+      '* Toriel olha através de você com tristeza e um medo silencioso.',
+      '* Toriel segura as próprias mãos para conter o tremor das chamas.',
+      '* O cheiro de canela e fumaça leve atravessa o corredor.',
+      '* Ela hesita antes de erguer a mão, temendo cometer o mesmo erro de novo.',
     ],
     acts: [
       { id: 'check', name: 'Checar' },
@@ -199,6 +200,8 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     flavorTexts: [
       '* Snowdrake ensaia uma piada sobre o clima em voz alta.',
       '* Snowdrake ajusta as penas congeladas tentando parecer descolado.',
+      '* Ele olha de canto para ver se alguém da floresta riu.',
+      '* "Ei, você ouviu essa? ...Não? Tudo bem, eu tenho outra!"',
     ],
     acts: [
       { id: 'check', name: 'Checar' },
@@ -242,6 +245,8 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     flavorTexts: [
       '* Chilldrake ajeita os óculos escuros e suspira com estilo.',
       '* Flocos de neve giram ao redor das asas dele.',
+      '* Ele segura o riso esperando alguém concordar com a sua piada fria.',
+      '* "Sério, ninguém entende humor de nevasca por aqui?"',
     ],
     acts: [
       { id: 'check', name: 'Checar' },
@@ -355,7 +360,8 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
       '* Zack gira dois ossos — um azul, um laranja — com um sorriso confiante!',
       '* "Mostre seu ritmo, humana! Parar na hora certa também é coragem!"',
       '* O cachecol vermelho de Zack corta o vento gelado de Snowdin.',
-      '* Zack ajusta a armadura nova da Guarda Real, determinado a te convencer.',
+      '* Zack ajusta a armadura nova da Guarda Real, orgulhoso das duas semanas no cargo.',
+      '* Ele confere as próprias regras na cabeça para ter certeza de que o duelo é justo.',
     ],
     acts: [
       { id: 'check', name: 'Checar' },
@@ -487,6 +493,7 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
       '* "Você não vai quebrar a linha da Guarda Real tão fácil, humana!"',
       '* O ar vibra com a determinação implacável da capitã.',
       '* Undyne muda o ritmo da investida com um sorriso competitivo!',
+      '* Por um instante, o olhar dela suaviza ao lembrar de quem está esperando em casa.',
     ],
     acts: [
       { id: 'check', name: 'Checar' },
@@ -597,6 +604,7 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
       '* Muffet serve chá quente para pequenas aranhas ao redor do quadro!',
       '* "Ahuhu~ Vamos ver como você dança entre os fios, querida~"',
       '* Aranhas batem palminhas no ritmo das teias roxas.',
+      '* Uma aranha pequena levanta um cartazinho escrito: "Compre rosquinhas!"',
     ],
     acts: [
       { id: 'check', name: 'Checar' },
@@ -683,6 +691,8 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
       '* Mettaton EX faz uma pose dramática enquanto holofotes varrem o palco!',
       '* "O show precisa continuar, querida! Olhe esses índices de audiência subindo!"',
       '* O coração AMARELO pulsa pronto para disparar no ritmo dos aplausos!',
+      '* Câmeras flutuantes aproximam-se para registrar cada esquiva perfeita.',
+      '* A plateia solta um suspiro coletivo quando o IBOPE se aproxima da meta!',
     ],
     acts: [
       { id: 'check', name: 'Checar' },
@@ -762,6 +772,7 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
       '* O tridente vermelho brilha com o peso de uma promessa que o consome.',
       '* Cinzas e pétalas douradas flutuam no ar quente da sala do trono.',
       '* Mesmo firme na postura de rei, as mãos de Asgore hesitam por um instante.',
+      '* Ele suspira fundo, desejando que existisse outra escolha além desta.',
     ],
     acts: [
       { id: 'check', name: 'Checar' },
@@ -807,6 +818,7 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
       '* O ar vibra com estrelas e memórias antigas. Ele não quer deixá-la ir.',
       '* Você sente a fé de Toriel, Zack, Blue, Undyne e Alphys pulsando junto ao seu coração.',
       '* Fragmentos de cores impossíveis atravessam o infinito ao redor da Barreira.',
+      '* Apesar de todo o poder das almas, a voz dele treme quando você não recua.',
     ],
     acts: [
       { id: 'hope', name: 'ESPERANÇA (Diminuir Dano)' },
@@ -819,6 +831,90 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     ],
     boss: true,
     fleeable: false,
+  },
+  froggit_whimsun: {
+    id: 'froggit_whimsun',
+    name: 'Froggit & Whimsun',
+    hp: 68,
+    maxHp: 68,
+    atk: 6,
+    def: 1,
+    xpReward: 12,
+    goldReward: 16,
+    checkText: '* Dupla das Ruínas! Froggit coaxa nervoso enquanto Whimsun se esconde atrás dele.',
+    flavorTexts: [
+      '* Froggit e Whimsun parecem mais corajosos por estarem juntos.',
+      '* Whimsun sussurra: "Ribbit... quero dizer, desculpa!"',
+    ],
+    acts: [
+      { id: 'check', name: 'Checar' },
+      { id: 'compliment', name: 'Elogiar Dupla' },
+      { id: 'console', name: 'Consolar Whimsun' },
+    ],
+    fleeable: true,
+  },
+  snowdrake_icecap: {
+    id: 'snowdrake_icecap',
+    name: 'Snowdrake & Ice Cap',
+    hp: 112,
+    maxHp: 112,
+    atk: 9,
+    def: 5,
+    xpReward: 38,
+    goldReward: 30,
+    checkText: '* Dupla gelada! Um quer contar piadas, o outro só quer falar do próprio chapéu.',
+    flavorTexts: [
+      '* Snowdrake conta uma piada sobre chapéus; Ice Cap fica ofendido.',
+      '* Ambos disputam sua atenção no meio da neve!',
+    ],
+    acts: [
+      { id: 'check', name: 'Checar' },
+      { id: 'laugh', name: 'Rir + Ignorar Chapéu' },
+      { id: 'joke', name: 'Piada de Gelo' },
+    ],
+    fleeable: true,
+  },
+  aaron_woshua: {
+    id: 'aaron_woshua',
+    name: 'Aaron & Woshua',
+    hp: 164,
+    maxHp: 164,
+    atk: 12,
+    def: 7,
+    xpReward: 74,
+    goldReward: 48,
+    checkText: '* Dupla de Waterfall! Woshua acha que o suor de Aaron precisa de uma boa esfregada.',
+    flavorTexts: [
+      '* Aaron flexiona os braços; Woshua espirra sabão nele!',
+      '* "Brilha mais! ...Limpa mais!"',
+    ],
+    acts: [
+      { id: 'check', name: 'Checar' },
+      { id: 'clean', name: 'Lavar Aaron' },
+      { id: 'flex', name: 'Flexionar Junto' },
+    ],
+    fleeable: true,
+  },
+  vulkin_tsunderplane: {
+    id: 'vulkin_tsunderplane',
+    name: 'Vulkin & Tsunderplane',
+    hp: 184,
+    maxHp: 184,
+    atk: 14,
+    def: 7,
+    xpReward: 120,
+    goldReward: 62,
+    checkText: '* Dupla de Hotland! Vulkin só quer abraçar Tsunderplane, que fica vermelha até nas turbinas.',
+    flavorTexts: [
+      '* Vulkin solta faíscas carinhosas; Tsunderplane desvia o bico irritada.',
+      '* "N-não estou fazendo dupla com ele porque eu quero!"',
+    ],
+    acts: [
+      { id: 'check', name: 'Checar' },
+      { id: 'hug', name: 'Abraçar Vulkin' },
+      { id: 'flirt', name: 'Elogiar Dupla' },
+    ],
+    fleeable: true,
   },
 };
 
@@ -2356,155 +2452,153 @@ export function spawnEnemyBullets(
       break;
     }
     case 'muffet_boss': {
-      // Purple SOUL: 3 cobweb lanes + spiders, boomerang croissants, bouncing donuts & Muffin Pet chase!
+      // Purple SOUL: fair yet exciting 3-cobweb-lane rhythms matching Undertale's energy!
       const lanes = [box.y + 18, cy, box.y + box.h - 18];
       const pattern = turnNumber % 5;
       const isGenocide = ctx.route === 'genocide';
-      const dmg = isGenocide ? 13 : 11;
-      const spdMult = isGenocide ? 1.15 : 1;
+      const dmg = isGenocide ? 10 : 8;
+      const spdMult = isGenocide ? 1.12 : 1;
 
       if (pattern === 0) {
-        // PADRÃO 0: Aranhas cruzadas pelas 3 teias + varredura dupla fechando cantos esquerdo/direito
-        for (let i = 0; i < 9; i++) {
+        // PADRÃO 0: Aranhas em ritmo constante com croissant alternado
+        for (let i = 0; i < 8; i++) {
           const laneIdx = (i + turnNumber) % 3;
           const fromLeft = i % 2 === 0;
-          const isCroissant = i % 4 === 3;
+          const isCroissant = i === 3 || i === 6;
           bullets.push({
-            x: fromLeft ? box.x - 10 - i * 18 : box.x + box.w + 10 + i * 18,
+            x: fromLeft ? box.x - 14 : box.x + box.w + 14,
             y: lanes[laneIdx],
-            vx: (fromLeft ? (isCroissant ? 74 : 58) : -(isCroissant ? 74 : 58)) * spdMult,
+            vx: (fromLeft ? (isCroissant ? 64 : 56) : -(isCroissant ? 64 : 56)) * spdMult,
             vy: 0,
-            radius: isCroissant ? 5.5 : 4.5,
+            delay: 0.25 + i * 0.44,
+            radius: isCroissant ? 5 : 4.4,
             damage: dmg,
             kind: isCroissant ? 'blade' : 'spider',
             age: 0,
-            maxAge: 4.3,
+            maxAge: 4.4,
             color: isCroissant ? '#f5b85d' : '#e29eff',
           });
         }
       } else if (pattern === 1) {
-        // PADRÃO 1: Croissants boomerang nas bordas + pinças duplas de aranha
+        // PADRÃO 1: Duplas rápidas fechando 2 teias + croissant com retorno visível
         for (let w = 0; w < 3; w++) {
           const safeLane = (w + turnNumber) % 3;
           for (let l = 0; l < 3; l++) {
             if (l === safeLane) continue;
             const fromLeft = w % 2 === 0;
             bullets.push({
-              x: fromLeft ? box.x - 12 : box.x + box.w + 12,
+              x: fromLeft ? box.x - 14 : box.x + box.w + 14,
               y: lanes[l],
-              vx: (fromLeft ? 68 : -68) * spdMult,
+              vx: (fromLeft ? 58 : -58) * spdMult,
               vy: 0,
-              delay: 0.22 + w * 0.68,
-              radius: 5,
+              delay: 0.3 + w * 0.78,
+              radius: 4.6,
               damage: dmg,
               kind: 'spider',
               age: 0,
-              maxAge: 4.1,
+              maxAge: 4.4,
               color: '#e29eff',
             });
           }
-          // Croissant bumerangue na própria faixa segura forçando deslocamento horizontal
-          const cFromLeft = w % 2 === 1;
-          bullets.push({
-            x: cFromLeft ? box.x - 12 : box.x + box.w + 12,
-            y: lanes[safeLane],
-            vx: (cFromLeft ? 84 : -84) * spdMult,
-            vy: 0,
-            accelX: cFromLeft ? -36 * spdMult : 36 * spdMult,
-            delay: 0.35 + w * 0.68,
-            radius: 5.5,
-            damage: dmg,
-            kind: 'blade',
-            age: 0,
-            maxAge: 4.3,
-            color: '#f5b85d',
-          });
         }
+        bullets.push({
+          x: box.x - 14,
+          y: lanes[(turnNumber + 1) % 3],
+          vx: 66 * spdMult,
+          vy: 0,
+          accelX: -26 * spdMult,
+          delay: 0.65,
+          radius: 5.2,
+          damage: dmg,
+          kind: 'blade',
+          age: 0,
+          maxAge: 4.4,
+          color: '#f5b85d',
+        });
       } else if (pattern === 2) {
-        // PADRÃO 2: HORA DO MASCOTE (Muffin Cupcake Pet perseguindo pelas teias inferiores/médias)
+        // PADRÃO 2: HORA DO MASCOTE (Muffin Cupcake Pet em onda legível + poucas aranhas na teia superior)
         bullets.push({
           x: box.x + box.w + 22,
-          y: lanes[1] + 10,
-          vx: -46 * spdMult,
+          y: lanes[1] + 6,
+          vx: -34 * spdMult,
           vy: 0,
-          waveAmp: 20,
-          waveFreq: 4.2,
+          waveAmp: 15,
+          waveFreq: 3.1,
           waveAxis: 'y',
-          delay: 0.45,
-          radius: 13,
+          delay: 0.55,
+          radius: 12,
           damage: dmg + 2,
           kind: 'spider',
           age: 0,
-          maxAge: 4.4,
+          maxAge: 4.8,
           color: '#ff52b8',
         });
-        for (let i = 0; i < 6; i++) {
+        for (let i = 0; i < 4; i++) {
           const fromLeft = i % 2 === 0;
           bullets.push({
-            x: fromLeft ? box.x - 10 : box.x + box.w + 10,
-            y: lanes[i % 2],
-            vx: (fromLeft ? 62 : -62) * spdMult,
+            x: fromLeft ? box.x - 12 : box.x + box.w + 12,
+            y: lanes[i % 2 === 0 ? 0 : 2],
+            vx: (fromLeft ? 45 : -45) * spdMult,
             vy: 0,
-            delay: 0.35 + i * 0.42,
-            radius: 4.5,
+            delay: 0.55 + i * 0.72,
+            radius: 4.2,
             damage: dmg,
             kind: 'spider',
             age: 0,
-            maxAge: 4.2,
+            maxAge: 4.5,
             color: '#c84bff',
           });
         }
       } else if (pattern === 3) {
-        // PADRÃO 3: Rosquinhas quicantes diagonais (quebram acampamento em qualquer teia ou borda)
-        for (let i = 0; i < 4; i++) {
+        // PADRÃO 3: Rosquinhas quicantes suaves + duas aranhas guias
+        for (let i = 0; i < 2; i++) {
           const leftSide = i % 2 === 0;
           bullets.push({
-            x: leftSide ? box.x + 14 + i * 10 : box.x + box.w - 14 - i * 10,
-            y: i < 2 ? box.y + 10 : box.y + box.h - 10,
-            vx: (leftSide ? 50 : -50) * spdMult,
-            vy: (i < 2 ? 42 : -42) * spdMult,
+            x: leftSide ? box.x + 14 : box.x + box.w - 14,
+            y: i === 0 ? box.y + 12 : box.y + box.h - 12,
+            vx: (leftSide ? 36 : -36) * spdMult,
+            vy: (i === 0 ? 30 : -30) * spdMult,
             bounce: true,
-            delay: 0.25 + i * 0.28,
-            radius: 5.5,
+            delay: 0.4 + i * 0.55,
+            radius: 5,
             damage: dmg,
             kind: 'ring',
             age: 0,
-            maxAge: 4.2,
+            maxAge: 4.4,
             color: '#ff9ae0',
           });
         }
         for (let s = 0; s < 3; s++) {
           bullets.push({
-            x: s % 2 === 0 ? box.x - 12 : box.x + box.w + 12,
-            y: lanes[(s + 1) % 3],
-            vx: (s % 2 === 0 ? 64 : -64) * spdMult,
+            x: s % 2 === 0 ? box.x - 14 : box.x + box.w + 14,
+            y: lanes[(s + turnNumber) % 3],
+            vx: (s % 2 === 0 ? 46 : -46) * spdMult,
             vy: 0,
-            delay: 0.6 + s * 0.75,
-            radius: 4.5,
+            delay: 0.75 + s * 0.9,
+            radius: 4.2,
             damage: dmg,
             kind: 'spider',
             age: 0,
-            maxAge: 4.2,
+            maxAge: 4.4,
             color: '#e29eff',
           });
         }
       } else {
-        // PADRÃO 4: Enxame alternado em ondas cerradas (obrigando alternância constante de X e Y)
-        for (let i = 0; i < 9; i++) {
-          const lane = (i + Math.floor(i / 3)) % 3;
-          const fromLeft = i % 3 === 0;
+        // PADRÃO 4: Desfile alternado bem telegrafado entre as 3 teias
+        for (let i = 0; i < 6; i++) {
+          const lane = (i + Math.floor(i / 2)) % 3;
+          const fromLeft = i % 2 === 0;
           bullets.push({
-            x: fromLeft ? box.x - 12 : box.x + box.w + 12,
+            x: fromLeft ? box.x - 14 : box.x + box.w + 14,
             y: lanes[lane],
-            vx: (fromLeft ? 74 : -70) * spdMult,
+            vx: (fromLeft ? 50 : -48) * spdMult,
             vy: 0,
-            accelX: i % 3 === 1 ? 18 : 0,
-            delay: 0.2 + i * 0.34,
-            radius: 4.8,
+            delay: 0.38 + i * 0.62,
+            radius: 4.4,
             damage: dmg,
             kind: i % 3 === 2 ? 'blade' : 'spider',
             age: 0,
-            maxAge: 4.4,
+            maxAge: 4.6,
             color: i % 3 === 2 ? '#f5b85d' : '#e29eff',
           });
         }
@@ -2643,75 +2737,167 @@ export function spawnEnemyBullets(
       break;
     }
     case 'mettaton_boss': {
-      // EX Showdown: shootable Disco Bombs & Heart Drones (Yellow SOUL shoots with Z!) + stage waves!
-      const phase = turnNumber % 3;
-      for (let i = 0; i < 5; i++) {
-        bullets.push({
-          x: box.x + 14 + i * 24,
-          y: box.y - 2 - (i % 2) * 10,
-          vx: Math.sin(i + turnNumber) * 16,
-          vy: 34 + (i % 2) * 8,
-          radius: 5.5,
-          damage: 12,
-          kind: 'disco_bomb',
-          shootable: true,
-          hp: 1,
-          age: 0,
-          maxAge: 4.0,
-          color: '#ff66b2',
-        });
-      }
+      // METTATON EX REMAKE: 5 dramatic show-phases! Shootable Disco Bombs, Leg Sweeps, Starlight Boxes, Heart Core Finale & Orange Spotlights!
+      const phase = turnNumber % 5;
       if (phase === 0) {
-        for (let i = 0; i < 4; i++) {
-          const fromLeft = i % 2 === 0;
+        // ATO 1: Mini-Metts & Bombas de Disco (atire com [Z]!) + corações laterais
+        for (let i = 0; i < 6; i++) {
           bullets.push({
-            x: fromLeft ? box.x - 10 : box.x + box.w + 10,
-            y: box.y + 18 + i * 16,
-            vx: fromLeft ? 58 : -58,
-            vy: 0,
-            radius: 4.5,
-            damage: 11,
-            kind: 'heart_wave',
-            age: 0,
-            maxAge: 3.6,
-            color: '#ffffff',
-          });
-        }
-      } else if (phase === 1) {
-        // Shootable mini-boxes descending in rows
-        for (let i = 0; i < 3; i++) {
-          bullets.push({
-            x: box.x + 24 + i * 36,
-            y: box.y - 4,
-            vx: 0,
-            vy: 42,
-            radius: 6,
-            damage: 12,
+            x: box.x + 12 + i * 20,
+            y: box.y - 4 - (i % 2) * 12,
+            vx: Math.sin(i + turnNumber) * 14,
+            vy: 36 + (i % 2) * 8,
+            radius: 5.5,
+            damage: 9,
             kind: 'disco_bomb',
             shootable: true,
             hp: 1,
             age: 0,
+            maxAge: 4.2,
+            color: i % 2 === 0 ? '#ff66b2' : '#ffe44d',
+          });
+        }
+        for (let i = 0; i < 3; i++) {
+          const fromLeft = i % 2 === 0;
+          bullets.push({
+            x: fromLeft ? box.x - 10 : box.x + box.w + 10,
+            y: box.y + 18 + i * 22,
+            vx: fromLeft ? 56 : -56,
+            vy: 0,
+            delay: 0.35 + i * 0.6,
+            radius: 4.5,
+            damage: 8,
+            kind: 'heart_wave',
+            age: 0,
             maxAge: 3.8,
+            color: '#ffffff',
+          });
+        }
+      } else if (phase === 1) {
+        // ATO 2: Passarela de Pernas Glamourosas (varreduras alternadas azuis/laranjas) + bombas atiráveis
+        for (let i = 0; i < 3; i++) {
+          const isOrange = i % 2 === 1;
+          bullets.push({
+            x: i % 2 === 0 ? box.x - 14 : box.x + box.w + 14,
+            y: cy,
+            vx: i % 2 === 0 ? 60 : -60,
+            vy: 0,
+            delay: 0.35 + i * 0.95,
+            radius: 5.5,
+            w: 9,
+            h: box.h - 12,
+            shape: 'bone',
+            rule: isOrange ? 'orange' : 'blue',
+            damage: 9,
+            kind: 'heart_wave',
+            age: 0,
+            maxAge: 3.9,
+            color: isOrange ? '#ff9632' : '#38b6ff',
+          });
+        }
+        for (let b = 0; b < 3; b++) {
+          bullets.push({
+            x: box.x + 22 + b * 36,
+            y: box.y - 6,
+            vx: 0,
+            vy: 38,
+            delay: 0.4 + b * 0.45,
+            radius: 5.5,
+            damage: 8,
+            kind: 'disco_bomb',
+            shootable: true,
+            hp: 1,
+            age: 0,
+            maxAge: 3.9,
             color: '#ffe44d',
           });
         }
+      } else if (phase === 2) {
+        // ATO 3: Caixa de Estrelas MTT (chuva diagonal cruzada + discos atiráveis)
+        for (let i = 0; i < 5; i++) {
+          const fromLeft = i % 2 === 0;
+          bullets.push({
+            x: fromLeft ? box.x - 8 : box.x + box.w + 8,
+            y: box.y + 12 + i * 14,
+            vx: fromLeft ? 54 : -54,
+            vy: i % 2 === 0 ? 18 : -18,
+            delay: 0.25 + i * 0.4,
+            radius: 5.2,
+            damage: 9,
+            kind: 'disco_bomb',
+            shootable: true,
+            hp: 1,
+            age: 0,
+            maxAge: 4.0,
+            color: '#ff66b2',
+          });
+        }
+      } else if (phase === 3) {
+        // ATO 4: CORAÇÃO-NÚCLEO! Raios pulsantes convergentes do centro + bombas amarelas
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2 + turnNumber * 0.35;
+          bullets.push({
+            x: cx + Math.cos(a) * 58,
+            y: cy + Math.sin(a) * 44,
+            vx: -Math.cos(a) * 32,
+            vy: -Math.sin(a) * 26,
+            delay: 0.3 + (i % 2) * 0.45,
+            radius: 4.5,
+            damage: 9,
+            kind: 'heart_wave',
+            age: 0,
+            maxAge: 3.9,
+            color: i % 2 === 0 ? '#ff66b2' : '#5cf2ff',
+          });
+        }
+        bullets.push({
+          x: cx,
+          y: box.y - 6,
+          vx: 0,
+          vy: 30,
+          radius: 7,
+          damage: 9,
+          kind: 'disco_bomb',
+          shootable: true,
+          hp: 1,
+          age: 0,
+          maxAge: 4.2,
+          color: '#ffe44d',
+        });
       } else {
-        // Glam spotlight sweep (orange: keep dancing!)
+        // ATO 5: Grand Finale Holofote! Bombas em leque + feixe laranja contínuo
+        for (let i = 0; i < 5; i++) {
+          bullets.push({
+            x: box.x + 14 + i * 22,
+            y: box.y - 6,
+            vx: (i - 2) * 14,
+            vy: 42,
+            delay: 0.2 + i * 0.25,
+            radius: 5.5,
+            damage: 9,
+            kind: 'disco_bomb',
+            shootable: true,
+            hp: 1,
+            age: 0,
+            maxAge: 4.0,
+            color: '#ff66b2',
+          });
+        }
         bullets.push({
           x: box.x - 14,
           y: cy,
-          vx: 58,
+          vx: 62,
           vy: 0,
-          delay: 0.35,
+          delay: 0.55,
           radius: 5.5,
           w: 9,
           h: box.h - 10,
           shape: 'bone',
           rule: 'orange',
-          damage: 11,
+          damage: 9,
           kind: 'heart_wave',
           age: 0,
-          maxAge: 3.7,
+          maxAge: 3.8,
           color: '#ff9632',
         });
       }
@@ -2993,67 +3179,127 @@ export function spawnEnemyBullets(
       break;
     }
     case 'asriel_boss': {
-      // ASRIEL DREEMURR: Visually and mechanically distinct across all 4 narrative phases!
+      // ASRIEL DREEMURR — Deus da Hipermorte (Fase 1) & Anjo da Morte (Fases 2-3) & Despedida (Fase 4)
       const phase = ctx.asrielPhase ?? (((turnNumber % 4) + 1) as 1 | 2 | 3 | 4);
       const palette = ['#ff66b2', '#ffe44d', '#5cf2ff', '#a8ff78', '#d699ff'];
 
       if (phase === 1) {
-        // Phase 1: Star Blazing — swaying rainbow star cascade + gentle star ring
-        for (let i = 0; i < 8; i++) {
-          bullets.push({
-            x: box.x + 12 + i * 14,
-            y: box.y - 6 - (i % 3) * 14,
-            vx: 0,
-            vy: 52,
-            waveAmp: 18,
-            waveFreq: 4,
-            waveAxis: 'x',
-            radius: 4.5,
-            damage: 10,
-            kind: 'star_blazing',
-            age: 0,
-            maxAge: 3.6,
-            color: palette[i % palette.length],
-          });
+        // Fase 1 (God of Hyperdeath): cicla Star Blazing, Shocker Breaker e Chaos Saber!
+        const sub = turnNumber % 3;
+        if (sub === 0) {
+          for (let i = 0; i < 10; i++) {
+            bullets.push({
+              x: box.x + 10 + ((i * 15 + turnNumber * 7) % (box.w - 20)),
+              y: box.y - 8 - (i % 4) * 14,
+              vx: i % 2 === 0 ? 10 : -10,
+              vy: 56,
+              waveAmp: 18,
+              waveFreq: 3.6,
+              waveAxis: 'x',
+              delay: i * 0.12,
+              radius: 4.5,
+              damage: 8,
+              kind: 'star_blazing',
+              age: 0,
+              maxAge: 4.0,
+              color: palette[i % palette.length],
+            });
+          }
+        } else if (sub === 1) {
+          for (let i = 0; i < 5; i++) {
+            bullets.push({
+              x: box.x + 16 + ((i * 25 + turnNumber * 13) % (box.w - 28)),
+              y: box.y - 22,
+              vx: 0,
+              vy: 112,
+              delay: 0.45 + i * 0.34,
+              radius: 6,
+              w: 10,
+              h: 34,
+              shape: 'bone',
+              damage: 8,
+              kind: 'lightning',
+              age: 0,
+              maxAge: 3.8,
+              color: i % 2 === 0 ? '#ffe44d' : '#5cf2ff',
+            });
+          }
+        } else {
+          for (let s = 0; s < 4; s++) {
+            const fromLeft = s % 2 === 0;
+            bullets.push({
+              x: fromLeft ? box.x - 16 : box.x + box.w + 16,
+              y: box.y + 14 + s * 17,
+              vx: fromLeft ? 74 : -74,
+              vy: 0,
+              delay: 0.3 + s * 0.34,
+              radius: 5,
+              damage: 8,
+              kind: 'sword_slash',
+              age: 0,
+              maxAge: 3.8,
+              color: s % 2 === 0 ? '#d699ff' : '#ffffff',
+            });
+          }
         }
       } else if (phase === 2) {
-        // Phase 2: Shocker Breaker + Chaos Sabers — telegraphed vertical lightning + sweeping sabers
-        for (let i = 0; i < 4; i++) {
-          bullets.push({
-            x: box.x + 18 + ((i * 29 + turnNumber * 17) % (box.w - 28)),
-            y: box.y - 20,
-            vx: 0,
-            vy: 108,
-            delay: 0.5 + i * 0.22,
-            radius: 6,
-            w: 10,
-            h: 34,
-            shape: 'bone',
-            damage: 11,
-            kind: 'lightning',
-            age: 0,
-            maxAge: 3.7,
-            color: i % 2 === 0 ? '#ffe44d' : '#5cf2ff',
-          });
-        }
-        for (let s = 0; s < 3; s++) {
-          const fromLeft = s % 2 === 0;
-          bullets.push({
-            x: fromLeft ? box.x - 16 : box.x + box.w + 16,
-            y: box.y + 18 + s * 22,
-            vx: fromLeft ? 70 : -70,
-            vy: 0,
-            delay: 0.35 + s * 0.3,
-            radius: 5,
-            damage: 10,
-            kind: 'sword_slash',
-            age: 0,
-            maxAge: 3.7,
-            color: s % 2 === 0 ? '#d699ff' : '#ffffff',
-          });
+        // Fase 2 (Angel of Death / Forma Final): ataques cósmicos intensos com raios + sabres + chuva estelar
+        const sub = turnNumber % 2;
+        if (sub === 0) {
+          for (let i = 0; i < 5; i++) {
+            bullets.push({
+              x: box.x + 14 + ((i * 26 + turnNumber * 19) % (box.w - 28)),
+              y: box.y - 20,
+              vx: 0,
+              vy: 120,
+              delay: 0.4 + i * 0.28,
+              radius: 6,
+              w: 10,
+              h: 36,
+              shape: 'bone',
+              damage: 9,
+              kind: 'lightning',
+              age: 0,
+              maxAge: 3.9,
+              color: i % 2 === 0 ? '#ffe44d' : '#ff66b2',
+            });
+          }
+          for (let s = 0; s < 3; s++) {
+            const fromLeft = s % 2 === 0;
+            bullets.push({
+              x: fromLeft ? box.x - 16 : box.x + box.w + 16,
+              y: box.y + 16 + s * 22,
+              vx: fromLeft ? 76 : -76,
+              vy: 0,
+              delay: 0.35 + s * 0.36,
+              radius: 5,
+              damage: 8,
+              kind: 'sword_slash',
+              age: 0,
+              maxAge: 3.9,
+              color: '#ffffff',
+            });
+          }
+        } else {
+          for (let i = 0; i < 10; i++) {
+            const a = (i / 10) * Math.PI * 2 + turnNumber * 0.4;
+            bullets.push({
+              x: cx + Math.cos(a) * 62,
+              y: cy + Math.sin(a) * 48,
+              vx: -Math.cos(a) * 38,
+              vy: -Math.sin(a) * 34,
+              delay: i * 0.08,
+              radius: 4.8,
+              damage: 8,
+              kind: 'star_blazing',
+              age: 0,
+              maxAge: 3.9,
+              color: palette[i % palette.length],
+            });
+          }
         }
       } else if (phase === 3) {
-        // Phase 3: Lost Souls Resonance — converging cosmic burst + friendship heal light
+        // Fase 3: Ressonância das Almas Perdidas — anel convergente com fenda + orbe de cura
         const gap = turnNumber % 9;
         for (let i = 0; i < 9; i++) {
           if (i === gap) continue;
@@ -3061,13 +3307,13 @@ export function spawnEnemyBullets(
           bullets.push({
             x: cx + Math.cos(a) * 58,
             y: cy + Math.sin(a) * 46,
-            vx: -Math.cos(a) * 32,
-            vy: -Math.sin(a) * 28,
+            vx: -Math.cos(a) * 35,
+            vy: -Math.sin(a) * 30,
             radius: 4.5,
-            damage: 10,
+            damage: 8,
             kind: 'star_blazing',
             age: 0,
-            maxAge: 3.6,
+            maxAge: 3.8,
             color: palette[i % palette.length],
           });
         }
@@ -3084,7 +3330,7 @@ export function spawnEnemyBullets(
           color: '#44e064',
         });
       } else {
-        // Phase 4: Emotional Finale — slow-motion shimmering tears & fading stars as Asriel breaks down
+        // Fase 4: Despedida — lágrimas lentas e estrelas que enfraquecem enquanto Asriel cede
         for (let i = 0; i < 8; i++) {
           const side = i % 2 === 0 ? -1 : 1;
           bullets.push({
@@ -3093,14 +3339,104 @@ export function spawnEnemyBullets(
             vx: side * 8,
             vy: 28,
             radius: 4,
-            damage: 6,
+            damage: 5,
             kind: i % 2 === 0 ? 'tear' : 'star_blazing',
             age: 0,
-            maxAge: 3.8,
+            maxAge: 3.9,
             color: i % 2 === 0 ? '#87bfff' : '#ffe6ff',
           });
         }
       }
+      break;
+    }
+    case 'froggit_whimsun': {
+      bullets.push(
+        { x: box.x + 20, y: box.y + box.h - 8, vx: 30, vy: -78, gravity: 130, bounce: true, radius: 4.5, damage: 4, kind: 'frog', age: 0, maxAge: 3.4, color: '#ffffff' },
+        { x: box.x + box.w - 18, y: box.y - 4, vx: -18, vy: 40, waveAmp: 16, waveFreq: 3.5, waveAxis: 'x', delay: 0.35, radius: 4, damage: 4, kind: 'moth', age: 0, maxAge: 3.6, color: '#f2e6ff' },
+        { x: cx, y: box.y - 6, vx: 0, vy: 46, delay: 0.5, radius: 4.5, damage: 4, kind: 'moth', age: 0, maxAge: 3.6, color: '#f2e6ff' },
+        { x: box.x - 6, y: box.y + box.h / 2, vx: 48, vy: 0, delay: 1.05, radius: 4.5, damage: 4, kind: 'fly', age: 0, maxAge: 3.6, color: '#ffffff' },
+        // Gentle full-box moth sweeps so corners require moving too
+        { x: box.x + 12, y: box.y - 6, vx: 0, vy: 50, delay: 0.25, radius: 4.5, damage: 4, kind: 'moth', age: 0, maxAge: 3.4, color: '#f2e6ff' },
+        { x: box.x + box.w - 12, y: box.y - 6, vx: 0, vy: 50, delay: 0.6, radius: 4.5, damage: 4, kind: 'moth', age: 0, maxAge: 3.4, color: '#f2e6ff' },
+        { x: box.x + 12, y: box.y + box.h + 6, vx: 0, vy: -50, delay: 0.95, radius: 4.5, damage: 4, kind: 'fly', age: 0, maxAge: 3.4, color: '#ffffff' },
+        { x: box.x + box.w - 12, y: box.y + box.h + 6, vx: 0, vy: -50, delay: 1.25, radius: 4.5, damage: 4, kind: 'fly', age: 0, maxAge: 3.4, color: '#ffffff' }
+      );
+      break;
+    }
+    case 'snowdrake_icecap': {
+      for (let i = 0; i < 4; i++) {
+        bullets.push({
+          x: i % 2 === 0 ? box.x - 8 : box.x + box.w + 8,
+          y: box.y + 18 + i * 16,
+          vx: i % 2 === 0 ? 54 : -54,
+          vy: 0,
+          delay: 0.3 + i * 0.45,
+          radius: 4.5,
+          damage: 5,
+          kind: i % 2 === 0 ? 'ice' : 'crystal',
+          age: 0,
+          maxAge: 3.6,
+          color: i % 2 === 0 ? '#bfe9ff' : '#8ce0ff',
+        });
+      }
+      bullets.push(
+        { x: cx, y: box.y - 6, vx: 0, vy: 52, delay: 0.65, radius: 4.5, damage: 5, kind: 'crystal', age: 0, maxAge: 3.4, color: '#8ce0ff' },
+        { x: box.x + 12, y: box.y - 6, vx: 0, vy: 54, delay: 0.4, radius: 4.5, damage: 5, kind: 'ice', age: 0, maxAge: 3.4, color: '#bfe9ff' },
+        { x: box.x + box.w - 12, y: box.y - 6, vx: 0, vy: 54, delay: 0.85, radius: 4.5, damage: 5, kind: 'ice', age: 0, maxAge: 3.4, color: '#bfe9ff' },
+        { x: box.x - 8, y: box.y + box.h - 10, vx: 58, vy: 0, delay: 1.15, radius: 4.5, damage: 5, kind: 'crystal', age: 0, maxAge: 3.4, color: '#8ce0ff' },
+        { x: box.x - 8, y: box.y + 10, vx: 58, vy: 0, delay: 0.95, radius: 4.5, damage: 5, kind: 'crystal', age: 0, maxAge: 3.4, color: '#8ce0ff' }
+      );
+      break;
+    }
+    case 'aaron_woshua': {
+      for (let i = 0; i < 5; i++) {
+        bullets.push({
+          x: box.x + 14 + i * 22,
+          y: box.y - 8,
+          vx: i % 2 === 0 ? 12 : -12,
+          vy: 42,
+          delay: 0.25 + i * 0.42,
+          radius: 5,
+          damage: 6,
+          kind: i % 2 === 0 ? 'bubble' : 'heal_pellet',
+          age: 0,
+          maxAge: 3.8,
+          color: i % 2 === 0 ? '#85e6ff' : '#44e064',
+        });
+        if (i % 2 === 1) bullets[bullets.length - 1].damage = 0;
+      }
+      bullets.push(
+        { x: cx, y: box.y - 6, vx: 0, vy: 50, delay: 0.8, radius: 5, damage: 6, kind: 'bubble', age: 0, maxAge: 3.4, color: '#85e6ff' },
+        { x: box.x + 10, y: box.y - 6, vx: 0, vy: 48, delay: 0.45, radius: 5, damage: 6, kind: 'bubble', age: 0, maxAge: 3.4, color: '#85e6ff' },
+        { x: box.x + box.w - 10, y: box.y - 6, vx: 0, vy: 48, delay: 0.7, radius: 5, damage: 6, kind: 'bubble', age: 0, maxAge: 3.4, color: '#85e6ff' },
+        { x: box.x - 8, y: box.y + box.h - 10, vx: 56, vy: 0, delay: 1.1, radius: 5, damage: 6, kind: 'bubble', age: 0, maxAge: 3.4, color: '#85e6ff' }
+      );
+      break;
+    }
+    case 'vulkin_tsunderplane': {
+      for (let i = 0; i < 4; i++) {
+        bullets.push({
+          x: i < 2 ? box.x + 28 + i * 48 : box.x - 10,
+          y: i < 2 ? box.y + box.h + 4 : box.y + 24 + (i - 2) * 26,
+          vx: i < 2 ? (i === 0 ? 16 : -16) : 64,
+          vy: i < 2 ? -96 : 0,
+          gravity: i < 2 ? 140 : 0,
+          delay: 0.3 + i * 0.48,
+          radius: 4.8,
+          damage: 7,
+          kind: i < 2 ? 'lava' : 'plane',
+          age: 0,
+          maxAge: 3.8,
+          color: i < 2 ? '#ff7a2a' : '#ff9ae0',
+        });
+      }
+      bullets.push(
+        { x: box.x + box.w + 8, y: box.y + box.h / 2, vx: -62, vy: 0, delay: 0.9, radius: 5, damage: 7, kind: 'plane', age: 0, maxAge: 3.4, color: '#ff9ae0' },
+        { x: box.x - 8, y: box.y + 10, vx: 64, vy: 0, delay: 0.4, radius: 5, damage: 7, kind: 'plane', age: 0, maxAge: 3.4, color: '#ff9ae0' },
+        { x: box.x + box.w + 8, y: box.y + box.h - 10, vx: -64, vy: 0, delay: 0.75, radius: 5, damage: 7, kind: 'plane', age: 0, maxAge: 3.4, color: '#ff9ae0' },
+        { x: box.x + 12, y: box.y + box.h + 6, vx: 0, vy: -58, delay: 1.05, radius: 5, damage: 7, kind: 'lava', age: 0, maxAge: 3.4, color: '#ff7a2a' },
+        { x: box.x + box.w - 12, y: box.y + box.h + 6, vx: 0, vy: -58, delay: 1.25, radius: 5, damage: 7, kind: 'lava', age: 0, maxAge: 3.4, color: '#ff7a2a' }
+      );
       break;
     }
   }

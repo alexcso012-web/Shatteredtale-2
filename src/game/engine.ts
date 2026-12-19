@@ -1,4 +1,5 @@
-import { exAct } from './exRules';
+import { checkExSpareThreshold, exAct, exResolveEndOfDodge, tickDisplayedRatings } from './exRules';
+import { getCharaComment } from './charaReactions';
 import { hotlandAct, hotlandPatterns, muffetTelegram } from './hotlandRules';
 import { waterfallAct, pelletHeal, undyingPatterns, waterfallPatterns, greenArrows } from './waterfallRules';
 import { drawFighterPortrait } from './fighters';
@@ -56,6 +57,7 @@ import {
   createInitialFlags,
   createInitialStats,
 } from './constants';
+import { getBattleTurnReaction } from './battleSpeech';
 import { INTRO_SLIDES, getEventDialogue } from './data/dialogues';
 import { ENEMIES, BulletSpawnContext, spawnEnemyBullets } from './data/enemies';
 import { buildAllRooms } from './maps/snowdinMaps';
@@ -70,8 +72,11 @@ import {
   determineChapterOutcome,
   discardInventoryItem,
   doesBulletHurtSoul,
+  findSafeSpawn,
   getKilledKeyCharacters,
   getStoryRouteTone,
+  getUnlockedActs,
+  isFerryDestinationUnlocked,
   isObjectVisible,
   loadLocalSave,
   navigateGridIndex,
@@ -83,6 +88,7 @@ import {
 } from './rules';
 import {
   drawAmbientParticles,
+  drawAsrielKid,
   drawBattleSlashEffect,
   drawBattleSprite,
   drawFlowey,
@@ -165,6 +171,23 @@ interface BattleState {
   enemyHp: number;
   enemyMaxHp: number;
   spareable: boolean;
+  duo?: {
+    nameA: string;
+    nameB: string;
+    hpA: number;
+    maxHpA: number;
+    hpB: number;
+    maxHpB: number;
+    spareableA: boolean;
+    spareableB: boolean;
+    sparedA: boolean;
+    sparedB: boolean;
+    defeatedA: boolean;
+    defeatedB: boolean;
+    targetIdx: 0 | 1;
+    partnerSpeech?: string;
+    partnerSpeechTimer?: number;
+  };
   mood: string;
   subPhase: BattleSubPhase;
   mainIdx: number; // 0=FIGHT, 1=ACT, 2=ITEM, 3=MERCY
@@ -182,6 +205,9 @@ interface BattleState {
   undying?: boolean;
   exMode?: boolean;
   exRatings: number;
+  exDisplayedRatings?: number;
+  exTickAccum?: number;
+  exResolvedThisTurn?: boolean;
   exBoast?: boolean;
   exHeel?: boolean;
   exHit?: boolean;
@@ -219,13 +245,28 @@ interface BattleState {
   cookingTimer: number;
   cookingScore: number;
   cookingSpawnTimer: number;
-  cookingItems: { x: number; y: number; vy: number; good: boolean; label: string }[];
+  cookingCombo?: number;
+  cookingStage?: 1 | 2 | 3;
+  cookingNeedle?: number;
+  cookingNeedleDir?: 1 | -1;
+  cookingHeatHits?: number;
+  cookingTargetMin?: number;
+  cookingTargetMax?: number;
+  cookingFeedback?: string;
+  cookingFeedbackTimer?: number;
+  cookingItems: { x: number; y: number; vy: number; good: boolean; label: string; kind?: 'good' | 'bonus' | 'hazard' }[];
   newsTimer: number;
   newsDefusedCount: number;
-  newsBombs: { x: number; y: number; defused: boolean; label: string }[];
+  newsWave?: 1 | 2;
+  newsPairFirst?: number | null;
+  newsFeedback?: string;
+  newsFeedbackTimer?: number;
+  newsBombs: { x: number; y: number; defused: boolean; label: string; kind?: 'normal' | 'urgent' | 'decoy' | 'pair'; pairId?: number; fuseTimer?: number; triggered?: boolean }[];
   flavorText: string;
   messageText: string;
   enemySpeech: string;
+  lastEnemySpeech?: string;
+  lastTurnHitPlayer?: boolean;
   targetCursor: number; // 0..1 across attack bar
   targetDir: number;
   slashTimer: number;
@@ -379,6 +420,20 @@ export class ShatteredtaleEngine {
   private pendingEncounterEnemy: EnemyId | null = null;
   private hitSlashSoundTimer = 0;
   private battleSparkleTimer = 0;
+  private torielFireballTimer = 0;
+  private surpriseOverlayTimer = 0;
+  private surpriseOverlayKind:
+    | 'none'
+    | 'blue'
+    | 'undyne'
+    | 'asgore_mercy'
+    | 'toriel_interrupt'
+    | 'barrier_shatter'
+    | 'brothers_bridge'
+    | 'kitchen_burst'
+    | 'kid_save'
+    | 'kid_fall' = 'none';
+  private charaCommentCount = 0;
 
   // Unified input state
   private heldKeys = new Set<string>();
@@ -430,11 +485,15 @@ export class ShatteredtaleEngine {
       muted: audio.isMuted(),
       hasSave: save !== null,
       saveSummary: save
-        ? {
-            roomName: this.rooms[save.roomId]?.name ?? 'As Ruínas',
-            lv: reconciledSaveStats?.lv ?? save.stats.lv,
-            playTimeSeconds: Math.round(save.playTimeSeconds),
-          }
+        ? (() => {
+            const sf = { ...createInitialFlags(), ...save.flags };
+            return {
+              roomName: this.rooms[save.roomId]?.name ?? 'As Ruínas',
+              lv: reconciledSaveStats?.lv ?? save.stats.lv,
+              playTimeSeconds: Math.round(save.playTimeSeconds),
+              unlockedActs: getUnlockedActs(sf),
+            };
+          })()
         : null,
       endingSummary:
         this.mode === 'chapter_end'
@@ -528,6 +587,9 @@ export class ShatteredtaleEngine {
   }
 
   public startSnowdinChapter(roomOverride?: RoomId): void {
+    const existing = loadLocalSave();
+    const unlocked = getUnlockedActs({ ...createInitialFlags(), ...(existing?.flags ?? {}) });
+    if (!unlocked.snowdin) return;
     audio.unlock();
     this.stats = createInitialStats();
     this.stats.gold = 80;
@@ -635,6 +697,9 @@ export class ShatteredtaleEngine {
   }
 
   public startAct5Chapter(preset: Act5Route | 'truelab' = 'true_pacifist', roomOverride?: RoomId): void {
+    const existing = loadLocalSave();
+    const unlocked = getUnlockedActs({ ...createInitialFlags(), ...(existing?.flags ?? {}) });
+    if (preset === 'truelab' ? !unlocked.truelab : !unlocked.newhome) return;
     audio.unlock();
     this.stats = createInitialStats();
     this.flags = createInitialFlags();
@@ -825,6 +890,9 @@ export class ShatteredtaleEngine {
   }
 
   public startWaterfallChapter(roomOverride?: RoomId): void {
+    const existing = loadLocalSave();
+    const unlocked = getUnlockedActs({ ...createInitialFlags(), ...(existing?.flags ?? {}) });
+    if (!unlocked.waterfall) return;
     audio.unlock();
     this.stats = createInitialStats();
     this.stats.maxHp = 24;
@@ -960,6 +1028,9 @@ export class ShatteredtaleEngine {
   }
 
   public startHotlandChapter(roomOverride?: RoomId): void {
+    const existing = loadLocalSave();
+    const unlocked = getUnlockedActs({ ...createInitialFlags(), ...(existing?.flags ?? {}) });
+    if (!unlocked.hotland) return;
     audio.unlock();
     this.stats = createInitialStats();
     this.stats.maxHp = 28;
@@ -1184,10 +1255,17 @@ export class ShatteredtaleEngine {
 
   public retryAfterGameOver(): void {
     const save = loadLocalSave();
+    const shouldResumeAsriel = Boolean(save?.flags?.asrielCheckpoint || this.flags.asrielCheckpoint);
     if (save) {
       this.loadFromSave(save);
     } else {
       this.startNewGame(true);
+    }
+    if (shouldResumeAsriel) {
+      this.flags.asrielCheckpoint = true;
+      this.stats.hp = this.stats.maxHp;
+      this.roomId = this.rooms['barrier_room'] ? 'barrier_room' : this.roomId;
+      this.startBattle('asriel_boss', 'asriel_boss_complete');
     }
     this.emitSnapshot();
   }
@@ -1323,7 +1401,7 @@ export class ShatteredtaleEngine {
 
     if (this.mode === 'intro' || this.mode === 'cutscene') {
       if (this.mode === 'cutscene' && this.cutscene) {
-        if (this.cutscene.kind === 'surface_sunset' && this.cutscene.step === 1) {
+        if (this.cutscene.kind === 'surface_sunset' && this.cutscene.step === 13) {
           if (ly >= 156 && ly <= 184) {
             this.cutscene.choiceIdx = 0;
           } else if (ly >= 186 && ly <= 214) {
@@ -1533,7 +1611,11 @@ export class ShatteredtaleEngine {
       }
 
       if (b.subPhase === 'show_cooking') {
-        b.cookingPlayerX = Math.max(54, Math.min(266, lx));
+        if (b.cookingStage === 2) {
+          this.justPressed.add('confirm');
+        } else {
+          b.cookingPlayerX = Math.max(54, Math.min(266, lx));
+        }
         return;
       }
 
@@ -1679,6 +1761,13 @@ export class ShatteredtaleEngine {
     this.totalTime += dt;
     if (this.battleSparkleTimer > 0) {
       this.battleSparkleTimer = Math.max(0, this.battleSparkleTimer - dt);
+    }
+    if (this.torielFireballTimer > 0) {
+      this.torielFireballTimer = Math.max(0, this.torielFireballTimer - dt);
+    }
+    if (this.surpriseOverlayTimer > 0) {
+      this.surpriseOverlayTimer = Math.max(0, this.surpriseOverlayTimer - dt);
+      if (this.surpriseOverlayTimer === 0) this.surpriseOverlayKind = 'none';
     }
 
     if (this.mode !== 'title' && this.mode !== 'paused' && this.mode !== 'gameover' && this.mode !== 'chapter_end') {
@@ -1968,8 +2057,11 @@ export class ShatteredtaleEngine {
       }
     }
 
-    // Interaction check (objects + active Toriel follower)
+    // Interaction check (dropped floor items + objects + active followers)
     if (this.consumePress('confirm')) {
+      if (this.tryPickupDroppedItem()) {
+        return;
+      }
       const target = this.getNearbyInteractTarget(room);
       if (target) {
         audio.playConfirm();
@@ -1977,6 +2069,85 @@ export class ShatteredtaleEngine {
         return;
       }
     }
+  }
+
+  private parseDroppedItems(): Array<{ id: string; roomId: string; x: number; y: number; itemId: string }> {
+    try {
+      const parsed = JSON.parse(this.flags.droppedItemsJson || '[]');
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+
+  private getDroppedItemsInRoom(roomId: string): Array<{ id: string; roomId: string; x: number; y: number; itemId: string }> {
+    return this.parseDroppedItems().filter((d) => d.roomId === roomId);
+  }
+
+  private findNearbyDroppedItem(): { id: string; roomId: string; x: number; y: number; itemId: string } | null {
+    const items = this.getDroppedItemsInRoom(this.roomId);
+    const px = this.playerX + 8;
+    const py = this.playerY + 10;
+    for (const item of items) {
+      if (Math.hypot(item.x + 6 - px, item.y + 6 - py) <= 18) {
+        return item;
+      }
+    }
+    return null;
+  }
+
+  private tryPickupDroppedItem(): boolean {
+    const nearby = this.findNearbyDroppedItem();
+    if (!nearby) return false;
+    const itemName = ITEMS[nearby.itemId]?.name ?? nearby.itemId;
+    if (this.inventory.length >= 8) {
+      audio.playCancel();
+      this.startDialogue([
+        {
+          text: `* Há ${itemName} no chão aqui, mas sua mochila está cheia.`,
+          voice: 'narrator',
+        },
+      ]);
+      return true;
+    }
+    this.inventory.push(nearby.itemId);
+    const next = this.parseDroppedItems().filter((d) => d.id !== nearby.id);
+    this.flags.droppedItemsJson = JSON.stringify(next);
+    audio.playSave();
+    this.startDialogue([
+      {
+        text: `* Você pegou ${itemName} de volta do chão.`,
+        voice: 'narrator',
+      },
+    ]);
+    this.emitSnapshot();
+    return true;
+  }
+
+  public triggerCharaComment(): void {
+    if (this.mode !== 'overworld') return;
+    const route = routeTone(this.flags);
+    const room = this.rooms[this.roomId];
+    const roomLabel = room?.name ?? 'este lugar';
+    const picked = getCharaComment(
+      this.roomId,
+      roomLabel,
+      route,
+      this.flags,
+      this.stats,
+      this.inventory.length,
+      this.charaCommentCount
+    );
+    this.charaCommentCount += 1;
+    audio.playConfirm();
+    this.startDialogue([
+      {
+        text: picked.text,
+        speaker: 'Chara',
+        portrait: picked.portrait,
+        voice: 'chara',
+      },
+    ]);
   }
 
   private getNearbyInteractTarget(
@@ -2130,9 +2301,25 @@ export class ShatteredtaleEngine {
 
   // Dialogue system
   private startEventDialogue(eventId: string): void {
-    const lines = getEventDialogue(eventId, this.flags);
     const seenKey = `seen_${eventId}`;
-    this.flags[seenKey] = Number(this.flags[seenKey] ?? 0) + 1;
+    const seenBefore = Number(this.flags[seenKey] ?? 0);
+    const lines = getEventDialogue(eventId, this.flags);
+    this.flags[seenKey] = seenBefore + 1;
+    if (eventId === 'blue_first_encounter' && seenBefore === 0) {
+      this.surpriseOverlayKind = 'blue';
+      this.surpriseOverlayTimer = 1.05;
+    } else if (eventId === 'brothers_bridge_cutscene' && seenBefore === 0) {
+      this.surpriseOverlayKind = 'brothers_bridge';
+      this.surpriseOverlayTimer = 1.25;
+    } else if (eventId === 'undyne_tall_grass_ambush' && seenBefore === 0 && !this.flags.undyneAmbushDone) {
+      this.surpriseOverlayKind = 'undyne';
+      this.surpriseOverlayTimer = 1.15;
+      audio.playHurt();
+    } else if (eventId === 'kid_cliff_event' && seenBefore === 0 && !this.flags.kidCliffEventDone) {
+      this.surpriseOverlayKind = 'kid_fall';
+      this.surpriseOverlayTimer = 1.45;
+      audio.playHurt();
+    }
     this.startDialogue(lines);
   }
 
@@ -2250,7 +2437,8 @@ export class ShatteredtaleEngine {
         this.startBattle('flowey_tutorial', 'flowey_after_tutorial_rescue');
         break;
       case 'reveal_toriel_rescue':
-        audio.playHeal();
+        this.torielFireballTimer = 1.05;
+        audio.playAttackSlash();
         break;
       case 'complete_toriel_rescue':
         this.flags.torielMet = true;
@@ -2344,6 +2532,207 @@ export class ShatteredtaleEngine {
         }
         this.startBattle('napstablook', 'napstablook_complete');
         break;
+      case 'step_leaf_north': {
+        const cur = Number(this.flags.ruinsLeafStep ?? 0);
+        if (this.flags.ruinsLeafSolved) break;
+        if (cur === 0) {
+          this.flags.ruinsLeafStep = 1;
+          audio.playPuzzleClick();
+        } else {
+          this.flags.ruinsLeafStep = 0;
+          audio.playCancel();
+          this.startDialogue([{ text: '* As folhas se acalmam... tente novamente na ordem: Norte → Leste → Sul → Centro.', voice: 'narrator' }]);
+        }
+        this.rooms = buildAllRooms(this.flags);
+        break;
+      }
+      case 'step_leaf_east': {
+        const cur = Number(this.flags.ruinsLeafStep ?? 0);
+        if (this.flags.ruinsLeafSolved) break;
+        if (cur === 1) {
+          this.flags.ruinsLeafStep = 2;
+          audio.playPuzzleClick();
+        } else {
+          this.flags.ruinsLeafStep = 0;
+          audio.playCancel();
+          this.startDialogue([{ text: '* Ordem incorreta! Comece pela runa do Norte.', voice: 'narrator' }]);
+        }
+        this.rooms = buildAllRooms(this.flags);
+        break;
+      }
+      case 'step_leaf_south': {
+        const cur = Number(this.flags.ruinsLeafStep ?? 0);
+        if (this.flags.ruinsLeafSolved) break;
+        if (cur === 2) {
+          this.flags.ruinsLeafStep = 3;
+          audio.playPuzzleClick();
+        } else {
+          this.flags.ruinsLeafStep = 0;
+          audio.playCancel();
+          this.startDialogue([{ text: '* Ordem incorreta! Comece pela runa do Norte.', voice: 'narrator' }]);
+        }
+        this.rooms = buildAllRooms(this.flags);
+        break;
+      }
+      case 'step_leaf_center': {
+        const cur = Number(this.flags.ruinsLeafStep ?? 0);
+        if (this.flags.ruinsLeafSolved) break;
+        if (cur === 3) {
+          this.flags.ruinsLeafStep = 4;
+          this.flags.ruinsLeafSolved = true;
+          audio.playSave();
+          this.startDialogue([{ text: '* As folhas de outono giram no ar e o portão ao leste se abre!', voice: 'narrator' }]);
+        } else {
+          this.flags.ruinsLeafStep = 0;
+          audio.playCancel();
+          this.startDialogue([{ text: '* A runa do Centro apaga. Siga a ordem: Norte → Leste → Sul → Centro.', voice: 'narrator' }]);
+        }
+        this.rooms = buildAllRooms(this.flags);
+        break;
+      }
+      case 'mark_toriel_call_1':
+        this.flags.ruinsTorielCall1 = true;
+        this.rooms = buildAllRooms(this.flags);
+        break;
+      case 'mark_toriel_call_2':
+        this.flags.ruinsTorielCall2 = true;
+        this.rooms = buildAllRooms(this.flags);
+        break;
+      case 'press_pillar_blue':
+      case 'press_pillar_red':
+      case 'press_pillar_green': {
+        if (action === 'press_pillar_blue') this.flags.ruinsPillarBlue = true;
+        if (action === 'press_pillar_red') this.flags.ruinsPillarRed = true;
+        if (action === 'press_pillar_green') this.flags.ruinsPillarGreen = true;
+        audio.playPuzzleClick();
+        if (
+          this.flags.ruinsPillarBlue &&
+          this.flags.ruinsPillarRed &&
+          this.flags.ruinsPillarGreen &&
+          !this.flags.ruinsPillarsSolved
+        ) {
+          this.flags.ruinsPillarsSolved = true;
+          audio.playSave();
+          this.startDialogue([{ text: '* Um mecanismo antigo cede atrás dos três pilares! O caminho ao leste está aberto.', voice: 'narrator' }]);
+        }
+        this.rooms = buildAllRooms(this.flags);
+        break;
+      }
+      case 'press_zg_blue':
+      case 'press_zg_orange':
+      case 'press_zg_white': {
+        const bit = action === 'press_zg_blue' ? 1 : action === 'press_zg_orange' ? 2 : 4;
+        this.flags.zackGauntletMask = Number(this.flags.zackGauntletMask ?? 0) | bit;
+        audio.playPuzzleClick();
+        if ((Number(this.flags.zackGauntletMask ?? 0) & 7) === 7 && !this.flags.zackGauntletSolved) {
+          this.flags.zackGauntletSolved = true;
+          audio.playSave();
+          this.startDialogue([{ text: '* Os três painéis brilham juntos! Zack comemora e abre a estrada para a patrulha dos cães!', voice: 'narrator' }]);
+        }
+        this.rooms = buildAllRooms(this.flags);
+        break;
+      }
+      case 'press_wf_note_2':
+      case 'press_wf_note_3':
+      case 'press_wf_note_1':
+      case 'press_wf_note_4': {
+        if (this.flags.wfPianoSolved) break;
+        const step = Number(this.flags.wfPianoStep ?? 0);
+        const expected =
+          step === 0 ? 'press_wf_note_2' : step === 1 ? 'press_wf_note_3' : step === 2 ? 'press_wf_note_1' : 'press_wf_note_4';
+        if (action === expected) {
+          this.flags.wfPianoStep = step + 1;
+          audio.playPuzzleClick();
+          if (step + 1 >= 4) {
+            this.flags.wfPianoSolved = true;
+            audio.playSave();
+            this.startDialogue([{ text: '* A melodia ecoa pelo salão inteiro! A barreira de cristal se retrai com um som suave.', voice: 'narrator' }]);
+          }
+        } else {
+          this.flags.wfPianoStep = 0;
+          audio.playCancel();
+          this.startDialogue([{ text: '* A nota saiu desafinada... Ouça a Flor Ecoante: Leste → Oeste → Norte → Sul.', voice: 'narrator' }]);
+        }
+        this.rooms = buildAllRooms(this.flags);
+        break;
+      }
+      case 'hit_hl_box_1':
+      case 'hit_hl_box_2':
+      case 'hit_hl_box_3': {
+        if (this.flags.hotlandBoxSolved) break;
+        const step = Number(this.flags.hotlandBoxStep ?? 0);
+        // Esquerda (1) -> Direita (3) -> Centro (2)
+        const expected = step === 0 ? 'hit_hl_box_1' : step === 1 ? 'hit_hl_box_3' : 'hit_hl_box_2';
+        if (action === expected) {
+          this.flags.hotlandBoxStep = step + 1;
+          audio.playPuzzleClick();
+          if (step + 1 >= 3) {
+            this.flags.hotlandBoxSolved = true;
+            audio.playSave();
+            this.startDialogue([{ text: '* Luzes de palco estouram! A trava do estúdio de culinária está desligada!', voice: 'narrator' }]);
+          }
+        } else {
+          this.flags.hotlandBoxStep = 0;
+          audio.playCancel();
+          this.startDialogue([{ text: '* Bzzz! Ordem errada! Tente Esquerda → Direita → Centro.', voice: 'narrator' }]);
+        }
+        this.rooms = buildAllRooms(this.flags);
+        break;
+      }
+      case 'toggle_hl_conv_1':
+      case 'toggle_hl_conv_2':
+      case 'toggle_hl_conv_3': {
+        const bit = action === 'toggle_hl_conv_1' ? 1 : action === 'toggle_hl_conv_2' ? 2 : 4;
+        this.flags.hotlandConveyorMask = Number(this.flags.hotlandConveyorMask ?? 0) | bit;
+        audio.playPuzzleClick();
+        if ((Number(this.flags.hotlandConveyorMask ?? 0) & 7) === 7 && !this.flags.hotlandConveyorSolved) {
+          this.flags.hotlandConveyorSolved = true;
+          audio.playSave();
+          this.startDialogue([{ text: '* Todas as esteiras alinham o pulso de energia! O caminho até o covil da Muffet se abre!', voice: 'narrator' }]);
+        }
+        this.rooms = buildAllRooms(this.flags);
+        break;
+      }
+      case 'tl_sink_1':
+      case 'tl_sink_2':
+      case 'tl_sink_3': {
+        if (action === 'tl_sink_1') this.flags.trueLabSink1 = true;
+        if (action === 'tl_sink_2') this.flags.trueLabSink2 = true;
+        if (action === 'tl_sink_3') this.flags.trueLabSink3 = true;
+        audio.playPuzzleClick();
+        if (
+          this.flags.trueLabSink1 &&
+          this.flags.trueLabSink2 &&
+          this.flags.trueLabSink3 &&
+          !this.flags.trueLabRedKey
+        ) {
+          this.flags.trueLabRedKey = true;
+          audio.playSave();
+          this.startDialogue([{ text: '* Um objeto metálico cai pelo ralo aberto: você encontrou a Chave VERMELHA!', voice: 'narrator' }]);
+        }
+        this.rooms = buildAllRooms(this.flags);
+        break;
+      }
+      case 'tl_get_yellow_key':
+        this.flags.trueLabYellowKey = true;
+        audio.playSave();
+        this.rooms = buildAllRooms(this.flags);
+        break;
+      case 'tl_clear_fan':
+        this.flags.trueLabFanCleared = true;
+        audio.playSave();
+        this.rooms = buildAllRooms(this.flags);
+        break;
+      case 'tl_get_green_key':
+        this.flags.trueLabGreenKey = true;
+        audio.playSave();
+        this.rooms = buildAllRooms(this.flags);
+        break;
+      case 'tl_get_blue_key':
+        this.flags.trueLabBlueKey = true;
+        audio.playSave();
+        this.rooms = buildAllRooms(this.flags);
+        break;
       case 'activate_lever_a':
         this.flags.perspectiveLeverA = true;
         audio.playPuzzleClick();
@@ -2424,10 +2813,18 @@ export class ShatteredtaleEngine {
       case 'mark_blue_first_met':
         this.flags.blueFirstMet = true;
         this.rooms = buildAllRooms(this.flags);
+        this.saveNow();
         break;
       case 'mark_bridge_brothers_met':
         this.flags.bridgeBrothersMet = true;
         this.rooms = buildAllRooms(this.flags);
+        this.saveNow();
+        break;
+      case 'mark_snowdin_training_done':
+        this.flags.snowdinTrainingDone = true;
+        audio.playPuzzleClick();
+        this.rooms = buildAllRooms(this.flags);
+        this.saveNow();
         break;
       case 'start_doggo_battle':
         this.startBattle('doggo', 'doggo_complete');
@@ -2614,6 +3011,18 @@ export class ShatteredtaleEngine {
         this.flags['undyneAmbushTriggered'] = true;
         this.rooms = buildAllRooms(this.flags);
         this.updateRoomMusic();
+        this.saveNow();
+        break;
+      case 'discover_toriel_garden_secret':
+        if (!this.flags.torielHomeSecretFound) {
+          this.flags.torielHomeSecretFound = true;
+          this.stats.hp = this.stats.maxHp;
+          this.stats.gold += 15;
+          audio.playHeal();
+          this.rooms = buildAllRooms(this.flags);
+          this.saveNow();
+          this.emitSnapshot();
+        }
         break;
       case 'buy_temmie_flakes':
         this.purchaseShopItem('temmie_flakes', 5);
@@ -2623,6 +3032,134 @@ export class ShatteredtaleEngine {
         break;
       case 'buy_cloudy_glasses':
         this.purchaseShopItem('cloudy_glasses', 30);
+        break;
+      case 'mark_gerson_visited':
+        this.flags.gersonVisited = true;
+        this.saveNow();
+        break;
+      case 'mark_clam_girl_met':
+        this.flags.clamGirlMet = true;
+        this.saveNow();
+        break;
+      case 'mark_napsta_waterfall_met':
+        this.flags.napstaWaterfallMet = true;
+        this.saveNow();
+        break;
+      case 'complete_temmie_quest':
+        if (!this.flags.temmieQuestDone) {
+          this.flags.temmieQuestDone = true;
+          this.stats.gold += 35;
+          if (this.inventory.length < 8) this.inventory.push('temmie_flakes');
+          audio.playHeal();
+          this.saveNow();
+          this.emitSnapshot();
+          this.startDialogue([
+            {
+              text: '* Você entregou o financiamento da FACULDADI! Temmie pulou de alegria e lhe deu 35G + Flocos Temmie especiais!',
+              voice: 'narrator',
+            },
+          ]);
+        }
+        break;
+      case 'buy_gerson_notebook':
+        this.purchaseShopItem('torn_notebook', 55);
+        break;
+      case 'buy_gerson_glasses':
+        this.purchaseShopItem('cloudy_glasses', 30);
+        break;
+      case 'buy_gerson_tea':
+        this.purchaseShopItem('sea_tea', 18);
+        break;
+      case 'ferry_snowdin': {
+        if (!isFerryDestinationUnlocked('snowdin', this.flags)) {
+          this.dialogueQueue.push({ text: '* O rio ainda não conhece essa margem.', voice: 'narrator' });
+          break;
+        }
+        audio.playSpare();
+        this.roomId = 'snowdin_waterfall_gate';
+        const safe = findSafeSpawn(this.rooms[this.roomId], this.flags, 200, 108);
+        this.playerX = safe.x;
+        this.playerY = safe.y;
+        this.facing = 'left';
+        this.updateRoomMusic();
+        this.emitSnapshot();
+        break;
+      }
+      case 'ferry_waterfall': {
+        if (!isFerryDestinationUnlocked('waterfall', this.flags)) {
+          this.dialogueQueue.push({ text: '* Você precisa avançar em Snowdin antes de navegar até Waterfall.', voice: 'narrator' });
+          break;
+        }
+        audio.playSpare();
+        this.roomId = 'waterfall_hub_crossroads';
+        const safe = findSafeSpawn(this.rooms[this.roomId], this.flags, 122, 102);
+        this.playerX = safe.x;
+        this.playerY = safe.y;
+        this.facing = 'right';
+        this.updateRoomMusic();
+        this.emitSnapshot();
+        break;
+      }
+      case 'ferry_hotland': {
+        if (!isFerryDestinationUnlocked('hotland', this.flags)) {
+          this.dialogueQueue.push({ text: '* Você precisa concluir Waterfall antes de navegar até Hotland.', voice: 'narrator' });
+          break;
+        }
+        audio.playSpare();
+        this.roomId = 'hotland_entry';
+        const safe = findSafeSpawn(this.rooms[this.roomId], this.flags, 92, 130);
+        this.playerX = safe.x;
+        this.playerY = safe.y;
+        this.facing = 'right';
+        this.updateRoomMusic();
+        this.emitSnapshot();
+        break;
+      }
+      case 'toggle_core_conduit_1':
+        this.flags.coreConduit1 = true;
+        audio.playPuzzleClick();
+        if (this.flags.coreConduit1 && this.flags.coreConduit2 && this.flags.coreConduit3) {
+          this.flags.coreConduitsSolved = true;
+          audio.playSave();
+        }
+        this.rooms = buildAllRooms(this.flags);
+        this.emitSnapshot();
+        break;
+      case 'toggle_core_conduit_2':
+        this.flags.coreConduit2 = true;
+        audio.playPuzzleClick();
+        if (this.flags.coreConduit1 && this.flags.coreConduit2 && this.flags.coreConduit3) {
+          this.flags.coreConduitsSolved = true;
+          audio.playSave();
+        }
+        this.rooms = buildAllRooms(this.flags);
+        this.emitSnapshot();
+        break;
+      case 'toggle_core_conduit_3':
+        this.flags.coreConduit3 = true;
+        audio.playPuzzleClick();
+        if (this.flags.coreConduit1 && this.flags.coreConduit2 && this.flags.coreConduit3) {
+          this.flags.coreConduitsSolved = true;
+          audio.playSave();
+        }
+        this.rooms = buildAllRooms(this.flags);
+        this.emitSnapshot();
+        break;
+      case 'core_laser_override_action':
+        this.flags.coreLaserOverride = true;
+        audio.playSave();
+        this.rooms = buildAllRooms(this.flags);
+        this.emitSnapshot();
+        break;
+      case 'pickup_core_vault_loot':
+        if (!this.flags.coreVaultLootTaken) {
+          this.flags.coreVaultLootTaken = true;
+          if (this.inventory.length < 8) this.inventory.push('starfait');
+          if (this.inventory.length < 8) this.inventory.push('legendary_hero');
+          audio.playHeal();
+          this.rooms = buildAllRooms(this.flags);
+          this.emitSnapshot();
+        }
         break;
       case 'mark_blue_waterfall_talked':
         this.flags.blueWaterfallTalked = true;
@@ -2686,6 +3223,8 @@ export class ShatteredtaleEngine {
         this.flags.kidCliffEventDone = true;
         this.flags.kidCliffSaved = true;
         this.flags.kidFollowerActive = false;
+        this.surpriseOverlayKind = 'kid_save';
+        this.surpriseOverlayTimer = 1.15;
         audio.playHeal();
         this.rooms = buildAllRooms(this.flags);
         this.startEventDialogue('kid_cliff_saved_followup');
@@ -2853,6 +3392,8 @@ export class ShatteredtaleEngine {
       case 'set_date_activity_spaghetti':
         this.flags['datePrepActivity'] = 'spaghetti';
         this.flags.dateActivityChoice = 'pasta';
+        this.surpriseOverlayKind = 'kitchen_burst';
+        this.surpriseOverlayTimer = 1.2;
         this.startEventDialogue('blue_undyne_date_scene');
         break;
       case 'set_date_activity_mettaton':
@@ -2874,12 +3415,18 @@ export class ShatteredtaleEngine {
       case 'activate_core_west_node':
         this.flags.coreWestNode = true;
         this.flags['coreWestSwitch'] = true;
+        if (this.flags.coreWestNode && this.flags.coreEastNode) {
+          this.flags['coreBranchesSolved'] = true;
+        }
         audio.playPuzzleClick();
         this.rooms = buildAllRooms(this.flags);
         break;
       case 'activate_core_east_node':
         this.flags.coreEastNode = true;
         this.flags['coreEastSwitch'] = true;
+        if (this.flags.coreWestNode && this.flags.coreEastNode) {
+          this.flags['coreBranchesSolved'] = true;
+        }
         audio.playPuzzleClick();
         this.rooms = buildAllRooms(this.flags);
         break;
@@ -2912,7 +3459,10 @@ export class ShatteredtaleEngine {
         this.startBattle('mettaton_boss', 'mettaton_boss_complete');
         if (this.battle) { // transformação: preparação, pausa, revelação, fala e entrada
           this.battle.exMode = true;
-          this.battle.exRatings = 2000;
+          this.battle.exRatings = 1000;
+          this.battle.exDisplayedRatings = 1000;
+          this.battle.exTickAccum = 0;
+          this.battle.exLimbs = 0;
           this.battle.subPhase = 'transform';
           this.battle.transformKind = 'ex';
           this.battle.transformTimer = 0;
@@ -3013,6 +3563,9 @@ export class ShatteredtaleEngine {
         this.startCutscene('neutral_epilogue', 'neutral');
         break;
       case 'start_asriel_boss_battle':
+        this.flags.asrielCheckpoint = true;
+        this.stats.hp = this.stats.maxHp;
+        this.saveNow();
         this.startBattle('asriel_boss', 'asriel_boss_complete');
         break;
       case 'start_genocide_chara_cutscene':
@@ -3023,6 +3576,158 @@ export class ShatteredtaleEngine {
         this.flags.surfaceSunsetDone = true;
         this.startCutscene('surface_sunset', 'true_pacifist');
         break;
+      case 'mosaic_step_sun':
+        this.flags.ruinsMosaicSun = true;
+        audio.playPuzzleClick();
+        this.rooms = buildAllRooms(this.flags);
+        break;
+      case 'mosaic_step_moon':
+        this.flags.ruinsMosaicMoon = true;
+        audio.playPuzzleClick();
+        this.rooms = buildAllRooms(this.flags);
+        break;
+      case 'mosaic_step_star':
+        this.flags.ruinsMosaicSolved = true;
+        audio.playSpare();
+        this.rooms = buildAllRooms(this.flags);
+        break;
+      case 'collect_ruins_mosaic_reward':
+        this.flags.ruinsMosaicRewardTaken = true;
+        this.stats.gold += 35;
+        if (this.inventory.length < 8) this.inventory.push('monster_candy');
+        audio.playHeal();
+        this.rooms = buildAllRooms(this.flags);
+        this.emitSnapshot();
+        break;
+      case 'toggle_grillbys_jukebox':
+        audio.playMusic(Math.random() > 0.5 ? 'town' : 'grillbys');
+        audio.playPuzzleClick();
+        break;
+      case 'complete_snowdin_training':
+        this.flags.snowdinTrainingDone = true;
+        this.stats.hp = this.stats.maxHp;
+        this.stats.gold += 40;
+        audio.playSpare();
+        this.emitSnapshot();
+        break;
+      case 'complete_temmie_rival':
+        this.flags.temmieRivalDone = true;
+        this.stats.gold += 25;
+        audio.playSpare();
+        this.emitSnapshot();
+        break;
+      case 'collect_temmie_museum_bonus':
+        this.flags.temmieMuseumBonusTaken = true;
+        this.stats.gold += 30;
+        audio.playSpare();
+        this.emitSnapshot();
+        break;
+      case 'lab_diag_step_1':
+        this.flags.labDiag1 = true;
+        if (this.flags.labDiag1 && this.flags.labDiag2 && this.flags.labDiag3) {
+          this.flags.labDiagSolved = true;
+          audio.playSpare();
+        } else {
+          audio.playPuzzleClick();
+        }
+        this.rooms = buildAllRooms(this.flags);
+        break;
+      case 'lab_diag_step_2':
+        this.flags.labDiag2 = true;
+        if (this.flags.labDiag1 && this.flags.labDiag2 && this.flags.labDiag3) {
+          this.flags.labDiagSolved = true;
+          audio.playSpare();
+        } else {
+          audio.playPuzzleClick();
+        }
+        this.rooms = buildAllRooms(this.flags);
+        break;
+      case 'lab_diag_step_3':
+        this.flags.labDiag3 = true;
+        if (this.flags.labDiag1 && this.flags.labDiag2 && this.flags.labDiag3) {
+          this.flags.labDiagSolved = true;
+          audio.playSpare();
+        } else {
+          audio.playPuzzleClick();
+        }
+        this.rooms = buildAllRooms(this.flags);
+        break;
+      case 'collect_lab_annex_cache':
+        this.flags.labAnnexLootTaken = true;
+        if (this.inventory.length < 8) this.inventory.push('legendary_hero');
+        this.stats.gold += 50;
+        audio.playHeal();
+        this.rooms = buildAllRooms(this.flags);
+        this.emitSnapshot();
+        break;
+      case 'nh_flower_step_1':
+        this.flags.nhFlower1 = true;
+        audio.playPuzzleClick();
+        this.rooms = buildAllRooms(this.flags);
+        break;
+      case 'nh_flower_step_2':
+        this.flags.nhFlower2 = true;
+        audio.playPuzzleClick();
+        this.rooms = buildAllRooms(this.flags);
+        break;
+      case 'nh_flower_step_3':
+        this.flags.nhFlower3 = true;
+        if (this.flags.nhFlower1 && this.flags.nhFlower2 && this.flags.nhFlower3 && !this.flags.nhGardenSolved) {
+          this.flags.nhGardenSolved = true;
+          this.stats.hp = this.stats.maxHp;
+          this.stats.gold += 50;
+          audio.playSpare();
+          this.rooms = buildAllRooms(this.flags);
+          this.emitSnapshot();
+          this.startDialogue([
+            {
+              text: '* As três flores douradas cantam juntas em uma nota doce e nostálgica! Um vento cálido restaura totalmente o seu HP e revela +50G sob o canteiro!',
+              voice: 'narrator',
+            },
+          ]);
+        } else {
+          audio.playPuzzleClick();
+          this.rooms = buildAllRooms(this.flags);
+        }
+        break;
+      case 'collect_nh_archive_reward':
+        this.flags.nhArchiveRewardTaken = true;
+        if (this.inventory.length < 8) this.inventory.push('starfait');
+        this.stats.gold += 60;
+        audio.playHeal();
+        this.rooms = buildAllRooms(this.flags);
+        this.emitSnapshot();
+        break;
+      case 'echo_grotto_step_1':
+        this.flags.wfEchoCrystal1 = true;
+        audio.playPuzzleClick();
+        this.rooms = buildAllRooms(this.flags);
+        break;
+      case 'echo_grotto_step_2':
+        this.flags.wfEchoGrottoSolved = true;
+        audio.playSpare();
+        this.rooms = buildAllRooms(this.flags);
+        break;
+      case 'collect_echo_grotto_reward':
+        this.flags.wfEchoGrottoRewardTaken = true;
+        this.stats.gold += 30;
+        if (this.inventory.length < 8) this.inventory.push('sea_tea');
+        audio.playHeal();
+        this.rooms = buildAllRooms(this.flags);
+        this.emitSnapshot();
+        break;
+      case 'napsta_house_rest':
+        this.stats.hp = this.stats.maxHp;
+        audio.playHeal();
+        this.emitSnapshot();
+        break;
+      case 'toggle_napsta_music': {
+        const nextIdx = (Number(this.flags.napstaTrackIdx ?? 0) + 1) % 3;
+        this.flags.napstaTrackIdx = nextIdx;
+        audio.playMusic(nextIdx === 0 ? 'waterfall' : nextIdx === 1 ? 'lab' : 'ruins');
+        audio.playPuzzleClick();
+        break;
+      }
     }
   }
 
@@ -3132,9 +3837,21 @@ export class ShatteredtaleEngine {
         }
         if (this.consumePress('confirm')) {
           if (this.menu.itemActionIdx === 0) {
+            const droppedItemId = this.inventory[this.menu.itemIdx];
             const dropRes = discardInventoryItem(this.inventory, this.menu.itemIdx);
             this.inventory = dropRes.nextInventory;
-            this.menu.noticeText = dropRes.message;
+            if (droppedItemId) {
+              const drops = this.parseDroppedItems();
+              drops.push({
+                id: `drop_${Date.now()}_${Math.floor(Math.random() * 999)}`,
+                roomId: this.roomId,
+                x: Math.round(this.playerX),
+                y: Math.round(this.playerY + 4),
+                itemId: droppedItemId,
+              });
+              this.flags.droppedItemsJson = JSON.stringify(drops);
+            }
+            this.menu.noticeText = `${dropRes.message} (ficou no chão!)`;
             if (this.menu.itemIdx >= this.inventory.length) {
               this.menu.itemIdx = Math.max(0, this.inventory.length - 1);
             }
@@ -3350,6 +4067,41 @@ export class ShatteredtaleEngine {
       }
       return;
     }
+    if (this.roomId.startsWith('true_lab_')) {
+      this.startDialogue([
+        {
+          text: '* ...Frisk? Se você entrou no Laboratório Verdadeiro, por favor não desista de ler os registros. Eu... eu só queria que eles voltassem para casa.',
+          speaker: 'Alphys',
+          portrait: 'alphys_nervous',
+          voice: 'alphys',
+        },
+      ]);
+      return;
+    }
+    if (this.roomId.startsWith('new_home_') || this.roomId === 'judgement_hall' || this.roomId === 'throne_room') {
+      this.startDialogue([
+        {
+          text: '* S-sinal fraco demais em New Home... mas a Undyne, o Blue e eu estamos indo aí se as coisas apertarem! Toma cuidado!',
+          speaker: 'Alphys',
+          portrait: 'alphys_nervous',
+          voice: 'alphys',
+        },
+      ]);
+      return;
+    }
+    if (this.roomId.startsWith('waterfall_')) {
+      this.startDialogue([
+        {
+          text: this.flags.snowdinTrainingDone
+            ? '* Ah! Você também viu o "treino" do Blue com a Undyne?! Juro que anotei seis cenas novas pro meu caderno!'
+            : '* Oi Frisk! Se passar pela loja do Gerson, dá um oi pra ele por mim — ele entende mais dessas fendas estranhas do que eu.',
+          speaker: 'Alphys',
+          portrait: 'alphys_blush',
+          voice: 'alphys',
+        },
+      ]);
+      return;
+    }
     if (this.roomId.startsWith('core_')) {
       this.startDialogue([
         {
@@ -3373,6 +4125,7 @@ export class ShatteredtaleEngine {
 
   private callBlueOnPhone(): void {
     this.mode = 'dialogue';
+    const tone = getStoryRouteTone(this.flags);
     if (this.roomId === 'gaster_limbo') {
       this.startDialogue([
         {
@@ -3389,6 +4142,47 @@ export class ShatteredtaleEngine {
       this.startDialogue([{ text: '* A chamada toca até cair na caixa postal silenciosa.', voice: 'narrator' }]);
       return;
     }
+    if (this.roomId.startsWith('true_lab_')) {
+      this.startDialogue([
+        {
+          text: '* ...pensei que ninguém ia abrir esse elevador de novo. escuta bem: não julga a alphys antes de ver o fim da fita.',
+          speaker: 'Blue Natsuki',
+          portrait: 'blue_serious',
+          voice: 'blue',
+        },
+        {
+          text: '* eu já vi cientistas quebrarem tentando consertar o impossível. ela pelo menos ainda se importa.',
+          speaker: 'Blue Natsuki',
+          portrait: 'blue_calm',
+          voice: 'blue',
+        },
+      ]);
+      return;
+    }
+    if (this.roomId.startsWith('new_home_') || this.roomId === 'judgement_hall') {
+      this.startDialogue([
+        {
+          text: tone === 'pacifist'
+            ? '* tá perto do castelo, né? respira fundo. eu e o zack não vamos deixar você enfrentar isso sozinha por muito tempo.'
+            : '* já tá nos corredores dourados? não precisa ligar de lá. a gente conversa pessoalmente logo ali na frente.',
+          speaker: 'Blue Natsuki',
+          portrait: tone === 'pacifist' ? 'blue_calm' : 'blue_serious',
+          voice: 'blue',
+        },
+      ]);
+      return;
+    }
+    if (this.roomId.startsWith('core_')) {
+      this.startDialogue([
+        {
+          text: '* esse lugar dá nostalgia ruim... fui eu que desenhei metade desses relés antes de entregar o crachá. segue pelos painéis iluminados.',
+          speaker: 'Blue Natsuki',
+          portrait: 'blue_serious',
+          voice: 'blue',
+        },
+      ]);
+      return;
+    }
     if (this.flags.blueUndyneDateDone) {
       this.startDialogue([
         {
@@ -3399,6 +4193,36 @@ export class ShatteredtaleEngine {
         },
         {
           text: '* ah, e aquela minha ex-assistente mandou bem demais nos upgrades desse telefone aí.',
+          speaker: 'Blue Natsuki',
+          portrait: 'blue_calm',
+          voice: 'blue',
+        },
+      ]);
+      return;
+    }
+    if (this.flags.snowdinTrainingDone) {
+      this.startDialogue([
+        {
+          text: '* ei... se a undyne perguntar, eu NÃO dormi durante o aquecimento em snowdin. foi meditação estratégica.',
+          speaker: 'Blue Natsuki',
+          portrait: 'blue_smirk',
+          voice: 'blue',
+        },
+        {
+          text: '* o zack ainda tá rindo até agora. mas valeu por não deixar ela me arremessar no rio.',
+          speaker: 'Blue Natsuki',
+          portrait: 'blue_calm',
+          voice: 'blue',
+        },
+      ]);
+      return;
+    }
+    if (this.roomId.startsWith('waterfall_')) {
+      this.startDialogue([
+        {
+          text: this.flags.gersonVisited
+            ? '* o velho gerson ainda tá vendendo histórias junto com os itens? presta atenção no que ele diz — o casco dele já viu mais linhas que muito cientista.'
+            : '* cuidado com as lanças da capitã aí em waterfall. ela bate primeiro e só depois lembra que eu pedi calma.',
           speaker: 'Blue Natsuki',
           portrait: 'blue_calm',
           voice: 'blue',
@@ -3466,6 +4290,48 @@ export class ShatteredtaleEngine {
     this.mode = 'dialogue';
     if (this.roomId === 'gaster_limbo') {
       this.startDialogue([{ text: '* Apenas um chiado vazio ecoa... o sinal não alcança fora do código.', voice: 'narrator', glitch: true }]);
+      return;
+    }
+    if (this.roomId.startsWith('hotland_') || this.roomId.startsWith('core_') || this.roomId.startsWith('true_lab_')) {
+      if (this.flags.torielOutcome === 'spared') {
+        this.startDialogue([
+          {
+            text: '* ...Criança? Esse zumbido térmico aí... você chegou tão longe assim?! Estou preocupada, mas muito orgulhosa.',
+            speaker: 'Toriel',
+            portrait: 'toriel_worried',
+            voice: 'toriel',
+          },
+          {
+            text: '* Beba bastante água e não confie em máquinas que falam alto demais. Meu carinho vai com você.',
+            speaker: 'Toriel',
+            portrait: 'toriel_warm',
+            voice: 'toriel',
+          },
+        ]);
+      } else {
+        this.startDialogue([{ text: '* Apenas o calor da linha muda responde.', voice: 'narrator' }]);
+      }
+      return;
+    }
+    if (this.roomId.startsWith('new_home_') || this.roomId === 'judgement_hall' || this.roomId === 'throne_room') {
+      if (this.flags.torielOutcome === 'spared') {
+        this.startDialogue([
+          {
+            text: '* ...Oh. Você está em New Home? A casa ainda tem o cheiro de flores douradas... eu sabia que precisava te encontrar.',
+            speaker: 'Toriel',
+            portrait: 'toriel_worried',
+            voice: 'toriel',
+          },
+          {
+            text: '* Não carregue o peso deste lugar sozinha. Em breve estarei aí com você, minha criança.',
+            speaker: 'Toriel',
+            portrait: 'toriel_warm',
+            voice: 'toriel',
+          },
+        ]);
+      } else {
+        this.startDialogue([{ text: '* Silêncio solene na linha.', voice: 'narrator' }]);
+      }
       return;
     }
     if (this.roomId.startsWith('waterfall_')) {
@@ -3639,7 +4505,7 @@ export class ShatteredtaleEngine {
       enemyHp: def.hp,
       enemyMaxHp: def.maxHp,
       spareable: enemyId === 'dummy',
-      mood: isBlue ? 'angry' : 'normal',
+      mood: isBlue ? 'angry' : enemyId === 'asriel_boss' ? 'god' : 'normal',
       subPhase: enemyId === 'flowey_tutorial' || isBlue ? 'enemy_speech' : 'menu',
       mainIdx: 0,
       subIdx: 0,
@@ -3662,6 +4528,9 @@ export class ShatteredtaleEngine {
       shotCooldown: 0,
       ratings: 20,
       exRatings: 0,
+      exDisplayedRatings: 0,
+      exTickAccum: 0,
+      exResolvedThisTurn: false,
       quizIndex: 0,
       quizOptionIdx: 0,
       quizScore: 0,
@@ -3743,6 +4612,36 @@ export class ShatteredtaleEngine {
       activeGravityPull: null,
       onWinAction,
     };
+    if (enemyId === 'asgore_boss') {
+      this.surpriseOverlayKind = 'asgore_mercy';
+      this.surpriseOverlayTimer = 1.3;
+    }
+    if (this.battle && (enemyId === 'froggit_whimsun' || enemyId === 'snowdrake_icecap' || enemyId === 'aaron_woshua' || enemyId === 'vulkin_tsunderplane')) {
+      const halfA = Math.ceil(def.maxHp / 2);
+      const halfB = Math.max(1, def.maxHp - halfA);
+      const names: Record<string, [string, string]> = {
+        froggit_whimsun: ['Froggit', 'Whimsun'],
+        snowdrake_icecap: ['Snowdrake', 'Ice Cap'],
+        aaron_woshua: ['Aaron', 'Woshua'],
+        vulkin_tsunderplane: ['Vulkin', 'Tsunderplane'],
+      };
+      const [nameA, nameB] = names[enemyId];
+      this.battle.duo = {
+        nameA,
+        nameB,
+        hpA: halfA,
+        maxHpA: halfA,
+        hpB: halfB,
+        maxHpB: halfB,
+        spareableA: false,
+        spareableB: false,
+        sparedA: false,
+        sparedB: false,
+        defeatedA: false,
+        defeatedB: false,
+        targetIdx: 0,
+      };
+    }
     if (enemyId === 'moldsmal' && this.battle) this.battle.spareable = true;
     if (enemyId === 'froggit' && this.battle && !(this.flags.seenScenes ?? '').includes('froggit1')) { // primeiro Froggit: tutorial de 20 HP
       this.flags.seenScenes = `${this.flags.seenScenes ?? ''},froggit1`;
@@ -3778,12 +4677,21 @@ export class ShatteredtaleEngine {
     this.battle.soulMode = 'red';
     this.battle.ratings = 35;
     this.battle.cookingPlayerX = 160;
-    this.battle.cookingTimer = 11.5;
+    this.battle.cookingTimer = 28;
     this.battle.cookingScore = 0;
+    this.battle.cookingCombo = 0;
+    this.battle.cookingStage = 1;
+    this.battle.cookingNeedle = 0.2;
+    this.battle.cookingNeedleDir = 1;
+    this.battle.cookingHeatHits = 0;
+    this.battle.cookingTargetMin = 0.36;
+    this.battle.cookingTargetMax = 0.64;
+    this.battle.cookingFeedback = 'ETAPA 1/3: Pegue 5 ingredientes! [←/→]';
+    this.battle.cookingFeedbackTimer = 2.2;
     this.battle.cookingSpawnTimer = 0.15;
     this.battle.cookingItems = [
-      { x: 112, y: 110, vy: 52, good: true, label: 'OVO' },
-      { x: 208, y: 98, vy: 48, good: true, label: 'MTT' },
+      { x: 108, y: 108, vy: 50, good: true, label: 'OVO', kind: 'good' },
+      { x: 212, y: 98, vy: 46, good: true, label: 'MTT', kind: 'bonus' },
     ];
     this.updateRoomMusic();
     this.emitSnapshot();
@@ -3798,13 +4706,19 @@ export class ShatteredtaleEngine {
     this.battle.ratings = 45;
     this.battle.soulX = 160;
     this.battle.soulY = 148;
-    this.battle.newsTimer = 14;
+    this.battle.newsTimer = 24;
     this.battle.newsDefusedCount = 0;
+    this.battle.newsWave = 1;
+    this.battle.newsPairFirst = null;
+    this.battle.newsFeedback = 'ONDA 1/2: Desarme as reais! (?? = falsa!)';
+    this.battle.newsFeedbackTimer = 2.2;
     this.battle.newsBombs = [
-      { x: 82, y: 122, defused: false, label: 'B1' },
-      { x: 238, y: 122, defused: false, label: 'B2' },
-      { x: 96, y: 168, defused: false, label: 'B3' },
-      { x: 224, y: 168, defused: false, label: 'B4' },
+      { x: 76, y: 124, defused: false, label: 'B1', kind: 'normal', fuseTimer: 22 },
+      { x: 160, y: 118, defused: false, label: '!!', kind: 'urgent', fuseTimer: 11 },
+      { x: 244, y: 124, defused: false, label: 'B2', kind: 'normal', fuseTimer: 22 },
+      { x: 104, y: 168, defused: false, label: 'B3', kind: 'normal', fuseTimer: 22 },
+      { x: 168, y: 168, defused: false, label: '??', kind: 'decoy', fuseTimer: 22 },
+      { x: 228, y: 168, defused: false, label: '!!', kind: 'urgent', fuseTimer: 13 },
     ];
     this.updateRoomMusic();
     this.emitSnapshot();
@@ -3843,6 +4757,20 @@ export class ShatteredtaleEngine {
 
     if (b.hurtTimer > 0) b.hurtTimer = Math.max(0, b.hurtTimer - dt);
     if (b.invulnTimer > 0) b.invulnTimer = Math.max(0, b.invulnTimer - dt);
+    if (b.exMode) {
+      const ticked = tickDisplayedRatings(
+        b.exRatings,
+        b.exDisplayedRatings ?? b.exRatings,
+        b.exTickAccum ?? 0,
+        dt,
+        180
+      );
+      b.exDisplayedRatings = ticked.displayed;
+      b.exTickAccum = ticked.accum;
+    }
+    if (b.duo?.partnerSpeechTimer && b.duo.partnerSpeechTimer > 0) {
+      b.duo.partnerSpeechTimer = Math.max(0, b.duo.partnerSpeechTimer - dt);
+    }
     if (b.enemyId === 'blue_boss') {
       if (b.blueAttackAnim > 0) b.blueAttackAnim = Math.max(0, b.blueAttackAnim - dt);
       if (b.blueFlashAlpha > 0) b.blueFlashAlpha = Math.max(0, b.blueFlashAlpha - dt * 1.9);
@@ -3880,6 +4808,16 @@ export class ShatteredtaleEngine {
           b.subPhase = 'menu';
           audio.playCancel();
           return;
+        }
+        if (b.duo) {
+          const aliveA = !b.duo.sparedA && !b.duo.defeatedA;
+          const aliveB = !b.duo.sparedB && !b.duo.defeatedB;
+          if (!aliveA && aliveB) b.duo.targetIdx = 1;
+          else if (!aliveB && aliveA) b.duo.targetIdx = 0;
+          else if (aliveA && aliveB && (this.consumePress('left') || this.consumePress('right'))) {
+            b.duo.targetIdx = b.duo.targetIdx === 0 ? 1 : 0;
+            audio.playMoveCursor();
+          }
         }
         b.targetCursor += b.targetDir * dt * 1.45;
         if (b.targetCursor > 1) {
@@ -3922,7 +4860,38 @@ export class ShatteredtaleEngine {
             dmg = 0;
           }
           b.lastDamage = dmg;
-          b.enemyHp = Math.max(0, b.enemyHp - dmg);
+          if (b.duo) {
+            const hitA = b.duo.targetIdx === 0 && !b.duo.sparedA && !b.duo.defeatedA;
+            if (hitA) {
+              b.duo.hpA = Math.max(0, b.duo.hpA - dmg);
+              if (b.duo.hpA <= 0 && !b.duo.defeatedA) {
+                b.duo.defeatedA = true;
+                if (!b.duo.sparedB && !b.duo.defeatedB) {
+                  b.duo.partnerSpeech = `Não! ${b.duo.nameA}!!`;
+                  b.duo.partnerSpeechTimer = 2.8;
+                  b.duo.targetIdx = 1;
+                }
+              }
+            } else {
+              b.duo.hpB = Math.max(0, b.duo.hpB - dmg);
+              if (b.duo.hpB <= 0 && !b.duo.defeatedB) {
+                b.duo.defeatedB = true;
+                if (!b.duo.sparedA && !b.duo.defeatedA) {
+                  b.duo.partnerSpeech = `Ei! Você derrubou ${b.duo.nameB}!`;
+                  b.duo.partnerSpeechTimer = 2.8;
+                  b.duo.targetIdx = 0;
+                }
+              }
+            }
+            const remA = b.duo.sparedA || b.duo.defeatedA ? 0 : b.duo.hpA;
+            const remB = b.duo.sparedB || b.duo.defeatedB ? 0 : b.duo.hpB;
+            b.enemyHp = remA + remB;
+            b.spareable =
+              (b.duo.spareableA && !b.duo.sparedA && !b.duo.defeatedA) ||
+              (b.duo.spareableB && !b.duo.sparedB && !b.duo.defeatedB);
+          } else {
+            b.enemyHp = Math.max(0, b.enemyHp - dmg);
+          }
           b.hurtTimer = dmg > 0 ? 0.55 : 0;
           b.slashTimer = 0.45;
           this.hitSlashSoundTimer = dmg > 0 ? 0.12 : 0;
@@ -3941,18 +4910,24 @@ export class ShatteredtaleEngine {
         }
         b.slashTimer -= dt;
         if (b.slashTimer <= 0) {
+          const duoAllDone =
+            b.duo && (b.duo.sparedA || b.duo.defeatedA) && (b.duo.sparedB || b.duo.defeatedB);
           if (b.enemyHp <= 0 && b.enemyId === 'undyne_boss' && !b.undying && routeTone(this.flags) === 'genocide') {
             b.subPhase = 'transform'; // Undyne se recusa a cair
             b.transformTimer = 0;
             audio.playMusic('tense');
+          } else if (duoAllDone) {
+            this.resolveBattleVictory(b.duo!.defeatedA || b.duo!.defeatedB ? 'killed' : 'spared');
           } else if (b.enemyHp <= 0) {
             this.resolveBattleVictory('killed');
           } else if (
             b.enemyId === 'asgore_boss' &&
             classifyAct5Route(this.flags) === 'true_pacifist' &&
-            (b.enemyHp <= 180 || b.turnNumber >= 6)
+            (b.enemyHp <= Math.round(b.enemyMaxHp * 0.16) || b.turnNumber >= 14)
           ) {
             this.battle = null;
+            this.surpriseOverlayKind = 'toriel_interrupt';
+            this.surpriseOverlayTimer = 1.2;
             this.startEventDialogue('true_pacifist_toriel_interrupt');
             return;
           } else {
@@ -4065,7 +5040,13 @@ export class ShatteredtaleEngine {
       }
 
       case 'mercy_list': {
-        const options = def.fleeable ? 2 : 1;
+        const duoChoices: Array<'a' | 'b' | 'flee'> = [];
+        if (b.duo) {
+          if (!b.duo.sparedA && !b.duo.defeatedA) duoChoices.push('a');
+          if (!b.duo.sparedB && !b.duo.defeatedB) duoChoices.push('b');
+        }
+        const options = b.duo ? duoChoices.length + (def.fleeable ? 1 : 0) : def.fleeable ? 2 : 1;
+        if (b.subIdx >= options) b.subIdx = Math.max(0, options - 1);
         if (this.consumePress('cancel')) {
           b.subPhase = 'menu';
           audio.playCancel();
@@ -4080,6 +5061,54 @@ export class ShatteredtaleEngine {
           audio.playMoveCursor();
         }
         if (this.consumePress('confirm')) {
+          if (b.duo) {
+            if (b.subIdx < duoChoices.length) {
+              const pick = duoChoices[b.subIdx];
+              const canSpare = pick === 'a' ? b.duo.spareableA : b.duo.spareableB;
+              const name = pick === 'a' ? b.duo.nameA : b.duo.nameB;
+              if (canSpare) {
+                if (pick === 'a') {
+                  b.duo.sparedA = true;
+                  if (!b.duo.sparedB && !b.duo.defeatedB) {
+                    b.duo.partnerSpeech = `Ei! Você poupou ${b.duo.nameA}!`;
+                    b.duo.partnerSpeechTimer = 2.6;
+                    b.duo.targetIdx = 1;
+                  }
+                } else {
+                  b.duo.sparedB = true;
+                  if (!b.duo.sparedA && !b.duo.defeatedA) {
+                    b.duo.partnerSpeech = `Que bom que ${b.duo.nameB} foi!`;
+                    b.duo.partnerSpeechTimer = 2.6;
+                    b.duo.targetIdx = 0;
+                  }
+                }
+                const remA = b.duo.sparedA || b.duo.defeatedA ? 0 : b.duo.hpA;
+                const remB = b.duo.sparedB || b.duo.defeatedB ? 0 : b.duo.hpB;
+                b.enemyHp = remA + remB;
+                this.battleSparkleTimer = 0.55;
+                audio.playSpare();
+                if ((b.duo.sparedA || b.duo.defeatedA) && (b.duo.sparedB || b.duo.defeatedB)) {
+                  this.resolveBattleVictory(b.duo.defeatedA || b.duo.defeatedB ? 'killed' : 'spared');
+                } else {
+                  b.spareable =
+                    (b.duo.spareableA && !b.duo.sparedA && !b.duo.defeatedA) ||
+                    (b.duo.spareableB && !b.duo.sparedB && !b.duo.defeatedB);
+                  b.messageText = `* Você poupou ${name}! Falta decidir o destino do parceiro.`;
+                  b.subPhase = 'message';
+                }
+              } else {
+                b.messageText = `* ${name} ainda não quer ser poupado.`;
+                b.subPhase = 'message';
+                audio.playConfirm();
+              }
+            } else if (def.fleeable) {
+              audio.playSpare();
+              b.messageText = '* Você fugiu rapidamente da batalha!';
+              b.subPhase = 'end_wait';
+              b.onWinAction = 'fled';
+            }
+            return;
+          }
           if (b.subIdx === 0) {
             if (b.mercyDestroyed) {
               b.messageText = '* O botão POUPAR foi destruído pelo tridente de Asgore! Não há volta agora.';
@@ -4416,11 +5445,15 @@ export class ShatteredtaleEngine {
                   bul.age = bul.maxAge + 1;
                   shot.y = -999;
                   b.ratings = Math.min(100, b.ratings + 12);
-                  if (b.exMode) b.exRatings = Math.min(12000, b.exRatings + 150);
+                  if (b.exMode) b.exRatings = Math.min(12000, b.exRatings + 120);
                   this.battleSparkleTimer = 0.35;
                   audio.playEnemyHit();
-                  if (b.enemyId === 'mettaton_boss' && b.ratings >= 100) {
-                    b.spareable = true;
+                  if (b.enemyId === 'mettaton_boss') {
+                    if (b.exMode) {
+                      if (checkExSpareThreshold(b, routeTone(this.flags))) b.spareable = true;
+                    } else if (b.ratings >= 100) {
+                      b.spareable = true;
+                    }
                   }
                   break;
                 }
@@ -4532,13 +5565,13 @@ export class ShatteredtaleEngine {
                 b.dodgeTimer = 0.05;
                 break;
               }
-              const reducedRaw =
-                b.enemyId === 'asriel_boss' && b.asrielHopeStacks > 0
-                  ? Math.max(3, bul.damage - b.asrielHopeStacks * 2)
-                  : bul.damage;
-              const dmg = calculateEnemyDamage(reducedRaw, this.stats);
+              const dmg =
+                b.enemyId === 'asriel_boss'
+                  ? Math.max(4, bul.damage - b.asrielHopeStacks)
+                  : calculateEnemyDamage(bul.damage, this.stats);
               this.stats.hp = Math.max(0, this.stats.hp - dmg);
               b.exHit = true;
+              b.lastTurnHitPlayer = true;
               b.invulnTimer = 0.95;
               this.emitSnapshot();
               if (this.stats.hp <= 0) {
@@ -4578,29 +5611,36 @@ export class ShatteredtaleEngine {
           }
           b.playerShots = [];
           b.turnNumber += 1;
+          if (b.enemyId === 'mettaton_boss' && b.exMode) {
+            const exEndMsg = exResolveEndOfDodge(b as any, routeTone(this.flags));
+            if (exEndMsg) b.flavorText = exEndMsg;
+          }
           if (
             b.enemyId === 'asgore_boss' &&
             classifyAct5Route(this.flags) === 'true_pacifist' &&
-            (b.turnNumber >= 6 || b.enemyHp <= 180 || b.torielSpareCount >= 2)
+            (b.turnNumber >= 14 || b.enemyHp <= Math.round(b.enemyMaxHp * 0.16))
           ) {
             this.battle = null;
+            this.surpriseOverlayKind = 'toriel_interrupt';
+            this.surpriseOverlayTimer = 1.2;
             this.startEventDialogue('true_pacifist_toriel_interrupt');
             return;
           }
           if (b.enemyId === 'asriel_boss') {
-            if (b.asrielPhase === 1 && b.turnNumber >= 1) {
+            if (b.asrielPhase === 1 && b.turnNumber >= 5) {
               b.asrielPhase = 2;
-              b.mood = 'god';
-              b.flavorText = '* O poder de Hipermorte de Asriel cresce! As asas de luz tomam o céu!';
-            } else if (b.asrielPhase === 2 && b.turnNumber >= 2) {
+              b.mood = 'angel';
+              b.flavorText = '* O ar se rasga! Asriel Dreemurr assume sua Forma Final — o Anjo da Morte!';
+            } else if (b.asrielPhase === 2 && b.turnNumber >= 8) {
               b.asrielPhase = 3;
-              b.mood = 'god';
+              b.mood = 'angel';
               b.flavorText = '* O botão AGIR brilha em ouro: agora ele é SALVAR! Alcance as almas perdidas dentro de Asriel!';
             } else if ((b.asrielSavedMask & 15) === 15 && b.asrielPhase < 4) {
               b.asrielPhase = 4;
-              b.mood = 'god';
+              b.mood = 'saved';
               b.flavorText = '* Todos os amigos responderam! Agora só resta SALVAR Asriel Dreemurr.';
             } else {
+              b.mood = b.asrielPhase === 1 ? 'god' : b.asrielPhase >= 4 ? 'saved' : 'angel';
               const flavors = def.flavorTexts;
               b.flavorText = flavors[b.turnNumber % flavors.length] ?? b.flavorText;
             }
@@ -4667,47 +5707,131 @@ export class ShatteredtaleEngine {
       }
 
       case 'show_cooking': {
-        const minX = 48;
-        const maxX = 272;
-        let move = 0;
-        if (this.isHeld('left')) move -= 1;
-        if (this.isHeld('right')) move += 1;
-        b.cookingPlayerX = Math.max(minX, Math.min(maxX, b.cookingPlayerX + move * 124 * dt));
-
-        b.cookingSpawnTimer -= dt;
-        if (b.cookingSpawnTimer <= 0) {
-          b.cookingSpawnTimer = 0.58;
-          const isGood = Math.random() > 0.28;
-          const labels = isGood ? ['OVO', 'SAL', 'MTT', 'DOCE'] : ['FAÍSCA', 'RAIO'];
-          b.cookingItems.push({
-            x: 52 + Math.random() * 216,
-            y: 100,
-            vy: isGood ? 52 + Math.random() * 18 : 60 + Math.random() * 18,
-            good: isGood,
-            label: labels[Math.floor(Math.random() * labels.length)],
-          });
+        const stage = b.cookingStage ?? 1;
+        if ((b.cookingFeedbackTimer ?? 0) > 0) {
+          b.cookingFeedbackTimer = Math.max(0, (b.cookingFeedbackTimer ?? 0) - dt);
         }
 
-        const plateY = 172;
-        for (const item of b.cookingItems) {
-          item.y += item.vy * dt;
-          if (Math.abs(item.y - plateY) <= 11 && Math.abs(item.x - b.cookingPlayerX) <= 17) {
-            item.y = 999;
-            if (item.good) {
-              b.cookingScore += 1;
-              b.ratings = Math.min(100, b.ratings + 8);
-              this.battleSparkleTimer = 0.3;
+        if (stage === 2) {
+          // Etapa 2/3: Medidor de Temperatura do Forno — pressione [Z] 3x na faixa dourada!
+          const speed = 1.05 + (b.cookingHeatHits ?? 0) * 0.25;
+          const next = (b.cookingNeedle ?? 0.2) + (b.cookingNeedleDir ?? 1) * speed * dt;
+          if (next >= 1) {
+            b.cookingNeedle = 1;
+            b.cookingNeedleDir = -1;
+          } else if (next <= 0) {
+            b.cookingNeedle = 0;
+            b.cookingNeedleDir = 1;
+          } else {
+            b.cookingNeedle = next;
+          }
+          if (this.consumePress('confirm')) {
+            const minZ = b.cookingTargetMin ?? 0.36;
+            const maxZ = b.cookingTargetMax ?? 0.64;
+            if (b.cookingNeedle >= minZ && b.cookingNeedle <= maxZ) {
+              b.cookingHeatHits = (b.cookingHeatHits ?? 0) + 1;
+              b.cookingScore += 2;
+              b.ratings = Math.min(100, b.ratings + 12);
+              const shift = (b.cookingHeatHits % 2 === 0 ? -0.14 : 0.14);
+              b.cookingTargetMin = Math.max(0.12, Math.min(0.62, 0.38 + shift));
+              b.cookingTargetMax = b.cookingTargetMin + (0.24 - Math.min(0.06, b.cookingHeatHits * 0.02));
+              b.cookingFeedback = `PONTO PERFEITO ${b.cookingHeatHits}/3! Mettaton aprova!`;
+              b.cookingFeedbackTimer = 1.0;
+              this.battleSparkleTimer = 0.35;
               audio.playPuzzleClick();
+              if (b.cookingHeatHits >= 3) {
+                b.cookingStage = 3;
+                b.cookingItems = [
+                  { x: 96, y: 102, vy: 58, good: true, label: 'OURO', kind: 'bonus' },
+                  { x: 160, y: 92, vy: 64, good: false, label: 'FAÍSCA', kind: 'hazard' },
+                  { x: 224, y: 104, vy: 56, good: true, label: 'MTT', kind: 'bonus' },
+                ];
+                b.cookingSpawnTimer = 0.3;
+                b.cookingFeedback = 'ETAPA 3/3: FINALE! Pegue os topos dourados!';
+                b.cookingFeedbackTimer = 2.0;
+                audio.playSpare();
+              }
             } else {
               this.stats.hp = Math.max(1, this.stats.hp - 2);
+              b.cookingFeedback = 'QUEIMOU! Tente na zona dourada! (-2 HP)';
+              b.cookingFeedbackTimer = 0.9;
               audio.playHurt();
               this.emitSnapshot();
             }
           }
+        } else {
+          // Etapa 1/3 (ingredientes básicos) & Etapa 3/3 (finale acelerado com coberturas MTT!)
+          const minX = 48;
+          const maxX = 272;
+          let move = 0;
+          if (this.isHeld('left')) move -= 1;
+          if (this.isHeld('right')) move += 1;
+          b.cookingPlayerX = Math.max(minX, Math.min(maxX, b.cookingPlayerX + move * (stage === 3 ? 148 : 132) * dt));
+
+          b.cookingSpawnTimer -= dt;
+          if (b.cookingSpawnTimer <= 0) {
+            b.cookingSpawnTimer = stage === 3 ? 0.4 : 0.52;
+            const roll = Math.random();
+            const kind: 'good' | 'bonus' | 'hazard' =
+              stage === 3
+                ? roll < 0.36 ? 'hazard' : roll > 0.55 ? 'bonus' : 'good'
+                : roll < 0.25 ? 'hazard' : roll > 0.82 ? 'bonus' : 'good';
+            const isGood = kind !== 'hazard';
+            const labels =
+              kind === 'bonus' ? ['MTT', 'OURO'] : kind === 'good' ? ['OVO', 'SAL', 'FAR', 'DOCE'] : ['FAÍSCA', 'RAIO'];
+            b.cookingItems.push({
+              x: 52 + Math.random() * 216,
+              y: 100,
+              vy: (stage === 3 ? 64 : 50) + (kind === 'hazard' ? 14 : 0) + Math.random() * 14,
+              good: isGood,
+              kind,
+              label: labels[Math.floor(Math.random() * labels.length)],
+            });
+          }
+
+          const plateY = 172;
+          for (const item of b.cookingItems) {
+            item.y += item.vy * dt;
+            if (Math.abs(item.y - plateY) <= 11 && Math.abs(item.x - b.cookingPlayerX) <= 18) {
+              item.y = 999;
+              if (item.good) {
+                b.cookingCombo = (b.cookingCombo ?? 0) + 1;
+                const pts = item.kind === 'bonus' ? 2 : 1;
+                b.cookingScore += pts;
+                const ratingGain = pts * 8 + Math.min(10, (b.cookingCombo - 1) * 2);
+                b.ratings = Math.min(100, b.ratings + ratingGain);
+                b.cookingFeedback =
+                  item.kind === 'bonus'
+                    ? `FABULOSO MTT!! +2 (Combo x${b.cookingCombo})`
+                    : b.cookingCombo >= 3
+                    ? `COMBO x${b.cookingCombo}! A plateia pira!`
+                    : 'Ótimo toque! (+IBOPE)';
+                b.cookingFeedbackTimer = 0.85;
+                this.battleSparkleTimer = 0.3;
+                audio.playPuzzleClick();
+                if (stage === 1 && b.cookingScore >= 5) {
+                  b.cookingStage = 2;
+                  b.cookingItems = [];
+                  b.cookingFeedback = 'ETAPA 2/3: FORNO! Aperte [Z] na faixa dourada!';
+                  b.cookingFeedbackTimer = 2.4;
+                  audio.playSpare();
+                  break;
+                }
+              } else {
+                b.cookingCombo = 0;
+                b.cookingFeedback = 'AI! Faísca no bolo! (-2 HP)';
+                b.cookingFeedbackTimer = 0.9;
+                this.stats.hp = Math.max(1, this.stats.hp - 2);
+                audio.playHurt();
+                this.emitSnapshot();
+              }
+            }
+          }
+          b.cookingItems = b.cookingItems.filter((it) => it.y < 186);
         }
-        b.cookingItems = b.cookingItems.filter((it) => it.y < 186);
+
         b.cookingTimer = Math.max(0, b.cookingTimer - dt);
-        if (b.cookingTimer <= 0 || b.cookingScore >= 10) {
+        if (b.cookingTimer <= 0 || b.cookingScore >= 16) {
           this.flags.cookingShowDone = true;
           this.flags.cookingShowScore = b.cookingScore;
           this.battle = null;
@@ -4733,19 +5857,78 @@ export class ShatteredtaleEngine {
           sx *= 0.7071;
           sy *= 0.7071;
         }
-        b.soulX = Math.max(arena.x + 8, Math.min(arena.x + arena.w - 8, b.soulX + sx * 96 * dt));
-        b.soulY = Math.max(arena.y + 8, Math.min(arena.y + arena.h - 8, b.soulY + sy * 96 * dt));
+        b.soulX = Math.max(arena.x + 8, Math.min(arena.x + arena.w - 8, b.soulX + sx * 108 * dt));
+        b.soulY = Math.max(arena.y + 8, Math.min(arena.y + arena.h - 8, b.soulY + sy * 108 * dt));
+        if ((b.newsFeedbackTimer ?? 0) > 0) {
+          b.newsFeedbackTimer = Math.max(0, (b.newsFeedbackTimer ?? 0) - dt);
+        }
+
+        // Countdown urgent bomb fuses
+        for (const bomb of b.newsBombs) {
+          if (bomb.defused || bomb.kind === 'decoy') continue;
+          if (bomb.fuseTimer !== undefined) {
+            bomb.fuseTimer = Math.max(0, bomb.fuseTimer - dt);
+            if (bomb.fuseTimer <= 0 && !bomb.triggered) {
+              bomb.triggered = true;
+              bomb.defused = true;
+              this.stats.hp = Math.max(1, this.stats.hp - 3);
+              b.newsFeedback = 'CABUM! Bomba urgente estourou! (-3 HP)';
+              b.newsFeedbackTimer = 1.1;
+              audio.playHurt();
+              this.emitSnapshot();
+            }
+          }
+        }
 
         if (this.consumePress('confirm')) {
           let defusedAny = false;
-          for (const bomb of b.newsBombs) {
+          for (let i = 0; i < b.newsBombs.length; i++) {
+            const bomb = b.newsBombs[i];
             if (!bomb.defused && Math.hypot(b.soulX - bomb.x, b.soulY - bomb.y) <= 22) {
-              bomb.defused = true;
-              b.newsDefusedCount += 1;
-              b.ratings = Math.min(100, b.ratings + 14);
-              this.battleSparkleTimer = 0.35;
-              audio.playPuzzleClick();
               defusedAny = true;
+              if (bomb.kind === 'decoy') {
+                bomb.defused = true;
+                b.newsFeedback = 'ISCA FALSA! A plateia riu! (-1 HP)';
+                b.newsFeedbackTimer = 1.0;
+                this.stats.hp = Math.max(1, this.stats.hp - 1);
+                audio.playHurt();
+                this.emitSnapshot();
+              } else if (bomb.kind === 'pair') {
+                // Bomba em par ★: selecione a segunda bomba ★ igual para desarmar ambas juntas!
+                const firstIdx = b.newsPairFirst;
+                if (firstIdx === null || firstIdx === undefined || firstIdx === i) {
+                  b.newsPairFirst = i;
+                  b.newsFeedback = 'PAR ★ MARCADO! Aperte [Z] na outra ★!';
+                  b.newsFeedbackTimer = 1.2;
+                  audio.playMoveCursor();
+                } else {
+                  const first = b.newsBombs[firstIdx];
+                  if (first && !first.defused && first.kind === 'pair' && first.pairId === bomb.pairId) {
+                    first.defused = true;
+                    bomb.defused = true;
+                    b.newsPairFirst = null;
+                    b.newsDefusedCount += 2;
+                    b.ratings = Math.min(100, b.ratings + 24);
+                    b.newsFeedback = 'PAR SINCRONIZADO! (+24 IBOPE)';
+                    b.newsFeedbackTimer = 1.0;
+                    this.battleSparkleTimer = 0.4;
+                    audio.playSpare();
+                  } else {
+                    b.newsPairFirst = i;
+                    b.newsFeedback = 'Par trocado — procure o outro ★ igual!';
+                    b.newsFeedbackTimer = 0.9;
+                    audio.playMoveCursor();
+                  }
+                }
+              } else {
+                bomb.defused = true;
+                b.newsDefusedCount += 1;
+                b.ratings = Math.min(100, b.ratings + (bomb.kind === 'urgent' ? 18 : 11));
+                b.newsFeedback = bomb.kind === 'urgent' ? 'DESARME RELÂMPAGO! (+18 IBOPE)' : 'DESARMADA! (+11 IBOPE)';
+                b.newsFeedbackTimer = 0.85;
+                this.battleSparkleTimer = 0.35;
+                audio.playPuzzleClick();
+              }
               break;
             }
           }
@@ -4754,8 +5937,27 @@ export class ShatteredtaleEngine {
           }
         }
 
+        const realBombsRemaining = b.newsBombs.some((bm) => bm.kind !== 'decoy' && !bm.defused);
         b.newsTimer = Math.max(0, b.newsTimer - dt);
-        if (b.newsDefusedCount >= b.newsBombs.length || b.newsTimer <= 0) {
+        if (!realBombsRemaining && (b.newsWave ?? 1) === 1 && b.newsTimer > 1) {
+          // Onda 2/2: Plantão Extra com pares ★ sincronizados + bomba urgente + isca!
+          b.newsWave = 2;
+          b.newsPairFirst = null;
+          b.newsTimer = Math.max(b.newsTimer, 13);
+          b.newsFeedback = 'ONDA 2/2: PLANTÃO EXTRA! Ligue os pares ★!';
+          b.newsFeedbackTimer = 2.4;
+          b.newsBombs = [
+            { x: 74, y: 122, defused: false, label: '★A', kind: 'pair', pairId: 1, fuseTimer: 16 },
+            { x: 160, y: 120, defused: false, label: '!!', kind: 'urgent', fuseTimer: 9.5 },
+            { x: 246, y: 122, defused: false, label: '★B', kind: 'pair', pairId: 2, fuseTimer: 16 },
+            { x: 88, y: 168, defused: false, label: '★B', kind: 'pair', pairId: 2, fuseTimer: 16 },
+            { x: 160, y: 170, defused: false, label: '??', kind: 'decoy', fuseTimer: 16 },
+            { x: 232, y: 168, defused: false, label: '★A', kind: 'pair', pairId: 1, fuseTimer: 16 },
+          ];
+          audio.playSpare();
+          break;
+        }
+        if (!realBombsRemaining || b.newsTimer <= 0) {
           this.flags.newsShowDone = true;
           this.flags.newsShowScore = b.newsDefusedCount;
           this.battle = null;
@@ -4849,6 +6051,8 @@ export class ShatteredtaleEngine {
             this.flags.asrielSaved = true;
             this.flags.barrierBroken = true;
             this.flags.postGameUnlocked = true;
+            this.surpriseOverlayKind = 'barrier_shatter';
+            this.surpriseOverlayTimer = 1.5;
             this.rooms = buildAllRooms(this.flags);
             this.startCutscene('asriel_reunion_barrier', 'true_pacifist');
             return;
@@ -4932,6 +6136,82 @@ export class ShatteredtaleEngine {
       case 'vegetoid':
         b.spareable = true;
         b.messageText = '* Você elogia uma alimentação saudável. Vegetoid oferece um sorriso orgulhoso.';
+        break;
+      case 'froggit_whimsun':
+        if (b.duo) {
+          if (actId === 'compliment') {
+            b.duo.spareableA = true;
+            b.duo.targetIdx = 0;
+            b.messageText = '* Você elogia Froggit! Ele cora e parece pronto para ser poupado.';
+          } else {
+            b.duo.spareableB = true;
+            b.duo.targetIdx = 1;
+            b.messageText = '* Você consola Whimsun baixinho. Ele suspira aliviado e quer ser poupado!';
+          }
+          b.spareable =
+            (b.duo.spareableA && !b.duo.sparedA && !b.duo.defeatedA) ||
+            (b.duo.spareableB && !b.duo.sparedB && !b.duo.defeatedB);
+        } else {
+          b.spareable = true;
+          b.messageText = '* Você elogia Froggit e tranquiliza Whimsun!';
+        }
+        break;
+      case 'snowdrake_icecap':
+        if (b.duo) {
+          if (actId === 'laugh') {
+            b.duo.spareableA = true;
+            b.duo.targetIdx = 0;
+            b.messageText = '* Você ri da piada de Snowdrake! Ele sorri orgulhoso e pode ser poupado.';
+          } else {
+            b.duo.spareableB = true;
+            b.duo.targetIdx = 1;
+            b.messageText = '* Você finge ignorar o chapéu de Ice Cap. Ele desiste de exibir-se!';
+          }
+          b.spareable =
+            (b.duo.spareableA && !b.duo.sparedA && !b.duo.defeatedA) ||
+            (b.duo.spareableB && !b.duo.sparedB && !b.duo.defeatedB);
+        } else {
+          b.spareable = true;
+          b.messageText = '* A dupla perde o ritmo!';
+        }
+        break;
+      case 'aaron_woshua':
+        if (b.duo) {
+          if (actId === 'clean') {
+            b.duo.spareableB = true;
+            b.duo.targetIdx = 1;
+            b.messageText = '* Você pede para Woshua limpar tudo. Ele brilha feliz e pode ser poupado!';
+          } else {
+            b.duo.spareableA = true;
+            b.duo.targetIdx = 0;
+            b.messageText = '* Você flexiona junto com Aaron! Ele fica impressionado e baixa a guarda.';
+          }
+          b.spareable =
+            (b.duo.spareableA && !b.duo.sparedA && !b.duo.defeatedA) ||
+            (b.duo.spareableB && !b.duo.sparedB && !b.duo.defeatedB);
+        } else {
+          b.spareable = true;
+          b.messageText = '* Ambos baixam a guarda!';
+        }
+        break;
+      case 'vulkin_tsunderplane':
+        if (b.duo) {
+          if (actId === 'hug') {
+            b.duo.spareableA = true;
+            b.duo.targetIdx = 0;
+            b.messageText = '* Você abraça o pequeno vulcão Vulkin! Ele derrete de alegria e pode ser poupado.';
+          } else {
+            b.duo.spareableB = true;
+            b.duo.targetIdx = 1;
+            b.messageText = '* Você acena para Tsunderplane. "N-não é como se eu quisesse ser poupada!"';
+          }
+          b.spareable =
+            (b.duo.spareableA && !b.duo.sparedA && !b.duo.defeatedA) ||
+            (b.duo.spareableB && !b.duo.sparedB && !b.duo.defeatedB);
+        } else {
+          b.spareable = true;
+          b.messageText = '* Os dois ficam tímidos demais para atacar!';
+        }
         break;
       case 'napstablook':
         if (actId === 'cheer') {
@@ -5402,40 +6682,6 @@ export class ShatteredtaleEngine {
 
   private getBossTurnSpeech(b: BattleState): string | null {
     const route = getStoryRouteTone(this.flags);
-    if (b.enemyId === 'zack_boss') {
-      if (b.turnNumber === 0) {
-        return route === 'genocide'
-          ? 'Eu vi Snowdin vazia... mas ainda dá tempo de parar!'
-          : 'Prepara o ritmo! Azul pra parar, laranja pra se mexer!';
-      }
-      if (b.turnNumber === 2) {
-        return route === 'genocide'
-          ? 'Se você não quer ouvir, eu seguro essa linha pelo pessoal!'
-          : 'Ei, você pega o jeito rápido! Tenta essa armadilha aqui!';
-      }
-      if (b.turnNumber === 4) {
-        return route === 'pacifist'
-          ? 'Uau! Duas semanas na Guarda e já encontrei uma rival justa!'
-          : 'Mesmo com tudo errado, eu ainda acredito que dá pra mudar!';
-      }
-    }
-    if (b.enemyId === 'undyne_boss') {
-      if (b.turnNumber === 0) {
-        return route === 'genocide'
-          ? 'Ninguém passa por mim pra ferir mais gente! NGAHHH!'
-          : 'Mostra do que você é feita, humana! Sem baixar a guarda!';
-      }
-      if (b.turnNumber === 2) {
-        return route === 'genocide'
-          ? 'As minhas lanças não vão tremer! Pelo Subterrâneo inteiro!'
-          : 'Nada mal! Vamos acelerar o ritmo da Guarda Real!';
-      }
-      if (b.turnNumber === 4) {
-        return route === 'pacifist'
-          ? 'Heh... você tem coragem mesmo, pirralha!'
-          : 'Cada golpe aqui é por quem não pôde fugir de você!';
-      }
-    }
     if (b.enemyId === 'blue_boss') {
       if (b.bluePendingActionSpeech) {
         const reply = b.bluePendingActionSpeech;
@@ -5456,33 +6702,49 @@ export class ShatteredtaleEngine {
       }
       return null;
     }
-    if (b.enemyId === 'asgore_boss') {
-      if (b.turnNumber === 0) {
-        return 'Perdoe-me, criança... não há mais botão de misericórdia aqui.';
-      }
-      if (b.turnNumber === 2) {
-        return b.asgoreTalkCount >= 2
-          ? '...O aroma da paz quase me faz esquecer meu dever...'
-          : 'Pelo futuro dos monstros, eu devo carregar este fardo.';
-      }
+
+    const totalActs =
+      (b.napstaCheerCount ?? 0) +
+      (b.lesserPetCount ?? 0) +
+      (b.zackActCount ?? 0) +
+      (b.madDummyActCount ?? 0) +
+      (b.undyneActCount ?? 0) +
+      (b.royalGuardsActCount ?? 0) +
+      (b.muffetActCount ?? 0) +
+      (b.mettatonActCount ?? 0);
+
+    const reaction = getBattleTurnReaction({
+      enemyId: b.enemyId,
+      turnNumber: b.turnNumber,
+      route,
+      spareable: b.spareable,
+      enemyHpRatio: b.enemyMaxHp > 0 ? b.enemyHp / b.enemyMaxHp : 1,
+      lastTurnHitPlayer: b.lastTurnHitPlayer,
+      actCount: totalActs,
+      lastSpeech: b.lastEnemySpeech,
+      torielSpareCount: b.torielSpareCount,
+      asgoreTalkCount: b.asgoreTalkCount,
+      asrielPhase: b.asrielPhase,
+      exMode: b.exMode,
+      exRatings: b.exRatings,
+      exLimbs: b.exLimbs,
+      exHit: b.exHit,
+    });
+    if (reaction.mood && b.enemyId !== 'lesser_dog' && b.enemyId !== 'asriel_boss') {
+      b.mood = reaction.mood;
     }
-    if (b.enemyId === 'asriel_boss') {
-      if (b.turnNumber === 0) {
-        return 'Com todas essas almas... eu finalmente não vou ficar sozinho!';
-      }
-      if (b.asrielPhase === 2 && b.turnNumber === 1) {
-        return 'Veja o verdadeiro poder da Hipermorte!';
-      }
-      if (b.asrielPhase === 3 && b.turnNumber === 2) {
-        return 'Por que... por que você ainda continua chamando por eles?!';
-      }
+    if (reaction.speech) {
+      b.lastEnemySpeech = reaction.speech;
     }
-    return null;
+    return reaction.speech;
   }
 
   private beginEnemyTurn(): void {
     const b = this.battle;
     if (!b) return;
+    if (b.enemyId === 'mettaton_boss' && b.exMode) {
+      b.exResolvedThisTurn = false;
+    }
     if (b.enemyId === 'dummy') {
       b.turnNumber += 1;
       b.subPhase = 'menu';
@@ -5504,6 +6766,7 @@ export class ShatteredtaleEngine {
   private startDodgePhase(): void {
     const b = this.battle;
     if (!b) return;
+    b.lastTurnHitPlayer = false;
     b.mood =
       b.enemyId === 'lesser_dog' || b.enemyId === 'undyne_boss' || b.enemyId === 'asriel_boss' || b.enemyId === 'blue_boss'
         ? b.mood
@@ -5569,11 +6832,16 @@ export class ShatteredtaleEngine {
     b.lastSoulY = undefined;
     patienceSpare(b);
     b.purpleLane = 1;
-    if (b.enemyId === 'zack_boss' && routeTone(this.flags) === 'genocide') {
+    if (b.enemyId === 'zack_boss' && (routeTone(this.flags) === 'genocide' || b.turnNumber % 2 === 1)) {
       b.soulMode = 'blue';
       b.soulY = 182;
       b.soulVy = 0;
       b.soulGrounded = true;
+    } else if (b.enemyId === 'zack_boss') {
+      b.soulMode = 'red';
+      b.soulY = 146;
+      b.soulVy = 0;
+      b.soulGrounded = false;
     } else {
       b.soulY = b.soulMode === 'yellow' ? 168 : 146;
       b.soulVy = 0;
@@ -5649,6 +6917,8 @@ export class ShatteredtaleEngine {
     if (!b || b.rewardApplied) return;
     b.rewardApplied = true;
     const def = ENEMIES[b.enemyId];
+    this.flags.lastEnemyId = b.enemyId;
+    this.flags.lastEnemyOutcome = outcome;
 
     if (b.enemyId === 'dummy') {
       this.flags.dummyOutcome = outcome === 'killed' ? 'fought' : 'spared';
@@ -6081,7 +7351,8 @@ export class ShatteredtaleEngine {
     }
 
     if (c.kind === 'surface_sunset') {
-      if (c.step === 1) {
+      const choiceStep = 13;
+      if (c.step === choiceStep) {
         if (this.consumePress('up') || this.consumePress('left')) {
           c.choiceIdx = 0;
           audio.playMoveCursor();
@@ -6097,7 +7368,7 @@ export class ShatteredtaleEngine {
         }
       } else if (this.consumePress('confirm') || this.consumePress('cancel')) {
         audio.playConfirm();
-        c.step = 1;
+        c.step = Math.min(choiceStep, c.step + 1);
         c.timer = 0;
       }
       return;
@@ -6105,8 +7376,8 @@ export class ShatteredtaleEngine {
 
     if (c.kind === 'credits') {
       c.scrollY += dt * 16;
-      if (c.scrollY > 380 || (c.timer > 1.0 && (this.consumePress('confirm') || this.consumePress('cancel')))) {
-        if (c.step < 4) {
+      if (c.timer > 6.5 || (c.timer > 0.8 && (this.consumePress('confirm') || this.consumePress('cancel')))) {
+        if (c.step < 10) {
           c.step += 1;
           c.timer = 0;
           audio.playConfirm();
@@ -6214,20 +7485,39 @@ export class ShatteredtaleEngine {
     if (c.kind === 'asriel_hug') {
       ctx.fillStyle = '#141022';
       ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
-      for (let i = 0; i < 16; i++) {
+      for (let i = 0; i < 20; i++) {
         ctx.fillStyle = i % 2 === 0 ? '#ffe44d' : '#ffffff';
-        ctx.fillRect((i * 37 + Math.floor(this.totalTime * 14)) % 320, (i * 23) % 134, 2, 2);
+        ctx.fillRect((i * 37 + Math.floor(this.totalTime * 12)) % 320, (i * 23) % 134, 2, 2);
       }
-      const walkCloser = c.step === 0 ? Math.min(1, c.timer / 2.0) : 1;
-      const fx = Math.round(126 + walkCloser * 22);
-      const ax = Math.round(176 - walkCloser * 16);
+      const walkCloser = c.step === 0 ? Math.min(1, c.timer / 1.8) : 1;
+      const fx = Math.round(124 + walkCloser * 28);
+      const ax = Math.round(182 - walkCloser * 16);
+      // Ground glow under both characters
+      ctx.fillStyle = 'rgba(255, 228, 77, 0.16)';
+      ctx.beginPath();
+      ctx.ellipse(160, 102, 34, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
       drawFrisk(ctx, fx, 78, 'right', c.step === 0 && walkCloser < 1 ? this.totalTime * 6 : 0);
       if (c.step < 2) {
-        drawPortrait(ctx, 'asriel_kid', ax - 8, 62, 36);
+        const isHug = c.step === 1 || walkCloser > 0.85;
+        drawAsrielKid(
+          ctx,
+          ax,
+          78,
+          'left',
+          c.step === 0 && walkCloser < 1 ? this.totalTime * 5 : 0,
+          isHug,
+          c.step === 1
+        );
+        if (isHug) {
+          // Soft golden heart sparkle floating between them during the embrace
+          const hy = 68 - Math.round((this.totalTime * 10) % 12);
+          drawSoul(ctx, 160, hy, '#ffe44d');
+        }
       } else {
         drawRoomObject(
           ctx,
-          { id: 'flowey_end', x: ax, y: 78, w: 16, h: 16, solid: false, sprite: 'flowey', onInteractId: '' },
+          { id: 'flowey_end', x: ax, y: 82, w: 16, h: 16, solid: false, sprite: 'flowey', onInteractId: '' },
           this.totalTime
         );
       }
@@ -6257,17 +7547,18 @@ export class ShatteredtaleEngine {
       });
       ctx.fillStyle = '#ffe994';
       ctx.beginPath();
-      ctx.arc(240, 86, 24, 0, Math.PI * 2);
+      ctx.arc(240, 82, 24, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#241528';
       ctx.fillRect(0, 110, LOGICAL_WIDTH, 38);
-      // Silhouettes along cliff
+      // Friends standing together on the mountain cliff
+      drawRoomObject(ctx, { id: 's_alphys', x: 64, y: 88, w: 18, h: 20, solid: false, sprite: 'alphys_npc', onInteractId: '' }, this.totalTime);
+      drawRoomObject(ctx, { id: 's_asgore', x: 92, y: 80, w: 22, h: 28, solid: false, sprite: 'asgore_npc', onInteractId: '' }, this.totalTime);
+      drawToriel(ctx, 118, 80, 'right', 0);
       drawFrisk(ctx, 148, 92, 'right', 0);
-      drawToriel(ctx, 114, 80, 'right', 0);
-      drawRoomObject(ctx, { id: 's_blue', x: 194, y: 90, w: 16, h: 20, solid: false, sprite: 'blue_npc', onInteractId: '' }, this.totalTime);
-      drawRoomObject(ctx, { id: 's_zack', x: 220, y: 88, w: 16, h: 22, solid: false, sprite: 'zack_npc', onInteractId: '' }, this.totalTime);
-      drawRoomObject(ctx, { id: 's_undyne', x: 246, y: 86, w: 18, h: 24, solid: false, sprite: 'undyne_npc', onInteractId: '' }, this.totalTime);
-      drawRoomObject(ctx, { id: 's_alphys', x: 82, y: 90, w: 18, h: 20, solid: false, sprite: 'alphys_npc', onInteractId: '' }, this.totalTime);
+      drawRoomObject(ctx, { id: 's_blue', x: 184, y: 90, w: 16, h: 20, solid: false, sprite: 'blue_npc', onInteractId: '' }, this.totalTime);
+      drawRoomObject(ctx, { id: 's_zack', x: 212, y: 88, w: 16, h: 22, solid: false, sprite: 'zack_npc', onInteractId: '' }, this.totalTime);
+      drawRoomObject(ctx, { id: 's_undyne', x: 242, y: 86, w: 18, h: 24, solid: false, sprite: 'undyne_npc', onInteractId: '' }, this.totalTime);
 
       ctx.fillStyle = '#08060c';
       ctx.fillRect(14, 146, 292, 84);
@@ -6275,25 +7566,33 @@ export class ShatteredtaleEngine {
       ctx.lineWidth = 2;
       ctx.strokeRect(14, 146, 292, 84);
 
-      if (c.step === 0) {
-        this.drawWrappedText(
-          ctx,
-          '* O pôr do sol dourado aquece o rosto de cada monstro livre. O futuro inteiro está à frente.',
-          24,
-          166,
-          272,
-          13,
-          '#ffffff',
-          9
-        );
+      const sunsetLines = [
+        { speaker: '', text: '* O pôr do sol dourado aquece o rosto de todos os monstros livres pela primeira vez.' },
+        { speaker: 'Zack', text: '* Zack: "EI, PESSOAL! Aquele globo laranja gigante no céu é o SOL mesmo?! Ele não precisa nem de relé de energia!"' },
+        { speaker: 'Blue Natsuki', text: '* Blue Natsuki: "pois é, zack. e olha o lado bom: lá em cima não tem mais turno extra pra você vigiar."' },
+        { speaker: 'Zack', text: '* Zack: "Espera... isso significa que eu finalmente posso dirigir um conversível vermelho?!"' },
+        { speaker: 'Blue Natsuki', text: '* Blue Natsuki: "só se você me deixar cochilar no banco do passageiro."' },
+        { speaker: 'Undyne', text: '* Undyne: "Heh. Agora só falta eu achar o mar mais fundo desse planeta... e você vem comigo ver as ondas, Blue!"' },
+        { speaker: 'Blue Natsuki', text: '* Blue Natsuki: "se você não me arremessar na água dessa vez, eu topo."' },
+        { speaker: 'Alphys', text: '* Alphys: "E-eu ainda tenho medo de errar com tanta gente olhando... mas ver todo mundo sorrindo aqui faz valer a pena."' },
+        { speaker: 'Undyne', text: '* Undyne: "Ei! Quem salvou todo mundo junto comigo foi você, doutora! Pode levantar esse queixo!"' },
+        { speaker: 'Asgore', text: '* Asgore: "Depois de tanto inverno dentro da montanha, é um alívio ouvir risadas sob o céu aberto."' },
+        { speaker: 'Toriel', text: '* Toriel: "Imagino até Grillby e Muffet discutindo sobre quem vai abrir o primeiro café na cidade... e o Kid Monster contando sobre a nossa aventura."' },
+        { speaker: 'Alphys', text: '* Alphys: "Até o Gerson disse que ia escrever a continuação da história... e a Temmie já tá planejando vender flocos pros turistas!"' },
+        { speaker: 'Toriel', text: '* Toriel: "Cada um de vocês salvou o outro hoje. Agora temos uma vida inteira pela frente, criança."' },
+      ];
+
+      if (c.step < sunsetLines.length) {
+        const entry = sunsetLines[c.step];
+        this.drawWrappedText(ctx, entry.text, 24, 162, 272, 12, '#ffffff', 8.5);
         ctx.fillStyle = '#ffe44d';
         ctx.font = '8px monospace';
         ctx.fillText('[Z / Clique] Continuar ▼', 174, 218);
       } else {
-        this.drawWrappedText(ctx, '* Toriel: "Frisk... você gostaria de ficar comigo?"', 24, 158, 272, 11, '#ffffff', 8);
+        this.drawWrappedText(ctx, '* Toriel: "Frisk... você tem um lugar para voltar, ou gostaria de ficar comigo?"', 24, 158, 272, 11, '#ffffff', 8);
         const opts = ['Ficar com Toriel e os amigos', 'Seguir meu próprio caminho'];
         opts.forEach((opt, i) => {
-          const oy = 178 + i * 24;
+          const oy = 180 + i * 22;
           if (c.choiceIdx === i) drawSoul(ctx, 32, oy - 3, '#ff2233');
           ctx.fillStyle = c.choiceIdx === i ? '#ffe44d' : '#ffffff';
           ctx.font = 'bold 9px monospace';
@@ -6304,52 +7603,203 @@ export class ShatteredtaleEngine {
     }
 
     if (c.kind === 'credits') {
-      ctx.fillStyle = '#0d0916';
-      ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
-      const cards = [
-        {
-          title: 'TORIEL & ASGORE',
-          body:
-            this.flags.torielStayChoice === 'stay'
-              ? 'Abriram uma pequena escola ao sol, com torta de canela e Frisk por perto.'
-              : 'Recomeçaram na superfície celebrando a paz conquistada juntos.',
-          portrait: 'toriel_warm' as const,
-        },
-        {
-          title: 'UNDYNE & BLUE NATSUKI',
-          body: this.flags.blueUndyneDateDone
-            ? 'Depois daquele encontro em Hotland, os dois treinam juntos toda tarde — sempre com calma.'
-            : 'Blue continua preguiçoso na superfície, mas nunca sai de perto de Undyne.',
-          portrait: 'undyne_blush' as const,
-        },
-        {
-          title: 'ZACK, ALPHYS & METTATON',
-          body: 'Zack virou guarda honorário de trânsito humano; Alphys enfim respira aliviada sob o céu aberto.',
-          portrait: 'zack_proud' as const,
-        },
-        {
-          title: 'SHATTEREDTALE — ATO FINAL',
-          body: 'Obrigado por caminhar pelas Ruínas, Snowdin, Waterfall, Hotland e New Home!',
-          portrait: 'frisk' as const,
-        },
+      const idx = Math.min(10, Math.floor(c.step));
+      const t = this.totalTime;
+      const bob = Math.round(Math.sin(t * 6) * 2);
+      // 11 animated surface scenes featuring monsters interacting with humans!
+      if (idx === 0) {
+        // Coastal highway drive: Zack & Blue in a red convertible + waving humans
+        ctx.fillStyle = '#4f9be6'; ctx.fillRect(0, 0, 320, 74);
+        ctx.fillStyle = '#2570ba'; ctx.fillRect(0, 74, 320, 26);
+        ctx.fillStyle = '#d9c58e'; ctx.fillRect(0, 100, 320, 22);
+        ctx.fillStyle = '#33363f'; ctx.fillRect(0, 122, 320, 24);
+        const cx = ((t * 58) % 360) - 40;
+        // Draw Frisk on the sidewalk BEFORE the car so the convertible drives in front of Frisk cleanly
+        drawFrisk(ctx, 256, 94, 'down', t * 3);
+        ctx.fillStyle = '#d92b48'; ctx.fillRect(cx, 112, 48, 16);
+        ctx.fillStyle = '#ff6b84'; ctx.fillRect(cx + 2, 113, 44, 3);
+        ctx.fillStyle = '#181818'; ctx.fillRect(cx + 6, 125, 10, 8); ctx.fillRect(cx + 32, 125, 10, 8);
+        ctx.fillStyle = '#70788c'; ctx.fillRect(cx + 8, 127, 6, 4); ctx.fillRect(cx + 34, 127, 6, 4);
+        drawRoomObject(ctx, { id: 'c_zack', x: cx + 22, y: 96, w: 16, h: 20, solid: false, sprite: 'zack_npc', onInteractId: '' }, t);
+        drawRoomObject(ctx, { id: 'c_blue', x: cx + 6, y: 98, w: 16, h: 18, solid: false, sprite: 'blue_npc', onInteractId: '' }, t);
+      } else if (idx === 1) {
+        // Sunlit beach: Undyne, Alphys & Blue with human kids
+        ctx.fillStyle = '#6ec8ff'; ctx.fillRect(0, 0, 320, 68);
+        ctx.fillStyle = '#ffe97d'; ctx.beginPath(); ctx.arc(260, 28, 18, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#1e7bd6'; ctx.fillRect(0, 68, 320, 34);
+        ctx.fillStyle = '#bfe9ff'; ctx.fillRect(0, 98 + Math.round(Math.sin(t * 3) * 4), 320, 5);
+        ctx.fillStyle = '#f2dca0'; ctx.fillRect(0, 102, 320, 46);
+        drawRoomObject(ctx, { id: 'c_u', x: 108, y: 94 + bob, w: 18, h: 24, solid: false, sprite: 'undyne_npc', onInteractId: '' }, t);
+        drawRoomObject(ctx, { id: 'c_b', x: 138, y: 100, w: 16, h: 20, solid: false, sprite: 'blue_npc', onInteractId: '' }, t);
+        drawRoomObject(ctx, { id: 'c_a', x: 166, y: 100, w: 18, h: 20, solid: false, sprite: 'alphys_npc', onInteractId: '' }, t);
+        drawFrisk(ctx, 210, 104, 'left', t * 4);
+      } else if (idx === 2) {
+        // Grillby & Muffet street rivalry with laughing human customers
+        ctx.fillStyle = '#6fb2e8'; ctx.fillRect(0, 0, 320, 72);
+        ctx.fillStyle = '#c8c4d4'; ctx.fillRect(0, 72, 320, 36);
+        ctx.fillStyle = '#474354'; ctx.fillRect(0, 108, 320, 40);
+        ctx.fillStyle = '#6e3022'; ctx.fillRect(28, 56, 78, 52);
+        ctx.fillStyle = '#ff9632'; ctx.fillRect(26, 48, 82, 10);
+        ctx.fillStyle = '#fff1b8'; ctx.font = 'bold 7px monospace'; ctx.fillText("GRILLBY'S", 42, 56);
+        ctx.fillStyle = '#57285e'; ctx.fillRect(214, 56, 78, 52);
+        ctx.fillStyle = '#ff52b8'; ctx.fillRect(212, 48, 82, 10);
+        ctx.fillStyle = '#ffffff'; ctx.fillText('MUFFET TEA', 228, 56);
+        drawRoomObject(ctx, { id: 'c_gr', x: 60, y: 78 + bob, w: 18, h: 24, solid: false, sprite: 'grillby_npc', onInteractId: '' }, t);
+        drawRoomObject(ctx, { id: 'c_mf', x: 244, y: 78 - bob, w: 18, h: 24, solid: false, sprite: 'muffet_npc', onInteractId: '' }, t);
+        drawFrisk(ctx, 134, 96 - Math.abs(bob), 'left', t * 4);
+        drawRoomObject(ctx, { id: 'c_hu1', x: 158, y: 94, w: 16, h: 20, solid: false, sprite: 'town_kid', onInteractId: '' }, t);
+        drawRoomObject(ctx, { id: 'c_hu2', x: 180, y: 94 + bob, w: 16, h: 20, solid: false, sprite: 'town_bunny', onInteractId: '' }, t);
+        ctx.fillStyle = '#ffe44d'; ctx.font = 'bold 8px monospace'; ctx.fillText('!', 102, 72 + bob); ctx.fillText('!', 212, 72 - bob);
+      } else if (idx === 3) {
+        // Dog Park: Dogamy, Dogaressa, Lesser Dog (stretching neck!) & Greater Dog with humans petting
+        ctx.fillStyle = '#87d2ff'; ctx.fillRect(0, 0, 320, 74);
+        ctx.fillStyle = '#4e9f50'; ctx.fillRect(0, 74, 320, 74);
+        const neck = 16 + Math.round(Math.abs(Math.sin(t * 2)) * 28);
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(156, 84 - neck, 10, neck);
+        drawRoomObject(ctx, { id: 'c_d1', x: 64, y: 94, w: 22, h: 22, solid: false, sprite: 'dogs_couple_npc', onInteractId: '' }, t);
+        drawRoomObject(ctx, { id: 'c_ld', x: 152, y: 80 - neck, w: 18, h: 18, solid: false, sprite: 'lesser_dog_npc', onInteractId: '' }, t);
+        drawRoomObject(ctx, { id: 'c_gd', x: 222, y: 88 + bob, w: 24, h: 24, solid: false, sprite: 'greater_dog_npc', onInteractId: '' }, t);
+        drawFrisk(ctx, 130, 98, 'right', t * 3);
+        ctx.fillStyle = '#ffe44d'; ctx.font = '7px monospace'; ctx.fillText('♥ +CAFUNÉ', 142, 60 - Math.round(neck / 2));
+      } else if (idx === 4) {
+        // Comedy club stage: Snowdrake, Chilldrake & Ice Cap + laughing human audience
+        ctx.fillStyle = '#1e1028'; ctx.fillRect(0, 0, 320, 146);
+        ctx.fillStyle = '#4a263f'; ctx.fillRect(28, 86, 264, 24);
+        ctx.fillStyle = 'rgba(255,236,128,0.22)'; ctx.beginPath(); ctx.moveTo(160, 0); ctx.lineTo(100, 100); ctx.lineTo(220, 100); ctx.closePath(); ctx.fill();
+        drawBattleSprite(ctx, 'snowdrake', 120, 56, t, 0, true, 'normal');
+        drawBattleSprite(ctx, 'icecap', 200, 56, t, 0, true, 'normal');
+        drawFrisk(ctx, 90, 114, 'up', 0);
+        drawRoomObject(ctx, { id: 'c_aud', x: 210, y: 112 + bob, w: 16, h: 18, solid: false, sprite: 'town_kid', onInteractId: '' }, t);
+      } else if (idx === 5) {
+        // Outdoor music festival: Napstablook, Shyren & Aaron with dancing humans
+        ctx.fillStyle = '#1a1238'; ctx.fillRect(0, 0, 320, 88);
+        ctx.fillStyle = '#2d4a3a'; ctx.fillRect(0, 88, 320, 60);
+        ctx.fillStyle = '#4c3880'; ctx.fillRect(40, 48, 240, 50);
+        drawBattleSprite(ctx, 'napstablook', 112, 52, t, 0, true, 'normal');
+        drawBattleSprite(ctx, 'shyren', 206, 52, t, 0, true, 'normal');
+        ctx.fillStyle = '#5ee6ff'; ctx.font = 'bold 10px monospace'; ctx.fillText('♪', 82, 42 + bob); ctx.fillText('♫', 236, 40 - bob);
+        drawFrisk(ctx, 152, 108 - Math.abs(bob), 'up', t * 5);
+      } else if (idx === 6) {
+        // Surface street market: Temmie, Nice Cream Guy & Burgerpants
+        ctx.fillStyle = '#7ec8ff'; ctx.fillRect(0, 0, 320, 74);
+        ctx.fillStyle = '#d8cbb8'; ctx.fillRect(0, 74, 320, 74);
+        ctx.fillStyle = '#ff99cc'; ctx.fillRect(36, 62, 68, 42);
+        ctx.fillStyle = '#66d9ff'; ctx.fillRect(126, 62, 68, 42);
+        ctx.fillStyle = '#ffb84d'; ctx.fillRect(216, 62, 68, 42);
+        drawRoomObject(ctx, { id: 'c_tm', x: 60, y: 78 + bob, w: 18, h: 18, solid: false, sprite: 'temmie_npc', onInteractId: '' }, t);
+        drawRoomObject(ctx, { id: 'c_nc', x: 150, y: 74, w: 18, h: 22, solid: false, sprite: 'nicecream_npc', onInteractId: '' }, t);
+        drawRoomObject(ctx, { id: 'c_bp', x: 240, y: 76, w: 18, h: 20, solid: false, sprite: 'burgerpants_npc', onInteractId: '' }, t);
+        drawFrisk(ctx, 108, 108, 'left', t * 2);
+      } else if (idx === 7) {
+        // Mall boutique: Bratty, Catty & Mad Dummy with human shoppers
+        ctx.fillStyle = '#f2c8e8'; ctx.fillRect(0, 0, 320, 82);
+        ctx.fillStyle = '#8b688a'; ctx.fillRect(0, 82, 320, 66);
+        ctx.fillStyle = '#ff52b8'; ctx.fillRect(92, 42, 136, 12);
+        ctx.fillStyle = '#ffffff'; ctx.font = 'bold 7px monospace'; ctx.fillText('BRATTY & CATTY SHOP', 118, 51);
+        drawRoomObject(ctx, { id: 'c_br', x: 112, y: 74 + bob, w: 18, h: 22, solid: false, sprite: 'bratty_npc', onInteractId: '' }, t);
+        drawRoomObject(ctx, { id: 'c_ct', x: 148, y: 74 - bob, w: 18, h: 22, solid: false, sprite: 'catty_npc', onInteractId: '' }, t);
+        drawRoomObject(ctx, { id: 'c_md', x: 208, y: 74, w: 18, h: 22, solid: false, sprite: 'mad_dummy_npc', onInteractId: '' }, t);
+        drawFrisk(ctx, 72, 100, 'right', t * 3);
+      } else if (idx === 8) {
+        // Mettaton EX world tour concert under pulsing spotlights
+        ctx.fillStyle = '#1b0d2c'; ctx.fillRect(0, 0, 320, 146);
+        const beam = Math.sin(t * 3) * 28;
+        ctx.fillStyle = 'rgba(255, 102, 178, 0.25)';
+        ctx.beginPath(); ctx.moveTo(80, 0); ctx.lineTo(130 + beam, 140); ctx.lineTo(190 + beam, 140); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#33204d'; ctx.fillRect(28, 106, 264, 34);
+        drawBattleSprite(ctx, 'mettaton_boss', 160, 72, t, 0, true, 'normal');
+      } else if (idx === 9) {
+        // Toriel's schoolhouse & Asgore's garden with kids
+        ctx.fillStyle = '#89d4ff'; ctx.fillRect(0, 0, 320, 92);
+        ctx.fillStyle = '#4f9e4c'; ctx.fillRect(0, 92, 320, 56);
+        ctx.fillStyle = '#b85c4b'; ctx.fillRect(102, 48, 116, 52);
+        ctx.fillStyle = '#5c2d2e'; ctx.fillRect(92, 38, 136, 14);
+        drawToriel(ctx, 132, 82, 'down', 0);
+        drawRoomObject(ctx, { id: 'c_asg', x: 206, y: 82, w: 22, h: 28, solid: false, sprite: 'asgore_npc', onInteractId: '' }, t);
+        if (this.flags.torielStayChoice === 'stay') drawFrisk(ctx, 158, 92, 'down', 0);
+        drawRoomObject(ctx, { id: 'c_sk', x: 96, y: 102 + bob, w: 16, h: 18, solid: false, sprite: 'town_kid', onInteractId: '' }, t);
+      } else {
+        // Final hilltop group photo
+        ctx.fillStyle = '#2d1b4e'; ctx.fillRect(0, 0, 320, 32);
+        ctx.fillStyle = '#eb7a3c'; ctx.fillRect(0, 32, 320, 36);
+        ctx.fillStyle = '#ffbc42'; ctx.fillRect(0, 68, 320, 30);
+        ctx.fillStyle = '#2c5930'; ctx.fillRect(0, 98, 320, 48);
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4; ctx.strokeRect(24, 16, 272, 118);
+        drawRoomObject(ctx, { id: 'p_al', x: 64, y: 92, w: 18, h: 20, solid: false, sprite: 'alphys_npc', onInteractId: '' }, t);
+        drawRoomObject(ctx, { id: 'p_as', x: 96, y: 84, w: 22, h: 28, solid: false, sprite: 'asgore_npc', onInteractId: '' }, t);
+        drawToriel(ctx, 126, 84, 'down', 0);
+        drawFrisk(ctx, 154, 96, 'down', 0);
+        drawRoomObject(ctx, { id: 'p_bl', x: 182, y: 94, w: 16, h: 20, solid: false, sprite: 'blue_npc', onInteractId: '' }, t);
+        drawRoomObject(ctx, { id: 'p_za', x: 208, y: 90, w: 16, h: 22, solid: false, sprite: 'zack_npc', onInteractId: '' }, t);
+        drawRoomObject(ctx, { id: 'p_un', x: 236, y: 88, w: 18, h: 24, solid: false, sprite: 'undyne_npc', onInteractId: '' }, t);
+      }
+
+      // Speech bubbles showing monsters & humans interacting across every credits scene
+      const bubbles: Array<[number, number, string]> = [
+        [204, 72, 'NYEH! OI PRAIA!'],
+        [86, 62, 'BLUE! SEGURA A PRANCHA!'],
+        [104, 24, 'HAHA! JUNTEM OS DOIS!'],
+        [52, 68, 'QUE FOFO! +CAFUNÉ!'],
+        [124, 120, 'HAHAHA! MAIS UMA!'],
+        [118, 22, 'ENCORE! TOCA OUTRA!'],
+        [44, 42, 'hOI! QUER FLOCO?'],
+        [106, 20, 'ARRASOU, MIGAS!'],
+        [194, 42, 'EU TE AMO, METTATON!'],
+        [72, 22, 'PROFESSORA TORIEL!!'],
+        [126, 30, 'DIGAM XIS!!'],
       ];
-      const idx = Math.min(cards.length - 1, Math.floor(c.step));
+      const [bx, by, btxt] = bubbles[idx];
+      ctx.font = 'bold 7px monospace';
+      const bw = Math.max(58, btxt.length * 4.7 + 12);
+      const bdx = Math.max(8, Math.min(312 - bw, bx));
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(bdx, by, bw, 15);
+      ctx.strokeStyle = '#0d0812';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(bdx, by, bw, 15);
+      ctx.fillStyle = '#0d0812';
+      ctx.fillText(btxt, bdx + 6, by + 10);
+
+      const cards = [
+        { title: 'ZACK & BLUE — ESTRADA ABERTA', body: 'Zack finalmente realizou o sonho de dirigir um conversível vermelho pela costa — enquanto humanos acenam da calçada e Blue cochila ao lado.' },
+        { title: 'UNDYNE, ALPHYS & BLUE — PRAIA DO SOL', body: this.flags.blueUndyneDateDone ? 'Depois daquele encontro em Hotland, os três vivem marcando tardes na praia enquanto Undyne impressiona as crianças humanas.' : 'Undyne enfim mostrou o oceano de verdade para Alphys e Blue — ninguém quis voltar antes do anoitecer.' },
+        { title: 'GRILLBY & MUFFET — DUELO NA RUA', body: 'Grillby e Muffet discutiam para ver quem conquistava mais clientes humanos... até todos rirem e gritarem para abrirem um café juntos!' },
+        { title: 'GUARDA CANINA — PARQUE DA SUPERFÍCIE', body: 'Dogamy, Dogaressa e Greater Dog viraram estrelas do parque local — e o pescoço de Lesser Dog cresceu até as nuvens de tanto cafuné humano!' },
+        { title: 'SNOWDRAKE & ICE CAP — NOITE DE COMÉDIA', body: 'Pela primeira vez, as piadas frias de Snowdrake arrancaram gargalhadas reais de uma plateia cheia de humanos e monstros.' },
+        { title: 'NAPSTABLOOK & SHYREN — FESTIVAL AO AR LIVRE', body: 'O coral de Shyren com as batidas de Napstablook transformou a praça da cidade em um festival inteiro dançando sob as estrelas.' },
+        { title: 'TEMMIE, NICE CREAM & BURGERPANTS — FEIRA', body: 'Flocos Temmie, sorvetes com elogio e hambúrgueres de última hora viraram sensação entre os turistas humanos.' },
+        { title: 'BRATTY, CATTY & MAD DUMMY — SHOPPING', body: 'A lojinha mais caótica da superfície abriu finalmente — com fila de adolescentes humanos querendo o estilo das duas.' },
+        { title: 'METTATON & CIA — TURNÊ NA SUPERFÍCIE', body: 'O show de Mettaton ganhou palcos ao ar livre, luzes de verdade e plateias lotadas de monstros e humanos aplaudindo juntos.' },
+        { title: 'TORIEL & ASGORE — NOVA ESCOLA', body: this.flags.torielStayChoice === 'stay' ? 'Abriram uma escola com jardim florido, cheiro de torta e crianças humanas e monstros aprendendo juntas.' : 'Recomeçaram na superfície celebrando cada passo da paz conquistada juntos.' },
+        { title: 'SHATTEREDTALE — FIM VERDADEIRO', body: 'Obrigado por caminhar com cada um deles pelas Ruínas, Snowdin, Waterfall, Hotland, True Lab e New Home!' },
+      ];
       const card = cards[idx];
-      drawPortrait(ctx, card.portrait, 132, 34, 56);
+      ctx.fillStyle = '#08060c';
+      ctx.fillRect(14, 146, 292, 82);
+      ctx.strokeStyle = '#ffe44d';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(14, 146, 292, 82);
       ctx.fillStyle = '#ffe44d';
-      ctx.font = 'bold 10px monospace';
-      ctx.fillText(card.title, 40, 118);
-      this.drawWrappedText(ctx, card.body, 40, 140, 240, 13, '#ffffff', 9);
+      ctx.font = 'bold 9px monospace';
+      ctx.fillText(card.title, 24, 162);
+      this.drawWrappedText(ctx, card.body, 24, 178, 272, 12, '#ffffff', 8.5);
       ctx.fillStyle = '#8b7ea8';
       ctx.font = '8px monospace';
-      ctx.fillText(`CRÉDITOS (${idx + 1}/${cards.length})  [Z / Clique] Próximo ▼`, 40, 214);
+      ctx.fillText(`CENA ${idx + 1}/${cards.length}  [Z / Clique] Próximo ▼`, 152, 218);
       return;
     }
 
     if (c.kind === 'neutral_epilogue') {
       ctx.fillStyle = '#120d1e';
       ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
-      drawPortrait(ctx, 'blue_serious', 132, 30, 56);
+      if (Math.floor(this.totalTime * 2.5) % 2 === 0) {
+        ctx.fillStyle = '#38b6ff';
+        ctx.fillRect(14, 12, 6, 6);
+      }
+      ctx.fillStyle = '#8ad4ff';
+      ctx.font = 'bold 7px monospace';
+      ctx.fillText('CHAMADA CONECTADA — SUBTERRÂNEO', 24, 18);
+      drawPortrait(ctx, 'blue_serious', 132, 32, 56);
       ctx.fillStyle = '#08060c';
       ctx.fillRect(14, 134, 292, 94);
       ctx.strokeStyle = '#38b6ff';
@@ -6360,10 +7810,12 @@ export class ShatteredtaleEngine {
         `* "Toriel: ${this.flags.torielOutcome === 'spared' ? 'segura nas Ruínas' : 'ausente'}. Zack: ${
           this.flags.zackOutcome === 'spared' ? 'tentando manter o povo unido' : 'perdido na neve'
         }. Undyne: ${this.flags.undyneOutcome === 'spared' ? 'furiosa, mas inteira' : 'caída'}."`,
-        `* "Você ${this.flags.floweyEndChoice === 'killed' ? 'acabou com Flowey' : 'poupou aquela flor maluca'}. Talvez em outra linha do tempo você tente de verdade."`,
-        creditsCard(this.flags, 'neutral'),
+        `* "Muffet: ${this.flags.muffetOutcome === 'spared' ? 'faturando firme' : 'silenciosa'}. Mettaton: ${
+          this.flags.mettatonOutcome === 'spared' ? 'prometendo turnê' : 'fora do ar'
+        }. Gerson e Alphys continuam de olho nas fendas."`,
+        `* "Você ${this.flags.floweyEndChoice === 'killed' ? 'acabou com Flowey' : 'poupou aquela flor maluca'}. ${creditsCard(this.flags, 'neutral')}"`,
       ];
-      this.drawWrappedText(ctx, messages[Math.min(c.step, 3)], 24, 154, 272, 13, '#ffffff', 9);
+      this.drawWrappedText(ctx, messages[Math.min(c.step, 3)], 24, 152, 272, 12, '#ffffff', 8.5);
       ctx.fillStyle = '#ffe44d';
       ctx.font = '8px monospace';
       ctx.fillText('[Z / Clique] Encerrar Rota Neutra ▼', 138, 218);
@@ -6371,8 +7823,11 @@ export class ShatteredtaleEngine {
     }
 
     if (c.kind === 'genocide_chara') {
-      ctx.fillStyle = '#040206';
-      ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+      const shake = c.step === 3 && c.timer < 0.7 ? Math.round(Math.sin(this.totalTime * 65) * 6 * (1 - c.timer / 0.7)) : 0;
+      ctx.save();
+      ctx.translate(shake, c.step === 3 && c.timer < 0.5 ? -shake / 2 : 0);
+      ctx.fillStyle = c.step === 3 && c.timer < 0.14 ? '#ff2233' : '#040206';
+      ctx.fillRect(-8, -8, LOGICAL_WIDTH + 16, LOGICAL_HEIGHT + 16);
       ctx.fillStyle = '#d92638';
       ctx.font = '7px monospace';
       ctx.fillText(creditsCard(this.flags, 'genocide'), 14, 14);
@@ -6406,6 +7861,42 @@ export class ShatteredtaleEngine {
         ctx.font = '8px monospace';
         ctx.fillText('[Z / Clique] Continuar ▼', 174, 218);
       }
+      if (c.step === 3) {
+        if (c.timer < 0.18) {
+          ctx.fillStyle = '#ff2233';
+          ctx.fillRect(148, 52, 5, 5);
+          ctx.fillRect(166, 52, 5, 5);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(149, 53, 2, 2);
+          ctx.fillRect(167, 53, 2, 2);
+        }
+        const p = Math.min(1, c.timer / 0.28);
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 10 * (1 - Math.min(0.65, c.timer * 0.6));
+        ctx.beginPath();
+        ctx.moveTo(20, 12);
+        ctx.lineTo(20 + p * 286, 12 + p * 218);
+        ctx.stroke();
+        ctx.strokeStyle = '#ff2233';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(14, 18);
+        ctx.lineTo(14 + p * 290, 18 + p * 214);
+        ctx.stroke();
+        if (c.timer > 0.22) {
+          ctx.strokeStyle = '#ff4d5e';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(160, 120);
+          ctx.lineTo(132, 72);
+          ctx.moveTo(160, 120);
+          ctx.lineTo(212, 100);
+          ctx.moveTo(160, 120);
+          ctx.lineTo(140, 186);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
     }
     } finally {
       ctx.restore();
@@ -6441,6 +7932,36 @@ export class ShatteredtaleEngine {
         this.renderBattle(ctx, this.battle);
       } else if (this.mode !== 'title') {
         this.renderOverworld(ctx);
+        if (this.torielFireballTimer > 0) {
+          const progress = 1 - this.torielFireballTimer / 1.05;
+          const fx = Math.round(320 - progress * 240);
+          const fy = Math.round(92 + Math.sin(progress * Math.PI) * -10);
+          ctx.save();
+          if (progress > 0.55 && progress < 0.72) {
+            ctx.fillStyle = `rgba(255, 196, 80, ${0.42 * (1 - (progress - 0.55) / 0.17)})`;
+            ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+          }
+          // Glowing fireball trail knocking Flowey off-screen
+          ctx.fillStyle = 'rgba(255, 120, 28, 0.55)';
+          ctx.beginPath();
+          ctx.arc(fx + 14, fy, 12, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#ff9632';
+          ctx.beginPath();
+          ctx.arc(fx, fy, 11, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#fff5b8';
+          ctx.beginPath();
+          ctx.arc(fx - 2, fy - 1, 5, 0, Math.PI * 2);
+          ctx.fill();
+          if (progress > 0.55) {
+            const flx = Math.round(140 - (progress - 0.55) * 320);
+            drawFlowey(ctx, flx, fy - 12, this.totalTime * 6, 'hesitant');
+            const torX = Math.round(318 - Math.min(1, (progress - 0.45) / 0.5) * 116);
+            drawToriel(ctx, torX, fy - 14, 'left', this.totalTime * 5);
+          }
+          ctx.restore();
+        }
         if (this.mode === 'dialogue') {
           this.renderDialogueBox(ctx);
         } else if (this.mode === 'menu') {
@@ -6449,6 +7970,223 @@ export class ShatteredtaleEngine {
       }
 
       this.resetCanvasBaseline(ctx);
+      if (this.surpriseOverlayTimer > 0 && this.surpriseOverlayKind !== 'none') {
+        ctx.save();
+        const k = this.surpriseOverlayKind;
+        if (k === 'blue') {
+          const p = 1 - this.surpriseOverlayTimer / 1.05;
+          const eased = 1 - Math.pow(1 - Math.min(1, p * 1.15), 3);
+          const sx = Math.round(316 - eased * 136);
+          const walkPhase = p < 0.78 ? this.totalTime * 10 : 0;
+          ctx.fillStyle = 'rgba(0,0,0,0.52)';
+          ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+          ctx.fillStyle = '#1b2238';
+          ctx.fillRect(0, 104, LOGICAL_WIDTH, 18);
+          drawFrisk(ctx, 114, 92, 'right', 0);
+          drawRoomObject(ctx, { id: 'ov_bl', x: sx, y: 88 + Math.round(Math.abs(Math.sin(walkPhase)) * -2), w: 18, h: 24, solid: false, sprite: 'blue_npc', onInteractId: '' }, this.totalTime);
+          ctx.fillStyle = '#38b6ff';
+          ctx.fillRect(sx + 5, 93, 3, 2);
+          if (p > 0.65) {
+            ctx.fillStyle = '#ffe44d';
+            ctx.font = 'bold 12px monospace';
+            ctx.fillText('!', sx + 6, 80);
+          }
+        } else if (k === 'undyne') {
+          const p = 1 - this.surpriseOverlayTimer / 1.15;
+          const shake = p > 0.25 && p < 0.65 ? Math.round(Math.sin(this.totalTime * 70) * 4 * (1 - p)) : 0;
+          ctx.save();
+          ctx.translate(shake, Math.round(shake * 0.5));
+          const spearX = Math.round(-120 + Math.min(1, p * 2.1) * 460);
+          ctx.fillStyle = p > 0.3 && p < 0.42 ? 'rgba(94,230,255,0.45)' : 'rgba(2,10,24,0.68)';
+          ctx.fillRect(-8, -8, LOGICAL_WIDTH + 16, LOGICAL_HEIGHT + 16);
+          // Glowing cyan horizontal spear tearing across the screen
+          ctx.fillStyle = 'rgba(94,230,255,0.28)';
+          ctx.fillRect(spearX - 54, 102, 128, 16);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(spearX - 40, 108, 106, 4);
+          ctx.fillStyle = '#5ee6ff';
+          ctx.beginPath();
+          ctx.moveTo(spearX + 64, 101);
+          ctx.lineTo(spearX + 94, 110);
+          ctx.lineTo(spearX + 64, 119);
+          ctx.closePath();
+          ctx.fill();
+          if (p > 0.32) {
+            for (let s = 0; s < 10; s++) {
+              const ang = (s / 10) * Math.PI * 2;
+              const dist = (p - 0.32) * 85;
+              ctx.fillStyle = s % 2 === 0 ? '#5ee6ff' : '#ffe44d';
+              ctx.fillRect(Math.round(160 + Math.cos(ang) * dist), Math.round(110 + Math.sin(ang) * dist * 0.6), 4, 4);
+            }
+          }
+          ctx.restore();
+        } else if (k === 'asgore_mercy') {
+          const p = 1 - this.surpriseOverlayTimer / 1.3;
+          // Clean animated red-gold trident slash breaking the MERCY button rectangle into shards
+          const mercyX = 236;
+          const mercyY = 205;
+          const mercyW = 72;
+          const mercyH = 24;
+          if (p < 0.35) {
+            // Sweeping glowing trident arc descending onto MERCY
+            const sweep = p / 0.35;
+            ctx.strokeStyle = 'rgba(255,106,34,0.45)';
+            ctx.lineWidth = 10;
+            ctx.beginPath();
+            ctx.arc(265, 195, 58, -Math.PI * 0.9, -Math.PI * 0.9 + sweep * Math.PI * 0.95);
+            ctx.stroke();
+            ctx.strokeStyle = '#ff2233';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(265, 195, 58, -Math.PI * 0.9, -Math.PI * 0.9 + sweep * Math.PI * 0.95);
+            ctx.stroke();
+            ctx.fillStyle = '#0d0812';
+            ctx.fillRect(mercyX, mercyY, mercyW, mercyH);
+            ctx.strokeStyle = '#ff9632';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(mercyX, mercyY, mercyW, mercyH);
+          } else {
+            // Shattering MERCY button halves + tumbling pixel shards + flash
+            const sp = (p - 0.35) / 0.65;
+            if (sp < 0.22) {
+              ctx.fillStyle = `rgba(255,220,160,${0.55 * (1 - sp / 0.22)})`;
+              ctx.fillRect(mercyX - 10, mercyY - 12, mercyW + 20, mercyH + 24);
+            }
+            ctx.save();
+            ctx.translate(mercyX + 14 - sp * 18, mercyY + 12 + sp * 16);
+            ctx.rotate(-sp * 0.5);
+            ctx.fillStyle = '#240f08';
+            ctx.fillRect(-16, -10, 32, 20);
+            ctx.strokeStyle = '#ff9632';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(-16, -10, 32, 20);
+            ctx.restore();
+            ctx.save();
+            ctx.translate(mercyX + 54 + sp * 20, mercyY + 12 + sp * 18);
+            ctx.rotate(sp * 0.55);
+            ctx.fillStyle = '#240f08';
+            ctx.fillRect(-16, -10, 32, 20);
+            ctx.strokeStyle = '#ff9632';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(-16, -10, 32, 20);
+            ctx.restore();
+            for (let s = 0; s < 10; s++) {
+              const ang = (s / 10) * Math.PI * 2;
+              const dist = sp * (24 + (s % 3) * 14);
+              const sx = mercyX + mercyW / 2 + Math.cos(ang) * dist;
+              const sy = mercyY + mercyH / 2 + Math.sin(ang) * dist * 0.7 + sp * sp * 18;
+              ctx.fillStyle = s % 2 === 0 ? '#ff6a22' : '#ffe44d';
+              ctx.fillRect(Math.round(sx - 2), Math.round(sy - 2), 4, 4);
+            }
+          }
+        } else if (k === 'toriel_interrupt') {
+          const p = 1 - this.surpriseOverlayTimer / 1.2;
+          // Full-frame golden theatrical stage prevents duplicate/black overworld Asgore sprite
+          ctx.fillStyle = '#18100d';
+          ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+          ctx.fillStyle = '#2a1a12';
+          ctx.fillRect(0, 124, LOGICAL_WIDTH, 116);
+          ctx.fillStyle = 'rgba(255,190,65,0.22)';
+          ctx.fillRect(0, 0, LOGICAL_WIDTH, 124);
+          // Single Asgore sprite pushed back by Toriel's fireball
+          const asgX = Math.round(212 + (p > 0.35 ? Math.min(1, (p - 0.35) / 0.4) * 38 : 0));
+          drawRoomObject(ctx, { id: 'ti_asg', x: asgX, y: 88, w: 24, h: 32, solid: false, sprite: 'asgore_npc', onInteractId: '' }, this.totalTime);
+          drawFrisk(ctx, 134, 98, 'right', 0);
+          if (p < 0.45) {
+            const fx = Math.round(28 + (p / 0.45) * (asgX - 28));
+            ctx.fillStyle = 'rgba(255,120,28,0.5)';
+            ctx.beginPath(); ctx.arc(fx - 10, 104, 13, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#ff9632';
+            ctx.beginPath(); ctx.arc(fx, 104, 11, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#fff5b8';
+            ctx.beginPath(); ctx.arc(fx + 2, 103, 5, 0, Math.PI * 2); ctx.fill();
+          } else {
+            if (p < 0.56) {
+              ctx.fillStyle = `rgba(255,220,120,${0.6 * (1 - (p - 0.45) / 0.11)})`;
+              ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+            }
+            const tx = Math.round(48 + Math.min(1, (p - 0.45) / 0.35) * 116);
+            drawToriel(ctx, tx, 90, 'right', this.totalTime * 6);
+            drawRoomObject(ctx, { id: 'ti_al', x: 38, y: 98, w: 18, h: 20, solid: false, sprite: 'alphys_npc', onInteractId: '' }, this.totalTime);
+            drawRoomObject(ctx, { id: 'ti_un', x: 64, y: 92, w: 18, h: 24, solid: false, sprite: 'undyne_npc', onInteractId: '' }, this.totalTime);
+            drawRoomObject(ctx, { id: 'ti_bl', x: 88, y: 96, w: 16, h: 20, solid: false, sprite: 'blue_npc', onInteractId: '' }, this.totalTime);
+            drawRoomObject(ctx, { id: 'ti_zk', x: 108, y: 94, w: 16, h: 22, solid: false, sprite: 'zack_npc', onInteractId: '' }, this.totalTime);
+          }
+        } else if (k === 'barrier_shatter') {
+          const p = 1 - this.surpriseOverlayTimer / 1.5;
+          ctx.fillStyle = `rgba(255,255,255,${Math.min(0.9, Math.sin(p * Math.PI) * 0.85)})`;
+          ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+          for (let i = 0; i < 16; i++) {
+            const ang = (i / 16) * Math.PI * 2;
+            const dist = p * (90 + (i % 4) * 28);
+            const sx = 160 + Math.cos(ang) * dist;
+            const sy = 120 + Math.sin(ang) * dist * 0.7;
+            ctx.fillStyle = i % 2 === 0 ? '#5ee6ff' : '#ffe44d';
+            ctx.fillRect(Math.round(sx - 4), Math.round(sy - 4), 8, 8);
+          }
+        } else if (k === 'brothers_bridge') {
+          const p = 1 - this.surpriseOverlayTimer / 1.25;
+          const eased = 1 - Math.pow(1 - Math.min(1, p * 1.15), 3);
+          const bx = Math.round(28 + eased * 72);
+          const zx = Math.round(274 - eased * 72);
+          const bobB = p < 0.8 ? Math.round(Math.abs(Math.sin(this.totalTime * 9)) * -2) : 0;
+          const bobZ = p < 0.8 ? Math.round(Math.abs(Math.sin(this.totalTime * 11)) * -3) : 0;
+          ctx.fillStyle = 'rgba(10,16,32,0.55)';
+          ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+          ctx.fillStyle = '#4f3a2e';
+          ctx.fillRect(0, 108, LOGICAL_WIDTH, 18);
+          ctx.fillStyle = '#735645';
+          ctx.fillRect(0, 110, LOGICAL_WIDTH, 2);
+          drawFrisk(ctx, 152, 92, 'right', 0);
+          drawRoomObject(ctx, { id: 'bb_b', x: bx, y: 88 + bobB, w: 18, h: 24, solid: false, sprite: 'blue_npc', onInteractId: '' }, this.totalTime);
+          drawRoomObject(ctx, { id: 'bb_z', x: zx, y: 84 + bobZ, w: 18, h: 26, solid: false, sprite: 'zack_npc', onInteractId: '' }, this.totalTime);
+          if (p > 0.65) {
+            ctx.fillStyle = '#ffe44d';
+            ctx.font = 'bold 10px monospace';
+            ctx.fillText('!', zx + 6, 76);
+          }
+        } else if (k === 'kitchen_burst') {
+          const p = 1 - this.surpriseOverlayTimer / 1.2;
+          ctx.fillStyle = `rgba(255,90,40,${0.4 * (1 - p)})`;
+          ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+          for (let s = 0; s < 10; s++) {
+            const sx = 160 + Math.cos(s * 0.9) * p * 95;
+            const sy = 120 + Math.sin(s * 0.9) * p * 65;
+            ctx.fillStyle = s % 2 === 0 ? '#ffe44d' : '#ff6a22';
+            ctx.fillRect(Math.round(sx), Math.round(sy), 6, 6);
+          }
+        } else if (k === 'kid_fall') {
+          const p = 1 - this.surpriseOverlayTimer / 1.45;
+          const shake = Math.round(Math.sin(this.totalTime * 55) * 3 * (1 - p * 0.5));
+          ctx.save();
+          ctx.translate(shake, 0);
+          ctx.fillStyle = 'rgba(4,12,28,0.68)';
+          ctx.fillRect(-8, -8, LOGICAL_WIDTH + 16, LOGICAL_HEIGHT + 16);
+          // Cliff bridge edge
+          ctx.fillStyle = '#31446b';
+          ctx.fillRect(0, 96, 178, 20);
+          ctx.fillStyle = '#1b2640';
+          ctx.fillRect(0, 116, 168, 124);
+          // Frisk leaning near the edge
+          drawFrisk(ctx, 148, 82, 'right', 0);
+          // Monster Kid slipping and dangling below bridge edge
+          const ky = Math.round(84 + Math.min(1, p * 1.4) * 38 + Math.sin(this.totalTime * 16) * 2);
+          drawRoomObject(ctx, { id: 'kf_kid', x: 170, y: ky, w: 16, h: 18, solid: false, sprite: 'kid_monster_npc', onInteractId: '' }, this.totalTime);
+          ctx.fillStyle = '#ffe44d';
+          ctx.font = 'bold 9px monospace';
+          ctx.fillText('SOCORRO!!', 194, ky + 6);
+          ctx.restore();
+        } else if (k === 'kid_save') {
+          const p = 1 - this.surpriseOverlayTimer / 1.15;
+          ctx.fillStyle = `rgba(94,230,255,${0.32 * (1 - p)})`;
+          ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+          ctx.fillStyle = '#ffe44d';
+          ctx.font = 'bold 10px monospace';
+          ctx.fillText('♥ SALVO!', 134, Math.round(126 - p * 34));
+        }
+        ctx.restore();
+      }
+
       if (this.alertFlashTimer > 0) {
         ctx.fillStyle = '#ff2233';
         ctx.fillRect(Math.round(this.playerX + 4), Math.round(this.playerY - 12), 8, 10);
@@ -6594,6 +8332,14 @@ export class ShatteredtaleEngine {
 
     for (const obj of room.objects) {
       if (!isObjectVisible(obj, this.flags)) continue;
+      // Avoid duplicating Blue & Zack standing behind their animated bridge slide-in overlay
+      if (
+        this.surpriseOverlayTimer > 0 &&
+        this.surpriseOverlayKind === 'brothers_bridge' &&
+        (obj.id === 'blue_bridge_npc' || obj.id === 'zack_bridge_npc')
+      ) {
+        continue;
+      }
       // Genocida: moradores somem das ruas e deixam um aviso no lugar.
       const gone = ['town_bunny', 'town_kid', 'resort_npc'].includes(obj.sprite as string) && routeTone(this.flags) === 'genocide';
       drawRoomObject(ctx, gone ? { ...obj, sprite: 'zp_sign' } : obj, this.totalTime);
@@ -6626,15 +8372,86 @@ export class ShatteredtaleEngine {
 
     drawAmbientParticles(ctx, this.roomId, room.width, room.height, room.tiles, this.totalTime);
 
+    // Render items discarded on the exact floor coordinates of this room
+    const droppedHere = this.getDroppedItemsInRoom(this.roomId);
+    for (const drop of droppedHere) {
+      const shimmer = Math.sin(this.totalTime * 6 + drop.x) > 0;
+      ctx.fillStyle = 'rgba(0,0,0,0.35)';
+      ctx.fillRect(drop.x + 2, drop.y + 9, 10, 4);
+      ctx.fillStyle = shimmer ? '#ffe44d' : '#c48f3d';
+      ctx.fillRect(drop.x + 3, drop.y + 4, 8, 7);
+      ctx.fillStyle = '#6e3a1e';
+      ctx.fillRect(drop.x + 5, drop.y + 2, 4, 2);
+      ctx.fillStyle = shimmer ? '#ffffff' : '#ffe97d';
+      ctx.fillRect(drop.x + 6, drop.y + 6, 2, 2);
+    }
+
     // Subtle contextual [Z] prompt above interactive target in overworld
     if (this.mode === 'overworld' && this.fadeDir === 'none') {
-      const target = this.getNearbyInteractTarget(room);
-      if (target) {
-        drawInteractionHint(ctx, target.x + target.w / 2, target.y, this.totalTime);
+      const nearDrop = this.findNearbyDroppedItem();
+      if (nearDrop) {
+        drawInteractionHint(ctx, nearDrop.x + 7, nearDrop.y, this.totalTime);
+      } else {
+        const target = this.getNearbyInteractTarget(room);
+        if (target) {
+          drawInteractionHint(ctx, target.x + target.w / 2, target.y, this.totalTime);
+        }
       }
     }
 
     ctx.restore();
+
+    // True Lab escalating psychological horror atmosphere (vignette + scanlines + shadow tension driven by keys found)
+    if (this.roomId.startsWith('true_lab_')) {
+      const keysFound =
+        (this.flags.trueLabRedKey ? 1 : 0) +
+        (this.flags.trueLabYellowKey ? 1 : 0) +
+        (this.flags.trueLabGreenKey ? 1 : 0) +
+        (this.flags.trueLabBlueKey ? 1 : 0);
+      const tension = this.flags.trueLabPowerRestored ? 0 : 0.08 + keysFound * 0.04;
+      const flicker = Math.sin(this.totalTime * 19.3) * Math.sin(this.totalTime * 7.1);
+      const darkAlpha = this.flags.trueLabPowerRestored
+        ? 0.07
+        : flicker > 0.72
+          ? Math.min(0.54, 0.34 + tension)
+          : Math.min(0.38, 0.18 + tension * 0.7);
+      ctx.save();
+      ctx.fillStyle = this.flags.trueLabPowerRestored
+        ? `rgba(180,255,210,${darkAlpha})`
+        : `rgba(6,16,14,${darkAlpha})`;
+      ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+      if (!this.flags.trueLabPowerRestored) {
+        // Subtle CRT/fluorescent scanlines
+        ctx.fillStyle = 'rgba(0,0,0,0.09)';
+        for (let sy = 0; sy < LOGICAL_HEIGHT; sy += 4) {
+          ctx.fillRect(0, sy, LOGICAL_WIDTH, 1);
+        }
+        // Creeping radial vignette intensifying with each key collected
+        const grad = ctx.createRadialGradient(
+          LOGICAL_WIDTH / 2,
+          LOGICAL_HEIGHT / 2,
+          62 - keysFound * 6,
+          LOGICAL_WIDTH / 2,
+          LOGICAL_HEIGHT / 2,
+          178
+        );
+        grad.addColorStop(0, 'rgba(0,0,0,0)');
+        grad.addColorStop(1, `rgba(2,8,6,${0.42 + keysFound * 0.08})`);
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+        if (flicker > 0.85) {
+          ctx.fillStyle = 'rgba(130,255,190,0.06)';
+          ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+        }
+        // Brief peripheral shadow pass (no jumpscare) when 2+ keys are found
+        if (keysFound >= 2 && Math.sin(this.totalTime * 0.9) > 0.92) {
+          const sx = Math.round(((Math.sin(this.totalTime * 3.1) + 1) * 0.5) * (LOGICAL_WIDTH - 28));
+          ctx.fillStyle = 'rgba(10,18,16,0.32)';
+          ctx.fillRect(sx, 28, 18, 44);
+        }
+      }
+      ctx.restore();
+    }
   }
 
   private getDialogueLayout(line: DialogueLine): {
@@ -7005,7 +8822,7 @@ export class ShatteredtaleEngine {
           : 'MTT PLANTÃO URGENTE';
       ctx.fillText(showTitle, 20, 16);
       ctx.fillStyle = '#ffe44d';
-      ctx.fillText(`IBOPE: ${b.exMode ? b.exRatings : b.ratings + '%'}`, 234, 16);
+      ctx.fillText(`IBOPE: ${b.exMode ? (b.exDisplayedRatings ?? b.exRatings) : b.ratings + '%'}`, 234, 16);
     } else {
       // Entrada: o inimigo desce e surge em meio segundo (chefes, com clarão).
       const intro = Math.min(1, (this.totalTime - (b.introAt ??= this.totalTime)) / 0.5);
@@ -7031,12 +8848,54 @@ export class ShatteredtaleEngine {
           ? (b.transformTimer ?? 0) < 3.6
             ? 'tired'
             : 'undying'
+          : b.enemyId === 'mettaton_boss' && b.exMode && (b.exLimbs ?? 0) >= 2
+          ? 'limbs_off'
+          : b.duo && (b.duo.sparedA || b.duo.defeatedA) && !(b.duo.sparedB || b.duo.defeatedB)
+          ? 'only_b'
+          : b.duo && (b.duo.sparedB || b.duo.defeatedB) && !(b.duo.sparedA || b.duo.defeatedA)
+          ? 'only_a'
           : b.subPhase === 'dodge'
           ? 'attacking'
           : b.mood === 'normal' && routeTone(this.flags) === 'genocide'
           ? 'angry'
           : b.mood;
       drawBattleSprite(ctx, b.enemyId, spriteX, 50, this.totalTime, spriteHurt, b.spareable, resolvedMood);
+      if (b.duo) {
+        // Individual partner HP & status bars above the battle box
+        const drawDuoBar = (
+          bx: number,
+          name: string,
+          hp: number,
+          maxHp: number,
+          gone: boolean,
+          spared: boolean,
+          ready: boolean,
+          targeted: boolean
+        ) => {
+          ctx.fillStyle = gone ? '#665e73' : ready ? '#ffe44d' : targeted ? '#5ee6ff' : '#ffffff';
+          ctx.font = 'bold 6px monospace';
+          const tag = gone ? (spared ? 'POUP.' : 'KO') : ready ? `${name}*` : name;
+          ctx.fillText(targeted && !gone ? `►${tag}` : tag, bx, 93);
+          ctx.fillStyle = '#33202a';
+          ctx.fillRect(bx, 95, 68, 4);
+          if (!gone) {
+            ctx.fillStyle = ready ? '#ffe44d' : '#44e064';
+            ctx.fillRect(bx, 95, Math.max(1, Math.round((hp / maxHp) * 68)), 4);
+          }
+        };
+        drawDuoBar(38, b.duo.nameA, b.duo.hpA, b.duo.maxHpA, b.duo.sparedA || b.duo.defeatedA, b.duo.sparedA, b.duo.spareableA, b.duo.targetIdx === 0);
+        drawDuoBar(214, b.duo.nameB, b.duo.hpB, b.duo.maxHpB, b.duo.sparedB || b.duo.defeatedB, b.duo.sparedB, b.duo.spareableB, b.duo.targetIdx === 1);
+        if (b.duo.partnerSpeech && b.duo.partnerSpeechTimer && b.duo.partnerSpeechTimer > 0) {
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(198, 28, 114, 18);
+          ctx.strokeStyle = '#0d0812';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(198, 28, 114, 18);
+          ctx.fillStyle = '#0d0812';
+          ctx.font = 'bold 6px monospace';
+          ctx.fillText(b.duo.partnerSpeech, 203, 39);
+        }
+      }
       ctx.restore();
       if (intro < 1 && b.enemyId.endsWith('_boss')) {
         ctx.fillStyle = `rgba(255,255,255,${(1 - intro) * 0.5})`;
@@ -7132,13 +8991,14 @@ export class ShatteredtaleEngine {
         );
       }
       if (b.enemyId === 'mettaton_boss') {
+        const shownEx = b.exDisplayedRatings ?? b.exRatings;
         ctx.fillStyle = '#ff66b2';
         ctx.font = 'bold 8px monospace';
-        ctx.fillText(`IBOPE: ${b.exMode ? b.exRatings : b.ratings + '%'}`, 230, 16);
+        ctx.fillText(`IBOPE: ${b.exMode ? shownEx : b.ratings + '%'}`, 230, 16);
         ctx.fillStyle = '#2b1929';
         ctx.fillRect(230, 20, 70, 5);
-        ctx.fillStyle = (b.exMode ? b.exRatings >= 10000 : b.ratings >= 100) ? '#ffe44d' : '#ff66b2';
-        ctx.fillRect(230, 20, Math.round((b.exMode ? Math.min(1, b.exRatings / 10000) : Math.min(100, b.ratings) / 100) * 70), 5);
+        ctx.fillStyle = (b.exMode ? shownEx >= 10000 : b.ratings >= 100) ? '#ffe44d' : '#ff66b2';
+        ctx.fillRect(230, 20, Math.round((b.exMode ? Math.min(1, shownEx / 10000) : Math.min(100, b.ratings) / 100) * 70), 5);
       }
     }
 
@@ -7244,44 +9104,123 @@ export class ShatteredtaleEngine {
         );
       }
     } else if (b.subPhase === 'show_cooking') {
+      const stage = b.cookingStage ?? 1;
       ctx.fillStyle = '#ffe44d';
       ctx.font = 'bold 7px monospace';
-      ctx.fillText(`INGREDIENTES: ${b.cookingScore}/10`, box.x + 8, box.y + 12);
+      ctx.fillText(`ETAPA ${stage}/3  PTS: ${b.cookingScore}/16`, box.x + 8, box.y + 12);
+      if ((b.cookingCombo ?? 0) >= 2 && stage !== 2) {
+        ctx.fillStyle = '#ff66b2';
+        ctx.fillText(`x${b.cookingCombo}`, box.x + 148, box.y + 12);
+      }
+      ctx.fillStyle = '#ffe44d';
       ctx.fillText(`${b.cookingTimer.toFixed(1)}s`, box.x + box.w - 30, box.y + 12);
-      // Player catcher tray + mini heart
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(Math.round(b.cookingPlayerX - 16), 174, 32, 4);
-      drawSoul(ctx, b.cookingPlayerX, 169, '#ff2233');
-      // Falling ingredients & sparks
-      for (const item of b.cookingItems) {
-        ctx.fillStyle = item.good ? '#ffe44d' : '#ff4444';
-        ctx.fillRect(Math.round(item.x - 5), Math.round(item.y - 5), 10, 10);
-        ctx.fillStyle = '#08060c';
-        ctx.font = 'bold 6px monospace';
-        ctx.fillText(item.good ? '+' : '!', Math.round(item.x - 2), Math.round(item.y + 2));
+      if ((b.cookingFeedbackTimer ?? 0) > 0 && b.cookingFeedback) {
+        ctx.fillStyle = '#f2e8ff';
+        ctx.font = '6px monospace';
+        ctx.fillText(b.cookingFeedback, box.x + 8, box.y + 22);
+      }
+      if (stage === 2) {
+        // Medidor de temperatura do forno com zona dourada e ponteiro móvel
+        const gx = box.x + 28;
+        const gy = box.y + 42;
+        const gw = box.w - 56;
+        const gh = 14;
+        ctx.fillStyle = '#26182c';
+        ctx.fillRect(gx, gy, gw, gh);
+        const zMin = b.cookingTargetMin ?? 0.36;
+        const zMax = b.cookingTargetMax ?? 0.64;
+        ctx.fillStyle = '#ffe44d';
+        ctx.fillRect(Math.round(gx + zMin * gw), gy, Math.round((zMax - zMin) * gw), gh);
+        ctx.strokeStyle = '#ffffff';
+        ctx.strokeRect(gx, gy, gw, gh);
+        const nx = Math.round(gx + (b.cookingNeedle ?? 0.2) * gw);
+        ctx.fillStyle = '#ff3366';
+        ctx.fillRect(nx - 2, gy - 4, 4, gh + 8);
+        ctx.fillStyle = '#5cf2ff';
+        ctx.font = 'bold 7px monospace';
+        ctx.fillText(`ACERTOS NO FORNO: ${b.cookingHeatHits ?? 0}/3   [Z / Clique]`, gx + 10, gy + 28);
+      } else {
+        // Player catcher tray + mini heart
+        ctx.fillStyle = stage === 3 ? '#ff66b2' : '#ffffff';
+        ctx.fillRect(Math.round(b.cookingPlayerX - 18), 174, 36, 4);
+        drawSoul(ctx, b.cookingPlayerX, 169, '#ff2233');
+        // Falling ingredients, golden bonuses & sparks
+        for (const item of b.cookingItems) {
+          ctx.fillStyle = item.kind === 'bonus' ? '#ff66d9' : item.good ? '#ffe44d' : '#ff4444';
+          ctx.fillRect(Math.round(item.x - 6), Math.round(item.y - 5), 12, 10);
+          if (item.kind === 'bonus') {
+            ctx.strokeStyle = '#ffffff';
+            ctx.strokeRect(Math.round(item.x - 6), Math.round(item.y - 5), 12, 10);
+          }
+          ctx.fillStyle = '#08060c';
+          ctx.font = 'bold 6px monospace';
+          ctx.fillText(item.kind === 'bonus' ? '★' : item.good ? '+' : '!', Math.round(item.x - 2), Math.round(item.y + 2));
+        }
       }
     } else if (b.subPhase === 'show_news') {
+      const realTotal = b.newsBombs.filter((bm) => bm.kind !== 'decoy').length;
+      const realDone = b.newsBombs.filter((bm) => bm.kind !== 'decoy' && bm.defused && !bm.triggered).length;
       ctx.fillStyle = '#ff66b2';
       ctx.font = 'bold 7px monospace';
-      ctx.fillText(`DESARMADAS: ${b.newsDefusedCount}/4  [Z perto da bomba]`, box.x + 8, box.y + 12);
+      ctx.fillText(`ONDA ${b.newsWave ?? 1}/2  BOMBAS: ${realDone}/${realTotal} [Z]`, box.x + 8, box.y + 12);
       ctx.fillStyle = '#ffe44d';
       ctx.fillText(`${b.newsTimer.toFixed(1)}s`, box.x + box.w - 30, box.y + 12);
-      for (const bomb of b.newsBombs) {
-        ctx.fillStyle = bomb.defused ? '#44e064' : Math.sin(this.totalTime * 14) > 0 ? '#ff3344' : '#ff9632';
+      if ((b.newsFeedbackTimer ?? 0) > 0 && b.newsFeedback) {
+        ctx.fillStyle = '#ffe44d';
+        ctx.font = '6px monospace';
+        ctx.fillText(b.newsFeedback, box.x + 8, box.y + 22);
+      }
+      b.newsBombs.forEach((bomb, idx) => {
+        const isUrgent = bomb.kind === 'urgent';
+        const isDecoy = bomb.kind === 'decoy';
+        const isPair = bomb.kind === 'pair';
+        const isSelected = b.newsPairFirst === idx;
+        if (!bomb.defused && isUrgent) {
+          const pulse = 10 + Math.abs(Math.sin(this.totalTime * 16)) * 5;
+          ctx.strokeStyle = 'rgba(255,51,68,0.65)';
+          ctx.strokeRect(Math.round(bomb.x - pulse), Math.round(bomb.y - pulse), Math.round(pulse * 2), Math.round(pulse * 2));
+        }
+        if (isSelected) {
+          ctx.strokeStyle = '#5cf2ff';
+          ctx.strokeRect(Math.round(bomb.x - 11), Math.round(bomb.y - 11), 22, 22);
+        }
+        const blinkRate = isUrgent ? 24 : 11;
+        ctx.fillStyle = bomb.defused
+          ? bomb.triggered ? '#555555' : '#44e064'
+          : isDecoy
+          ? '#a985ff'
+          : isPair
+          ? '#ffe44d'
+          : Math.sin(this.totalTime * blinkRate) > 0
+          ? '#ff3344'
+          : '#ff9632';
         ctx.fillRect(Math.round(bomb.x - 8), Math.round(bomb.y - 8), 16, 16);
         ctx.strokeStyle = '#ffffff';
         ctx.lineWidth = 1;
         ctx.strokeRect(Math.round(bomb.x - 8), Math.round(bomb.y - 8), 16, 16);
         ctx.fillStyle = '#08060c';
-        ctx.font = 'bold 7px monospace';
-        ctx.fillText(bomb.defused ? 'OK' : bomb.label, Math.round(bomb.x - 6), Math.round(bomb.y + 3));
-      }
+        ctx.font = 'bold 6px monospace';
+        const txt = bomb.defused
+          ? bomb.triggered ? 'XX' : 'OK'
+          : isUrgent && bomb.fuseTimer !== undefined
+          ? `${Math.ceil(bomb.fuseTimer)}`
+          : bomb.label;
+        ctx.fillText(txt, Math.round(bomb.x - (txt.length > 1 ? 5 : 2)), Math.round(bomb.y + 2));
+      });
       drawSoul(ctx, b.soulX, b.soulY, '#ff2233');
     } else if (b.subPhase === 'fight_target') {
       ctx.strokeStyle = '#706a7a';
       ctx.strokeRect(box.x + 16, box.y + 12, box.w - 32, box.h - 24);
       ctx.fillStyle = '#2e2638';
       ctx.fillRect(box.x + box.w / 2 - 14, box.y + 14, 28, box.h - 28);
+      if (b.duo) {
+        const tgtName = b.duo.targetIdx === 0 ? b.duo.nameA : b.duo.nameB;
+        const tgtHp = b.duo.targetIdx === 0 ? b.duo.hpA : b.duo.hpB;
+        const tgtMax = b.duo.targetIdx === 0 ? b.duo.maxHpA : b.duo.maxHpB;
+        ctx.fillStyle = '#ffe44d';
+        ctx.font = 'bold 7px monospace';
+        ctx.fillText(`◄ ALVO: ${tgtName} (${tgtHp}/${tgtMax}) ►  [←/→]`, box.x + 18, box.y + 9);
+      }
       const cursorX = box.x + 18 + b.targetCursor * (box.w - 36);
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(Math.round(cursorX) - 2, box.y + 10, 4, box.h - 20);
@@ -7333,16 +9272,46 @@ export class ShatteredtaleEngine {
         }
       }
     } else if (b.subPhase === 'mercy_list') {
-      const spareColor = b.mercyDestroyed ? '#662832' : isSpareable ? '#ffe44d' : '#ffffff';
-      if (b.subIdx === 0) drawSoul(ctx, box.x + 20, box.y + 22, '#ff2233');
-      ctx.fillStyle = spareColor;
-      ctx.font = '9px monospace';
-      ctx.fillText(b.mercyDestroyed ? '* [POUPAR DESTRUÍDO]' : `* Poupar (${def.name})`, box.x + 30, box.y + 25);
+      if (b.duo) {
+        const rows: Array<{ label: string; color: string }> = [];
+        if (!b.duo.sparedA && !b.duo.defeatedA) {
+          rows.push({
+            label: `* Poupar (${b.duo.nameA})`,
+            color: b.duo.spareableA ? '#ffe44d' : '#ffffff',
+          });
+        }
+        if (!b.duo.sparedB && !b.duo.defeatedB) {
+          rows.push({
+            label: `* Poupar (${b.duo.nameB})`,
+            color: b.duo.spareableB ? '#ffe44d' : '#ffffff',
+          });
+        }
+        if (def.fleeable) {
+          rows.push({ label: '* Fugir', color: '#ffffff' });
+        }
+        rows.forEach((r, idx) => {
+          const ry = box.y + 20 + idx * 16;
+          if (idx === b.subIdx) drawSoul(ctx, box.x + 20, ry - 3, '#ff2233');
+          ctx.fillStyle = idx === b.subIdx && r.color === '#ffffff' ? '#ffe44d' : r.color;
+          ctx.font = '8px monospace';
+          ctx.fillText(r.label, box.x + 30, ry);
+        });
+      } else {
+        const spareColor = b.mercyDestroyed ? '#662832' : isSpareable ? '#ffe44d' : '#ffffff';
+        if (b.subIdx === 0) drawSoul(ctx, box.x + 20, box.y + 22, '#ff2233');
+        ctx.fillStyle = spareColor;
+        ctx.font = '9px monospace';
+        ctx.fillText(
+          b.mercyDestroyed ? '* [POUPAR DESTRUÍDO]' : `* Poupar (${def.name})`,
+          box.x + 30,
+          box.y + 25
+        );
 
-      if (def.fleeable) {
-        if (b.subIdx === 1) drawSoul(ctx, box.x + 20, box.y + 44, '#ff2233');
-        ctx.fillStyle = b.subIdx === 1 ? '#ffe44d' : '#ffffff';
-        ctx.fillText('* Fugir', box.x + 30, box.y + 47);
+        if (def.fleeable) {
+          if (b.subIdx === 1) drawSoul(ctx, box.x + 20, box.y + 44, '#ff2233');
+          ctx.fillStyle = b.subIdx === 1 ? '#ffe44d' : '#ffffff';
+          ctx.fillText('* Fugir', box.x + 30, box.y + 47);
+        }
       }
     } else if (isDodge) {
       if (b.enemyId === 'blue_boss' && b.bluePm) {

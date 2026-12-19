@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnEnemyBullets } from './data/enemies';
 import { gateSpare, SPARE_STAGES, SpareGateState } from './spareProgress';
-import type { EnemyId } from './types';
+import { getEventDialogue } from './data/dialogues';
+import type { EnemyId, StoryFlags } from './types';
 
 const box = { x: 100, y: 100, w: 160, h: 120 };
 const all = (id: EnemyId) =>
@@ -425,7 +426,8 @@ test('Hotland: ataques próprios sem ossos e sem turno gratuito para quem fica p
   assert.notEqual(JSON.stringify(hotlandPatterns('pyrope', 0)), JSON.stringify(hotlandPatterns('pyrope', 1)));
 });
 
-import { exAct, exResolve, EX_GOAL, ExState } from './exRules';
+import { exAct, exResolve, exResolveEndOfDodge, EX_GOAL, ExState } from './exRules';
+import { getCharaComment } from './charaReactions';
 
 test('Mettaton EX: audiência responde às ações (Pose, Boast, Heel Turn) e não encerra a Genocida', () => {
   const mk = (): ExState => ({ exRatings: 2000, spareable: false, messageText: '', turnNumber: 0 });
@@ -434,7 +436,8 @@ test('Mettaton EX: audiência responde às ações (Pose, Boast, Heel Turn) e n�
   const c = mk(); exAct(c, 'boast', 1, 'pacifist'); exAct(c, 'check', 1, 'pacifist'); assert.ok(c.exRatings > 2300);
   const d = mk(); exAct(d, 'boast', 1, 'pacifist'); d.exHit = true; exAct(d, 'check', 1, 'pacifist'); assert.ok(d.exRatings < 2000);
   const e = mk(); exAct(e, 'heel_turn', 1, 'pacifist'); e.exHit = true; exAct(e, 'check', 1, 'pacifist'); assert.ok(e.exRatings > 2500);
-  const f = mk(); f.exRatings = 9500; exAct(f, 'boast', 1, 'pacifist'); exAct(f, 'check', 1, 'pacifist'); assert.ok(f.exRatings >= EX_GOAL && f.spareable);
+  const f = mk(); f.turnNumber = 6; f.exRatings = 9800; exAct(f, 'boast', 1, 'pacifist'); exAct(f, 'check', 1, 'pacifist'); assert.ok(f.exRatings >= EX_GOAL && f.spareable);
+  const f2 = mk(); f2.exRatings = 11800; exAct(f2, 'boast', 1, 'pacifist'); exAct(f2, 'check', 1, 'pacifist'); assert.ok(f2.exRatings >= 12000 && f2.spareable);
   const g = mk(); g.exRatings = 11000; exAct(g, 'pose', 0.1, 'genocide'); assert.ok(!g.spareable);
   const h = mk(); for (let i = 0; i < 40; i++) exResolve(h); assert.equal(h.exRatings, 1000); // queda lenta tem piso
 });
@@ -459,4 +462,209 @@ test('NPCs e eventos de Hotland (Alphys, culinária, notícias, resort) existem 
     assert.equal(checkCollisionAt({ ...room, objects: [] }, f, o.x, o.y, Math.min(o.w, 16), Math.min(o.h, 16)), false, `${id} em parede`);
   }
   assert.deepEqual(missing, [], 'ausentes: ' + missing.join(','));
+});
+
+test('Mettaton EX: exResolveEndOfDodge evita queda surpresa dupla ao iniciar novo AGIR', () => {
+  const s: ExState = { exRatings: 1720, spareable: false, messageText: '', turnNumber: 1 };
+  exResolveEndOfDodge(s, 'pacifist');
+  assert.equal(s.exResolvedThisTurn, true);
+  assert.equal(s.exRatings, 1500);
+  exAct(s, 'check', 1, 'pacifist');
+  assert.equal(s.exRatings, 1500, 'check após exResolveEndOfDodge não pode aplicar nova queda de -220');
+  assert.equal(s.exResolvedThisTurn, false);
+});
+
+test('Chara não comenta sobre personagens ou eventos não conhecidos no início das Ruínas', () => {
+  const f = createInitialFlags();
+  const stats = { name: 'Frisk', hp: 20, maxHp: 20, lv: 1, xp: 0, gold: 0, baseAtk: 0, baseDef: 0, weaponId: 'stick', armorId: 'bandage', droppedAnyItem: false };
+  for (let seed = 0; seed < 25; seed++) {
+    const line = getCharaComment('ruins_start', 'As Ruínas', 'pacifist', f, stats, 1, seed);
+    assert.ok(
+      !/blue|zack|undyne|alphys|gaster|mettaton/i.test(line.text),
+      `Chara não deve antecipar personagens desconhecidos: "${line.text}"`
+    );
+  }
+});
+
+test('Blue e Undyne não repetem cutscene de introdução em conversas seguintes', () => {
+  const f: StoryFlags = { ...createInitialFlags(), blueFirstMet: true, undyneAmbushDone: true };
+  f['seen_blue_first_encounter'] = 1;
+  f['seen_undyne_tall_grass_ambush'] = 1;
+  const rooms = buildAllRooms(f);
+  const blueNpc = rooms.snowdin_forest_entry.objects.find((o) => o.id === 'blue_entry_npc');
+  assert.ok(blueNpc);
+  assert.notEqual(blueNpc.onInteractId, 'blue_first_encounter');
+  const blueReplay = getEventDialogue('blue_first_encounter', f) ?? [];
+  assert.ok(blueReplay.length > 0 && !blueReplay.some((l) => l.onCompleteAction === 'mark_blue_first_met'));
+
+  const undyneNpc = rooms.waterfall_tall_grass.objects.find((o) => o.id === 'undyne_ambush_npc');
+  assert.ok(undyneNpc);
+  assert.notEqual(undyneNpc.onInteractId, 'undyne_tall_grass_ambush');
+  const undyneReplay = getEventDialogue('undyne_tall_grass_ambush', f) ?? [];
+  assert.ok(undyneReplay.length > 0 && !undyneReplay.some((l) => l.onCompleteAction === 'complete_undyne_ambush'));
+});
+
+test('Napstablook em Waterfall, múltiplos tópicos do Gerson e segredo do jardim da Toriel funcionam', () => {
+  const f = createInitialFlags();
+  const rooms = buildAllRooms(f);
+  const napsta = rooms.waterfall_garbage_shore.objects.find((o) => o.id === 'napstablook_wf_npc');
+  assert.ok(napsta, 'Napstablook deve existir em waterfall_garbage_shore');
+  assert.equal(
+    checkCollisionAt({ ...rooms.waterfall_garbage_shore, objects: [] }, f, napsta.x, napsta.y, 16, 16),
+    false,
+    'Napstablook não deve ficar preso em parede/água'
+  );
+  const napstaLines = getEventDialogue('talk_napsta_waterfall', f) ?? [];
+  assert.ok(napstaLines.some((l) => l.onCompleteAction === 'mark_napsta_waterfall_met'));
+
+  const gersonLines = getEventDialogue('talk_gerson_shop', f) ?? [];
+  const loreChoices = (gersonLines[0]?.choices ?? []).filter((c) => Array.isArray(c.reply) && c.reply.length > 0);
+  assert.ok(loreChoices.length >= 3, 'Gerson deve ter pelo menos 3 tópicos distintos de lore');
+
+  const gardenSecret = getEventDialogue('inspect_garden_secret', f) ?? [];
+  assert.ok(gardenSecret.some((l) => l.onCompleteAction === 'discover_toriel_garden_secret'));
+  const gardenSecretDone = getEventDialogue('inspect_garden_secret', { ...f, torielHomeSecretFound: true }) ?? [];
+  assert.ok(!gardenSecretDone.some((l) => l.onCompleteAction === 'discover_toriel_garden_secret'));
+});
+
+import { findSafeSpawn, getUnlockedActs, isFerryDestinationUnlocked } from './rules';
+import { tickDisplayedRatings } from './exRules';
+import { getSnowdinEventDialogue } from './data/snowdinDialogues';
+import { createInitialStats } from './constants';
+
+test('barqueiro e navegador respeitam progressão e findSafeSpawn nunca spawna em lava', () => {
+  const f = createInitialFlags();
+  assert.deepEqual(getUnlockedActs(f), {
+    snowdin: false,
+    waterfall: false,
+    hotland: false,
+    truelab: false,
+    newhome: false,
+  });
+  assert.equal(isFerryDestinationUnlocked('hotland', f), false);
+  const fSnow = { ...f, ruinsCompleted: true };
+  assert.equal(isFerryDestinationUnlocked('snowdin', fSnow), true);
+  assert.equal(isFerryDestinationUnlocked('waterfall', fSnow), false);
+  const fHot = { ...fSnow, snowdinCompleted: true, waterfallCompleted: true };
+  assert.equal(isFerryDestinationUnlocked('hotland', fHot), true);
+
+  const rooms = buildAllRooms(fHot);
+  const hotRoom = rooms.hotland_entry;
+  // (86, 174) cai em cima do tile de lava (30) — findSafeSpawn deve reposicionar fora da lava
+  const safe = findSafeSpawn(hotRoom, fHot, 86, 174);
+  const tx = Math.floor((safe.x + 8) / 16);
+  const ty = Math.floor((safe.y + 10) / 16);
+  assert.notEqual(hotRoom.tiles[ty]?.[tx], 30, 'Spawn seguro em hotland_entry não pode cair na lava');
+  assert.equal(checkCollisionAt(hotRoom, fHot, safe.x + 2, safe.y + 6, 12, 9), false);
+
+  const boatman = hotRoom.objects.find((o) => o.id === 'river_person_hotland_npc');
+  assert.ok(boatman, 'Barqueiro deve existir em hotland_entry');
+  const btx = Math.floor((boatman.x + 8) / 16);
+  const bty = Math.floor((boatman.y + 10) / 16);
+  assert.notEqual(hotRoom.tiles[bty]?.[btx], 30, 'Barqueiro não pode ficar sobre lava');
+});
+
+test('Mettaton EX: tickDisplayedRatings avança estritamente de 1 em 1 unidade', () => {
+  let state = { displayed: 1000, accum: 0 };
+  // Um passo exato de 3/180s deve subir exatamente 3 unidades (de 1 em 1, nunca pular 100/200)
+  state = tickDisplayedRatings(1750, state.displayed, state.accum, 3 / 180 + 1e-6, 180);
+  assert.equal(state.displayed, 1003);
+  // Queda de -220 com um passo exato de 1/180s deve cair exatamente 1 unidade
+  const dropOne = tickDisplayedRatings(780, 1000, 0, 1 / 180 + 1e-6, 180);
+  assert.equal(dropOne.displayed, 999);
+});
+
+test('Zack Pacifista possui 6 fases variadas incluindo ossos azuis e laranjas', () => {
+  const sigs = new Set<string>();
+  for (let t = 0; t < 8; t++) {
+    const out = zackBattle(t, 'pacifist', 0);
+    assert.ok(out.length > 0, `Turno ${t} do Zack não pode ser vazio`);
+    sigs.add(JSON.stringify(out.map((b) => [b.rule ?? 'white', Math.round(b.vx), Math.round(b.vy)])));
+  }
+  assert.ok(sigs.size >= 6, 'Zack Pacifista deve variar entre fases distintas incluindo Alma Azul');
+});
+
+test('Chara no CORE não comenta Muffet e cutscene dos irmãos na ponte não repete', () => {
+  const f = createInitialFlags();
+  f.lastEnemyId = 'muffet_boss';
+  f.lastEnemyOutcome = 'spared';
+  const baseStats = createInitialStats();
+  for (let seed = 0; seed < 12; seed++) {
+    const charaCore = getCharaComment('core_crossroads', 'CORE', 'pacifist', f, baseStats, 2, seed);
+    assert.equal(
+      charaCore.text.toLowerCase().includes('muffet'),
+      false,
+      'Chara no CORE não deve falar sobre Muffet fora de Hotland'
+    );
+  }
+
+  const first = getSnowdinEventDialogue('brothers_bridge_cutscene', { ...f, seen_brothers_bridge_cutscene: 0 } as StoryFlags) ?? [];
+  const replay = getSnowdinEventDialogue('brothers_bridge_cutscene', { ...f, seen_brothers_bridge_cutscene: 1 } as StoryFlags) ?? [];
+  assert.ok(first.length > replay.length, 'Cutscene dos irmãos na ponte não deve repetir integralmente');
+});
+
+import { ALL_PACIFIST_SPEECH_ENEMY_IDS, getBattleTurnReaction } from './battleSpeech';
+import { calculateEnemyDamage } from './rules';
+import { ITEMS } from './constants';
+import { getHotlandEventDialogue } from './data/hotlandDialogues';
+import { getNewHomeEventDialogue } from './data/newHomeDialogues';
+import { getWaterfallEventDialogue } from './data/waterfallDialogues';
+
+test('Todos os inimigos e chefes Pacifistas possuem falas reativas multi-turno, humor e divergência hit/esquiva/spareable', () => {
+  assert.ok(ALL_PACIFIST_SPEECH_ENEMY_IDS.length >= 30, 'Cobertura ampla de todos os inimigos Pacifistas');
+  for (const enemyId of ALL_PACIFIST_SPEECH_ENEMY_IDS) {
+    const t0 = getBattleTurnReaction({ enemyId, turnNumber: 0, route: 'pacifist', spareable: false, enemyHpRatio: 1 });
+    const t2 = getBattleTurnReaction({ enemyId, turnNumber: 2, route: 'pacifist', spareable: false, enemyHpRatio: 1, lastSpeech: t0.speech ?? undefined });
+    const spare = getBattleTurnReaction({ enemyId, turnNumber: 3, route: 'pacifist', spareable: true, enemyHpRatio: 1 });
+    const hurt = getBattleTurnReaction({ enemyId, turnNumber: 3, route: 'neutral', spareable: false, enemyHpRatio: 0.4 });
+    assert.ok(t0.speech && t0.speech.length > 5, `${enemyId} turno 0 vazio`);
+    assert.ok(t2.speech && t2.speech.length > 5, `${enemyId} turno 2 vazio`);
+    assert.ok(spare.speech && spare.speech !== t0.speech, `${enemyId} spareable deve reagir distinto`);
+    assert.ok(hurt.speech && hurt.mood, `${enemyId} ferido deve reagir com humor`);
+  }
+  const hit = getBattleTurnReaction({ enemyId: 'undyne_boss', turnNumber: 3, route: 'pacifist', spareable: false, enemyHpRatio: 1, lastTurnHitPlayer: true });
+  const dodge = getBattleTurnReaction({ enemyId: 'undyne_boss', turnNumber: 3, route: 'pacifist', spareable: false, enemyHpRatio: 1, lastTurnHitPlayer: false });
+  assert.notEqual(hit.speech, dodge.speech, 'Undyne deve reagir diferente quando Frisk leva dano vs desvia');
+});
+
+test('Chara mantém sigilo estrito sem spoilers nas novas salas e diálogos de Grillby, Temmie, Alphys e New Home funcionam', () => {
+  const fresh = createInitialFlags();
+  const baseStats = createInitialStats();
+  const roomsToCheck = [
+    'ruins_mosaic_hall',
+    'snowdin_undyne_house',
+    'waterfall_echo_grotto',
+    'waterfall_napsta_house',
+    'hotland_lab_annex',
+    'new_home_garden_memory',
+    'new_home_library',
+  ] as const;
+  for (const r of roomsToCheck) {
+    const c = getCharaComment(r, r, 'pacifist', fresh, baseStats, 2, 0);
+    assert.ok(c.text.startsWith('* '), `Comentário válido em ${r}`);
+    assert.equal(c.text.toLowerCase().includes('undyne'), false, `Chara não pode mencionar Undyne desconhecida em ${r}`);
+    assert.equal(c.text.toLowerCase().includes('alphys'), false, `Chara não pode mencionar Alphys desconhecida em ${r}`);
+  }
+
+  const fuku = getSnowdinEventDialogue('talk_fuku_grillbys', fresh) ?? [];
+  assert.ok(fuku[0]?.choices && fuku[0].choices.length >= 2, 'Grillby deve ter tópicos selecionáveis');
+  const alphysTopics = getHotlandEventDialogue('talk_alphys_lab_after_quiz', { ...fresh, seen_talk_alphys_lab_after_quiz: 1 } as StoryFlags) ?? [];
+  assert.ok(alphysTopics[0]?.choices && alphysTopics[0].choices.length >= 3, 'Alphys deve ter conversa multi-tópico');
+  const museum = getWaterfallEventDialogue('inspect_temmie_museum', fresh) ?? [];
+  assert.ok(museum.some((l) => l.onCompleteAction === 'collect_temmie_museum_bonus'), 'Museu Temmie deve conceder bônus opcional');
+  const libScience = getNewHomeEventDialogue('inspect_nh_lib_science', fresh) ?? [];
+  assert.ok(libScience.some((l) => l.text.includes('Blue Natsuki')), 'Arquivo Real deve conter nota histórica de Blue e Alphys');
+  const secretLab = getNewHomeEventDialogue('inspect_tl_secret_console', fresh) ?? [];
+  assert.ok(secretLab.some((l) => l.glitch), 'Console secreto do True Lab deve ter atmosfera psicológica');
+});
+
+test('Balanceamento: armaduras superiores reduzem dano real e preços de Hotland são consistentes', () => {
+  const starter = createInitialStats(); // bandage DEF 10
+  const upgraded = { ...createInitialStats(), armorId: 'cowboy_hat' }; // DEF 22
+  const lategameDmgStarter = calculateEnemyDamage(14, starter);
+  const lategameDmgUpgraded = calculateEnemyDamage(14, upgraded);
+  assert.ok(lategameDmgUpgraded < lategameDmgStarter, 'Armadura melhor deve reduzir dano real recebido');
+  assert.ok(lategameDmgUpgraded >= 6, 'Dano de fim de jogo com armadura não deve colapsar para 1');
+  assert.ok((ITEMS.glamburger.price ?? 0) < (ITEMS.starfait.price ?? 0));
+  assert.ok((ITEMS.starfait.price ?? 0) < (ITEMS.legendary_hero.price ?? 0));
 });

@@ -45,7 +45,7 @@ export function zackEvent(id: string, flags: StoryFlags): DialogueLine[] | null 
     if (flags.zackLampsSolved)
       return [say('* "As quatro luzes! Agora a patrulha enxerga o caminho de volta."', 'zack'), say('* "Ótimo. Posso cochilar com a luz acesa."', 'blue')];
     return [
-      say('* "DESAFIO OPCIONAL! Acenda as quatro lanternas. Cada botão inverte duas delas."', 'zack'),
+      say('* "PROVA DAS LANTERNAS! Acenda as quatro luzes para liberar a trilha até a cidade. Cada botão inverte duas delas!"', 'zack'),
       say('* Da esquerda para a direita: botão 1 = lanternas 1 e 2; botão 2 = 2 e 3; botão 3 = 2 e 4.'),
     ];
   }
