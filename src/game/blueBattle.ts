@@ -1600,14 +1600,14 @@ export function createBlueRoundPattern(roundNumber: number): BlueRoundPattern {
         boxSize: { w: 295, h: 165 },
         soulMode: 'blue',
         init(box, pm) {
-          pm.spawnPlatform(box.x + 65 * S, box.y + 92 * S, 76 * S, 58 * S, 0, 4.8, '#22c55e');
-          pm.spawnPlatform(box.x + 230 * S, box.y + 92 * S, 76 * S, -58 * S, 0, 4.8, '#22c55e');
+          pm.spawnPlatform(box.x + 65 * S, box.y + 118 * S, 76 * S, 58 * S, 0, 4.8, '#22c55e');
+          pm.spawnPlatform(box.x + 230 * S, box.y + 80 * S, 76 * S, -58 * S, 0, 4.8, '#38bdf8');
         },
         update(dt, t, box, pm) {
           const fl = box.y + box.h;
           if (every(t, dt, 2.3)) {
-            pm.spawnPlatform(box.x - 25 * S, box.y + 92 * S, 76 * S, 60 * S, 0, 5.2, '#22c55e');
-            pm.spawnPlatform(box.x + box.w + 25 * S, box.y + 92 * S, 76 * S, -60 * S, 0, 5.2, '#22c55e');
+            pm.spawnPlatform(box.x - 25 * S, box.y + 118 * S, 76 * S, 60 * S, 0, 5.2, '#22c55e');
+            pm.spawnPlatform(box.x + box.w + 25 * S, box.y + 80 * S, 76 * S, -60 * S, 0, 5.2, '#38bdf8');
           }
           if (t >= 0.6 && every(t - 0.6, dt, 0.8)) {
             const idx = idxOf(t - 0.6, 0.8);
@@ -1615,7 +1615,7 @@ export function createBlueRoundPattern(roundNumber: number): BlueRoundPattern {
             const x = fromLeft ? box.x - 14 * S : box.x + box.w + 14 * S;
             const vx = (fromLeft ? 200 : -200) * S;
             if (idx % 3 === 1) {
-              pm.spawnBone(x, box.y + 42 * S, 11 * S, 84 * S, vx, 0, 5, 'white');
+              pm.spawnBone(x, box.y + 26 * S, 11 * S, 52 * S, vx, 0, 5, 'white');
             } else {
               pm.spawnBone(x, fl - 21 * S, 11 * S, 42 * S, vx, 0, 5, 'white');
             }
@@ -1748,7 +1748,7 @@ export function createBlueRoundPattern(roundNumber: number): BlueRoundPattern {
     case 12: {
       const waypoints = [
         { gx: 0.25, gy: 0.28 },
-        { gx: 0.72, gy: 0.30 },
+        { gx: 0.72, gy: 0.3 },
         { gx: 0.72, gy: 0.72 },
         { gx: 0.28, gy: 0.72 },
         { gx: 0.5, gy: 0.5 },
@@ -1757,18 +1757,24 @@ export function createBlueRoundPattern(roundNumber: number): BlueRoundPattern {
         { gx: 0.28, gy: 0.68 },
         { gx: 0.68, gy: 0.32 },
       ];
+      const interval = 1.08;
+      const travelTime = 0.84;
       return {
-        duration: 10.0,
+        duration: 10.6,
         boxSize: { w: 245, h: 175 },
         soulMode: 'red',
         update(dt, t, box, pm) {
-          if (t >= 0.5 && every(t - 0.5, dt, 1.04)) {
-            const idx = idxOf(t - 0.5, 1.04);
+          if (t >= 0.5 && t < 9.4 && every(t - 0.5, dt, interval)) {
+            const idx = idxOf(t - 0.5, interval);
             const wp = waypoints[idx % waypoints.length];
             const safeX = box.x + wp.gx * box.w;
             const safeY = box.y + wp.gy * box.h;
-            spawnVerticalGapBones(box, pm, box.x - 14 * S, 185 * S, safeY, 60 * S, 'white', 10 * S, 5);
-            spawnHorizontalGapBones(box, pm, box.y - 14 * S, 155 * S, safeX, 62 * S, 'white', 10 * S, 5);
+            const spawnX = box.x - 14 * S;
+            const spawnY = box.y - 14 * S;
+            const vx = (safeX - spawnX) / travelTime;
+            const vy = (safeY - spawnY) / travelTime;
+            spawnVerticalGapBones(box, pm, spawnX, vx, safeY, 60 * S, 'white', 10 * S, 5);
+            spawnHorizontalGapBones(box, pm, spawnY, vy, safeX, 62 * S, 'white', 10 * S, 5);
           }
         },
       };

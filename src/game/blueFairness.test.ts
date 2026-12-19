@@ -635,4 +635,131 @@ test('Suspect rounds R6, R7, and R10 stay punishing when idle yet comfortably hu
   assert.ok(idleHits10 >= 6, `Round 10 should still punish standing still (got ${idleHits10} hits)`);
 });
 
+test('Round 7 platforms never overlap vertically and Round 12 wall crossings arrive synchronized within human speed', () => {
+  const dt = 1 / 120;
+
+  // Round 7: no two horizontally overlapping platforms share the same height
+  const pat7 = createBlueRoundPattern(7);
+  const box7 = scaleBlueBox(pat7.boxSize.w, pat7.boxSize.h);
+  const pm7 = new BlueProjectileManager();
+  pm7.playAudio = false;
+  const soul7: BlueSoulState = {
+    x: box7.x + box7.w / 2,
+    y: box7.y + box7.h - BLUE_MARGIN,
+    vy: 0,
+    grounded: true,
+    moving: false,
+  };
+  pat7.init?.(box7, pm7, soul7);
+  for (let i = 0; i < Math.ceil(pat7.duration / dt); i++) {
+    pat7.update(dt, i * dt, box7, pm7, soul7, { playAudio: false });
+    pm7.update(dt, box7, soul7, { playAudio: false });
+    for (let a = 0; a < pm7.platforms.length; a++) {
+      for (let b = a + 1; b < pm7.platforms.length; b++) {
+        const pa = pm7.platforms[a];
+        const pb = pm7.platforms[b];
+        if (Math.abs(pa.x - pb.x) < (pa.w + pb.w) / 2) {
+          const dy = Math.abs(pa.y - pb.y);
+          assert.ok(
+            dy >= 30 * BLUE_SCALE,
+            `Round 7 platforms overlapped vertically at t=${(i * dt).toFixed(2)}s (dy=${dy.toFixed(1)}px)`
+          );
+        }
+      }
+    }
+  }
+
+  // Round 12: every wave arrives synchronized (|arrX - arrY| < 0.02s) with fair +180ms travel ratio
+  const pat12 = createBlueRoundPattern(12);
+  const box12 = scaleBlueBox(pat12.boxSize.w, pat12.boxSize.h);
+  const pm12 = new BlueProjectileManager();
+  pm12.playAudio = false;
+  const soul12: BlueSoulState = {
+    x: box12.x + box12.w / 2,
+    y: box12.y + box12.h / 2,
+    vy: 0,
+    grounded: false,
+    moving: false,
+  };
+  let prevX = box12.x + box12.w / 2;
+  let prevY = box12.y + box12.h / 2;
+  let prevArr = 0;
+  let waveCount = 0;
+  for (let i = 0; i < Math.ceil(pat12.duration / dt); i++) {
+    const t = i * dt;
+    const prevLen = pm12.items.length;
+    pat12.update(dt, t, box12, pm12, soul12, { playAudio: false });
+    const added = pm12.items.slice(prevLen);
+    if (added.length === 4) {
+      waveCount++;
+      const vPair = added.filter((b) => Math.abs(b.vx) > 0).sort((a, b) => a.y - b.y);
+      const hPair = added.filter((b) => Math.abs(b.vy) > 0).sort((a, b) => a.x - b.x);
+      const gx = (hPair[0].x + hPair[0].w / 2 + (hPair[1].x - hPair[1].w / 2)) / 2;
+      const gy = (vPair[0].y + vPair[0].h / 2 + (vPair[1].y - vPair[1].h / 2)) / 2;
+      const tArrX = t + (gx - vPair[0].x) / vPair[0].vx;
+      const tArrY = t + (gy - hPair[0].y) / hPair[0].vy;
+      assert.ok(Math.abs(tArrX - tArrY) < 0.02, `R12 wave ${waveCount} walls desynced: ${Math.abs(tArrX - tArrY).toFixed(3)}s`);
+      const dT = Math.min(tArrX, tArrY) - prevArr;
+      const dist = Math.hypot(gx - prevX, gy - prevY);
+      const edgeRatio = Math.max(0, dist - 22) / (BLUE_SOUL_SPEED * Math.max(0.05, dT - 0.18));
+      assert.ok(edgeRatio <= 0.55, `R12 wave ${waveCount} too tight: ${(edgeRatio * 100).toFixed(0)}%`);
+      prevX = gx;
+      prevY = gy;
+      prevArr = Math.max(tArrX, tArrY);
+    }
+    pm12.update(dt, box12, soul12, { playAudio: false });
+  }
+  assert.ok(waveCount >= 8, `Expected at least 8 waves in Round 12, got ${waveCount}`);
+});
+
+test('Blue Karma (KR) continues draining during menus, speech, and after healing, never killing on its own (stops at 1 HP)', () => {
+  const engine = new ShatteredtaleEngine(() => {});
+  const anyEng = engine as unknown as {
+    flags: ReturnType<typeof createInitialFlags>;
+    stats: ReturnType<typeof createInitialStats>;
+    startBattle: (id: EnemyId, onWin?: string) => void;
+    battle: {
+      subPhase: string;
+      blueKarma: number;
+      blueKarmaTimer: number;
+    };
+  };
+  anyEng.flags = { ...createInitialFlags(), killsCount: 100, zackOutcome: 'killed', act5Started: true };
+  anyEng.stats = { ...createInitialStats(), lv: 19, hp: 50, maxHp: 92 };
+  anyEng.startBattle('blue_boss', 'blue_boss_complete');
+
+  // Menu phase: KR must drain just like in Sans fight
+  anyEng.battle.subPhase = 'menu';
+  anyEng.battle.blueKarma = 10;
+  anyEng.battle.blueKarmaTimer = 0;
+  for (let i = 0; i < 60; i++) engine.step(1 / 60); // 1 second
+  assert.ok(anyEng.battle.blueKarma < 10, `KR should drain during menu (still ${anyEng.battle.blueKarma})`);
+  assert.ok(anyEng.stats.hp < 50, `HP should drain with KR during menu (still ${anyEng.stats.hp})`);
+
+  // Enemy speech phase: KR keeps draining (e.g., player healed while KR active)
+  anyEng.stats.hp = 85;
+  const krAfterHeal = anyEng.battle.blueKarma;
+  anyEng.battle.subPhase = 'enemy_speech';
+  for (let i = 0; i < 60; i++) engine.step(1 / 60);
+  assert.ok(anyEng.battle.blueKarma < krAfterHeal, 'KR must keep draining after healing and during enemy_speech');
+  assert.ok(anyEng.stats.hp < 85, 'Healing while KR is active must still lose HP to remaining KR');
+
+  // Safety net: KR must NEVER kill on its own — stops at 1 HP and clears remaining KR
+  anyEng.stats.hp = 4;
+  anyEng.battle.blueKarma = 12;
+  anyEng.battle.subPhase = 'menu';
+  for (let i = 0; i < 180; i++) engine.step(1 / 60); // 3 seconds
+  assert.equal(anyEng.stats.hp, 1, 'KR must stop at 1 HP and never drop to 0');
+  assert.equal(anyEng.battle.blueKarma, 0, 'KR must clear once HP reaches 1');
+
+  // end_wait phase: KR stops draining once battle is ending
+  anyEng.stats.hp = 30;
+  anyEng.battle.blueKarma = 8;
+  anyEng.battle.subPhase = 'end_wait';
+  for (let i = 0; i < 60; i++) engine.step(1 / 60);
+  assert.equal(anyEng.stats.hp, 30, 'KR should not drain during end_wait');
+  assert.equal(anyEng.battle.blueKarma, 8);
+});
+
+
 

@@ -3810,6 +3810,32 @@ export class ShatteredtaleEngine {
     this.emitSnapshot();
   }
 
+  private tickBlueKarma(dt: number, slowMult: number): void {
+    const b = this.battle;
+    if (!b || b.enemyId !== 'blue_boss') return;
+    if (b.blueKarma > 0 && this.stats.hp > 1) {
+      b.blueKarmaTimer += dt;
+      const tickInterval = BLUE_KARMA_TICK_INTERVAL * slowMult;
+      let changed = false;
+      while (b.blueKarmaTimer >= tickInterval && b.blueKarma > 0 && this.stats.hp > 1) {
+        b.blueKarmaTimer -= tickInterval;
+        b.blueKarma = Math.max(0, b.blueKarma - 1);
+        this.stats.hp = Math.max(1, this.stats.hp - 1);
+        changed = true;
+      }
+      if (this.stats.hp <= 1 && b.blueKarma > 0) {
+        b.blueKarma = 0;
+        b.blueKarmaTimer = 0;
+        changed = true;
+      }
+      if (changed) this.emitSnapshot();
+    } else if (this.stats.hp <= 1 && b.blueKarma > 0) {
+      b.blueKarma = 0;
+      b.blueKarmaTimer = 0;
+      this.emitSnapshot();
+    }
+  }
+
   private updateBattle(dt: number): void {
     const b = this.battle;
     if (!b) return;
@@ -3824,6 +3850,13 @@ export class ShatteredtaleEngine {
       const dodgeGoal = b.subPhase === 'fight_anim' ? b.blueDodgeTarget : 0;
       b.blueDodgeOffset += (dodgeGoal - b.blueDodgeOffset) * Math.min(1, dt * 16);
       if (Math.abs(b.blueDodgeOffset) < 0.15 && dodgeGoal === 0) b.blueDodgeOffset = 0;
+
+      // Assim como no Sans, o Karma continua drenando fora do round (menu, diálogo, turno e após curar), parando em 1 HP.
+      if (b.subPhase !== 'end_wait' && b.subPhase !== 'dodge') {
+        const slowMult =
+          this.stats.armorId === 'cloudy_glasses' || this.stats.weaponId === 'torn_notebook' ? 1.25 : 1;
+        this.tickBlueKarma(dt, slowMult);
+      }
     }
 
     switch (b.subPhase) {
@@ -4240,17 +4273,7 @@ export class ShatteredtaleEngine {
               }
             }
 
-            if (b.blueKarma > 0 && this.stats.hp > 1) {
-              b.blueKarmaTimer += stepDt;
-              if (b.blueKarmaTimer >= BLUE_KARMA_TICK_INTERVAL * slowMult) {
-                b.blueKarmaTimer -= BLUE_KARMA_TICK_INTERVAL * slowMult;
-                b.blueKarma = Math.max(0, b.blueKarma - 1);
-                this.stats.hp = Math.max(1, this.stats.hp - 1);
-                this.emitSnapshot();
-              }
-            } else if (this.stats.hp <= 1 && b.blueKarma > 0) {
-              b.blueKarma = 0;
-            }
+            this.tickBlueKarma(stepDt, slowMult);
 
             if (b.blueRoundTimer >= b.bluePattern.duration) {
               finishedRound = true;
