@@ -1,5 +1,7 @@
 import { RoomDef, RoomId, StoryFlags, TileType } from '../types';
 import { getVilaResidentStatus, isMyLadyEventActive } from '../vilaFds';
+import { getStoryRouteTone } from '../rules';
+import { MY_LADY_GENOCIDE_DOOR_MESSAGE } from '../genocideBattles';
 
 function makeGrid(w: number, h: number, fill: TileType = 0, border: TileType = 1): TileType[][] {
   const grid: TileType[][] = [];
@@ -171,7 +173,11 @@ export function buildVilaFdsRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
   paintRect(mlOfficeGrid, 0, 6, 2, 3, 54); // West to hallway
   paintRect(mlOfficeGrid, 4, 4, 12, 6, 10); // Cozy dark study rug
 
+  const isGenocide = getStoryRouteTone(flags) === 'genocide';
   const residentDoorLock = (id: 'froggit' | 'whimsun' | 'moldsmal' | 'vegetoid' | 'loox') => {
+    if (isGenocide) {
+      return 'A porta está trancada por dentro. Não há sinal de vida.';
+    }
     const status = getVilaResidentStatus(id, flags);
     if (status === 'killed') {
       return 'As janelas estão fechadas por dentro. Uma flor seca repousa no batente.';
@@ -182,7 +188,7 @@ export function buildVilaFdsRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
     return undefined;
   };
 
-  const myLadyActive = isMyLadyEventActive(flags);
+  const myLadyActive = !isGenocide && isMyLadyEventActive(flags);
 
   return {
     ruins_overlook: {
@@ -331,6 +337,8 @@ export function buildVilaFdsRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
           spawnX: 168,
           spawnY: 188,
           spawnFacing: 'up',
+          requiredFlag: isGenocide ? ('__vila_closed_mylady' as keyof StoryFlags) : undefined,
+          lockedMessage: isGenocide ? MY_LADY_GENOCIDE_DOOR_MESSAGE : undefined,
         },
         {
           x: 184,

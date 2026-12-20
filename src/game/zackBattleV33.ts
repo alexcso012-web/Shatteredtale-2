@@ -42,7 +42,7 @@ export const ZACK_GENOCIDE_STATS = {
   maxHp: 440,
   atk: 14,
   def: 8,
-  rounds: 13,
+  rounds: 14,
   difficultyLabel: '9/10',
 } as const;
 
@@ -112,8 +112,9 @@ export interface ZackRoundDef {
   interruptSpeech?: string;
   introLine: string;
   introMood: BattleSpeechMood;
+  extraIntroLines?: string[];
   events: ZackBoneEvent[];
-  postRoundFlag?: 'round9_interrupted' | 'round12_cleared' | 'round13_cleared';
+  postRoundFlag?: 'round9_interrupted' | 'round12_cleared' | 'round13_cleared' | 'round14_cleared';
   hint?: string;
 }
 
@@ -138,6 +139,9 @@ export interface ZackBattleRuntime {
   round9Interrupted: boolean;
   round12Cleared: boolean;
   round13Cleared: boolean;
+  round14Cleared: boolean;
+  falseMercyTriggered: boolean;
+  falseMercyChoice: 'none' | 'fight' | 'mercy';
   usedLines: string[];
   currentArena: ArenaBox;
   pendingSpeech: string | null;
@@ -174,6 +178,9 @@ export function createZackBattleRuntime(route: StoryRouteTone, captures: number)
     round9Interrupted: false,
     round12Cleared: false,
     round13Cleared: false,
+    round14Cleared: false,
+    falseMercyTriggered: false,
+    falseMercyChoice: 'none',
     usedLines: [],
     currentArena: { ...ZACK_BASE_ARENA },
     pendingSpeech: null,
@@ -749,11 +756,18 @@ function buildGenocideRounds(): ZackRoundDef[] {
     rounds.push({
       index: 0,
       number: 1,
-      title: 'Sem brincadeiras',
+      title: 'O irmão de alguém',
       duration: 13.0,
       initialSoulMode: 'blue',
-      introLine: 'Sem brincadeiras. Sem aquecimento. Você vai ter que passar por mim.',
-      introMood: 'angry',
+      introLine: '...',
+      extraIntroLines: [
+        'Você sabe...',
+        'Eu estava esperando que a gente não precisasse chegar a isso.',
+        'Meu irmão sempre dizia que eu falava demais.',
+        'Então vou tentar ser breve.',
+        'Pare. Por favor.',
+      ],
+      introMood: 'sad',
       events: ev,
       hint: 'AZUL=PARE | LARANJA=MOVA',
     });
@@ -777,10 +791,15 @@ function buildGenocideRounds(): ZackRoundDef[] {
     rounds.push({
       index: 1,
       number: 2,
-      title: 'A Guarda Real',
+      title: 'Guarda Real',
       duration: 14.0,
       initialSoulMode: 'red',
-      introLine: 'Eu posso ser novato na Guarda Real... mas sei muito bem o que é defender quem eu amo.',
+      introLine: 'Eu treinei bastante para chegar até aqui.',
+      extraIntroLines: [
+        'Não foi fácil.',
+        'Mas ser um Guarda Real significa proteger as pessoas.',
+        'E é exatamente isso que vou fazer.',
+      ],
       introMood: 'angry',
       events: ev,
     });
@@ -803,10 +822,15 @@ function buildGenocideRounds(): ZackRoundDef[] {
     rounds.push({
       index: 2,
       number: 3,
-      title: 'Ossos em formação',
+      title: 'Movimento!',
       duration: 14.5,
       initialSoulMode: 'red',
-      introLine: 'Em cima, em baixo, dos lados — não há espaço para erro aqui.',
+      introLine: 'Ah, sim! Essa parte é importante!',
+      extraIntroLines: [
+        'O azul exige calma.',
+        'O laranja exige movimento.',
+        'Não se preocupe. Eu não vou facilitar só porque expliquei!',
+      ],
       introMood: 'angry',
       events: ev,
     });
@@ -830,10 +854,14 @@ function buildGenocideRounds(): ZackRoundDef[] {
     rounds.push({
       index: 3,
       number: 4,
-      title: 'A alma sob pressão',
+      title: 'Criatividade',
       duration: 15.5,
       initialSoulMode: 'blue',
-      introLine: 'Sente o peso dessa alma? Cada salto vai ter que valer a pena!',
+      introLine: 'Meu irmão sempre foi melhor em improvisar.',
+      extraIntroLines: [
+        'Mas eu também tenho minhas próprias ideias!',
+        'E algumas delas são... bem dolorosas.',
+      ],
       introMood: 'angry',
       events: ev,
       hint: 'ALMA AZUL: ▲/Z PULA',
@@ -877,10 +905,15 @@ function buildGenocideRounds(): ZackRoundDef[] {
     rounds.push({
       index: 4,
       number: 5,
-      title: 'A primeira hesitação',
+      title: 'Não vou desistir',
       duration: 16.0,
       initialSoulMode: 'red',
-      introLine: 'Por que você olha pra mim assim...? Eu não vou recuar.',
+      introLine: 'Eu sei que você pode continuar.',
+      extraIntroLines: [
+        'Mas isso não significa que deve.',
+        'Ainda dá tempo de parar.',
+        'Eu não quero precisar machucar você.',
+      ],
       introMood: 'sad',
       events: ev,
     });
@@ -905,11 +938,16 @@ function buildGenocideRounds(): ZackRoundDef[] {
     rounds.push({
       index: 5,
       number: 6,
-      title: 'O que restou',
+      title: 'Treinamento',
       duration: 16.5,
       initialSoulMode: 'blue',
-      introLine: 'A cidade inteira está quieta... Até o Blue ficou em silêncio hoje. Eu sinto falta de casa.',
-      introMood: 'sad',
+      introLine: 'A Guarda Real não é só força.',
+      extraIntroLines: [
+        'É disciplina! Atenção! Responsabilidade!',
+        'Undyne me ensinou que hesitar pode custar a vida de alguém.',
+        'Então... desculpe. Não posso hesitar agora.',
+      ],
+      introMood: 'angry',
       events: ev,
     });
   }
@@ -933,11 +971,18 @@ function buildGenocideRounds(): ZackRoundDef[] {
     rounds.push({
       index: 6,
       number: 7,
-      title: 'Não vou recuar',
+      title: 'O irmão do Blue',
       duration: 17.0,
       initialSoulMode: 'red',
-      introLine: 'Undyne confiou essa fronteira a mim. E o Blue... ele sempre me protegeu. Agora é minha vez!',
-      introMood: 'angry',
+      introLine: 'Blue...',
+      extraIntroLines: [
+        'Ele provavelmente tentaria fazer uma piada agora.',
+        'Algo horrível. Daquelas que fazem você querer sair da sala.',
+        '...',
+        'Eu queria que ele estivesse aqui.',
+        'Ele saberia o que fazer.',
+      ],
+      introMood: 'sad',
       events: ev,
     });
   }
@@ -961,10 +1006,15 @@ function buildGenocideRounds(): ZackRoundDef[] {
     rounds.push({
       index: 7,
       number: 8,
-      title: 'O juramento',
+      title: 'Responsabilidade',
       duration: 17.5,
       initialSoulMode: 'blue',
-      introLine: 'Eu fiz um juramento quando vesti essa armadura. Não vou quebrar ele agora!',
+      introLine: 'Eu não sou o mais forte daqui.',
+      extraIntroLines: [
+        'Nunca fui.',
+        'Mas alguém precisa ficar para trás e proteger os outros.',
+        'E eu escolhi ser essa pessoa.',
+      ],
       introMood: 'angry',
       events: ev,
     });
@@ -992,14 +1042,19 @@ function buildGenocideRounds(): ZackRoundDef[] {
     rounds.push({
       index: 8,
       number: 9,
-      title: 'O limite',
+      title: 'Justiça',
       duration: 18.5,
       initialSoulMode: 'red',
       soulSwitches: [
         { at: 4.8, mode: 'blue' },
         { at: 10.8, mode: 'red' },
       ],
-      introLine: 'Sem pausa! Tudo de uma vez — até o limite!',
+      introLine: 'Eu acreditava que ser um herói significava derrotar pessoas ruins.',
+      extraIntroLines: [
+        'Mas Undyne me ensinou que proteger alguém é muito mais importante.',
+        'Então não importa quantas vezes você me derrube.',
+        'Eu vou continuar tentando.',
+      ],
       introMood: 'angry',
       events: ev,
     });
@@ -1022,7 +1077,7 @@ function buildGenocideRounds(): ZackRoundDef[] {
     rounds.push({
       index: 9,
       number: 10,
-      title: 'Formação de contenção',
+      title: 'Último aviso',
       duration: 19.0,
       initialSoulMode: 'red',
       arenaKeyframes: [
@@ -1031,7 +1086,12 @@ function buildGenocideRounds(): ZackRoundDef[] {
         { at: 13.8, x: L + 18, y: T + 12, w: W - 36, h: H - 24 },
         { at: 14.2, x: L, y: T, w: W, h: H },
       ],
-      introLine: 'Formação de contenção! Vamos ver quanto tempo você dura sem espaço pra fugir!',
+      introLine: 'Eu estou falando sério.',
+      extraIntroLines: [
+        'Não quero que isso termine assim.',
+        'Mas não vou deixar você passar.',
+        'Não enquanto ainda puder lutar.',
+      ],
       introMood: 'angry',
       events: ev,
       hint: 'ARENA FECHANDO!',
@@ -1057,10 +1117,16 @@ function buildGenocideRounds(): ZackRoundDef[] {
     rounds.push({
       index: 10,
       number: 11,
-      title: 'O último pedido',
+      title: 'Eu acredito em você',
       duration: 19.5,
       initialSoulMode: 'blue',
-      introLine: 'Ainda há tempo de parar... Por favor, não me obrigue a continuar!',
+      introLine: 'Sabe o que é estranho?',
+      extraIntroLines: [
+        'Mesmo depois de tudo...',
+        'Ainda acho que existe alguma coisa boa aí dentro.',
+        'Talvez eu seja ingênuo.',
+        'Mas não quero deixar de acreditar nas pessoas.',
+      ],
       introMood: 'sad',
       events: ev,
     });
@@ -1090,7 +1156,7 @@ function buildGenocideRounds(): ZackRoundDef[] {
     rounds.push({
       index: 11,
       number: 12,
-      title: 'A determinação do recruta',
+      title: 'Não precisa terminar assim',
       duration: 20.5,
       initialSoulMode: 'red',
       soulSwitches: [
@@ -1098,8 +1164,14 @@ function buildGenocideRounds(): ZackRoundDef[] {
         { at: 7.8, mode: 'red' },
         { at: 11.0, mode: 'blue' },
       ],
-      introLine: 'Duas semanas na Guarda Real... e eu nunca lutei com tanto foco na minha vida!',
-      introMood: 'angry',
+      introLine: 'Você já conseguiu chegar até aqui.',
+      extraIntroLines: [
+        'Já provou que é forte.',
+        'Então por que continuar?',
+        'Não precisa provar mais nada.',
+        'Podemos parar agora.',
+      ],
+      introMood: 'sad',
       events: ev,
     });
   }
@@ -1131,21 +1203,82 @@ function buildGenocideRounds(): ZackRoundDef[] {
     rounds.push({
       index: 12,
       number: 13,
-      title: 'O último ataque',
-      duration: 23.0,
+      title: 'Minha última tentativa',
+      duration: 21.5,
       initialSoulMode: 'red',
       arenaKeyframes: [
         { at: 0, x: L, y: T, w: W, h: H },
         { at: 2.5, x: L + 12, y: T + 6, w: W - 24, h: H - 12 },
         { at: 18.0, x: L + 12, y: T + 6, w: W - 24, h: H - 12 },
-        { at: 20.5, x: L, y: T, w: W, h: H },
+        { at: 19.5, x: L, y: T, w: W, h: H },
       ],
       soulSwitches: [{ at: 5.0, mode: 'blue' }],
       postRoundFlag: 'round13_cleared',
-      introLine: 'Tudo o que eu tenho... TUDO! Eu não vou deixar você passar!',
+      introLine: '...',
+      extraIntroLines: [
+        'Eu estou cansado.',
+        'Mas ainda não terminei.',
+        'Eu prometi proteger as pessoas.',
+        'E não vou quebrar essa promessa.',
+      ],
       introMood: 'angry',
       events: ev,
-      hint: 'ÚLTIMO ATAQUE!',
+      hint: 'ÚLTIMA TENTATIVA!',
+    });
+  }
+
+  // ROUND 14 — Você ainda pode escolher (23.0s) — clímax antes da Falsa Escolha de Mercy!
+  {
+    const ev: ZackBoneEvent[] = [];
+    // Onda 1: Aberturas cruzadas + cores alternadas
+    boneGateFromSide(ev, 0.35, true, 88, CY - 14, 24, D, 'normal', 9, 0.4);
+    boneGateFromSide(ev, 1.35, false, 90, CY + 14, 24, D, 'normal', 9, 0.4);
+    colorSweep(ev, 2.5, true, 90, 'orange', D, H - 8, 0.42);
+    colorSweep(ev, 3.45, false, 92, 'blue', D, H - 8, 0.42);
+    // Onda 2: Alma azul precisa com saltos altos e baixos
+    lowJumpBone(ev, 5.2, true, 88, 22, D, 'normal', 8, 0.38);
+    lowJumpBone(ev, 6.0, false, 90, 30, D, 'normal', 8, 0.38);
+    colorSweep(ev, 7.1, true, 90, 'blue', D, H - 8, 0.42);
+    lowJumpBone(ev, 8.2, false, 92, 26, D, 'normal', 8, 0.38);
+    colorSweep(ev, 9.3, false, 92, 'orange', D, H - 8, 0.42);
+    // Onda 3: Formação vertical + varredura final
+    verticalBone(ev, 11.1, CX - 20, true, 68, 10, 36, D, 'normal', 0.42);
+    verticalBone(ev, 11.1, CX + 20, false, 68, 10, 36, D, 'normal', 0.42);
+    colorSweep(ev, 12.6, true, 92, 'orange', D, H - 8, 0.42);
+    colorSweep(ev, 13.7, false, 92, 'blue', D, H - 8, 0.42);
+    // Onda 4: Último esforço antes de Zack cair exausto
+    lowJumpBone(ev, 15.6, true, 92, 24, D, 'normal', 8, 0.38);
+    lowJumpBone(ev, 16.5, false, 94, 30, D, 'normal', 8, 0.38);
+    colorSweep(ev, 17.7, true, 92, 'orange', D, H - 8, 0.4);
+    lowJumpBone(ev, 18.9, false, 90, 22, D, 'normal', 8, 0.38);
+    rounds.push({
+      index: 13,
+      number: 14,
+      title: 'Você ainda pode escolher',
+      duration: 23.0,
+      initialSoulMode: 'red',
+      arenaKeyframes: [
+        { at: 0, x: L, y: T, w: W, h: H },
+        { at: 2.5, x: L + 12, y: T + 6, w: W - 24, h: H - 12 },
+        { at: 18.5, x: L + 12, y: T + 6, w: W - 24, h: H - 12 },
+        { at: 20.5, x: L, y: T, w: W, h: H },
+      ],
+      soulSwitches: [
+        { at: 4.8, mode: 'blue' },
+        { at: 10.6, mode: 'red' },
+        { at: 15.2, mode: 'blue' },
+      ],
+      postRoundFlag: 'round14_cleared',
+      introLine: '...',
+      extraIntroLines: [
+        'Eu não sei se consigo continuar por muito mais tempo.',
+        'Mas ainda quero acreditar que existe outra saída.',
+        'Então... por favor.',
+        'Me mostre que eu não estava errado.',
+      ],
+      introMood: 'sad',
+      events: ev,
+      hint: 'ÚLTIMO ROUND!',
     });
   }
 
@@ -1465,8 +1598,8 @@ export function selectZackRoundSpeech(
   if (!rt.isGenocide && (round.number === 3 || round.number === 4 || round.number === 9 || round.number === 12)) {
     return { speech: round.introLine, mood: round.introMood };
   }
-  if (rt.isGenocide && round.number === 13) {
-    return { speech: round.introLine, mood: 'angry' };
+  if (rt.isGenocide && round.number === 14) {
+    return { speech: round.introLine, mood: 'sad' };
   }
 
   // Prioridade 2: reação pendente de ação recente (FIGHT / ITEM / ACT / MERCY)
@@ -1529,10 +1662,10 @@ export function selectZackRoundSpeech(
 
 export function getZackPostRoundFlavor(rt: ZackBattleRuntime, round: ZackRoundDef): string {
   if (rt.isGenocide) {
-    if (round.number === 13) {
-      return '* ...Zack está ofegante e exausto, mas se recusa a cair. "...Eu não vou deixar você passar."';
+    if (round.number >= 14) {
+      return '* ...Zack está exausto. Ele baixa os ossos por um segundo e olha diretamente para você.';
     }
-    return `* Round ${Math.min(13, round.number)}/13 — ${round.title}. Zack mantém a guarda firme.`;
+    return `* Round ${Math.min(14, round.number)}/14 — ${round.title}. Zack mantém a guarda firme.`;
   }
   if (round.number === 9 && rt.round9Interrupted) {
     return '* Zack recolheu o ataque especial a tempo. Ele parece um pouco envergonhado pelo susto.';
@@ -1607,3 +1740,48 @@ export function getZackSkippedPostDialogue(): DialogueLine[] {
 
 export const ZACK_GENOCIDE_EXHAUSTED_SPEECH = '...Eu não vou deixar você passar.';
 export const ZACK_PACIFIST_FINAL_SPEECH = '*Huff...* Pronto! Eu abaixo meus ossos... você venceu o meu treino de verdade!';
+
+// V4.0 — Conversa especial após o Round 14 (Falsa escolha de Mercy na Genocida)
+export const ZACK_GENOCIDE_FALSE_MERCY_LINES: readonly string[] = [
+  '...Ugh...',
+  'Eu... não consigo mais...',
+  'Você é realmente forte.',
+  'Mais forte do que eu esperava.',
+  'Mas sabe...',
+  'Eu ainda acho que existe alguma coisa boa em você.',
+  'Talvez esteja escondida.',
+  'Talvez você tenha esquecido como encontrar.',
+  'Mas eu acredito que ainda existe.',
+  'Eu passei tanto tempo tentando agir como a Undyne...',
+  'Tentando ser mais agressivo. Mais assustador. Mais forte.',
+  'Achei que precisava ser assim para proteger todo mundo.',
+  'Mas isso não sou eu.',
+  'Eu não quero vencer porque sou capaz de machucar alguém.',
+  'Quero vencer porque acredito que as pessoas podem mudar.',
+  'E eu ainda acredito nisso.',
+  'Mesmo em você.',
+  'Então...',
+  'Você ainda pode escolher.',
+];
+
+export const ZACK_GENOCIDE_MERCY_HOPE_LINES: readonly string[] = [
+  '...Você...',
+  'Você escolheu parar?',
+  '...',
+  'Então... obrigado.',
+  'Eu sabia que ainda podia existir uma escolha diferente.',
+];
+
+export const ZACK_GENOCIDE_FAREWELL_LINES: readonly string[] = [
+  '...',
+  'Então... é isso.',
+  'Eu queria ter conseguido.',
+  'Queria ter protegido todo mundo.',
+  'Undyne...',
+  'Desculpa por não ter conseguido ficar ao seu lado.',
+  'E Blue...',
+  'Desculpa...',
+  'Eu ainda achava que você podia...',
+  'Mudar...',
+];
+

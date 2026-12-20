@@ -272,6 +272,12 @@ test('ShatteredtaleEngine blue_boss: full 27-round Genocide progression, Karma, 
   assert.equal(anyEng.battle.lastDamage, 999999);
   assert.equal(anyEng.battle.enemyHp, 0);
   stepSeconds(engine, 0.55);
+  assert.equal(anyEng.battle.subPhase, 'blue_finisher_ending');
+  for (let k = 0; k < 30 && anyEng.battle.subPhase === 'blue_finisher_ending'; k++) {
+    stepSeconds(engine, 1.0);
+    engine.triggerTouchButton('confirm');
+    engine.step(1 / 60);
+  }
   assert.equal(anyEng.battle.subPhase, 'end_wait');
 
   // Confirm victory -> triggers post_blue_genocide_dialogue in Golden Hall!

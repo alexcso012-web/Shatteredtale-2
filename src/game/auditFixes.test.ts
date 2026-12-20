@@ -145,7 +145,7 @@ test('Issue 2: Zack Genocide rebalanced (Blue/Orange combos + sweeps) with Blue 
   engine.step(1 / 60);
   engine.triggerTouchButton('confirm');
   engine.step(1 / 60);
-  if (anyEng.battle!.subPhase === 'enemy_speech') {
+  for (let k = 0; k < 8 && anyEng.battle!.subPhase === 'enemy_speech'; k++) {
     engine.triggerTouchButton('confirm');
     engine.step(1 / 60);
   }

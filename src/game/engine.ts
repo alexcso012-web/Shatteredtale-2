@@ -142,10 +142,29 @@ import {
   selectZackRoundSpeech,
   ZACK_BASE_ARENA,
   ZACK_GENOCIDE_EXHAUSTED_SPEECH,
+  ZACK_GENOCIDE_FALSE_MERCY_LINES,
+  ZACK_GENOCIDE_FAREWELL_LINES,
+  ZACK_GENOCIDE_MERCY_HOPE_LINES,
   ZACK_PACIFIST_FINAL_SPEECH,
   zackEventToBullet,
   type ZackBattleRuntime,
 } from './zackBattleV33';
+import {
+  BLUE_GENOCIDE_ENDING_LINES,
+  GENOCIDE_ALLEY_SHOP,
+  GENOCIDE_QC_SHOP,
+  TORIEL_GENOCIDE_DEATH_LINES,
+  TORIEL_GENOCIDE_ROUNDS,
+  TORIEL_GENOCIDE_STATS,
+  UNDYNE_UNDYING_STATS,
+  UNDYNE_GENOCIDE_DEATH_LINES,
+  UNDYNE_PHASE1_GENOCIDE_ROUNDS,
+  UNDYNE_PHASE1_ROUND_LINES,
+  createUndyingAdaptiveState,
+  selectNextUndyingPattern,
+  type ChoreographedDeathLine,
+  type UndyingAdaptiveState,
+} from './genocideBattles';
 import { audio } from './audio';
 import { resolveBattleMusic, resolveEventMusic, resolveRoomAmbientMusic } from './musicManifest';
 import {
@@ -309,6 +328,12 @@ type BattleSubPhase =
   | 'enemy_speech'
   | 'dodge'
   | 'zack_capture'
+  | 'zack_false_mercy'
+  | 'zack_false_mercy_hope'
+  | 'zack_death_anim'
+  | 'toriel_death_seq'
+  | 'undyne_death_seq'
+  | 'blue_finisher_ending'
   | 'end_wait'
   | 'show_quiz'
   | 'show_cooking'
@@ -388,6 +413,18 @@ interface BattleState {
   napstaSad?: number;
   tutorial?: boolean;
   undying?: boolean;
+  // V4.0 Genocide runtime state
+  genocideSeqLines?: readonly ChoreographedDeathLine[];
+  genocideSeqIndex?: number;
+  genocideSeqTimer?: number;
+  genocideSpeechQueue?: string[];
+  torielRoundIdx?: number;
+  undyneP1RoundIdx?: number;
+  undyingState?: UndyingAdaptiveState | null;
+  undyingLastPatternId?: string;
+  zackFalseMercyMenuOpen?: boolean;
+  zackFalseMercyChoiceIdx?: number;
+  zackDeathScarfY?: number;
   exMode?: boolean;
   exRatings: number;
   exDisplayedRatings?: number;
@@ -4331,6 +4368,32 @@ export class ShatteredtaleEngine {
       case 'buy_manly_bandanna':
         this.purchaseShopItem('manly_bandanna', 50);
         break;
+      case 'loot_qc_note':
+        this.flags.genoShopQcNoteRead = true;
+        this.startDialogue([{ text: `* Você relê o bilhete deixado no balcão vazio: ${GENOCIDE_QC_SHOP.note}`, voice: 'narrator' }]);
+        break;
+      case 'loot_qc_gold':
+        this.lootGenocideShopGold('qc');
+        break;
+      case 'loot_qc_nice_cream':
+      case 'loot_qc_cinnamon_bun':
+      case 'loot_qc_tough_glove':
+      case 'loot_qc_manly_bandanna':
+        this.lootGenocideShopItem('qc', action.replace('loot_qc_', ''));
+        break;
+      case 'loot_alley_note':
+        this.flags.genoShopAlleyNoteRead = true;
+        this.startDialogue(GENOCIDE_ALLEY_SHOP.noteLines.map((line) => ({ text: `* ${line}`, voice: 'narrator' as const })));
+        break;
+      case 'loot_alley_gold':
+        this.lootGenocideShopGold('alley');
+        break;
+      case 'loot_alley_empty_gun':
+      case 'loot_alley_cowboy_hat':
+      case 'loot_alley_glamburger':
+      case 'loot_alley_legendary_hero':
+        this.lootGenocideShopItem('alley', action.replace('loot_alley_', ''));
+        break;
       case 'sleep_snowdin_inn':
         this.flags.innSlept = true;
         this.stats.hp = Math.max(this.stats.hp, this.stats.maxHp + 6);
@@ -6353,6 +6416,41 @@ export class ShatteredtaleEngine {
     this.startDialogue([{ text: `* Você comprou ${item?.name ?? itemId}! (Ouro restante: ${this.stats.gold}G)`, voice: 'narrator' }]);
   }
 
+  private lootGenocideShopItem(shop: 'qc' | 'alley', itemId: string): void {
+    const key = shop === 'qc' ? 'genoShopQcItemsTaken' : 'genoShopAlleyItemsTaken';
+    const raw = typeof this.flags[key] === 'string' ? (this.flags[key] as string) : '';
+    const current = raw ? raw.split(',').filter(Boolean) : [];
+    if (current.includes(itemId)) {
+      this.startDialogue([{ text: '* Não há mais nada desse item na prateleira.', voice: 'narrator' }]);
+      return;
+    }
+    if (this.inventory.length >= 8) {
+      this.startDialogue([{ text: '* Seu inventário está cheio.', voice: 'narrator' }]);
+      return;
+    }
+    const item = ITEMS[itemId];
+    current.push(itemId);
+    this.flags[key] = current.join(',');
+    this.inventory.push(itemId);
+    audio.playHeal();
+    this.emitSnapshot();
+    this.startDialogue([{ text: `* Você pegou [${item?.name ?? itemId}] do balcão abandonado.`, voice: 'narrator' }]);
+  }
+
+  private lootGenocideShopGold(shop: 'qc' | 'alley'): void {
+    const flagKey = shop === 'qc' ? 'genoShopQcGoldTaken' : 'genoShopAlleyGoldTaken';
+    const amount = shop === 'qc' ? GENOCIDE_QC_SHOP.registerGold : GENOCIDE_ALLEY_SHOP.registerGold;
+    if (this.flags[flagKey]) {
+      this.startDialogue([{ text: '* O caixa já está completamente vazio.', voice: 'narrator' }]);
+      return;
+    }
+    this.flags[flagKey] = true;
+    this.stats.gold += amount;
+    audio.playHeal();
+    this.emitSnapshot();
+    this.startDialogue([{ text: `* Você retirou ${amount}G do caixa registrador abandonado.`, voice: 'narrator' }]);
+  }
+
   private saveNow(): void {
     this.flags.asrielLostSoulActsJson = this.memory.serializeLostSoulActsMap();
     this.memory.syncFromFlags(this.flags, this.roomId);
@@ -7137,14 +7235,28 @@ export class ShatteredtaleEngine {
         ? blueDeathSeq.map((l) => l.text)
         : [BLUE_DIALOGUES.preBattleSpeech[BLUE_DIALOGUES.preBattleSpeech.length - 1].text]
       : [];
+    const isGenoRoute = currentRoute === 'genocide';
+    const isGenoToriel = enemyId === 'toriel_boss' && isGenoRoute;
+    const isGenoUndyne = enemyId === 'undyne_boss' && isGenoRoute;
     const initBlueBox = scaleBlueBox(230, 165);
     this.battle = {
       enemyId,
-      enemyHp: zackStats ? zackStats.hp : def.hp,
-      enemyMaxHp: zackStats ? zackStats.maxHp : def.maxHp,
+      enemyHp: zackStats
+        ? zackStats.hp
+        : isGenoToriel
+        ? TORIEL_GENOCIDE_STATS.hp
+        : def.hp,
+      enemyMaxHp: zackStats
+        ? zackStats.maxHp
+        : isGenoToriel
+        ? TORIEL_GENOCIDE_STATS.maxHp
+        : def.maxHp,
       spareable: enemyId === 'dummy',
       mood: isBlue ? 'angry' : isGenoZack ? 'angry' : isZack ? 'proud' : enemyId === 'asriel_boss' ? 'god' : 'normal',
       subPhase: enemyId === 'flowey_tutorial' || isBlue ? 'enemy_speech' : 'menu',
+      torielRoundIdx: isGenoToriel ? 0 : undefined,
+      undyneP1RoundIdx: isGenoUndyne ? 0 : undefined,
+      undyingState: isGenoUndyne ? createUndyingAdaptiveState(this.flags.killsCount + this.stats.lv) : null,
       mainIdx: 0,
       subIdx: 0,
       turnNumber: 0,
@@ -7516,6 +7628,10 @@ export class ShatteredtaleEngine {
           const targetDef =
             b.enemyId === 'zack_boss' && b.zackV33
               ? getZackStatsForRoute(b.zackV33.route).def
+              : b.enemyId === 'undyne_boss' && b.undying
+              ? UNDYNE_UNDYING_STATS.def
+              : b.enemyId === 'toriel_boss' && routeTone(this.flags) === 'genocide'
+              ? TORIEL_GENOCIDE_STATS.def
               : def.def;
           let dmg = calculateFightDamage(this.stats, targetDef, accuracy);
           if (b.enemyId === 'zack_boss' && b.zackV33) {
@@ -7609,6 +7725,48 @@ export class ShatteredtaleEngine {
             b.subPhase = 'transform'; // Undyne se recusa a cair
             b.transformTimer = 0;
             audio.playMusic('tense');
+          } else if (b.enemyHp <= 0 && b.enemyId === 'toriel_boss' && routeTone(this.flags) === 'genocide') {
+            b.subPhase = 'toriel_death_seq';
+            b.genocideSeqLines = TORIEL_GENOCIDE_DEATH_LINES;
+            b.genocideSeqIndex = 0;
+            b.genocideSeqTimer = 0;
+            b.mood = 'shocked';
+            this.flags.torielDeathSeqSeen = true;
+            audio.playMusic('tense');
+            this.justPressed.clear();
+          } else if (b.enemyHp <= 0 && b.enemyId === 'undyne_boss' && b.undying) {
+            b.subPhase = 'undyne_death_seq';
+            b.genocideSeqLines = UNDYNE_GENOCIDE_DEATH_LINES;
+            b.genocideSeqIndex = 0;
+            b.genocideSeqTimer = 0;
+            b.mood = 'tired';
+            this.flags.undyneDeathSeqSeen = true;
+            audio.playMusic('tense');
+            this.justPressed.clear();
+          } else if (b.enemyHp <= 0 && b.enemyId === 'zack_boss' && b.zackV33?.isGenocide) {
+            b.subPhase = 'zack_death_anim';
+            b.genocideSeqLines = ZACK_GENOCIDE_FAREWELL_LINES.map((text) => ({
+              text,
+              speaker: 'Zack' as const,
+              phase: 'farewell',
+            }));
+            b.genocideSeqIndex = 0;
+            b.genocideSeqTimer = 0;
+            b.zackDeathScarfY = 0;
+            b.mood = 'sad';
+            audio.playMusic('tense');
+            this.justPressed.clear();
+          } else if (b.enemyHp <= 0 && b.enemyId === 'blue_boss') {
+            // Encerramento pós-golpe final de Blue SEM alterar blueBattle.ts!
+            b.subPhase = 'blue_finisher_ending';
+            b.genocideSeqLines = BLUE_GENOCIDE_ENDING_LINES;
+            b.genocideSeqIndex = 0;
+            b.genocideSeqTimer = 0;
+            b.blueExpr = 'tired';
+            b.mood = 'tired';
+            this.flags.blueFinisherEndingSeen = true;
+            audio.playMusic('tense');
+            this.justPressed.clear();
           } else if (duoAllDone) {
             this.resolveBattleVictory(b.duo!.defeatedA || b.duo!.defeatedB ? 'killed' : 'spared');
           } else if (b.enemyHp <= 0) {
@@ -7872,13 +8030,130 @@ export class ShatteredtaleEngine {
         }
         if (b.transformTimer >= 6) {
           b.undying = true;
-          b.enemyMaxHp = 520;
-          b.enemyHp = 520;
-          b.mood = 'normal';
+          b.enemyMaxHp = UNDYNE_UNDYING_STATS.maxHp;
+          b.enemyHp = UNDYNE_UNDYING_STATS.maxHp;
+          b.undyingState = b.undyingState ?? createUndyingAdaptiveState(this.flags.killsCount + this.stats.lv);
+          b.mood = 'undying';
           b.messageText = '* UNDYNE THE UNDYING bloqueia o caminho. Ela não vai cair.';
+          this.flags.undyingSeen = true;
           this.flags.seenScenes = `${this.flags.seenScenes ?? ''},undying`;
           audio.pushSceneTrack('undyne_undying', 'battle');
           b.subPhase = 'menu';
+        }
+        break;
+      }
+
+      case 'zack_false_mercy': {
+        const lines = b.genocideSeqLines ?? [];
+        const idx = b.genocideSeqIndex ?? 0;
+        if (!b.zackFalseMercyMenuOpen) {
+          if (this.consumePress('confirm') || this.consumePress('cancel')) {
+            if (idx + 1 < lines.length) {
+              b.genocideSeqIndex = idx + 1;
+              audio.playConfirm();
+            } else {
+              b.zackFalseMercyMenuOpen = true;
+              b.zackFalseMercyChoiceIdx = 0;
+              audio.playConfirm();
+            }
+          }
+          break;
+        }
+        if (this.consumePress('left') || this.consumePress('right') || this.consumePress('up') || this.consumePress('down')) {
+          b.zackFalseMercyChoiceIdx = (b.zackFalseMercyChoiceIdx ?? 0) === 0 ? 1 : 0;
+          audio.playMoveCursor();
+        } else if (this.consumePress('confirm')) {
+          const pickedMercy = (b.zackFalseMercyChoiceIdx ?? 0) === 1;
+          if (b.zackV33) b.zackV33.falseMercyChoice = pickedMercy ? 'mercy' : 'fight';
+          this.flags.zackFalseMercyChoice = pickedMercy ? 'mercy' : 'fight';
+          if (pickedMercy) {
+            // Aceita MERCY genuinamente -> música suaviza -> 5 falas de esperança -> golpe automático inesperado
+            audio.playMusic('home');
+            b.mood = 'happy';
+            b.subPhase = 'zack_false_mercy_hope';
+            b.genocideSeqLines = ZACK_GENOCIDE_MERCY_HOPE_LINES.map((text) => ({
+              text,
+              speaker: 'Zack' as const,
+              phase: 'hope',
+            }));
+            b.genocideSeqIndex = 0;
+            b.genocideSeqTimer = 0;
+            audio.playSpare();
+          } else {
+            // Escolheu FIGHT -> golpe imediato -> despedida + cachecol na neve
+            audio.playAttackSlash();
+            audio.playEnemyHit();
+            b.enemyHp = 0;
+            b.hurtTimer = 0.65;
+            b.slashTimer = 0.55;
+            b.mood = 'sad';
+            b.subPhase = 'zack_death_anim';
+            b.genocideSeqLines = ZACK_GENOCIDE_FAREWELL_LINES.map((text) => ({
+              text,
+              speaker: 'Zack' as const,
+              phase: 'farewell',
+            }));
+            b.genocideSeqIndex = 0;
+            b.genocideSeqTimer = 0;
+            b.zackDeathScarfY = 0;
+          }
+          this.justPressed.clear();
+        }
+        break;
+      }
+
+      case 'zack_false_mercy_hope': {
+        const lines = b.genocideSeqLines ?? [];
+        const idx = b.genocideSeqIndex ?? 0;
+        if (this.consumePress('confirm') || this.consumePress('cancel')) {
+          if (idx + 1 < lines.length) {
+            b.genocideSeqIndex = idx + 1;
+            audio.playConfirm();
+          } else {
+            // Golpe automático inesperado encerra a esperança de Zack
+            audio.playAttackSlash();
+            audio.playEnemyHit();
+            audio.playMusic('tense');
+            b.enemyHp = 0;
+            b.hurtTimer = 0.7;
+            b.slashTimer = 0.55;
+            b.mood = 'shocked';
+            b.subPhase = 'zack_death_anim';
+            b.genocideSeqLines = ZACK_GENOCIDE_FAREWELL_LINES.map((text) => ({
+              text,
+              speaker: 'Zack' as const,
+              phase: 'farewell',
+            }));
+            b.genocideSeqIndex = 0;
+            b.genocideSeqTimer = 0;
+            b.zackDeathScarfY = 0;
+            this.justPressed.clear();
+          }
+        }
+        break;
+      }
+
+      case 'zack_death_anim':
+      case 'toriel_death_seq':
+      case 'undyne_death_seq':
+      case 'blue_finisher_ending': {
+        const lines = b.genocideSeqLines ?? [];
+        const idx = b.genocideSeqIndex ?? 0;
+        b.genocideSeqTimer = (b.genocideSeqTimer ?? 0) + dt;
+        if (b.subPhase === 'zack_death_anim' && idx >= lines.length - 3) {
+          b.zackDeathScarfY = Math.min(48, (b.zackDeathScarfY ?? 0) + dt * 24);
+        }
+        const curLine = lines[idx];
+        const minPause = curLine?.pause ?? 0;
+        const canAdvance = b.genocideSeqTimer >= minPause;
+        if (canAdvance && (this.consumePress('confirm') || this.consumePress('cancel'))) {
+          if (idx + 1 < lines.length) {
+            b.genocideSeqIndex = idx + 1;
+            b.genocideSeqTimer = 0;
+            audio.playConfirm();
+          } else {
+            this.resolveBattleVictory('killed');
+          }
         }
         break;
       }
@@ -7947,6 +8222,9 @@ export class ShatteredtaleEngine {
             this.navHoldDir = null;
             this.navHoldTimer = 0;
             this.emitSnapshot();
+          } else if (b.genocideSpeechQueue && b.genocideSpeechQueue.length > 0) {
+            b.enemySpeech = b.genocideSpeechQueue.shift()!;
+            this.justPressed.clear();
           } else {
             this.startDodgePhase();
           }
@@ -8480,6 +8758,27 @@ export class ShatteredtaleEngine {
               b.zackV33.round13Cleared = true;
               b.enemySpeech = ZACK_GENOCIDE_EXHAUSTED_SPEECH;
               b.mood = 'sad';
+            }
+            if (finishedRound?.postRoundFlag === 'round14_cleared' && b.zackV33.isGenocide) {
+              b.zackV33.round14Cleared = true;
+              b.zackV33.falseMercyTriggered = true;
+              b.zackV33.roundIndex += 1;
+              b.mood = 'tired';
+              b.subPhase = 'zack_false_mercy';
+              b.genocideSeqLines = ZACK_GENOCIDE_FALSE_MERCY_LINES.map((text) => ({
+                text,
+                speaker: 'Zack' as const,
+                phase: 'exhausted',
+              }));
+              b.genocideSeqIndex = 0;
+              b.genocideSeqTimer = 0;
+              b.zackFalseMercyMenuOpen = false;
+              b.zackFalseMercyChoiceIdx = 0;
+              audio.playMusic('tense');
+              this.justPressed.clear();
+              this.navHoldDir = null;
+              this.navHoldTimer = 0;
+              break;
             }
             b.zackV33.roundIndex += 1;
             b.flavorText = finishedRound
@@ -9822,7 +10121,30 @@ export class ShatteredtaleEngine {
       const picked = selectZackRoundSpeech(b.zackV33, nextRound, hpRatio);
       b.mood = picked.mood;
       b.lastEnemySpeech = picked.speech;
+      b.genocideSpeechQueue =
+        b.zackV33.isGenocide && nextRound.extraIntroLines && nextRound.extraIntroLines.length > 0
+          ? [...nextRound.extraIntroLines]
+          : [];
       return picked.speech;
+    }
+
+    if (b.enemyId === 'toriel_boss' && route === 'genocide') {
+      const idx = Math.min(TORIEL_GENOCIDE_ROUNDS.length - 1, b.torielRoundIdx ?? 0);
+      const tRound = TORIEL_GENOCIDE_ROUNDS[idx];
+      const firstLine = tRound.dialogues[0] ?? '...';
+      b.genocideSpeechQueue = tRound.dialogues.slice(1);
+      b.mood = idx >= 7 ? 'sad' : 'serious';
+      b.lastEnemySpeech = firstLine;
+      return firstLine;
+    }
+
+    if (b.enemyId === 'undyne_boss' && !b.undying && route === 'genocide') {
+      const idx = Math.min(UNDYNE_PHASE1_GENOCIDE_ROUNDS - 1, b.undyneP1RoundIdx ?? 0);
+      const speech = UNDYNE_PHASE1_ROUND_LINES[idx] ?? UNDYNE_PHASE1_ROUND_LINES[UNDYNE_PHASE1_ROUND_LINES.length - 1];
+      b.undyneP1RoundIdx = Math.min(UNDYNE_PHASE1_GENOCIDE_ROUNDS - 1, idx + 1);
+      b.mood = 'angry';
+      b.lastEnemySpeech = speech;
+      return speech;
     }
 
     const totalActs =
@@ -10101,6 +10423,34 @@ export class ShatteredtaleEngine {
       b.torielSpareCount,
       spawnCtx
     );
+    // V4.0 Toriel Genocida: 10 rounds exclusivos com padrões distintos e reativos
+    if (b.enemyId === 'toriel_boss' && routeTone(this.flags) === 'genocide') {
+      const idx = Math.min(TORIEL_GENOCIDE_ROUNDS.length - 1, b.torielRoundIdx ?? 0);
+      const tRound = TORIEL_GENOCIDE_ROUNDS[idx];
+      b.bullets = tRound.buildBullets(b.soulX, b.soulY);
+      b.dodgeTimer = tRound.duration;
+      b.greenTurn = false;
+      b.soulMode = 'red';
+      b.flavorText = `* ${b.lastTurnHitPlayer ? tRound.reactionHit : tRound.reactionDodge}`;
+      b.torielRoundIdx = Math.min(TORIEL_GENOCIDE_ROUNDS.length - 1, idx + 1);
+      return;
+    }
+
+    // V4.0 Undyne the Undying: padrões variáveis A–J (15–30 rounds adaptativos)
+    if (b.enemyId === 'undyne_boss' && b.undying) {
+      b.undyingState = b.undyingState ?? createUndyingAdaptiveState(this.flags.killsCount + this.stats.lv);
+      const hpRatio = b.enemyMaxHp > 0 ? b.enemyHp / b.enemyMaxHp : 1;
+      const sel = selectNextUndyingPattern(b.undyingState, hpRatio);
+      b.undyingLastPatternId = sel.pattern.id;
+      b.bullets = sel.bullets;
+      b.greenTurn = sel.pattern.soulMode === 'green';
+      b.soulMode = sel.pattern.soulMode;
+      b.shield = 'up';
+      b.dodgeTimer = sel.pattern.duration;
+      b.flavorText = `* Undyne the Undying — ${sel.pattern.name} (${b.undyingState.round}/${b.undyingState.targetRounds}).`;
+      return;
+    }
+
     const greenTurn = b.enemyId === 'undyne_boss' && b.turnNumber % 4 === 3;
     b.greenTurn = greenTurn;
     b.shield = 'up';
@@ -10124,9 +10474,7 @@ export class ShatteredtaleEngine {
       (isSignatureBossOrElite ? null : arsenal(b.enemyId, b.turnNumber, routeTone(this.flags)));
     b.bullets = own ?? (isSignatureBossOrElite ? b.bullets : addVariation(b.bullets, b.enemyId, b.turnNumber, routeTone(this.flags)));
     if (b.enemyId === 'toriel_boss') {
-      if (routeTone(this.flags) === 'genocide') { // Genocida: mais rápida, mais dura, mas ainda legível
-        b.bullets.forEach((s) => { s.vx *= 1.25; s.vy *= 1.25; s.damage = (s.damage ?? 5) + 1; });
-      } else if (b.torielSpareCount >= 6) { // ela parou de atacar
+      if (b.torielSpareCount >= 6) { // ela parou de atacar
         b.bullets = [];
         b.dodgeTimer = 1.2;
       } else if (b.torielSpareCount >= 4) { // ataques que erram de propósito
@@ -12464,9 +12812,25 @@ export class ShatteredtaleEngine {
       ) {
         continue;
       }
-      // Genocida: moradores somem das ruas e deixam um aviso no lugar.
-      const gone = ['town_bunny', 'town_kid', 'resort_npc'].includes(obj.sprite as string) && routeTone(this.flags) === 'genocide';
-      drawRoomObject(ctx, gone ? { ...obj, sprite: 'zp_sign' } : obj, this.totalTime);
+      // Genocida: moradores comuns e lojistas evacuados somem (mantendo Gerson, Burgerpants, Kid Monster e chefes).
+      const isGeno = routeTone(this.flags) === 'genocide';
+      const gone =
+        isGeno &&
+        [
+          'town_bunny',
+          'town_kid',
+          'resort_npc',
+          'snowdin_shop',
+          'bratty_npc',
+          'catty_npc',
+          'hotland_vendor',
+          'snowdin_npc',
+          'waterfall_npc',
+          'hotland_npc',
+        ].includes(obj.sprite as string) &&
+        !['gerson_elder_npc', 'burgerpants_npc', 'kid_monster_npc'].includes(obj.id);
+      if (gone) continue;
+      drawRoomObject(ctx, obj, this.totalTime);
     }
 
     // --- V3.4 Animated world layers inside camera space ---
@@ -12879,6 +13243,21 @@ export class ShatteredtaleEngine {
     }
 
     ctx.restore();
+
+    // V4.0 Genocide darkened/abandoned ambience overlay for Vila FDS and evacuated regions
+    if (
+      routeTone(this.flags) === 'genocide' &&
+      (this.roomId === 'vila_fds' ||
+        this.roomId.startsWith('snowdin_') ||
+        this.roomId.startsWith('waterfall_') ||
+        this.roomId.startsWith('hotland_') ||
+        this.roomId.startsWith('mtt_'))
+    ) {
+      ctx.save();
+      ctx.fillStyle = this.roomId === 'vila_fds' ? 'rgba(6, 4, 14, 0.42)' : 'rgba(10, 6, 16, 0.22)';
+      ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+      ctx.restore();
+    }
 
     // Warm golden-hour atmosphere glaze over Surface Overlook (humans are real interactive NPCs in newHomeMaps.ts!)
     if (this.roomId === 'surface_overlook') {
@@ -14249,11 +14628,60 @@ export class ShatteredtaleEngine {
         );
       }
       if (b.enemyId === 'zack_boss' && b.zackV33) {
-        const totalRounds = b.zackV33.isGenocide ? 13 : 12;
+        const totalRounds = b.zackV33.isGenocide ? 14 : 12;
         const shownRound = Math.min(totalRounds, b.zackV33.roundIndex + 1);
         ctx.fillStyle = b.zackV33.isGenocide ? '#ff7a6b' : '#38b6ff';
         ctx.font = 'bold 7px monospace';
         ctx.fillText(`ROUND ${shownRound}/${totalRounds}`, 232, 16);
+      }
+      // V4.0 Choreographed Genocide overlays (hallucination, falling scarf, fading determination/flames)
+      if (b.subPhase === 'blue_finisher_ending') {
+        const line = b.genocideSeqLines?.[b.genocideSeqIndex ?? 0];
+        const showZack =
+          line &&
+          (line.phase === 'hallucination_appear' ||
+            line.phase === 'hallucination_hold' ||
+            line.phase === 'reach' ||
+            line.phase === 'hallucination_fade');
+        if (showZack) {
+          const alpha =
+            line.phase === 'hallucination_fade'
+              ? Math.max(0.06, 0.36 - (b.genocideSeqTimer ?? 0) * 0.28)
+              : 0.26 + Math.sin(this.totalTime * 3) * 0.08;
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          drawBattleSprite(ctx, 'zack_boss', 216, 50, this.totalTime, 0, false, 'happy');
+          ctx.restore();
+        }
+      } else if (b.subPhase === 'zack_death_anim') {
+        const sy = 56 + (b.zackDeathScarfY ?? 0);
+        const sx = 160 + Math.sin(this.totalTime * 4) * 5;
+        ctx.save();
+        ctx.fillStyle = '#e63946';
+        ctx.fillRect(Math.round(sx - 8), Math.round(sy), 16, 4);
+        ctx.fillRect(Math.round(sx + 4), Math.round(sy + 4), 4, 8);
+        ctx.restore();
+      } else if (b.subPhase === 'toriel_death_seq') {
+        const line = b.genocideSeqLines?.[b.genocideSeqIndex ?? 0];
+        if (line?.phase === 'fade_magic' || line?.phase === 'dissolve') {
+          ctx.save();
+          ctx.fillStyle = `rgba(255, 190, 90, ${Math.max(0.04, 0.28 - (b.genocideSeqTimer ?? 0) * 0.14)})`;
+          ctx.beginPath();
+          ctx.arc(160, 52, 24 + Math.sin(this.totalTime * 5) * 3, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      } else if (b.subPhase === 'undyne_death_seq') {
+        const line = b.genocideSeqLines?.[b.genocideSeqIndex ?? 0];
+        ctx.save();
+        ctx.fillStyle =
+          line?.phase === 'dissolve'
+            ? 'rgba(255, 255, 255, 0.18)'
+            : 'rgba(110, 245, 255, 0.16)';
+        ctx.beginPath();
+        ctx.arc(160, 50, 26 + Math.sin(this.totalTime * 4) * 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
       }
       if (b.enemyId === 'mettaton_boss') {
         const shownEx = b.exDisplayedRatings ?? b.exRatings;
@@ -14364,6 +14792,38 @@ export class ShatteredtaleEngine {
           ctx.font = '8px monospace';
           ctx.fillText(`* ${ch.label}`, box.x + 28, cy);
         });
+      }
+    } else if (
+      b.subPhase === 'zack_false_mercy' ||
+      b.subPhase === 'zack_false_mercy_hope' ||
+      b.subPhase === 'zack_death_anim' ||
+      b.subPhase === 'toriel_death_seq' ||
+      b.subPhase === 'undyne_death_seq' ||
+      b.subPhase === 'blue_finisher_ending'
+    ) {
+      const seqLines = b.genocideSeqLines ?? [];
+      const cur = seqLines[b.genocideSeqIndex ?? 0];
+      if (b.subPhase === 'zack_false_mercy' && b.zackFalseMercyMenuOpen) {
+        ctx.fillStyle = '#ffe44d';
+        ctx.font = 'bold 7px monospace';
+        ctx.fillText('ZACK ABAIXOU A GUARDA — O QUE FAZER?', box.x + 12, box.y + 18);
+        const opts = ['FIGHT', 'MERCY'];
+        opts.forEach((lbl, idx) => {
+          const ox = box.x + 56 + idx * 104;
+          const oy = box.y + 46;
+          if ((b.zackFalseMercyChoiceIdx ?? 0) === idx) drawSoul(ctx, ox - 12, oy - 3, '#ff2233');
+          ctx.fillStyle = (b.zackFalseMercyChoiceIdx ?? 0) === idx ? '#ffe44d' : '#ffffff';
+          ctx.font = 'bold 10px monospace';
+          ctx.fillText(lbl, ox, oy);
+        });
+      } else if (cur) {
+        const speakerTag = cur.speaker && cur.speaker !== 'Narrator' ? `${cur.speaker}: ` : '';
+        this.drawWrappedText(ctx, `${speakerTag}${cur.text}`, box.x + 12, box.y + 22, box.w - 24, 12, '#ffffff', 8.8);
+        if (Math.sin(this.totalTime * 6) > -0.2) {
+          ctx.fillStyle = '#ffe44d';
+          ctx.font = '8px monospace';
+          ctx.fillText('▼', box.x + box.w - 14, box.y + box.h - 8);
+        }
       }
     } else if (b.subPhase === 'message' || b.subPhase === 'end_wait') {
       this.drawWrappedText(ctx, b.messageText, box.x + 12, box.y + 22, box.w - 24, 12, '#ffffff', 9);

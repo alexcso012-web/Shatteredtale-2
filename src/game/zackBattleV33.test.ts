@@ -25,6 +25,9 @@ import {
   ZACK_BASE_ARENA,
   ZACK_CAPTURES_FOR_SKIP,
   ZACK_GENOCIDE_EXHAUSTED_SPEECH,
+  ZACK_GENOCIDE_FALSE_MERCY_LINES,
+  ZACK_GENOCIDE_FAREWELL_LINES,
+  ZACK_GENOCIDE_MERCY_HOPE_LINES,
   ZACK_GENOCIDE_OPENING_LINES,
   ZACK_GENOCIDE_STATS,
   ZACK_PACIFIST_STATS,
@@ -100,7 +103,7 @@ test('Zack V3.3: calibrated stats match spec for both routes', () => {
   assert.ok(gen.hp >= 420 && gen.hp <= 460, `Genocide HP should be 420–460, got ${gen.hp}`);
   assert.equal(gen.atk, 14);
   assert.equal(gen.def, 8);
-  assert.equal(gen.rounds, 13);
+  assert.equal(gen.rounds, 14);
 
   assert.equal(ENEMIES.zack_boss.hp, pac.hp);
   assert.equal(ENEMIES.zack_boss.atk, pac.atk);
@@ -112,17 +115,17 @@ test('Zack V3.3: calibrated stats match spec for both routes', () => {
   }
 });
 
-test('Zack V3.3: all 12 Pacifist & 13 Genocide rounds use only the 4 canon powers and fit target durations', () => {
+test('Zack V3.3: all 12 Pacifist & 14 Genocide rounds use only the 4 canon powers and fit target durations', () => {
   const pacRounds = getZackRoundsForRoute('pacifist');
   const genRounds = getZackRoundsForRoute('genocide');
   assert.equal(pacRounds.length, 12);
-  assert.equal(genRounds.length, 13);
+  assert.equal(genRounds.length, 14);
 
   const pacTotal = getZackTotalDodgeDuration('pacifist');
   const genTotal = getZackTotalDodgeDuration('genocide');
   // Pure dodge time + ~5s player turn/dialogue pacing lands squarely inside 3–5 min (Pacifist) and 4–6 min (Genocide)
   assert.ok(pacTotal >= 150 && pacTotal <= 220, `Pacifist dodge sum out of target range: ${pacTotal}s`);
-  assert.ok(genTotal >= 195 && genTotal <= 280, `Genocide dodge sum out of target range: ${genTotal}s`);
+  assert.ok(genTotal >= 195 && genTotal <= 310, `Genocide dodge sum out of target range: ${genTotal}s`);
   assert.ok(genTotal > pacTotal, 'Genocide total duration must exceed Pacifist');
 
   for (const [label, list] of [
@@ -175,6 +178,10 @@ test('Zack V3.3: all 12 Pacifist & 13 Genocide rounds use only the 4 canon power
   assert.ok(shrunk.w < ZACK_BASE_ARENA.w, 'Genocide R10 must shrink arena during containment');
   assert.equal(reopened.w, ZACK_BASE_ARENA.w, 'Genocide R10 must reopen arena at finale');
   assert.equal(genRounds[12].postRoundFlag, 'round13_cleared');
+  assert.equal(genRounds[13].postRoundFlag, 'round14_cleared');
+  assert.equal(ZACK_GENOCIDE_FALSE_MERCY_LINES.length, 19);
+  assert.equal(ZACK_GENOCIDE_MERCY_HOPE_LINES.length, 5);
+  assert.equal(ZACK_GENOCIDE_FAREWELL_LINES.length, 10);
 });
 
 test('Zack V3.3: strict canon lore audit — zero mentions of resets, Gaster, or temporal anomalies', () => {
@@ -189,6 +196,11 @@ test('Zack V3.3: strict canon lore audit — zero mentions of resets, Gaster, or
   for (const l of getZackSkippedPostDialogue()) collected.push(l.text);
   for (const c of [1, 2, 3, 4]) collected.push(...getZackCaptureLines(c));
   collected.push(ZACK_GENOCIDE_EXHAUSTED_SPEECH);
+  collected.push(
+    ...ZACK_GENOCIDE_FALSE_MERCY_LINES,
+    ...ZACK_GENOCIDE_MERCY_HOPE_LINES,
+    ...ZACK_GENOCIDE_FAREWELL_LINES
+  );
 
   for (const route of ['pacifist', 'genocide'] as const) {
     const rt = createZackBattleRuntime(route, 0);
@@ -320,8 +332,10 @@ test('Zack V3.3: Genocide Round 13 survival keeps Zack standing until HP reaches
   eng.step(1 / 60);
   eng.triggerTouchButton('confirm');
   eng.step(1 / 60);
-  eng.triggerTouchButton('confirm');
-  eng.step(1 / 60);
+  for (let k = 0; k < 8 && anyEng.battle!.subPhase === 'enemy_speech'; k++) {
+    eng.triggerTouchButton('confirm');
+    eng.step(1 / 60);
+  }
   assert.equal(anyEng.battle!.subPhase, 'dodge');
   stepSeconds(eng, 23.5);
   assert.equal(anyEng.battle!.subPhase, 'menu');

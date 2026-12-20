@@ -7,6 +7,7 @@ import {
   isMyLadyEventActive,
   isNeutralLooseChain,
 } from '../vilaFds';
+import { MY_LADY_GENOCIDE_DOOR_MESSAGE } from '../genocideBattles';
 
 export function getVilaFdsEventDialogue(
   eventId: string,
@@ -342,6 +343,14 @@ export function getVilaFdsEventDialogue(
       ];
 
     case 'inspect_vila_fountain':
+      if (tone === 'genocide') {
+        return [
+          {
+            text: '* A fonte está parada. A água turva reflete apenas janelas fechadas e uma rua completamente vazia.',
+            voice: 'narrator',
+          },
+        ];
+      }
       return [
         {
           text: '* Uma fonte pequena de pedra onde a água do canal borbulha devagar. Algumas moedas douradas brilham no fundo.',
@@ -370,6 +379,14 @@ export function getVilaFdsEventDialogue(
       ];
 
     case 'inspect_vila_bench':
+      if (tone === 'genocide') {
+        return [
+          {
+            text: '* Um banco vazio voltado para o canal silencioso. Ninguém veio descansar aqui hoje.',
+            voice: 'narrator',
+          },
+        ];
+      }
       return [
         {
           text: '* Um banco de madeira voltado para o canal. Alguém esqueceu um cachimbo de bolhas e uma folha dobrada em forma de barquinho.',
@@ -378,6 +395,14 @@ export function getVilaFdsEventDialogue(
       ];
 
     case 'inspect_vila_lantern':
+      if (tone === 'genocide') {
+        return [
+          {
+            text: '* Uma lanterna de ferro apagada. O vidro frio balança devagar com o vento morto da vila.',
+            voice: 'narrator',
+          },
+        ];
+      }
       return [
         {
           text: '* Uma lanterna de ferro que irradia uma luz âmbar acolhedora, mantendo a vila quente mesmo longe da superfície.',
@@ -573,6 +598,9 @@ export function getVilaFdsEventDialogue(
 
     // === 5. CASA DE MY LADY (6 CÔMODOS + PUZZLE DO COLAR) ===
     case 'talk_mylady': {
+      if (tone === 'genocide') {
+        return [{ text: `* ${MY_LADY_GENOCIDE_DOOR_MESSAGE}`, voice: 'narrator' }];
+      }
       if (!isMyLadyEventActive(flags)) {
         return [{ text: '* A sala está silenciosa demais.', voice: 'narrator' }];
       }

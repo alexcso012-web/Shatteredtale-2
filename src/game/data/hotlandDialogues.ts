@@ -1,5 +1,6 @@
 import { canUnlockBlueUndyneDate, getKilledKeyCharacters, getStoryRouteTone } from '../rules';
 import { DialogueLine, StoryFlags } from '../types';
+import { BURGERPANTS_GENOCIDE_DIALOGUE_LINES, GENOCIDE_ALLEY_SHOP } from '../genocideBattles';
 
 function getDateBlockerReason(flags: StoryFlags): 'undyne' | 'zack' | 'toriel' | 'kills' | 'bond' {
   if (flags.undyneOutcome === 'killed') return 'undyne';
@@ -1047,45 +1048,46 @@ export function getHotlandEventDialogue(eventId: string, flags: StoryFlags): Dia
         },
       ];
 
-    case 'talk_burgerpants_shop':
-      return [
-        {
-          text:
-            routeTone === 'genocide'
-              ? '* ...Eu nem posso sair de férias durante um apocalipse. O Mettaton mandou manter o caixa aberto, então leva o que quiser e me deixa em paz.'
-              : seen > 0
-                ? '* De volta ao MTT Empório? O turno ainda não acabou, então manda logo o pedido...'
-                : '* Bem-vinda ao MTT Empório. Eu só queria estar dormindo, então escolhe logo o que você quer comprar...',
+    case 'talk_burgerpants_shop': {
+      const shopChoices = [
+        { label: 'Glamburguer (60G / +27 HP)', triggerAction: 'purchase_glamburger' },
+        { label: 'Starfait (65G / +30 HP)', triggerAction: 'purchase_starfait' },
+        { label: 'Hero Lendário (90G / +40 HP)', triggerAction: 'purchase_legendary_hero' },
+        { label: 'Arma Vazia (+12 ATK · 85G)', triggerAction: 'purchase_empty_gun' },
+        { label: 'Chapéu Cowboy (+12 DEF · 85G)', triggerAction: 'purchase_cowboy_hat' },
+        { label: 'Sair' },
+      ];
+      if (routeTone === 'genocide') {
+        const introLines: DialogueLine[] = BURGERPANTS_GENOCIDE_DIALOGUE_LINES.slice(0, -1).map((t) => ({
+          text: `* ${t}`,
           speaker: 'Burgerpants',
           portrait: 'burgerpants',
           voice: 'monster',
-          choices: [
-            {
-              label: 'Glamburguer (60G / +27 HP)',
-              triggerAction: 'purchase_glamburger',
-            },
-            {
-              label: 'Starfait (65G / +30 HP)',
-              triggerAction: 'purchase_starfait',
-            },
-            {
-              label: 'Hero Lendário (90G / +40 HP)',
-              triggerAction: 'purchase_legendary_hero',
-            },
-            {
-              label: 'Arma Vazia (+12 ATK · 85G)',
-              triggerAction: 'purchase_empty_gun',
-            },
-            {
-              label: 'Chapéu Cowboy (+12 DEF · 85G)',
-              triggerAction: 'purchase_cowboy_hat',
-            },
-            {
-              label: 'Sair',
-            },
-          ],
+        }));
+        const lastLine = BURGERPANTS_GENOCIDE_DIALOGUE_LINES[BURGERPANTS_GENOCIDE_DIALOGUE_LINES.length - 1];
+        return [
+          ...introLines,
+          {
+            text: `* ${lastLine}`,
+            speaker: 'Burgerpants',
+            portrait: 'burgerpants',
+            voice: 'monster',
+            choices: shopChoices,
+          },
+        ];
+      }
+      return [
+        {
+          text: seen > 0
+            ? '* De volta ao MTT Empório? O turno ainda não acabou, então manda logo o pedido...'
+            : '* Bem-vinda ao MTT Empório. Eu só queria estar dormindo, então escolhe logo o que você quer comprar...',
+          speaker: 'Burgerpants',
+          portrait: 'burgerpants',
+          voice: 'monster',
+          choices: shopChoices,
         },
       ];
+    }
 
     case 'interact_resort_inn':
       return [
@@ -1980,48 +1982,65 @@ export function getHotlandEventDialogue(eventId: string, flags: StoryFlags): Dia
       ];
 
     case 'talk_bratty_alley':
+    case 'talk_catty_alley':
+    case 'inspect_alley_sign': {
+      if (routeTone === 'genocide') {
+        const takenItems = typeof flags.genoShopAlleyItemsTaken === 'string' && flags.genoShopAlleyItemsTaken
+          ? flags.genoShopAlleyItemsTaken.split(',').filter(Boolean)
+          : [];
+        const goldTaken = Boolean(flags.genoShopAlleyGoldTaken);
+        const remainingItems = GENOCIDE_ALLEY_SHOP.items.filter((it) => !takenItems.includes(it.id));
+        return [
+          {
+            text: '* A barraca de Bratty & Catty foi abandonada às pressas. Apenas mercadorias espalhadas e um bilhete dobrado restaram no balcão.',
+            voice: 'narrator',
+            choices: [
+              { label: 'Ler bilhete de evacuação', triggerAction: 'loot_alley_note' },
+              ...remainingItems.map((it) => ({
+                label: it.label,
+                triggerAction: `loot_alley_${it.id}`,
+              })),
+              ...(!goldTaken
+                ? [{ label: `Pegar ${GENOCIDE_ALLEY_SHOP.registerGold}G do caixa`, triggerAction: 'loot_alley_gold' }]
+                : []),
+              { label: 'Sair' },
+            ],
+          },
+        ];
+      }
+      if (eventId === 'inspect_alley_sign') {
+        return [
+          {
+            text: '* "LOJINHA DA BRATTY & CATTY — Garantia de 0 segundos, estilo eterno."',
+            voice: 'narrator',
+          },
+        ];
+      }
+      if (eventId === 'talk_catty_alley') {
+        return [
+          {
+            text: '* AI MEU DEUS, tipo, você precisa ouvir as fofocas! Eu ouvi dizer que a Alphys não para de escrever sobre a Capitã Undyne e aquele ex-cientista misterioso!',
+            speaker: 'Catty',
+            portrait: 'catty',
+            voice: 'monster',
+          },
+        ];
+      }
       return [
         {
-          text:
-            routeTone === 'genocide'
-              ? '* ...Ai, tipo, a gente ia vender tralhas da lixeira, mas o clima aqui tá pesadíssimo. Melhor ficar quietinha, Catty.'
-              : '* TIPO ASSIM, bem-vinda ao nosso beco VIP! Tudo que a gente vende caiu diretamente de uma caçamba chique do Mettaton!',
+          text: '* TIPO ASSIM, bem-vinda ao nosso beco VIP! Tudo que a gente vende caiu diretamente de uma caçamba chique do Mettaton!',
           speaker: 'Bratty',
           portrait: 'bratty',
           voice: 'monster',
         },
-        ...(routeTone === 'genocide'
-          ? []
-          : [
-              {
-                text: '* E se você viu aquele garoto-lobo de moletom azul por aí, diz que o visual dele de sono crônico é tendência, tá?!',
-                speaker: 'Bratty',
-                portrait: 'bratty' as const,
-                voice: 'monster' as const,
-              },
-            ]),
-      ];
-
-    case 'talk_catty_alley':
-      return [
         {
-          text:
-            routeTone === 'genocide'
-              ? '* ...Miau? Não sei por que tá todo mundo correndo pra se esconder, mas minha intuição diz pra gente não puxar assunto...'
-              : '* AI MEU DEUS, tipo, você precisa ouvir as fofocas! Eu ouvi dizer que a Alphys não para de escrever sobre a Capitã Undyne e aquele ex-cientista misterioso!',
-          speaker: 'Catty',
-          portrait: 'catty',
-          voice: 'monster',
+          text: '* E se você viu aquele garoto-lobo de moletom azul por aí, diz que o visual dele de sono crônico é tendência, tá?!',
+          speaker: 'Bratty',
+          portrait: 'bratty' as const,
+          voice: 'monster' as const,
         },
       ];
-
-    case 'inspect_alley_sign':
-      return [
-        {
-          text: '* "LOJINHA DA BRATTY & CATTY — Garantia de 0 segundos, estilo eterno."',
-          voice: 'narrator',
-        },
-      ];
+    }
 
     case 'inspect_core_crossroads_console':
       return [

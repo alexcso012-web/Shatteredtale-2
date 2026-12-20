@@ -717,6 +717,18 @@ export interface StoryFlags {
   genocideAbortedRegion: 'none' | 'ruins' | 'snowdin' | 'waterfall' | 'hotland';
   friskUndyneTrust: 'none' | 'spared' | 'trusted' | 'betrayed';
   neutralEndingJson: string;
+  // V4.0 Genocide Route update flags
+  genoShopQcItemsTaken: string;
+  genoShopQcGoldTaken: boolean;
+  genoShopQcNoteRead: boolean;
+  genoShopAlleyItemsTaken: string;
+  genoShopAlleyGoldTaken: boolean;
+  genoShopAlleyNoteRead: boolean;
+  zackFalseMercyChoice: 'none' | 'fight' | 'mercy';
+  undyingSeen: boolean;
+  blueFinisherEndingSeen: boolean;
+  torielDeathSeqSeen: boolean;
+  undyneDeathSeqSeen: boolean;
   [key: string]: boolean | number | string;
 }
 

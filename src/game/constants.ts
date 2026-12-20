@@ -975,5 +975,17 @@ export function createInitialFlags(): StoryFlags {
     genocideAbortedRegion: 'none',
     friskUndyneTrust: 'none',
     neutralEndingJson: '',
+    // V4.0 Genocide Route update flags
+    genoShopQcItemsTaken: '',
+    genoShopQcGoldTaken: false,
+    genoShopQcNoteRead: false,
+    genoShopAlleyItemsTaken: '',
+    genoShopAlleyGoldTaken: false,
+    genoShopAlleyNoteRead: false,
+    zackFalseMercyChoice: 'none',
+    undyingSeen: false,
+    blueFinisherEndingSeen: false,
+    torielDeathSeqSeen: false,
+    undyneDeathSeqSeen: false,
   };
 }

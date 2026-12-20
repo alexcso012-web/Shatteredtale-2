@@ -1,6 +1,14 @@
 import { getKilledKeyCharacters, getSparedKeyCharacters, getStoryRouteTone, isFerryDestinationUnlocked } from '../rules';
 import { DialogueLine, StoryFlags } from '../types';
 import { getWaterfallV34Dialogue } from './waterfallV34Dialogues';
+import {
+  GERSON_GENOCIDE_DIALOGUE_LINES,
+  KID_MONSTER_GENOCIDE_EXTRA_LINES,
+  KID_MONSTER_GENOCIDE_FIRST_LINES,
+  KID_MONSTER_GENOCIDE_UNDYING_LINES,
+  KID_MONSTER_GENOCIDE_ZACK_DEAD_LINES,
+  UNDYNE_GENOCIDE_INTRO_LINES,
+} from '../genocideBattles';
 
 export function getWaterfallEventDialogue(eventId: string, flags: StoryFlags): DialogueLine[] | null {
   const v34 = getWaterfallV34Dialogue(eventId, flags);
@@ -476,27 +484,17 @@ export function getWaterfallEventDialogue(eventId: string, flags: StoryFlags): D
 
     case 'kid_first_meeting':
       if (routeTone === 'genocide') {
-        return [
-          {
-            text: '* Opa! Cuidado aí—WHOA! ...Ei, você tá bem? Sua roupa tá cheia de uma poeira esquisita...',
-            speaker: 'Kid Monster',
-            portrait: 'kid_worried',
-            voice: 'kid',
-          },
-          {
-            text: '* Todo mundo em Waterfall sumiu pra dentro de casa agora há pouco... e a Undyne disse pra ninguém chegar perto da estrada. Mas... você parece só uma criança igual a mim!',
-            speaker: 'Kid Monster',
-            portrait: 'kid_worried',
-            voice: 'kid',
-          },
-          {
-            text: '* Eu vou indo na frente até a ponte pra ver se a Undyne está lá. ...Não fica encarando assim, tá me dando arrepio.',
-            speaker: 'Kid Monster',
-            portrait: 'kid_worried',
-            voice: 'kid',
-            onCompleteAction: 'complete_kid_meeting',
-          },
+        const lines: DialogueLine[] = [
+          ...KID_MONSTER_GENOCIDE_FIRST_LINES.map((l) => ({ ...l })),
+          ...KID_MONSTER_GENOCIDE_EXTRA_LINES.map((l) => ({ ...l })),
         ];
+        if (lines.length > 0) {
+          lines[lines.length - 1] = {
+            ...lines[lines.length - 1],
+            onCompleteAction: 'complete_kid_meeting',
+          };
+        }
+        return lines;
       }
       return [
         {
@@ -1444,6 +1442,42 @@ export function getWaterfallEventDialogue(eventId: string, flags: StoryFlags): D
       ];
 
     case 'kid_cliff_event':
+      if (routeTone === 'genocide') {
+        return [
+          {
+            text: '* ...Não... a ponte está vazia lá embaixo... só o som da água.',
+            speaker: 'Kid Monster',
+            portrait: 'kid_worried',
+            voice: 'kid',
+          },
+          {
+            text: '* Todo mundo foi embora. A Undyne gritou para eu correr também... mas eu escorreguei!',
+            speaker: 'Kid Monster',
+            portrait: 'kid_worried',
+            voice: 'kid',
+          },
+          {
+            text: '* AAAH! SOCORRO!!',
+            speaker: 'Kid Monster',
+            portrait: 'kid_worried',
+            voice: 'kid',
+          },
+          {
+            text: '* Kid Monster está pendurado na madeira escorregadia acima do abismo!',
+            voice: 'narrator',
+            choices: [
+              {
+                label: 'Puxar Kid Monster de volta rapidamente',
+                triggerAction: 'save_kid_from_cliff',
+              },
+              {
+                label: 'Dar um passo para trás e observar',
+                triggerAction: 'ignore_kid_at_cliff',
+              },
+            ],
+          },
+        ];
+      }
       return [
         {
           text: '* Ei! Olha lá na frente, é a Undyne!! Ela tá esperando perto do precipício!',
@@ -1525,30 +1559,14 @@ export function getWaterfallEventDialogue(eventId: string, flags: StoryFlags): D
     case 'undyne_peak_confrontation': {
       const killed = getKilledKeyCharacters(flags);
       if (routeTone === 'genocide') {
-        return [
-          {
-            text: '* Pare aí mesmo, humana. A Alphys já começou a evacuar todo mundo que pôde de Hotland. Você não passa desta rocha.',
-            speaker: 'Undyne',
-            portrait: 'undyne_fierce',
-            voice: 'undyne',
-          },
-          {
-            text:
-              flags.zackOutcome === 'killed'
-                ? '* O Zack... o garoto que acreditava em todo mundo, que só queria provar que era digno da Guarda Real... você transformou ele em poeira na neve!'
-                : '* Você deixou um rastro de silêncio das Ruínas até Waterfall. Não importa o que a minha armadura aguente — eu NÃO vou recuar!',
-            speaker: 'Undyne',
-            portrait: 'undyne_fierce',
-            voice: 'undyne',
-          },
-          {
-            text: '* Como Capitã da Guarda Real, eu carrego a esperança de cada monstro vivo neste Subterrâneo. E hoje... VOCÊ VAI TER QUE PASSAR POR CIMA DE MIM!',
-            speaker: 'Undyne',
-            portrait: 'undyne_fierce',
-            voice: 'undyne',
+        const lines: DialogueLine[] = UNDYNE_GENOCIDE_INTRO_LINES.map((l) => ({ ...l }));
+        if (lines.length > 0) {
+          lines[lines.length - 1] = {
+            ...lines[lines.length - 1],
             onCompleteAction: 'start_undyne_boss_battle',
-          },
-        ];
+          };
+        }
+        return lines;
       }
       return [
         {
@@ -1711,6 +1729,15 @@ export function getWaterfallEventDialogue(eventId: string, flags: StoryFlags): D
     }
 
     case 'kid_follower_chat':
+      if (routeTone === 'genocide') {
+        if (flags.undyingSeen) {
+          return KID_MONSTER_GENOCIDE_UNDYING_LINES.map((l) => ({ ...l }));
+        }
+        if (flags.zackOutcome === 'killed') {
+          return KID_MONSTER_GENOCIDE_ZACK_DEAD_LINES.map((l) => ({ ...l }));
+        }
+        return KID_MONSTER_GENOCIDE_EXTRA_LINES.map((l) => ({ ...l }));
+      }
       return [
         {
           text:
@@ -1723,15 +1750,37 @@ export function getWaterfallEventDialogue(eventId: string, flags: StoryFlags): D
         },
       ];
 
-    case 'talk_gerson_shop':
+    case 'talk_gerson_shop': {
+      if (routeTone === 'genocide') {
+        const introLines: DialogueLine[] = GERSON_GENOCIDE_DIALOGUE_LINES.slice(0, -1).map((t) => ({
+          text: `* ${t}`,
+          speaker: 'Gerson',
+          portrait: 'gerson',
+          voice: 'monster',
+        }));
+        const lastLine = GERSON_GENOCIDE_DIALOGUE_LINES[GERSON_GENOCIDE_DIALOGUE_LINES.length - 1];
+        return [
+          ...introLines,
+          {
+            text: `* ${lastLine}`,
+            speaker: 'Gerson',
+            portrait: 'gerson',
+            voice: 'monster',
+            onCompleteAction: 'mark_gerson_visited',
+            choices: [
+              { label: 'Caderno Rasgado (55G)', triggerAction: 'buy_gerson_notebook' },
+              { label: 'Óculos Nublados (30G)', triggerAction: 'buy_gerson_glasses' },
+              { label: 'Chá do Mar (18G)', triggerAction: 'buy_gerson_tea' },
+              { label: 'Sair' },
+            ],
+          },
+        ];
+      }
       return [
         {
-          text:
-            routeTone === 'genocide'
-              ? '* ...Wah ha ha. Não me olha com essa cara, pirralha. Sei muito bem que lojista é o único que ainda fica de pé quando o roteiro azeda.'
-              : flags.gersonVisited
-                ? '* Wah ha ha! Voltou pra olhar as relíquias do velho Martelo da Justiça? Senta aí, tenho histórias pra uma tarde inteira.'
-                : '* Wah ha ha! Bem-vinda à loja do Gerson! Já lutei contra humanos antes de você sequer sonhar em cair aqui. E olha só, ainda tô vendendo tranqueira!',
+          text: flags.gersonVisited
+            ? '* Wah ha ha! Voltou pra olhar as relíquias do velho Martelo da Justiça? Senta aí, tenho histórias pra uma tarde inteira.'
+            : '* Wah ha ha! Bem-vinda à loja do Gerson! Já lutei contra humanos antes de você sequer sonhar em cair aqui. E olha só, ainda tô vendendo tranqueira!',
           speaker: 'Gerson',
           portrait: 'gerson',
           voice: 'monster',
@@ -1744,10 +1793,7 @@ export function getWaterfallEventDialogue(eventId: string, flags: StoryFlags): D
               label: 'A Guerra e o Símbolo Delta',
               reply: [
                 {
-                  text:
-                    routeTone === 'genocide'
-                      ? '* Já vi guerra antes, criança. Mas nunca uma onde alguém caminhava rindo sobre tanta poeira.'
-                      : '* Ah, quer saber do velho mundo? Quando a guerra entre monstros e humanos estourou, eu era apenas um recruta teimoso. O rei Asgore segurou todos nós de pé.',
+                  text: '* Ah, quer saber do velho mundo? Quando a guerra entre monstros e humanos estourou, eu era apenas um recruta teimoso. O rei Asgore segurou todos nós de pé.',
                   speaker: 'Gerson',
                   portrait: 'gerson',
                   voice: 'monster',
@@ -1797,6 +1843,7 @@ export function getWaterfallEventDialogue(eventId: string, flags: StoryFlags): D
           ],
         },
       ];
+    }
 
     case 'inspect_gerson_lore':
       return [

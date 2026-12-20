@@ -3,6 +3,7 @@ import { DialogueLine, StoryFlags } from '../types';
 import { canUnlockSnowdinTraining, getKilledKeyCharacters, getSparedKeyCharacters, getStoryRouteTone } from '../rules';
 import { getSnowdinV32EventDialogue } from './snowdinV32Dialogues';
 import { countZackNewPuzzlesSolved } from '../snowdinV32';
+import { GENOCIDE_QC_SHOP } from '../genocideBattles';
 
 export function getSnowdinEventDialogue(eventId: string, flags: StoryFlags): DialogueLine[] | null {
   const v32 = getSnowdinV32EventDialogue(eventId, flags);
@@ -777,11 +778,36 @@ export function getSnowdinEventDialogue(eventId: string, flags: StoryFlags): Dia
         },
       ];
 
-    case 'talk_snowdin_shopkeeper':
+    case 'talk_snowdin_shopkeeper': {
+      if (route === 'genocide') {
+        const takenItems = typeof flags.genoShopQcItemsTaken === 'string' && flags.genoShopQcItemsTaken
+          ? flags.genoShopQcItemsTaken.split(',').filter(Boolean)
+          : [];
+        const goldTaken = Boolean(flags.genoShopQcGoldTaken);
+        const remainingItems = GENOCIDE_QC_SHOP.items.filter((it) => !takenItems.includes(it.id));
+        const choices = [
+          { label: 'Ler bilhete no balcão', triggerAction: 'loot_qc_note' },
+          ...remainingItems.map((it) => ({
+            label: it.label,
+            triggerAction: `loot_qc_${it.id}`,
+          })),
+          ...(!goldTaken
+            ? [{ label: `Pegar ${GENOCIDE_QC_SHOP.registerGold}G do caixa`, triggerAction: 'loot_qc_gold' }]
+            : []),
+          { label: 'Sair' },
+        ];
+        return [
+          {
+            text: `* O Empório está completamente vazio e silencioso. Sobre o balcão há apenas um bilhete escrito às pressas: ${GENOCIDE_QC_SHOP.note}`,
+            voice: 'narrator',
+            choices,
+          },
+        ];
+      }
       return [
         {
           text:
-            route === 'genocide' || flags.snowdinKillsCount >= 4
+            flags.snowdinKillsCount >= 4
               ? '* A-ah... por favor, leve o que precisar e pague se quiser... só não machuque ninguém na cidade...'
               : '* Olá, docinho! Que frio lá fora, né? Tenho comida quentinha e equipamento de viagem:',
           speaker: 'Vendedora de Snowdin',
@@ -796,6 +822,7 @@ export function getSnowdinEventDialogue(eventId: string, flags: StoryFlags): Dia
           ],
         },
       ];
+    }
 
     case 'talk_snowdin_innkeeper':
       return [
