@@ -1,0 +1,218 @@
+================================================================================
+SHATTEREDTALE V3.2 — EXPANSÃO, EXPLORAÇÃO E PUZZLES DE SNOWDIN
+RELATÓRIO TÉCNICO DE ENTREGA
+================================================================================
+
+NOTA DE SURPRESA (IMPORTANTE):
+Seguindo a regra de preservação de surpresa para quem joga e para o criador,
+este relatório descreve estruturas, tipos de raciocínio, sistemas e validações
+de cada novidade SEM revelar as soluções dos 5 novos puzzles de Zack.
+
+--------------------------------------------------------------------------------
+1. RESUMO DA ATUALIZAÇÃO
+--------------------------------------------------------------------------------
+A versão Shatteredtale V3.2 expande exclusivamente a região de Snowdin sobre a
+base já validada da V3.1, mantendo intactos todos os sistemas existentes das
+Ruínas/Vila FDS, Waterfall, Hotland, CORE, New Home, a arquitetura musical V3.0
+e os arquivos protegidos da rota Genocida de Blue.
+
+O foco desta entrega foi:
+- Abrir a Biblioteca de Snowdin (anteriormente apenas uma fachada/placa).
+- Adicionar uma área natural opcional com Rio Congelado e pesca leve.
+- Adicionar uma Clareira Oculta discreta na floresta nevada.
+- Criar dois pátios opcionais dedicados a 5 novos puzzles originais de Zack.
+- Enriquecer a vida cotidiana da Cidade de Snowdin, Grillby's, Pousada Nevado,
+  Empório de Snowdin e os postos da Guarda Canina.
+- Garantir coerência real entre rotas (Pacifista, Neutra mista e Genocida) e
+  corrigir a aparição indevida de Doggo vivo no Grillby's após ser eliminado.
+
+--------------------------------------------------------------------------------
+2. SALAS NOVAS E SALAS MODIFICADAS
+--------------------------------------------------------------------------------
+Novas salas adicionadas (5):
+1. snowdin_library (22x16, interior)
+   - Conectada à fachada da Biblioteca já existente em snowdin_town.
+   - Pisos de madeira e tapete de leitura, estantes de tamanhos variados,
+     mesas de leitura, pilhas de livros, cantinho infantil, vitrine cultural e
+     balcão com NPC Arquivista (evacuado na Genocida).
+2. snowdin_frozen_river (26x17, exterior)
+   - Conectada ao sul de snowdin_bridge_path.
+   - Rio congelado profundo animado (sólido), píer de madeira, ponte para a
+     margem sul, balde de iscas, lampião, relíquia presa no gelo, baú oculto
+     atrás dos pinheiros, banco e NPC Pescador.
+3. snowdin_secret_glade (18x14, exterior)
+   - Descoberta discretamente pela abertura norte entre pinheiros em
+     snowdin_forest_entry.
+   - Paleta azul-índigo própria, anel de pedra antiga, monólito com recompensa
+     opcional, lanternas pálidas, diário congelado e uma fenda sutil (sem
+     explicações ou despejo de lore).
+4. snowdin_zack_atelier (24x16, exterior)
+   - Conectada ao norte de snowdin_ice_puzzle.
+   - Abriga os dois primeiros novos desafios originais de Zack, com placas de
+     pistas, controles diretos, Zack ativo (exceto Genocida) e medalha de honra.
+5. snowdin_zack_outpost (26x16, exterior)
+   - Conectada ao norte de snowdin_greater_bridge.
+   - Abriga os outros três novos desafios originais de Zack, com pistas,
+     acompanhamento de tentativas, dicas progressivas, Zack ativo e placa de
+     conquista.
+
+Salas existentes modificadas (cirurgicamente):
+- snowdin_forest_entry: abertura discreta ao norte para snowdin_secret_glade.
+- snowdin_bridge_path: trilha sul para snowdin_frozen_river + caixa/anotação
+  de patrulha.
+- snowdin_doggo_post: tigelas de petiscos examináveis com reação de rota.
+- snowdin_ice_puzzle: acesso norte para snowdin_zack_atelier.
+- snowdin_dogs_trail: caixa de suprimentos da patrulha com reação de rota.
+- snowdin_greater_bridge: acesso norte para snowdin_zack_outpost + kit de
+  polimento examinável.
+- snowdin_town: porta aberta na fachada da Biblioteca, telhado e janelas
+  iluminadas compatíveis com os demais prédios, placa deslocada sem colisão,
+  quadro de avisos, caixa de achados e perdidos, e falas expandidas.
+- snowdin_shop: prateleira expositora e cabideiro/caixa de inverno examináveis.
+- snowdin_inn: livro de hóspedes reativo ao descanso e quadrinho bordado.
+- snowdin_grillbys: correção da exibição de Doggo quando eliminado, ocultação
+  coerente dos clientes comuns na Genocida e vela/mesa examinável.
+
+--------------------------------------------------------------------------------
+3. SISTEMAS EXPANDIDOS E NOVOS
+--------------------------------------------------------------------------------
+- Biblioteca de Snowdin: 8 livros/acervos distintos (história dos monstros,
+  costumes do Subterrâneo, curiosidades de Snowdin, manual de recruta da Guarda,
+  humor, notas do bairro sensíveis ao estado dos cães, fábula infantil e página
+  antiga de inverno), com rastreamento persistente de leitura.
+- Sistema de pesca opcional no Rio Congelado: rápido, divertido e não-repetitivo,
+  com achados comuns, curiosos, cômicos e uma descoberta rara garantida sem
+  exigir grind prolongado (+ouro e item Chocolate do Rio).
+- Novos itens curativos: Biscoito de Geada (+26 HP) e Chocolate do Rio (+22 HP).
+- Novos tiles (57–62): madeira e tapete da Biblioteca, água profunda do rio
+  congelado (sólida), neve crepuscular, pedra rúnica da clareira e piso-gelo
+  dos pátios de Zack.
+- Novos sprites em pixel art 320x240 e 2 novos retratos (Arquivista e Pescador).
+- Comentários contextuais de Chara para todas as 5 novas salas, descobertas e
+  reações a soluções alternativas.
+- Persistência completa no save/load com padrões seguros para saves antigos.
+
+--------------------------------------------------------------------------------
+4. NOVOS NPCS E INTERAÇÕES
+--------------------------------------------------------------------------------
+- Arquivista (snowdin_library): reage à quantidade de livros lidos, aos novos
+  puzzles de Zack, ao destino dos cães e desaparece na Genocida.
+- Pescador (snowdin_frozen_river): apresenta a pescaria sem pressão, reage às
+  pescas e ao achado raro, e desaparece na Genocida.
+- Moradores existentes expandidos (Coelha, Urso, Garoto Monstro): mais falas de
+  revisita, referências públicas à biblioteca, ao rio congelado e aos desafios
+  de Zack — preservando rigorosamente a privacidade da família Natsuki.
+
+--------------------------------------------------------------------------------
+5. OS 5 NOVOS PUZZLES ORIGINAIS DE ZACK (SEM SOLUÇÕES)
+--------------------------------------------------------------------------------
+Quantidade de novos puzzles: 5 (além dos puzzles já existentes de alavancas,
+sequência de placas, circuito de selos e lanternas, todos preservados).
+
+Tipos de raciocínio distintos:
+1. Bússola dos Ventos Congelados (snowdin_zack_atelier)
+   - Tipo: dedução lógica e orientação espacial (4 cata-ventos).
+   - Participação de Zack: dicas progressivas (níveis 1 e 2), reação a
+     tentativas erradas e reação especial/bônus para calibração alternativa.
+2. Cofre da Patrulha (snowdin_zack_atelier)
+   - Tipo: eliminação lógica e relação entre símbolos (3 discos únicos).
+   - Participação de Zack: dicas graduais sem entrega imediata da resposta,
+     recompensa em ouro + Biscoito de Geada ao abrir.
+3. Rota do Gelo Fino (snowdin_zack_outpost)
+   - Tipo: planejamento espacial e caminho único sem repetição (grade 3x2).
+   - Participação de Zack: reinício justo, dicas graduais e reconhecimento de
+     rota alternativa espelhada com bônus e reação bem-humorada.
+4. Eco dos Sinos da Guarda (snowdin_zack_outpost)
+   - Tipo: memória e interpretação de sequência poética/visual (4 sinos).
+   - Participação de Zack: feedback claro por toque, reinício sem punição severa
+     e dicas progressivas.
+5. Balança de Suprimentos (snowdin_zack_outpost)
+   - Tipo: relação entre objetos e lógica de pesos comparados.
+   - Participação de Zack: feedback leve/pesado em tempo real, dicas graduais e
+     reação cômica + bônus para atalho criativo com neve compactada.
+
+Consequências pós-puzzle:
+- Recompensas em ouro e item curativo.
+- Medalhas/placas de honra exibidas nos pátios quando os grupos são vencidos.
+- Reações atualizadas de Zack, Arquivista e moradores da praça de Snowdin.
+- Comentários contextuais de Chara.
+- Em rota Genocida, os desafios são adaptados/pulados com ambiente silencioso,
+  sem forçar minigames cômicos fora de tom.
+
+--------------------------------------------------------------------------------
+6. PRESERVAÇÃO E LIMITES DE ESCOPO
+--------------------------------------------------------------------------------
+- Personalidades e eventos de Blue e Zack preservados.
+- Casa dos irmãos (snowdin_brothers_house) e evento de culinária preservados.
+- Casa de Undyne (snowdin_undyne_house) e condições exatas de
+  canUnlockSnowdinTraining preservadas.
+- Mecânicas, ACTs e condições de poupar de todos os cães (Doggo, Dogamy &
+  Dogaressa, Lesser Dog e Greater Dog) preservadas intactas.
+- Fronteira com Waterfall preservada.
+- Nenhuma alteração feita em Ruínas/Vila FDS, Waterfall, Hotland, CORE,
+  New Home, sistema musical V3.0 ou metadata.json.
+- Arquivos travados por hash SHA-256 de Blue Genocida permaneceram intactos:
+  src/game/blueBattle.ts, src/game/blueFairness.test.ts,
+  src/game/data/newHomeDialogues.ts, src/game/arsenal.ts,
+  src/game/difficulty.ts.
+
+--------------------------------------------------------------------------------
+7. CORREÇÕES ENCONTRADAS DURANTE A AUDITORIA
+--------------------------------------------------------------------------------
+- Bug corrigido em snowdin_grillbys: anteriormente o sprite grillbys_dog_patron
+  dependia apenas de shownIfFlag: 'doggoDone', podendo exibir Doggo vivo no
+  balcão mesmo quando doggoOutcome === 'killed'. Agora o sprite exige
+  doggoDone && doggoOutcome !== 'killed' e não aparece na rota Genocida.
+- Coerência de Grillby's na Genocida: clientes comuns também são omitidos na
+  rota Genocida, mantendo consistência com o clima do bar.
+- Privacidade Blue/Zack: falas públicas dos moradores foram ajustadas para não
+  expor assuntos familiares privados dos irmãos Natsuki.
+
+--------------------------------------------------------------------------------
+8. VALIDAÇÃO E TESTES (SEPARAÇÃO HONESTA)
+--------------------------------------------------------------------------------
+A) Inspeção estática de código:
+   - Realizada em snowdinMaps.ts, zackPuzzles.ts, snowdinDialogues.ts,
+     types.ts, constants.ts, rules.ts, charaReactions.ts, sprites.ts e
+     engine.ts.
+   - Verificados overlaps sólidos, spawns de portas, visibilidade por rota e
+     compatibilidade de flags para saves antigos.
+
+B) Testes automatizados (executados via Node / tsx --test):
+   - Comando: npx tsx --test src/game/*.test.ts src/game/maps/*.test.ts
+   - Resultado: 123 / 123 testes aprovados (0 falhas).
+   - Inclui nova suíte src/game/snowdinV32.test.ts cobrindo conexões
+     bidirecionais e spawns seguros das 5 novas salas, resolução/erros/dicas/
+     soluções alternativas dos 5 novos puzzles de Zack, leitura de livros,
+     pesca e achado raro, ocultação de Doggo morto no Grillby's, adaptação
+     Genocida, privacidade de Blue/Zack, condições de treino de Undyne e
+     roundtrip de save/load.
+   - Inclui testes de hash SHA-256 dos arquivos de Blue Genocida (aprovados).
+   - Inclui checagem global de zero overlaps sólidos e zero placas genéricas em
+     interiores nas 113 salas de região (115 no buildAllRooms).
+   - Verificação de tipos: tsc --noEmit (lint_applet) concluído com 0 erros.
+   - Build de produção: compile_applet concluído com sucesso.
+
+C) Execução interativa em navegador / playtest manual:
+   - Não foi realizado playtest manual completo em navegador nesta sessão;
+     recomenda-se ao criador percorrer a Biblioteca, Rio Congelado, Clareira
+     Oculta e os dois pátios de Zack no arquivo Shatteredtale V3.2.html para
+     avaliação subjetiva de ritmo, estética e sensação de jogo.
+
+--------------------------------------------------------------------------------
+9. LIMITAÇÕES CONHECIDAS
+--------------------------------------------------------------------------------
+- Sem testes visuais automatizados por screenshot em navegador headless nesta
+  execução.
+- O sistema de pesca prioriza leveza e humor com interação direta via diálogo,
+  sem minigame de barra de tensão em tempo real.
+- O arquivo standalone Shatteredtale V3.2.html é gerado por build-standalone.mjs
+  e inclui o bundle completo sem depender de servidor externo.
+
+--------------------------------------------------------------------------------
+10. ARQUIVOS ENTREGUES
+--------------------------------------------------------------------------------
+- Shatteredtale V3.2.html (bundle HTML único executável)
+- Shatteredtale V3.2.zip (pacote completo executável + código-fonte)
+- Shatteredtale V3.2 - Relatorio.txt (este relatório)
+================================================================================

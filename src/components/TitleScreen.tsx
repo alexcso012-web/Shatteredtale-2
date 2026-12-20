@@ -73,7 +73,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
             SHATTEREDTALE
           </h1>
           <p className="mt-3 text-sm tracking-widest text-purple-300/90 sm:text-base">
-            Shatteredtale V3.0 · Atos 1–5 (Ruínas até New Home & Desfecho)
+            Shatteredtale V3.3 · Atos 1–5 (Batalhas de Zack Rebalanceadas)
           </p>
         </div>
 

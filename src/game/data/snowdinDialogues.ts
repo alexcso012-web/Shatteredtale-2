@@ -1,8 +1,12 @@
 import { zackEvent } from '../zackPuzzles';
 import { DialogueLine, StoryFlags } from '../types';
 import { canUnlockSnowdinTraining, getKilledKeyCharacters, getSparedKeyCharacters, getStoryRouteTone } from '../rules';
+import { getSnowdinV32EventDialogue } from './snowdinV32Dialogues';
+import { countZackNewPuzzlesSolved } from '../snowdinV32';
 
 export function getSnowdinEventDialogue(eventId: string, flags: StoryFlags): DialogueLine[] | null {
+  const v32 = getSnowdinV32EventDialogue(eventId, flags);
+  if (v32) return v32;
   const zack = zackEvent(eventId, flags);
   if (zack) return zack;
   const route = getStoryRouteTone(flags);
@@ -619,13 +623,14 @@ export function getSnowdinEventDialogue(eventId: string, flags: StoryFlags): Dia
     case 'sign_town_librarby':
       return [
         {
-          text: '* "BIBLIOTECA DE SNOWDIN" (A placa está escrita "BIBILOTECA", e alguém riscou por cima tentando consertar).',
+          text: '* "BIBLIOTECA DE SNOWDIN — ABERTA!" (A placa ainda diz "BIBILOTECA", e alguém colou uma setinha apontando para a porta logo ao lado.)',
           voice: 'narrator',
         },
       ];
 
     case 'talk_town_bunny': {
       const deadSnowdin = flags.doggoOutcome === 'killed' || flags.dogsCoupleOutcome === 'killed' || flags.greaterDogOutcome === 'killed';
+      const pzDone = countZackNewPuzzlesSolved(flags);
       if (route === 'genocide' || flags.snowdinKillsCount >= 4) {
         return [
           {
@@ -646,10 +651,30 @@ export function getSnowdinEventDialogue(eventId: string, flags: StoryFlags): Dia
           },
         ];
       }
+      if (pzDone >= 3 && seen > 0) {
+        return [
+          {
+            text: '* Então foi você que resolveu os puzzles novos do Zack lá no norte? Ele passou pela praça contando pros quatro ventos!',
+            speaker: 'Coelha Moradora',
+            portrait: 'snowdin_npc',
+            voice: 'monster',
+          },
+        ];
+      }
+      if (seen > 1) {
+        return [
+          {
+            text: '* A Biblioteca logo aqui atrás tem umas fábulas ótimas e o rio ao sul da ponte está ótimo pra relaxar se o vento acalmar.',
+            speaker: 'Coelha Moradora',
+            portrait: 'snowdin_npc',
+            voice: 'monster',
+          },
+        ];
+      }
       if (seen > 0) {
         return [
           {
-            text: '* Se passar pela casa dos irmãos Natsuki depois, aposto que o Zack vai querer te mostrar a coleção de receitas dele!',
+            text: '* O Empório vive com biscoitos novos nesta época, e a árvore da praça sempre recebe mais fitas quando a cidade está tranquila!',
             speaker: 'Coelha Moradora',
             portrait: 'snowdin_npc',
             voice: 'monster',
@@ -664,7 +689,7 @@ export function getSnowdinEventDialogue(eventId: string, flags: StoryFlags): Dia
           voice: 'monster',
         },
         {
-          text: '* E o Blue... bom, às vezes ele some por horas e aparece cansado do nada, mas sempre dá um jeito de fazer todo mundo rir.',
+          text: '* E o Blue... bom, o pessoal da praça sempre vê ele dando uma passada rápida no Grillby\'s e contando uma piada antes de sumir na neve.',
           speaker: 'Coelha Moradora',
           portrait: 'snowdin_npc',
           voice: 'monster',
@@ -683,10 +708,20 @@ export function getSnowdinEventDialogue(eventId: string, flags: StoryFlags): Dia
           },
         ];
       }
+      if (flags.snowdinFishCount > 0 && seen > 0) {
+        return [
+          {
+            text: '* Soube que você andou jogando a linha no Rio Congelado! Já tirou mais bota velha ou mais moeda perdida hoje?',
+            speaker: 'Urso de Snowdin',
+            portrait: 'snowdin_npc',
+            voice: 'monster',
+          },
+        ];
+      }
       if (seen > 0) {
         return [
           {
-            text: '* Política do bairro: se a neve apertar, entra no Grillby\'s e finge que a conta é problema do amanhã.',
+            text: '* Política do bairro: se a neve apertar, entra no Grillby\'s e finge que a conta é problema do amanhã. E se quiser silêncio, a biblioteca tá logo ali.',
             speaker: 'Urso de Snowdin',
             portrait: 'snowdin_npc',
             voice: 'monster',
@@ -695,7 +730,7 @@ export function getSnowdinEventDialogue(eventId: string, flags: StoryFlags): Dia
       }
       return [
         {
-          text: '* Ouvi dizer que a realidade anda pregando peças nos túneis ultimamente, mas aqui em Snowdin a gente prefere esquentar as mãos perto do Grillby.',
+          text: '* O tempo anda esquisito nas trilhas lá fora, mas aqui em Snowdin a gente prefere esquentar as mãos perto do Grillby.',
           speaker: 'Urso de Snowdin',
           portrait: 'snowdin_npc',
           voice: 'monster',
@@ -713,10 +748,20 @@ export function getSnowdinEventDialogue(eventId: string, flags: StoryFlags): Dia
           },
         ];
       }
+      if (countZackNewPuzzlesSolved(flags) >= 5) {
+        return [
+          {
+            text: '* UAU!! Você venceu TODOS os cinco desafios novos do Zack?! Me ensina como se gira aqueles cata-ventos!!',
+            speaker: 'Garoto Monstro',
+            portrait: 'snowdin_npc',
+            voice: 'monster',
+          },
+        ];
+      }
       if (seen > 0) {
         return [
           {
-            text: '* O Blue tentou me ensinar a fazer piada ruim, mas o Zack disse que primeiro eu tenho que aprender a fazer espaguete!',
+            text: '* Eu queria ser patrulheiro igual aos cães da guarda! Mas por enquanto só deixo meu boneco de neve olhando a entrada da cidade.',
             speaker: 'Garoto Monstro',
             portrait: 'snowdin_npc',
             voice: 'monster',
@@ -725,7 +770,7 @@ export function getSnowdinEventDialogue(eventId: string, flags: StoryFlags): Dia
       }
       return [
         {
-          text: '* Ei! Você viu o Zack?! As orelhas e o cachecol dele são tão irados! Eu quero usar ossos laranjas quando crescer igual ele!',
+          text: '* Ei! Você viu o Zack?! A armadura e o cachecol dele são tão irados! Todo mundo da praça gosta de ver ele treinando pose!',
           speaker: 'Garoto Monstro',
           portrait: 'snowdin_npc',
           voice: 'monster',
@@ -1021,22 +1066,57 @@ export function getSnowdinEventDialogue(eventId: string, flags: StoryFlags): Dia
       if (route === 'genocide') {
         return [
           {
-            text: '* Para aí, humana. O pessoal da vila se trancou em casa... e os cães da patrulha não voltaram do turno.',
+            text: '* ...Então é verdade.',
+            speaker: 'Zack',
+            portrait: 'zack_shocked',
+            voice: 'zack',
+          },
+          {
+            text: '* Snowdin está vazia. Os moradores se trancaram... e os cães da patrulha não voltaram.',
             speaker: 'Zack',
             portrait: 'zack_determined',
             voice: 'zack',
           },
           {
-            text: '* Eu sei que só tô na Guarda Real há duas semanas, e talvez eu pareça ingênuo pro Blue... mas eu NÃO vou te deixar seguir machucando todo mundo!',
+            text: '* Eu sou da Guarda Real há duas semanas. Achei que treinar ataques legais já era o bastante.',
             speaker: 'Zack',
             portrait: 'zack_determined',
             voice: 'zack',
           },
           {
-            text: '* Mesmo agora, eu ainda acho que você pode escolher parar! Mas se não baixar a arma... vai ter que encarar meus ossos azuis e laranjas primeiro!',
+            text: '* Eu gosto do meu irmão. Eu gosto dessa cidade. E ainda quero acreditar que qualquer um pode mudar.',
             speaker: 'Zack',
-            portrait: 'zack_proud',
+            portrait: 'zack_determined',
             voice: 'zack',
+          },
+          {
+            text: '* ...Mas eu não posso fechar os olhos e fingir que nada aconteceu.',
+            speaker: 'Zack',
+            portrait: 'zack_determined',
+            voice: 'zack',
+          },
+          {
+            text: '* Você não vai me convencer com sorrisos fáceis. Eu não confio em você agora.',
+            speaker: 'Zack',
+            portrait: 'zack_determined',
+            voice: 'zack',
+          },
+          {
+            text: '* Se eu tiver que convencer você na força pra proteger quem sobrou... que seja.',
+            speaker: 'Zack',
+            portrait: 'zack_determined',
+            voice: 'zack',
+          },
+          {
+            text: '* Não importa o que aconteça... vou proteger Snowdin!',
+            speaker: 'Zack',
+            portrait: 'zack_determined',
+            voice: 'zack',
+          },
+          {
+            text: '* Olha só. O pequeno guarda resolveu levar o trabalho a sério.',
+            speaker: 'Chara',
+            voice: 'narrator',
             onCompleteAction: 'start_zack_boss_battle',
           },
         ];

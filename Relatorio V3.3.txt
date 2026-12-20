@@ -1,0 +1,234 @@
+================================================================================
+SHATTEREDTALE V3.3 — RELATÓRIO DE REBALANCEAMENTO DAS BATALHAS DE ZACK
+================================================================================
+Data: 2026-12-19
+Base utilizada: Shatteredtale V3.2 (preservada integralmente)
+Entregáveis:
+  - Shatteredtale V3.3.html (compilação standalone single-file)
+  - Shatteredtale V3.3.zip  (pacote executável completo do projeto)
+  - Relatorio V3.3.txt     (este relatório)
+
+--------------------------------------------------------------------------------
+1. RESUMO EXECUTIVO
+--------------------------------------------------------------------------------
+A atualização V3.3 rebalanceia e expande exclusivamente as duas batalhas de
+Zack (Rota Pacifista/Neutra e Rota Genocida), mantendo todas as demais batalhas,
+a expansão das Ruínas (V3.1), a expansão e puzzles de Snowdin (V3.2), o arquivo
+Blue Last Breath.html e todos os arquivos protegidos intactos.
+
+As batalhas respeitam rigorosamente os limites canônicos de Zack:
+  - Apenas 4 categorias de poder:
+      1. Ossos normais (brancos) — desvie
+      2. Ossos azuis             — fique imóvel
+      3. Ossos laranjas          — mantenha-se em movimento
+      4. Manipulação da alma azul — gravidade / pulos
+  - Zero poderes extras (sem lasers, teletransportes, transformações ou afins).
+  - Zero conhecimento sobre resets, Gaster ou anomalias temporais.
+
+--------------------------------------------------------------------------------
+2. ATRIBUTOS FINAIS CALIBRADOS
+--------------------------------------------------------------------------------
+Rota Pacifista / Neutra (não-genocida):
+  - HP: 300 / 300
+  - ATK: 10
+  - DEF: 5
+  - Rounds principais: 12
+  - Curva de dificuldade: 4/10 -> 7/10
+  - Condição de vitória pacífica: sobreviver até o Round 12 (destrava POUPAR).
+  - Dano fatal: captura em 1 HP (sem Game Over na Rota Pacifista).
+
+Rota Genocida:
+  - HP: 440 / 440
+  - ATK: 14
+  - DEF: 8
+  - Rounds principais: 13
+  - Dificuldade: 9/10
+  - Condição de conclusão: derrotar Zack reduzindo HP a 0 (após Round 13 ele
+    permanece exausto e de pé dizendo "...Eu não vou deixar você passar." até
+    que seu HP chegue a 0).
+  - Dano fatal: Game Over normal (SEM captura, SEM proteção de 1 HP, SEM pular).
+
+--------------------------------------------------------------------------------
+3. ESTRUTURA E DURAÇÕES MEDIDAS — ROTA PACIFISTA (12 ROUNDS)
+--------------------------------------------------------------------------------
+Total de puro desvio medido diretamente do módulo zackBattleV33.ts: 173,00 s
+(2 min 53 s). Com leitura de diálogos, seleção de menus e animações de turno,
+a duração total estimada em partida real fica em ~3,5 a 4,5 minutos.
+
+ Round | Título                  | Duração | Alma inicial | Trocas | Notas
+ ------+-------------------------+---------+--------------+--------+------------------------------------------
+  1/12 | Aquecimento             |  11,00s | Vermelha     |   0    | Ossos baixos alternados + osso final lento e cômico
+  2/12 | A primeira regra        |  12,00s | Vermelha     |   0    | Portões com brechas justas e fecho com osso maior
+  3/12 | O primeiro salto        |  14,00s | Azul         |   0    | Tutorial da alma azul (salto curto vs longo)
+  4/12 | Azul e laranja          |  13,50s | Vermelha     |   0    | Introdução clara às regras azul (pare) / laranja (mova)
+  5/12 | O recruta orgulhoso     |  14,00s | Azul         |   0    | Alma azul combinada com varreduras azul e laranja
+  6/12 | A formação da Guarda    |  14,50s | Vermelha     |   0    | Brechas + varreduras azuis e sequência laranja final
+  7/12 | A criatividade de Zack  |  15,00s | Vermelha     |   0    | Ossos azuis diagonais, ondas laranjas e corredor móvel
+  8/12 | A prova de resistência  |  16,00s | Azul         |   0    | Pulos curtos/longos alternados e ritmo crescente
+  9/12 | O ataque especial       |  13,00s | Azul         |   1    | Arena fecha -> Zack AUTO-INTERROMPE em 9,20s!
+ 10/12 | O combate sério         |  16,00s | Vermelha     |   2    | 3 ondas alternando Vermelha -> Azul -> Vermelha
+ 11/12 | A última formação       |  16,50s | Vermelha     |   1    | Combinação dos 4 poderes (topo, lados, azul, laranja)
+ 12/12 | O último esforço        |  17,50s | Vermelha     |   0    | Corredor fechando + pausa + osso final lento -> POUPÁVEL
+
+Destaque — Round 9 ("O ataque especial"):
+  - Anuncia "A FORMAÇÃO DEFINITIVA DOS OSSOS!!" e fecha progressivamente a
+    arena.
+  - Em 9,20s, Zack interrompe o próprio ataque, desarma/apaga os projéteis e
+    diz: "...Espera. Isso poderia machucar você de verdade. Hm. Talvez eu
+    tenha exagerado."
+  - Marca a flag interna round9Interrupted = true.
+
+--------------------------------------------------------------------------------
+4. ESTRUTURA E DURAÇÕES MEDIDAS — ROTA GENOCIDA (13 ROUNDS)
+--------------------------------------------------------------------------------
+Total de puro desvio medido diretamente do módulo zackBattleV33.ts: 224,50 s
+(3 min 44,5 s). Com leitura de diálogos, ataques do jogador e transições de
+turno, a duração total estimada em partida real fica em ~4,5 a 5,5 minutos.
+
+ Round | Título                  | Duração | Alma inicial | Trocas | Notas
+ ------+-------------------------+---------+--------------+--------+------------------------------------------
+  1/13 | Sem brincadeiras        |  13,00s | Azul         |   0    | Sem aquecimento; saltos + azul/laranja desde o início
+  2/13 | A Guarda Real           |  14,00s | Vermelha     |   0    | Portões rápidos, laranja/azul e corredor estreito
+  3/13 | Ossos em formação       |  14,50s | Vermelha     |   0    | Verticais + laterais + alternância azul/laranja
+  4/13 | A alma sob pressão      |  15,50s | Azul         |   0    | Saltos precisos com bloqueio azul e varreduras
+  5/13 | A primeira hesitação    |  16,00s | Vermelha     |   0    | Formação circular fechando + diagonais brancas
+  6/13 | O que restou            |  16,50s | Azul         |   0    | Azul e laranja simultâneos em trajetos distintos
+  7/13 | Não vou recuar          |  17,00s | Vermelha     |   0    | Pares azul/laranja velozes e brechas curtas
+  8/13 | O juramento             |  17,50s | Azul         |   0    | Barreiras móveis com brecha justa e laranja punitivo
+  9/13 | O limite                |  18,50s | Vermelha     |   2    | Alternância rápida Vermelha -> Azul -> Vermelha
+ 10/13 | Formação de contenção   |  19,00s | Vermelha     |   0    | Arena reduz progressivamente e reabre em 14,20s
+ 11/13 | O último pedido         |  19,50s | Azul         |   0    | Reta final intensa e justa sob gravidade
+ 12/13 | A determinação do recruta| 20,50s | Vermelha     |   3    | Múltiplas trocas Vermelha <-> Azul e pause tática
+ 13/13 | O último ataque         |  23,00s | Vermelha     |   1    | Contenção + alma azul estendida; Zack fica exausto
+
+Abertura Genocida:
+  - 8 falas sérias de Zack em zack_boss_confrontation (sem piadas, sem flerte,
+    sem orgulho bobo, sem rendição), encerrando com o comentário da Chara:
+    "* Olha só. O pequeno guarda resolveu levar o trabalho a sério."
+
+--------------------------------------------------------------------------------
+5. SISTEMA DE ACTs E DIÁLOGOS REATIVOS POR PRIORIDADE
+--------------------------------------------------------------------------------
+Ações ACT de Zack separadas e distintas em ENEMIES.zack_boss:
+  - check (Checar)
+  - talk (Conversar)
+  - compliment (Elogiar)
+  - flirt (Flertar)
+  - challenge (Desafiar com honra)
+
+Hierarquia de prioridade em selectZackRoundSpeech (com controle anti-repetição
+via rt.usedLines):
+  1. Marcos narrativos obrigatórios (Pacifista: R3, R4, R9, R12; Genocida: R13).
+  2. Reação pendente da ação mais recente (FIGHT / ITEM / ACT / MERCY).
+  3. Reação a HP baixo do jogador (<= 30%, uma vez por rota).
+  4. Comentário após uso de item (fallback caso não consumido na prioridade 2).
+  5. Reações contextuais (flerte/elogio no Round 7; esquiva limpa em rounds pares >= 5 no Pacifista).
+  6. Fala padrão exclusiva do round.
+
+Separação de tom:
+  - Pacifista/Neutra: Zack é entusiasmado, orgulhoso das duas semanas na Guarda,
+    carinhoso com Blue, empático, cora com flertes e respeita desafios honrados.
+  - Genocida: tom sério, firme e emotivo sem humor/flerte/orgulho cômico/rendição;
+    rejeita piedade fácil e reafirma o dever de proteger Snowdin.
+
+--------------------------------------------------------------------------------
+6. SISTEMA DE CAPTURA PACIFISTA E PULAR APÓS 3 CAPTURAS
+--------------------------------------------------------------------------------
+Persistência:
+  - Flags adicionadas em StoryFlags (types.ts e constants.ts):
+      zackCaptures: number (padrão 0)
+      zackBattleSkipped: boolean (padrão false)
+  - Ao sofrer dano fatal na Rota Pacifista/Neutra:
+      * HP do jogador é travado em 1 HP (sem Game Over).
+      * flags.zackCaptures é incrementado e sincronizado também no save local
+        existente (sem sobrescrever sala/HP/inventário do jogador).
+      * Abre a subfase 'zack_capture' com falas específicas para captura 1, 2 e >= 3.
+  - Opções no menu de captura:
+      * "Tentar de novo" (restaura HP e reinicia a batalha de forma limpa).
+      * "Pular batalha (sem recompensa)" — liberada SOMENTE com zackCaptures >= 3.
+      * "Voltar à arena" (retorna a snowdin_zack_arena em x: 188, y: 120 com HP cheio).
+  - Neutralidade do "Pular batalha":
+      * Define zackBossDone = true e zackBattleSkipped = true.
+      * Mantém zackOutcome = 'none'.
+      * Concede 0 XP, 0 ouro e 0 monstros poupados.
+      * Reproduz o diálogo pós-pulo (Zack + Blue Natsuki) e libera a progressão
+        sem falsificar vitória nem elegibilidade ao True Lab.
+  - Na Rota Genocida: captura e opção de pular permanecem totalmente desativadas.
+
+--------------------------------------------------------------------------------
+7. VERIFICAÇÃO E TESTES (SEPARAÇÃO HONESTA)
+--------------------------------------------------------------------------------
+A. Inspeção estática:
+   - Realizada em zackBattleV33.ts, engine.ts, types.ts, constants.ts,
+     enemies.ts, snowdinDialogues.ts, index.html, TitleScreen.tsx e hashes
+     SHA-256 dos arquivos protegidos.
+   - Verificado que nenhum segredo, chave de API ou credencial foi adicionado.
+   - Verificado que metadata.json não foi alterado.
+
+B. Testes automatizados executados nesta sessão:
+   - Suíte completa: `npx tsx --test src/game/*.test.ts src/game/maps/*.test.ts`
+     Resultado: 134/134 testes APROVADOS (0 falhas, 0 ignorados, 13,26 s).
+       * Todos os 123 testes pré-existentes da V3.2 (incluindo Ruínas V3.1,
+         Snowdin V3.2, combate, fairness de Blue Genocida, mapas e auditorias).
+       * Todos os 11 novos testes de `src/game/zackBattleV33.test.ts` cobrindo:
+         atributos calibrados, 12+13 rounds/poderes/durações, auditoria estrita
+         de lore canônico, abertura genocida (8 falas + Chara), diálogos
+         reativos por prioridade, auto-interrupção do Round 9, POUPAR no Round 12,
+         exaustão no Round 13, captura/persistência/pular após 3 capturas com zero
+         recompensas indevidas, Game Over letal na Genocida e roundtrip de save.
+   - Verificação de tipos (`lint_applet` / `tsc --noEmit`): 0 erros.
+   - Compilação (`compile_applet` / Vite build): sucesso.
+   - Compilação standalone (`node build-standalone.mjs`):
+     `Shatteredtale V3.3.html` gerado com 1.408.166 bytes (1,4 MB) e
+     `<title>Shatteredtale V3.3 — Batalhas de Zack</title>`.
+
+C. Execução em navegador (browser automation):
+   - NÃO executada diretamente nesta sessão de validação em ambiente headless.
+
+D. Playtest manual por humano:
+   - NÃO realizado nesta sessão. Recomenda-se um playtest manual rápido para
+     validar conforto visual dos telegraphs, ritmo de áudio e sensação tátil
+     dos pulos na alma azul em monitor 60 Hz e em dispositivos móveis.
+
+--------------------------------------------------------------------------------
+8. PROBLEMAS ENCONTRADOS, CORREÇÕES E LIMITAÇÕES REMANESCENTES
+--------------------------------------------------------------------------------
+Problemas encontrados e corrigidos durante a implementação/validação:
+  1. Tipagem estrita de `DialogueLine[]` em ZACK_GENOCIDE_OPENING_LINES e
+     getZackSkippedPostDialogue() corrigida para compatibilidade com PortraitId.
+  2. Bug de dupla mutação em selectZackRoundSpeech (anteriormente re-invocava
+     recordZackFightAttempt e subtraía attackCount) corrigido para consumir
+     rt.pendingSpeech diretamente.
+  3. Fixtures de teste em zackBattleV33.test.ts ajustadas para restaurar
+     globalThis.window antes de startBattle e incluir campos obrigatórios
+     version e savedAtIso de SaveData.
+
+Limitações / pendências conhecidas (não bloqueantes):
+  - Os tempos totais de 3,5–4,5 min (Pacifista) e 4,5–5,5 min (Genocida) são
+    estimativas somando as durações exatas medidas de puro desvio ao tempo médio
+    de menus/diálogos; variam conforme a velocidade de leitura do jogador.
+  - A validação em navegador real (canvas/áudio/touch) e o playtest manual de
+    balanceamento fino permanecem recomendados para a etapa de QA final.
+
+--------------------------------------------------------------------------------
+9. CONFIRMAÇÃO DE PRESERVAÇÃO DAS DEMAIS BATALHAS E ARQUIVOS PROTEGIDOS
+--------------------------------------------------------------------------------
+Os seguintes arquivos protegidos permaneceram 100% INTACTOS (sem edição):
+  - src/game/blueBattle.ts
+      SHA-256: 81b6450f1eae66f98dd7cdf493eb6c750cb04fe0827d1a1cb750523ea0b45708
+  - src/game/blueFairness.test.ts
+      SHA-256: 8c175e3d2fe34954fac9b400d1c537c17f4601e385605792eae5e0d795829e10
+  - src/game/data/newHomeDialogues.ts
+      SHA-256: 5414ca0caf7646c32419832b3e517881db808926e341f14f0e47509660ab270c
+  - src/game/arsenal.ts
+      SHA-256: b7b9e78c5f99767b080ebea3c6978f4cc845887f1168418675012eeb75322811
+  - src/game/difficulty.ts
+      SHA-256: 73a1341b8f97c88bb9b36523096569bd5d7a3646c1182bfa98c40522cfaf2376
+
+Também permanecem intactos: Blue Last Breath.html, src/game/snowdinRules.ts,
+todas as demais batalhas de Ruínas/Snowdin/Waterfall/Hotland/New Home, todos os
+puzzles e salas de Snowdin V3.2 e o arquivo metadata.json.
+
+================================================================================
+Fim do Relatório — Shatteredtale V3.3
+================================================================================

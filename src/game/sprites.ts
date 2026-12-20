@@ -704,6 +704,60 @@ export function drawTile(
       px(ctx, x + 6, y + 6, 4, 4, '#a64d57');
       break;
     }
+    case 57: {
+      // Snowdin Library warm oak hardwood floor
+      px(ctx, x, y, 16, 16, (tx + ty) % 2 === 0 ? '#784c31' : '#6c432b');
+      px(ctx, x, y + 7, 16, 1, '#54331f');
+      px(ctx, x, y + 15, 16, 1, '#54331f');
+      px(ctx, x + 3, y + 2, 3, 1, '#946242');
+      px(ctx, x + 10, y + 10, 3, 1, '#8c5b3d');
+      break;
+    }
+    case 58: {
+      // Snowdin Library cozy navy-burgundy reading carpet
+      px(ctx, x, y, 16, 16, '#40263b');
+      px(ctx, x + 1, y + 1, 14, 14, '#59334a');
+      px(ctx, x + 3, y + 3, 10, 10, '#314461');
+      px(ctx, x + 6, y + 6, 4, 4, '#d9b56c');
+      break;
+    }
+    case 59: {
+      // Snowdin Frozen River deep shimmering water/ice (solid)
+      px(ctx, x, y, 16, 16, '#143359');
+      const wave = Math.sin(time * 2.2 + tx * 0.8 + ty * 0.6);
+      px(ctx, x, y + 2, 16, 3, wave > 0 ? '#1f4f80' : '#183f6b');
+      px(ctx, x + 2, y + 9, 9, 2, wave < 0 ? '#57b8e8' : '#2d76ab');
+      if ((tx * 3 + ty) % 3 === 0) {
+        px(ctx, x + 9 + (wave > 0.2 ? 1 : 0), y + 4, 4, 2, '#b8eeff');
+      }
+      break;
+    }
+    case 60: {
+      // Secret Glade deep twilight snowdrift floor
+      px(ctx, x, y, 16, 16, (tx + ty) % 2 === 0 ? '#b7cce8' : '#a8bfde');
+      if ((tx * 5 + ty * 7) % 4 === 0) px(ctx, x + 4, y + 5, 3, 1, '#d8e7fa');
+      if ((tx * 3 + ty * 11) % 6 === 0) px(ctx, x + 10, y + 11, 2, 1, '#7f9ac2');
+      break;
+    }
+    case 61: {
+      // Secret Glade ancient carved frost stone
+      px(ctx, x, y, 16, 16, (tx + ty) % 2 === 0 ? '#7892b5' : '#6b84a6');
+      px(ctx, x, y, 16, 1, '#9cb5d6');
+      px(ctx, x + 1, y + 1, 14, 14, '#738db0');
+      if ((tx + ty) % 3 === 0) {
+        px(ctx, x + 4, y + 4, 8, 8, '#87a5cc');
+        px(ctx, x + 6, y + 6, 4, 4, '#b8dbff');
+      }
+      break;
+    }
+    case 62: {
+      // Zack puzzle courtyard stone-ice pad
+      px(ctx, x, y, 16, 16, (tx + ty) % 2 === 0 ? '#c4daf2' : '#b2cce8');
+      px(ctx, x, y, 16, 1, '#e8f4ff');
+      px(ctx, x, y + 15, 16, 1, '#84a6cc');
+      px(ctx, x + 2, y + 2, 2, 1, '#ffffff');
+      break;
+    }
   }
 }
 
@@ -2482,6 +2536,272 @@ export function drawRoomObject(
       px(ctx, x + 7, y + 8, 2, 1, '#fff8c2');
       break;
     }
+    // --- V3.2 Snowdin Expansion & 5 New Zack Puzzles ---
+    case 'librarian_npc': {
+      const bob = Math.round(Math.sin(time * 2.2) * 0.6);
+      px(ctx, x + 3, y + obj.h - 2, 12, 2, 'rgba(0,0,0,0.4)');
+      // Shawl & cozy robe
+      px(ctx, x + 3, y + 10 + bob, 12, 8, '#6e3547');
+      px(ctx, x + 5, y + 10 + bob, 8, 3, '#e8c994');
+      // Head & tiny antlers/tufts
+      px(ctx, x + 4, y + 2 + bob, 10, 8, '#c99c77');
+      px(ctx, x + 3, y + 0 + bob, 2, 3, '#6e4931');
+      px(ctx, x + 13, y + 0 + bob, 2, 3, '#6e4931');
+      // Round spectacles
+      px(ctx, x + 5, y + 5 + bob, 3, 2, '#d6f0ff');
+      px(ctx, x + 10, y + 5 + bob, 3, 2, '#d6f0ff');
+      px(ctx, x + 8, y + 5 + bob, 2, 1, '#33221a');
+      break;
+    }
+    case 'angler_npc': {
+      const bob = Math.round(Math.sin(time * 2.0) * 0.6);
+      px(ctx, x + 2, y + obj.h - 2, 14, 2, 'rgba(0,0,0,0.4)');
+      px(ctx, x + 3, y + 9 + bob, 12, 9, '#395a73');
+      px(ctx, x + 4, y + 3 + bob, 10, 6, '#b88c70');
+      // Knit beanie & red scarf
+      px(ctx, x + 3, y + 0 + bob, 12, 4, '#2f6e5c');
+      px(ctx, x + 8, y - 1 + bob, 2, 2, '#f0e2c6');
+      px(ctx, x + 4, y + 8 + bob, 10, 2, '#c94949');
+      // Tiny fishing rod tip
+      px(ctx, x + 14, y + 2 + bob, 1, 10, '#6b472d');
+      px(ctx, x + 15, y + 0 + bob, 2, 1, '#6b472d');
+      break;
+    }
+    case 'bookshelf_tall': {
+      px(ctx, x + 1, y + 1, obj.w - 2, obj.h - 2, '#4a2b1c');
+      px(ctx, x + 2, y + 2, obj.w - 4, obj.h - 4, '#6e422b');
+      const cols = ['#c94c5c', '#4c7dc9', '#52a367', '#e0b34f', '#8d5bc7'];
+      for (let row = 0; row < 3; row++) {
+        const sy = y + 3 + row * 6;
+        px(ctx, x + 3, sy + 4, obj.w - 6, 1, '#3b2115');
+        for (let bx = 3; bx < obj.w - 6; bx += 4) {
+          px(ctx, x + bx, sy, 3, 4, cols[(bx + row * 2) % cols.length]);
+        }
+      }
+      break;
+    }
+    case 'bookshelf_small': {
+      px(ctx, x + 1, y + 4, obj.w - 2, obj.h - 5, '#4a2b1c');
+      px(ctx, x + 2, y + 5, obj.w - 4, obj.h - 7, '#754830');
+      const cols = ['#52a367', '#e0b34f', '#c94c5c', '#4c99c9'];
+      for (let row = 0; row < 2; row++) {
+        const sy = y + 6 + row * 6;
+        px(ctx, x + 3, sy + 4, obj.w - 6, 1, '#3b2115');
+        for (let bx = 3; bx < obj.w - 6; bx += 4) {
+          px(ctx, x + bx, sy, 3, 4, cols[(bx + row) % cols.length]);
+        }
+      }
+      break;
+    }
+    case 'reading_table': {
+      px(ctx, x + 2, y + 10, 4, 10, '#472b1b');
+      px(ctx, x + obj.w - 6, y + 10, 4, 10, '#472b1b');
+      px(ctx, x + 1, y + 3, obj.w - 2, 10, '#784c31');
+      px(ctx, x + 2, y + 4, obj.w - 4, 7, '#996443');
+      // Open book & warm mug
+      px(ctx, x + 7, y + 5, 11, 5, '#f2eadc');
+      px(ctx, x + 12, y + 5, 1, 5, '#a8967c');
+      px(ctx, x + obj.w - 11, y + 5, 5, 4, '#5ba6cf');
+      break;
+    }
+    case 'kids_rug_corner': {
+      px(ctx, x + 1, y + 1, obj.w - 2, obj.h - 2, '#3a6e82');
+      px(ctx, x + 4, y + 4, obj.w - 8, obj.h - 8, '#5aa1b5');
+      // Colorful pillows & picture book
+      px(ctx, x + 6, y + 6, 9, 8, '#e8788a');
+      px(ctx, x + obj.w - 16, y + 8, 9, 8, '#f0c456');
+      px(ctx, x + 18, y + 14, 10, 7, '#f7f2e6');
+      px(ctx, x + 20, y + 16, 6, 3, '#52a367');
+      break;
+    }
+    case 'book_stack': {
+      px(ctx, x + 2, y + 10, 14, 5, '#3f6fa3');
+      px(ctx, x + 4, y + 6, 12, 5, '#bd4859');
+      px(ctx, x + 3, y + 2, 11, 5, '#599e63');
+      px(ctx, x + 5, y + 3, 7, 1, '#f0eadc');
+      break;
+    }
+    case 'culture_display': {
+      px(ctx, x + 1, y + 2, obj.w - 2, obj.h - 3, '#4f301e');
+      px(ctx, x + 3, y + 4, obj.w - 6, 10, '#8cc8e0');
+      px(ctx, x + 6, y + 6, 5, 6, '#e8c44d');
+      px(ctx, x + 14, y + 7, 6, 5, '#f0f7ff');
+      px(ctx, x + 22, y + 6, 4, 6, '#c94949');
+      break;
+    }
+    case 'fishing_spot': {
+      const ripple = Math.sin(time * 3.0) > 0 ? 1 : 0;
+      px(ctx, x + 2, y + 4, 16, 10, '#0f2847');
+      px(ctx, x + 4, y + 5, 12, 8, '#1b4e7d');
+      px(ctx, x + 6 - ripple, y + 8, 8 + ripple * 2, 2, '#9ce8ff');
+      // Bobber floating
+      px(ctx, x + 9, y + 6 + ripple, 3, 2, '#ff4d4d');
+      px(ctx, x + 9, y + 8 + ripple, 3, 1, '#ffffff');
+      break;
+    }
+    case 'tackle_bucket': {
+      px(ctx, x + 3, y + 5, 10, 9, '#5e6b78');
+      px(ctx, x + 2, y + 4, 12, 3, '#8899ab');
+      px(ctx, x + 5, y + 2, 3, 3, '#d9b54e');
+      px(ctx, x + 9, y + 3, 2, 2, '#e85d5d');
+      break;
+    }
+    case 'frozen_relic': {
+      px(ctx, x + 2, y + 2, 14, 14, '#7fd6ff');
+      px(ctx, x + 4, y + 4, 10, 10, '#c4efff');
+      px(ctx, x + 7, y + 7, 4, 4, '#f0c44d');
+      px(ctx, x + 5, y + 4, 2, 2, '#ffffff');
+      break;
+    }
+    case 'frost_monolith': {
+      px(ctx, x + 3, y + 2, 18, 24, '#2a3c59');
+      px(ctx, x + 5, y + 4, 14, 20, '#445e85');
+      const glow = 0.65 + 0.35 * Math.sin(time * 2.1);
+      ctx.fillStyle = `rgba(148, 226, 255, ${glow.toFixed(2)})`;
+      ctx.fillRect(x + 10, y + 7, 4, 12);
+      ctx.fillRect(x + 8, y + 10, 8, 2);
+      break;
+    }
+    case 'snow_lantern': {
+      px(ctx, x + 5, y + 14, 6, 4, '#47362b');
+      px(ctx, x + 4, y + 6, 8, 9, '#332822');
+      px(ctx, x + 5, y + 7, 6, 6, Math.sin(time * 4) > -0.4 ? '#ffe89c' : '#ffd26b');
+      px(ctx, x + 3, y + 4, 10, 2, '#eaf2ff');
+      break;
+    }
+    case 'bulletin_board': {
+      px(ctx, x + 2, y + 12, 3, 6, '#593622');
+      px(ctx, x + obj.w - 5, y + 12, 3, 6, '#593622');
+      px(ctx, x + 1, y + 2, obj.w - 2, 11, '#5e3923');
+      px(ctx, x + 2, y + 3, obj.w - 4, 9, '#b58859');
+      px(ctx, x + 4, y + 4, 5, 6, '#f5eedc');
+      px(ctx, x + 11, y + 5, 5, 5, '#cfe7ff');
+      break;
+    }
+    case 'weathervane_n':
+    case 'weathervane_e':
+    case 'weathervane_s':
+    case 'weathervane_w': {
+      px(ctx, x + 3, y + 12, 12, 7, '#6b85a3');
+      px(ctx, x + 8, y + 4, 2, 10, '#2c3d54');
+      px(ctx, x + 4, y + 3, 10, 9, '#dcebf7');
+      if (obj.sprite === 'weathervane_n') {
+        px(ctx, x + 8, y + 3, 2, 7, '#e84338');
+        px(ctx, x + 6, y + 5, 6, 2, '#e84338');
+      } else if (obj.sprite === 'weathervane_s') {
+        px(ctx, x + 8, y + 5, 2, 7, '#3885e8');
+        px(ctx, x + 6, y + 8, 6, 2, '#3885e8');
+      } else if (obj.sprite === 'weathervane_e') {
+        px(ctx, x + 6, y + 7, 8, 2, '#e89b38');
+        px(ctx, x + 10, y + 5, 2, 6, '#e89b38');
+      } else {
+        px(ctx, x + 4, y + 7, 8, 2, '#44b868');
+        px(ctx, x + 6, y + 5, 2, 6, '#44b868');
+      }
+      break;
+    }
+    case 'patrol_dial_0':
+    case 'patrol_dial_1':
+    case 'patrol_dial_2': {
+      px(ctx, x + 1, y + 1, 18, 18, '#3b4a61');
+      px(ctx, x + 3, y + 3, 14, 14, '#e6eef7');
+      if (obj.sprite === 'patrol_dial_0') {
+        // Star emblem
+        px(ctx, x + 9, y + 5, 2, 10, '#f2c438');
+        px(ctx, x + 5, y + 9, 10, 2, '#f2c438');
+      } else if (obj.sprite === 'patrol_dial_1') {
+        // Scarf emblem
+        px(ctx, x + 5, y + 7, 10, 4, '#e84338');
+        px(ctx, x + 11, y + 11, 3, 5, '#e84338');
+      } else {
+        // Boot emblem
+        px(ctx, x + 7, y + 5, 4, 9, '#4a3525');
+        px(ctx, x + 7, y + 12, 8, 4, '#4a3525');
+      }
+      break;
+    }
+    case 'ice_pad_idle':
+    case 'ice_pad_lit':
+    case 'ice_pad_crack': {
+      const lit = obj.sprite === 'ice_pad_lit';
+      px(ctx, x + 1, y + 1, 18, 18, lit ? '#2d93e6' : '#5882a6');
+      px(ctx, x + 3, y + 3, 14, 14, lit ? '#7fe8ff' : '#b8def5');
+      px(ctx, x + 5, y + 5, 4, 2, '#ffffff');
+      if (obj.sprite === 'ice_pad_crack') {
+        px(ctx, x + 5, y + 6, 10, 1, '#243a54');
+        px(ctx, x + 9, y + 7, 1, 6, '#243a54');
+      }
+      break;
+    }
+    case 'bell_cyan':
+    case 'bell_gold':
+    case 'bell_red':
+    case 'bell_green': {
+      const col =
+        obj.sprite === 'bell_cyan'
+          ? '#4cd4ff'
+          : obj.sprite === 'bell_gold'
+            ? '#ffd44d'
+            : obj.sprite === 'bell_red'
+              ? '#ff5263'
+              : '#52e07d';
+      px(ctx, x + 2, y + 2, 14, 3, '#5c3c24');
+      px(ctx, x + 4, y + 5, 10, 10, col);
+      px(ctx, x + 3, y + 13, 12, 3, col);
+      px(ctx, x + 7, y + 16, 4, 2, '#332822');
+      px(ctx, x + 6, y + 6, 2, 5, '#ffffff');
+      break;
+    }
+    case 'crate_light':
+    case 'crate_med':
+    case 'crate_heavy': {
+      const c = obj.sprite === 'crate_light' ? '#4a90d9' : obj.sprite === 'crate_med' ? '#e88b38' : '#e6eef5';
+      px(ctx, x + 1, y + 2, 18, 16, '#4a301e');
+      px(ctx, x + 2, y + 3, 16, 14, c);
+      px(ctx, x + 2, y + 9, 16, 2, '#4a301e');
+      px(ctx, x + 9, y + 3, 2, 14, '#4a301e');
+      break;
+    }
+    case 'balance_scale': {
+      px(ctx, x + 6, y + 18, 12, 3, '#4f3a2b');
+      px(ctx, x + 11, y + 4, 2, 15, '#7a5c44');
+      px(ctx, x + 2, y + 6, 20, 2, '#d6b05c');
+      px(ctx, x + 1, y + 8, 6, 4, '#a6c4e0');
+      px(ctx, x + 17, y + 8, 6, 4, '#a6c4e0');
+      break;
+    }
+    case 'honor_medal': {
+      px(ctx, x + 4, y + 11, 10, 6, '#593622');
+      px(ctx, x + 5, y + 2, 8, 8, '#ffd44d');
+      px(ctx, x + 7, y + 4, 4, 4, '#fff6b8');
+      break;
+    }
+    case 'display_shelf': {
+      px(ctx, x + 1, y + 1, obj.w - 2, obj.h - 2, '#5c3621');
+      px(ctx, x + 3, y + 4, obj.w - 6, 5, '#e89d58');
+      px(ctx, x + 5, y + 12, 6, 6, '#62a8d9');
+      px(ctx, x + 14, y + 12, 6, 6, '#d95b6c');
+      px(ctx, x + 23, y + 12, 5, 6, '#59bd75');
+      break;
+    }
+    case 'guest_book': {
+      px(ctx, x + 2, y + 6, 16, 10, '#6e422b');
+      px(ctx, x + 4, y + 3, 12, 8, '#f7efe1');
+      px(ctx, x + 6, y + 5, 8, 1, '#3b2e26');
+      px(ctx, x + 6, y + 8, 6, 1, '#3b2e26');
+      break;
+    }
+    case 'patrol_crate': {
+      px(ctx, x + 1, y + 2, obj.w - 2, obj.h - 3, '#543522');
+      px(ctx, x + 2, y + 3, obj.w - 4, obj.h - 5, '#8a5d3b');
+      px(ctx, x + 2, y + 8, obj.w - 4, 2, '#543522');
+      break;
+    }
+    case 'dog_bowl': {
+      px(ctx, x + 2, y + 6, 12, 6, '#b84242');
+      px(ctx, x + 4, y + 5, 8, 4, '#d99e57');
+      break;
+    }
     default:
       break;
   }
@@ -3117,6 +3437,31 @@ export function drawPortrait(
     px(ctx, gx + 12, y + 12, 14, 10, '#fff6eb');
     px(ctx, gx + 17, y + 14, 4, 6, '#2d1c3d');
     px(ctx, gx + 14, y + 25, 10, 2, '#3d284d');
+    return;
+  }
+
+  if (portrait === 'librarian') {
+    px(ctx, gx + 10, y + 4, 4, 6, '#6e4931');
+    px(ctx, gx + 24, y + 4, 4, 6, '#6e4931');
+    px(ctx, gx + 10, y + 9, 18, 17, '#c99c77');
+    px(ctx, gx + 12, y + 14, 6, 5, '#d6f0ff');
+    px(ctx, gx + 20, y + 14, 6, 5, '#d6f0ff');
+    px(ctx, gx + 14, y + 16, 2, 2, '#2a1c14');
+    px(ctx, gx + 22, y + 16, 2, 2, '#2a1c14');
+    px(ctx, gx + 18, y + 16, 2, 1, '#33221a');
+    px(ctx, gx + 9, y + 26, 20, 10, '#6e3547');
+    px(ctx, gx + 12, y + 26, 14, 3, '#e8c994');
+    return;
+  }
+  if (portrait === 'angler') {
+    px(ctx, gx + 9, y + 5, 20, 8, '#2f6e5c');
+    px(ctx, gx + 17, y + 2, 4, 4, '#f0e2c6');
+    px(ctx, gx + 10, y + 12, 18, 14, '#b88c70');
+    px(ctx, gx + 13, y + 16, 3, 3, '#221a14');
+    px(ctx, gx + 22, y + 16, 3, 3, '#221a14');
+    px(ctx, gx + 14, y + 21, 10, 2, '#69432d');
+    px(ctx, gx + 8, y + 26, 22, 10, '#395a73');
+    px(ctx, gx + 10, y + 25, 18, 4, '#c94949');
     return;
   }
 
@@ -4164,7 +4509,8 @@ export function drawAmbientParticles(
     roomId !== 'snowdin_inn' &&
     roomId !== 'snowdin_grillbys' &&
     roomId !== 'snowdin_brothers_house' &&
-    roomId !== 'snowdin_undyne_house'
+    roomId !== 'snowdin_undyne_house' &&
+    roomId !== 'snowdin_library'
   ) {
     const snowCount = roomId === 'snowdin_zack_arena' ? 22 : 14;
     for (let i = 0; i < snowCount; i++) {

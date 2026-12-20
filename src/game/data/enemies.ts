@@ -349,13 +349,13 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
   zack_boss: {
     id: 'zack_boss',
     name: 'Zack',
-    hp: 290,
-    maxHp: 290,
+    hp: 300,
+    maxHp: 300,
     atk: 10,
     def: 5,
     xpReward: 200,
     goldReward: 65,
-    checkText: '* ZACK - ATK 10 DEF 5. 15 anos, duas semanas na Guarda Real. Mistura ossos azuis e laranjas com o mesmo entusiasmo de um veterano.',
+    checkText: '* ZACK - ATK 10 DEF 5. 15 anos, duas semanas na Guarda Real. Criativo com ossos brancos, azuis, laranjas e a alma azul.',
     flavorTexts: [
       '* Zack gira dois ossos — um azul, um laranja — com um sorriso confiante!',
       '* "Mostre seu ritmo, humana! Parar na hora certa também é coragem!"',
@@ -366,8 +366,9 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     acts: [
       { id: 'check', name: 'Checar' },
       { id: 'talk', name: 'Conversar' },
-      { id: 'flirt', name: 'Elogiar / Flertar' },
-      { id: 'challenge', name: 'Desafiar com Honra' },
+      { id: 'compliment', name: 'Elogiar' },
+      { id: 'flirt', name: 'Flertar' },
+      { id: 'challenge', name: 'Desafiar com honra' },
     ],
     boss: true,
     fleeable: false,

@@ -29,7 +29,8 @@ export function isSolidTile(tile: TileType): boolean {
     tile === 42 ||
     tile === 45 ||
     tile === 49 ||
-    tile === 52
+    tile === 52 ||
+    tile === 59
   );
 }
 

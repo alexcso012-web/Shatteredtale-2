@@ -74,7 +74,7 @@ test('all Ruins, Snowdin, House, Limbo, Waterfall, Hotland, CORE, True Lab, and 
 
   const rooms = buildAllRooms(flags);
   const roomIds = Object.keys(rooms);
-  assert.equal(roomIds.length, 110);
+  assert.equal(roomIds.length, 115);
 
   // Verify remade Toriel House rooms connect bidirectionally
   assert.ok(rooms.toriel_home_foyer.doors.some((d) => d.targetRoom === 'toriel_home_kitchen'));

@@ -26,6 +26,27 @@ import { addVariation } from './polish';
 import { canUnlockSnowdinTraining, getStoryRouteTone as routeTone } from './rules';
 import { applyZack } from './zackPuzzles';
 import { gateSpare } from './spareProgress';
+import {
+  createZackBattleRuntime,
+  getZackCaptureChoices,
+  getZackCaptureLines,
+  getZackPostRoundFlavor,
+  getZackRound,
+  getZackSkippedPostDialogue,
+  getZackStatsForRoute,
+  handleZackAct,
+  interpolateZackArena,
+  isZackCaptureAllowed,
+  recordZackFightAttempt,
+  recordZackItemUsed,
+  recordZackMercyAttempt,
+  selectZackRoundSpeech,
+  ZACK_BASE_ARENA,
+  ZACK_GENOCIDE_EXHAUSTED_SPEECH,
+  ZACK_PACIFIST_FINAL_SPEECH,
+  zackEventToBullet,
+  type ZackBattleRuntime,
+} from './zackBattleV33';
 import { audio } from './audio';
 import { resolveBattleMusic, resolveEventMusic, resolveRoomAmbientMusic } from './musicManifest';
 import {
@@ -69,6 +90,23 @@ import { getBattleTurnReaction } from './battleSpeech';
 import { INTRO_SLIDES, getEventDialogue } from './data/dialogues';
 import { ENEMIES, BulletSpawnContext, spawnEnemyBullets } from './data/enemies';
 import { buildAllRooms } from './maps/snowdinMaps';
+import {
+  BellColor,
+  DIAL_EMBLEMS,
+  WIND_LABELS,
+  addCsvEntry,
+  applyGenocideBypassForNewSnowdinRooms,
+  bumpHintLevel,
+  computeScaleWeight,
+  evaluateBalanceScale,
+  evaluatePatrolVault,
+  evaluateWindCompass,
+  isSnowdinGenocide,
+  parseIcePath,
+  rollFishingCatch,
+  stepBellSequence,
+  stepIcePad,
+} from './snowdinV32';
 import {
   Act5Route,
   applyXpAndLevelUp,
@@ -135,6 +173,7 @@ type BattleSubPhase =
   | 'message'
   | 'enemy_speech'
   | 'dodge'
+  | 'zack_capture'
   | 'end_wait'
   | 'show_quiz'
   | 'show_cooking'
@@ -205,6 +244,7 @@ interface BattleState {
   napstaCheerCount: number;
   lesserPetCount: number;
   zackActCount: number;
+  zackV33?: ZackBattleRuntime | null;
   spareProgress?: number;
   introAt?: number;
   napstaHat?: boolean;
@@ -2366,10 +2406,50 @@ export class ShatteredtaleEngine {
     audio.clearSceneTrack('cutscene');
     audio.clearSceneTrack('direct');
     audio.setAmbient(resolveRoomAmbientMusic(this.roomId, room.music, this.flags));
+    if (this.roomId === 'snowdin_library') this.flags.snowdinLibraryVisited = true;
+    if (this.roomId === 'snowdin_frozen_river') this.flags.snowdinRiverVisited = true;
+    if (this.roomId === 'snowdin_secret_glade') this.flags.snowdinGladeVisited = true;
+    if (
+      (this.roomId === 'snowdin_zack_atelier' || this.roomId === 'snowdin_zack_outpost') &&
+      isSnowdinGenocide(this.flags)
+    ) {
+      applyGenocideBypassForNewSnowdinRooms(this.flags);
+      this.rooms = buildAllRooms(this.flags);
+    }
   }
 
   // Dialogue system
   private startEventDialogue(eventId: string): void {
+    const directSnowdinV32 = new Set([
+      'zp_wind_turn_a',
+      'zp_wind_turn_b',
+      'zp_wind_turn_c',
+      'zp_wind_turn_d',
+      'zp_wind_submit',
+      'zp_dial_turn_1',
+      'zp_dial_turn_2',
+      'zp_dial_turn_3',
+      'zp_dial_submit',
+      'zp_ice_step_1',
+      'zp_ice_step_2',
+      'zp_ice_step_3',
+      'zp_ice_step_4',
+      'zp_ice_step_5',
+      'zp_ice_step_6',
+      'zp_ice_reset',
+      'zp_bell_cyan',
+      'zp_bell_gold',
+      'zp_bell_red',
+      'zp_bell_green',
+      'zp_crate_blue',
+      'zp_crate_orange',
+      'zp_crate_white',
+      'zp_scale_submit',
+    ]);
+    if (directSnowdinV32.has(eventId)) {
+      this.executeAction(eventId);
+      return;
+    }
     this.activeDialogueEventId = eventId;
     const seenKey = `seen_${eventId}`;
     const seenBefore = Number(this.flags[seenKey] ?? 0);
@@ -3874,6 +3954,352 @@ export class ShatteredtaleEngine {
         audio.playMusic(Math.random() > 0.5 ? 'town' : 'grillbys');
         audio.playPuzzleClick();
         break;
+      // --- V3.2 SNOWDIN EXPANSION ACTIONS ---
+      case 'mark_lib_book_history':
+      case 'mark_lib_book_culture':
+      case 'mark_lib_book_snowdin':
+      case 'mark_lib_book_guard':
+      case 'mark_lib_book_humor':
+      case 'mark_lib_book_town_notes':
+      case 'mark_lib_book_fable':
+      case 'mark_lib_book_winter_note':
+        this.flags.snowdinLibraryBooksRead = addCsvEntry(
+          this.flags.snowdinLibraryBooksRead,
+          action.replace('mark_lib_book_', '')
+        );
+        break;
+      case 'mark_shop_shelf_seen':
+        this.flags.snowdinShopShelfSeen = true;
+        break;
+      case 'mark_inn_book_seen':
+        this.flags.snowdinInnBookSeen = true;
+        break;
+      case 'mark_glade_crack_seen':
+        this.flags.snowdinGladeCrackSeen = true;
+        break;
+      case 'snowdin_fish_cast': {
+        const catchItem = rollFishingCatch(this.flags);
+        this.flags.snowdinFishCount = Number(this.flags.snowdinFishCount ?? 0) + 1;
+        this.flags.snowdinFishLog = addCsvEntry(this.flags.snowdinFishLog, catchItem.id);
+        if (catchItem.goldBonus > 0) this.stats.gold += catchItem.goldBonus;
+        if (catchItem.kind === 'rare') this.flags.snowdinFishRareFound = true;
+        if (catchItem.itemId && this.inventory.length < 8) {
+          this.inventory.push(catchItem.itemId);
+        }
+        audio.playPuzzleClick();
+        if (catchItem.kind === 'rare') audio.playSave();
+        this.emitSnapshot();
+        this.startDialogue([{ text: catchItem.text, voice: 'narrator' }]);
+        break;
+      }
+      case 'take_river_cache':
+        if (!this.flags.snowdinRiverCacheFound) {
+          this.flags.snowdinRiverCacheFound = true;
+          this.stats.gold += 10;
+          if (this.inventory.length < 8) this.inventory.push('river_cocoa');
+          audio.playHeal();
+          this.emitSnapshot();
+        }
+        break;
+      case 'take_glade_secret':
+        if (!this.flags.snowdinGladeSecretFound) {
+          this.flags.snowdinGladeSecretFound = true;
+          this.stats.gold += 15;
+          if (this.inventory.length < 8) this.inventory.push('frost_cookie');
+          audio.playSave();
+          this.emitSnapshot();
+        }
+        break;
+      // --- 5 NEW ZACK PUZZLES ---
+      case 'zp_wind_hint':
+        if (!this.flags.zpWindSolved) bumpHintLevel(this.flags, 'zpWindHints');
+        break;
+      case 'zp_dial_hint':
+        if (!this.flags.zpDialSolved) bumpHintLevel(this.flags, 'zpDialHints');
+        break;
+      case 'zp_ice_hint':
+        if (!this.flags.zpIceSolved) bumpHintLevel(this.flags, 'zpIceHints');
+        break;
+      case 'zp_bell_hint':
+        if (!this.flags.zpBellSolved) bumpHintLevel(this.flags, 'zpBellHints');
+        break;
+      case 'zp_scale_hint':
+        if (!this.flags.zpScaleSolved) bumpHintLevel(this.flags, 'zpScaleHints');
+        break;
+      case 'zp_wind_turn_a':
+      case 'zp_wind_turn_b':
+      case 'zp_wind_turn_c':
+      case 'zp_wind_turn_d': {
+        if (this.flags.zpWindSolved || isSnowdinGenocide(this.flags)) {
+          this.startDialogue([{ text: '* Os cata-ventos já estão travados na posição final.', voice: 'narrator' }]);
+          break;
+        }
+        const key =
+          action === 'zp_wind_turn_a'
+            ? 'zpWindA'
+            : action === 'zp_wind_turn_b'
+              ? 'zpWindB'
+              : action === 'zp_wind_turn_c'
+                ? 'zpWindC'
+                : 'zpWindD';
+        const nextVal = (Number(this.flags[key] ?? 0) + 1) % 4;
+        this.flags[key] = nextVal;
+        const label = action.slice(-1).toUpperCase();
+        audio.playPuzzleClick();
+        this.rooms = buildAllRooms(this.flags);
+        this.startDialogue([
+          { text: `* Cata-vento ${label} girou para: ${WIND_LABELS[nextVal as 0 | 1 | 2 | 3]}.`, voice: 'narrator' },
+        ]);
+        break;
+      }
+      case 'zp_wind_submit': {
+        if (this.flags.zpWindSolved || isSnowdinGenocide(this.flags)) {
+          this.startDialogue([{ text: '* A Bússola dos Ventos já está destravada.', voice: 'narrator' }]);
+          break;
+        }
+        this.flags.zpWindAttempts = Number(this.flags.zpWindAttempts ?? 0) + 1;
+        const res = evaluateWindCompass(
+          Number(this.flags.zpWindA ?? 0),
+          Number(this.flags.zpWindB ?? 0),
+          Number(this.flags.zpWindC ?? 2),
+          Number(this.flags.zpWindD ?? 3)
+        );
+        if (res === 'normal' || res === 'alt') {
+          this.flags.zpWindSolved = true;
+          this.flags.zpWindAltSolved = res === 'alt';
+          this.stats.gold += res === 'alt' ? 25 : 15;
+          audio.playSave();
+          this.rooms = buildAllRooms(this.flags);
+          this.emitSnapshot();
+          this.startDialogue(
+            res === 'alt'
+              ? [
+                  { text: '* CLACK! A engrenagem gira inteira ao contrário — mas destrava mesmo assim!', voice: 'narrator' },
+                  { text: '* ...ESPERA?! Você calibrou pro vento invertido e FUNCIONOU?! Tecnicamente você superou meu projeto! (+25G)', speaker: 'Zack', portrait: 'zack_shocked', voice: 'zack' },
+                ]
+              : [
+                  { text: '* CLACK! Todos os quatro cata-ventos travam em harmonia! (+15G)', voice: 'narrator' },
+                  { text: '* EXCELENTE DEDUÇÃO! O vento da floresta reconheceu sua estratégia!', speaker: 'Zack', portrait: 'zack_happy', voice: 'zack' },
+                ]
+          );
+        } else {
+          audio.playCancel();
+          this.startDialogue([
+            { text: '* Nada encaixou ainda. Revise as pistas na placa — ou peça uma dica discreta ao Zack!', voice: 'narrator' },
+          ]);
+        }
+        break;
+      }
+      case 'zp_dial_turn_1':
+      case 'zp_dial_turn_2':
+      case 'zp_dial_turn_3': {
+        if (this.flags.zpDialSolved || isSnowdinGenocide(this.flags)) {
+          this.startDialogue([{ text: '* O Cofre da Patrulha já está aberto.', voice: 'narrator' }]);
+          break;
+        }
+        const key = action === 'zp_dial_turn_1' ? 'zpDial1' : action === 'zp_dial_turn_2' ? 'zpDial2' : 'zpDial3';
+        const nextVal = (Number(this.flags[key] ?? 0) + 1) % 3;
+        this.flags[key] = nextVal;
+        const num = action.slice(-1);
+        audio.playPuzzleClick();
+        this.rooms = buildAllRooms(this.flags);
+        this.startDialogue([
+          { text: `* Disco ${num} virou para: ${DIAL_EMBLEMS[nextVal]}.`, voice: 'narrator' },
+        ]);
+        break;
+      }
+      case 'zp_dial_submit': {
+        if (this.flags.zpDialSolved || isSnowdinGenocide(this.flags)) {
+          this.startDialogue([{ text: '* O cofre já foi destravado.', voice: 'narrator' }]);
+          break;
+        }
+        this.flags.zpDialAttempts = Number(this.flags.zpDialAttempts ?? 0) + 1;
+        if (evaluatePatrolVault(Number(this.flags.zpDial1 ?? 1), Number(this.flags.zpDial2 ?? 2), Number(this.flags.zpDial3 ?? 0))) {
+          this.flags.zpDialSolved = true;
+          this.stats.gold += 20;
+          if (this.inventory.length < 8) this.inventory.push('frost_cookie');
+          audio.playSave();
+          this.rooms = buildAllRooms(this.flags);
+          this.emitSnapshot();
+          this.startDialogue([
+            { text: '* CLICK! O Cofre da Patrulha se abre com um tilintar metálico (+20G e Biscoito de Geada)!', voice: 'narrator' },
+            { text: '* AHAHA! Nenhuma dedução escapa de uma dupla de respeitáveis estrategistas!', speaker: 'Zack', portrait: 'zack_proud', voice: 'zack' },
+          ]);
+        } else {
+          audio.playCancel();
+          this.startDialogue([
+            { text: '* A trava não cedeu. Confira novamente onde cada símbolo NÃO pode ficar.', voice: 'narrator' },
+          ]);
+        }
+        break;
+      }
+      case 'zp_ice_step_1':
+      case 'zp_ice_step_2':
+      case 'zp_ice_step_3':
+      case 'zp_ice_step_4':
+      case 'zp_ice_step_5':
+      case 'zp_ice_step_6': {
+        if (this.flags.zpIceSolved || isSnowdinGenocide(this.flags)) {
+          this.startDialogue([{ text: '* Todas as placas de gelo estão firmes e acesas.', voice: 'narrator' }]);
+          break;
+        }
+        const pad = Number(action.slice(-1));
+        const cur = parseIcePath(this.flags.zpIcePath);
+        const res = stepIcePad(cur, pad);
+        if (res.status === 'already') {
+          this.startDialogue([{ text: '* Essa placa já está acesa na rota atual!', voice: 'narrator' }]);
+        } else if (res.status === 'invalid') {
+          this.flags.zpIceAttempts = Number(this.flags.zpIceAttempts ?? 0) + 1;
+          this.flags.zpIcePath = '';
+          audio.playCancel();
+          this.rooms = buildAllRooms(this.flags);
+          this.startDialogue([
+            { text: '* O gelo estala! Movimento inválido — a rota reiniciou para você tentar de novo.', voice: 'narrator' },
+          ]);
+        } else if (res.status === 'added') {
+          this.flags.zpIcePath = res.nextPath.join('-');
+          audio.playPuzzleClick();
+          this.rooms = buildAllRooms(this.flags);
+        } else {
+          this.flags.zpIcePath = res.nextPath.join('-');
+          this.flags.zpIceSolved = true;
+          this.flags.zpIceAltSolved = res.status === 'solved_alt';
+          this.stats.gold += res.status === 'solved_alt' ? 25 : 15;
+          audio.playSave();
+          this.rooms = buildAllRooms(this.flags);
+          this.emitSnapshot();
+          this.startDialogue(
+            res.status === 'solved_alt'
+              ? [
+                  { text: '* CRACK-CLING! Você completou todas as 6 pedras pela saída norte espelhada! (+25G)', voice: 'narrator' },
+                  { text: '* EI!! Eu nem desenhei esse caminho no meu caderno — mas funcionou perfeito! Pontos extras de estilo!', speaker: 'Zack', portrait: 'zack_shocked', voice: 'zack' },
+                ]
+              : [
+                  { text: '* Todas as 6 placas brilham em azul vivo! (+15G)', voice: 'narrator' },
+                  { text: '* Equilíbrio impecável! Nem um passo em falso!', speaker: 'Zack', portrait: 'zack_happy', voice: 'zack' },
+                ]
+          );
+        }
+        break;
+      }
+      case 'zp_ice_reset':
+        if (this.flags.zpIceSolved || isSnowdinGenocide(this.flags)) {
+          this.startDialogue([{ text: '* A Rota do Gelo Fino já está concluída.', voice: 'narrator' }]);
+          break;
+        }
+        this.flags.zpIcePath = '';
+        audio.playPuzzleClick();
+        this.rooms = buildAllRooms(this.flags);
+        this.startDialogue([{ text: '* As placas de gelo foram reiniciadas.', voice: 'narrator' }]);
+        break;
+      case 'zp_bell_cyan':
+      case 'zp_bell_gold':
+      case 'zp_bell_red':
+      case 'zp_bell_green': {
+        if (this.flags.zpBellSolved || isSnowdinGenocide(this.flags)) {
+          audio.playPuzzleClick();
+          this.startDialogue([{ text: '* O sino vibra com um som claro e alegre.', voice: 'narrator' }]);
+          break;
+        }
+        const color = action.replace('zp_bell_', '') as BellColor;
+        const res = stepBellSequence(Number(this.flags.zpBellStep ?? 0), color);
+        if (res.status === 'wrong') {
+          this.flags.zpBellAttempts = Number(this.flags.zpBellAttempts ?? 0) + 1;
+          this.flags.zpBellStep = 0;
+          audio.playCancel();
+          this.startDialogue([
+            { text: '* DONG! Fora da melodia do verso. A sequência voltou ao início — sem problema!', voice: 'narrator' },
+          ]);
+        } else if (res.status === 'progress') {
+          this.flags.zpBellStep = res.nextStep;
+          audio.playPuzzleClick();
+          this.startDialogue([{ text: `* Plim! (${res.nextStep}/5 notas alinhadas.)`, voice: 'narrator' }]);
+        } else {
+          this.flags.zpBellStep = 5;
+          this.flags.zpBellSolved = true;
+          this.stats.gold += 20;
+          audio.playSave();
+          this.rooms = buildAllRooms(this.flags);
+          this.emitSnapshot();
+          this.startDialogue([
+            { text: '* A melodia inteira ressoa pelos pinheiros de Snowdin! (+20G)', voice: 'narrator' },
+            { text: '* QUE RITMO! Dá até pra usar como toque oficial de marcha da Guarda Real!', speaker: 'Zack', portrait: 'zack_happy', voice: 'zack' },
+          ]);
+        }
+        break;
+      }
+      case 'zp_crate_blue':
+      case 'zp_crate_orange':
+      case 'zp_crate_white': {
+        if (this.flags.zpScaleSolved || isSnowdinGenocide(this.flags)) {
+          this.startDialogue([{ text: '* As caixas já equilibram a balança perfeitamente.', voice: 'narrator' }]);
+          break;
+        }
+        const bit = action === 'zp_crate_blue' ? 1 : action === 'zp_crate_orange' ? 2 : 4;
+        const cur = Number(this.flags.zpScaleMask ?? 0);
+        const next = cur ^ bit;
+        this.flags.zpScaleMask = next;
+        audio.playPuzzleClick();
+        this.rooms = buildAllRooms(this.flags);
+        this.startDialogue([
+          { text: `* Peso atual na balança: ${computeScaleWeight(next, Boolean(this.flags.zpScaleSnow))} (alvo: 6).`, voice: 'narrator' },
+        ]);
+        break;
+      }
+      case 'zp_scale_toggle_snow':
+        if (this.flags.zpScaleSolved || isSnowdinGenocide(this.flags)) break;
+        this.flags.zpScaleSnow = !this.flags.zpScaleSnow;
+        audio.playPuzzleClick();
+        this.startDialogue([
+          {
+            text: this.flags.zpScaleSnow
+              ? `* Você compacta uma bola de neve (+1) no prato! Peso atual: ${computeScaleWeight(Number(this.flags.zpScaleMask ?? 0), true)}.`
+              : `* Você retirou a bola de neve do prato. Peso atual: ${computeScaleWeight(Number(this.flags.zpScaleMask ?? 0), false)}.`,
+            voice: 'narrator',
+          },
+        ]);
+        break;
+      case 'zp_scale_submit': {
+        if (this.flags.zpScaleSolved || isSnowdinGenocide(this.flags)) {
+          this.startDialogue([{ text: '* A Balança de Suprimentos já está equilibrada!', voice: 'narrator' }]);
+          break;
+        }
+        this.flags.zpScaleAttempts = Number(this.flags.zpScaleAttempts ?? 0) + 1;
+        const res = evaluateBalanceScale(Number(this.flags.zpScaleMask ?? 0), Boolean(this.flags.zpScaleSnow));
+        if (res === 'solved_normal' || res === 'solved_alt') {
+          this.flags.zpScaleSolved = true;
+          this.flags.zpScaleAltSolved = res === 'solved_alt';
+          this.stats.gold += res === 'solved_alt' ? 25 : 15;
+          audio.playSave();
+          this.rooms = buildAllRooms(this.flags);
+          this.emitSnapshot();
+          this.startDialogue(
+            res === 'solved_alt'
+              ? [
+                  { text: '* A balança equilibra certinho com a ajuda da bola de neve! (+25G)', voice: 'narrator' },
+                  { text: '* ...ESPERA AÍ! Você literalmente usou NEVE como contrapeso oficial?! ...Genial e absurdo ao mesmo tempo!', speaker: 'Zack', portrait: 'zack_shocked', voice: 'zack' },
+                ]
+              : [
+                  { text: '* CLINK! A agulha da balança crava exatamente no centro! (+15G)', voice: 'narrator' },
+                  { text: '* Precisão matemática digna de um capitão!', speaker: 'Zack', portrait: 'zack_proud', voice: 'zack' },
+                ]
+          );
+        } else {
+          audio.playCancel();
+          this.startDialogue([
+            {
+              text:
+                res === 'none'
+                  ? '* A balança está vazia! Coloque caixas antes de testar.'
+                  : res === 'under'
+                    ? '* Leve demais! Ainda falta peso para atingir o alvo.'
+                    : '* Pesado demais! A balança tombou para baixo.',
+              voice: 'narrator',
+            },
+          ]);
+        }
+        break;
+      }
       case 'complete_snowdin_training':
         if (!canUnlockSnowdinTraining(this.flags)) break;
         this.flags.snowdinTrainingDone = true;
@@ -4763,7 +5189,13 @@ export class ShatteredtaleEngine {
     this.hitSlashSoundTimer = 0;
     this.battleSparkleTimer = 0;
     const isBlue = enemyId === 'blue_boss';
-    const isGenoZack = enemyId === 'zack_boss' && routeTone(this.flags) === 'genocide';
+    const currentRoute = routeTone(this.flags);
+    const isZack = enemyId === 'zack_boss';
+    const isGenoZack = isZack && currentRoute === 'genocide';
+    const zackStats = isZack ? getZackStatsForRoute(currentRoute) : null;
+    const zackV33 = isZack
+      ? createZackBattleRuntime(currentRoute, Number(this.flags.zackCaptures ?? 0))
+      : null;
     const soulMode =
       enemyId === 'muffet_boss'
         ? 'purple'
@@ -4785,10 +5217,10 @@ export class ShatteredtaleEngine {
     const initBlueBox = scaleBlueBox(230, 165);
     this.battle = {
       enemyId,
-      enemyHp: def.hp,
-      enemyMaxHp: def.maxHp,
+      enemyHp: zackStats ? zackStats.hp : def.hp,
+      enemyMaxHp: zackStats ? zackStats.maxHp : def.maxHp,
       spareable: enemyId === 'dummy',
-      mood: isBlue ? 'angry' : enemyId === 'asriel_boss' ? 'god' : 'normal',
+      mood: isBlue ? 'angry' : isGenoZack ? 'angry' : isZack ? 'proud' : enemyId === 'asriel_boss' ? 'god' : 'normal',
       subPhase: enemyId === 'flowey_tutorial' || isBlue ? 'enemy_speech' : 'menu',
       mainIdx: 0,
       subIdx: 0,
@@ -4797,6 +5229,7 @@ export class ShatteredtaleEngine {
       napstaCheerCount: 0,
       lesserPetCount: 0,
       zackActCount: 0,
+      zackV33,
       madDummyActCount: 0,
       undyneActCount: 0,
       undyneBlueMentionCount: 0,
@@ -5115,7 +5548,17 @@ export class ShatteredtaleEngine {
         if (this.consumePress('confirm')) {
           const distFromCenter = Math.abs(b.targetCursor - 0.5) * 2;
           const accuracy = Math.max(0.05, 1 - distFromCenter);
-          let dmg = calculateFightDamage(this.stats, def.def, accuracy);
+          const targetDef =
+            b.enemyId === 'zack_boss' && b.zackV33
+              ? getZackStatsForRoute(b.zackV33.route).def
+              : def.def;
+          let dmg = calculateFightDamage(this.stats, targetDef, accuracy);
+          if (b.enemyId === 'zack_boss' && b.zackV33) {
+            const fightReply = recordZackFightAttempt(b.zackV33);
+            b.zackV33.pendingSpeech = fightReply.speech;
+            b.zackV33.pendingMood = fightReply.mood;
+            b.mood = fightReply.mood;
+          }
           if (b.enemyId === 'toriel_boss' && b.torielSpareCount >= 6) {
             dmg = b.enemyHp;
           } else if (b.enemyId === 'blue_boss') {
@@ -5275,6 +5718,12 @@ export class ShatteredtaleEngine {
             b.blueDidFightThisTurn = usedHeal;
             if (usedHeal) b.bluePendingActionSpeech = BLUE_ITEM_REPLY;
           }
+          if (res.used && b.enemyId === 'zack_boss' && b.zackV33) {
+            const itemReply = recordZackItemUsed(b.zackV33);
+            b.zackV33.pendingSpeech = itemReply.speech;
+            b.zackV33.pendingMood = itemReply.mood;
+            b.mood = itemReply.mood;
+          }
           let msg = res.message;
           if (
             res.used &&
@@ -5423,6 +5872,16 @@ export class ShatteredtaleEngine {
               b.blueMercyCount = mCount + 1;
               b.messageText = mEntry.flavor;
               b.bluePendingActionSpeech = mEntry.bossReply;
+              b.subPhase = 'message';
+              audio.playConfirm();
+            } else if (b.enemyId === 'zack_boss' && b.zackV33) {
+              const mercyReply = recordZackMercyAttempt(b.zackV33);
+              b.zackV33.pendingSpeech = mercyReply.speech;
+              b.zackV33.pendingMood = mercyReply.mood;
+              b.mood = mercyReply.mood;
+              b.messageText = b.zackV33.isGenocide
+                ? '* Você oferece misericórdia. Zack não abaixa a guarda.'
+                : '* Zack ainda não quer parar o treino! Aguente até o final do duelo.';
               b.subPhase = 'message';
               audio.playConfirm();
             } else {
@@ -5638,7 +6097,54 @@ export class ShatteredtaleEngine {
           break;
         }
 
-        const arena = { x: 102, y: 104, w: 116, h: 84 };
+        const zackRt = b.enemyId === 'zack_boss' ? b.zackV33 ?? null : null;
+        if (zackRt && zackRt.activeRound) {
+          const zr = zackRt.activeRound;
+          zackRt.roundElapsed += dt;
+          // Trocas programadas de alma (vermelha ↔ azul)
+          if (zr.soulSwitches) {
+            let targetMode = zr.initialSoulMode;
+            for (const sw of zr.soulSwitches) {
+              if (zackRt.roundElapsed >= sw.at) targetMode = sw.mode;
+            }
+            if (b.soulMode !== targetMode) {
+              b.soulMode = targetMode;
+              b.soulVy = 0;
+              b.soulGrounded = targetMode === 'blue' && b.soulY >= zackRt.currentArena.y + zackRt.currentArena.h - 7;
+            }
+          }
+          // Arena dinâmica (fechamento no R9 Pacifista / contenção R10 & R13 Genocida)
+          zackRt.currentArena = interpolateZackArena(zr.arenaKeyframes, zackRt.roundElapsed);
+          // Disparo progressivo dos ossos (sem poluição de telégrafos futuros!)
+          if (!zackRt.interruptedThisRound) {
+            while (
+              zackRt.spawnCursor < zr.events.length &&
+              zr.events[zackRt.spawnCursor].spawnAt <= zackRt.roundElapsed + 0.001
+            ) {
+              b.bullets.push(zackEventToBullet(zr.events[zackRt.spawnCursor]));
+              zackRt.spawnCursor += 1;
+            }
+          }
+          // Auto-interrupção dramática do ataque especial (Pacifista Round 9)
+          if (
+            zr.interruptAt !== undefined &&
+            !zackRt.interruptedThisRound &&
+            zackRt.roundElapsed >= zr.interruptAt
+          ) {
+            zackRt.interruptedThisRound = true;
+            zackRt.round9Interrupted = true;
+            b.mood = 'shocked';
+            if (zr.interruptSpeech) b.enemySpeech = zr.interruptSpeech;
+            b.bullets.forEach((bul) => {
+              bul.damage = 0;
+              bul.vx = 0;
+              bul.vy = 0;
+              bul.maxAge = Math.min(bul.maxAge, bul.age + 0.65);
+            });
+            audio.playCancel();
+          }
+        }
+        const arena = zackRt ? zackRt.currentArena : { x: 102, y: 104, w: 116, h: 84 };
         const lanes = [arena.y + 18, arena.y + arena.h / 2, arena.y + arena.h - 18];
         const moveAxis = this.getMoveAxis();
         let sx = moveAxis.x;
@@ -5859,7 +6365,40 @@ export class ShatteredtaleEngine {
               b.lastTurnHitPlayer = true;
               b.invulnTimer = 0.95;
               this.emitSnapshot();
+              if (b.enemyId === 'zack_boss' && b.zackV33) {
+                b.zackV33.hitsTakenThisRound += 1;
+                b.zackV33.totalHitsTaken += 1;
+              }
               if (this.stats.hp <= 0) {
+                if (b.enemyId === 'zack_boss' && b.zackV33 && isZackCaptureAllowed(b.zackV33.route)) {
+                  // Pacifista/Neutra: Frisk NUNCA morre para Zack! Ele interrompe o ataque e captura com 1 HP.
+                  this.stats.hp = 1;
+                  const nextCaptures = Number(this.flags.zackCaptures ?? 0) + 1;
+                  this.flags.zackCaptures = nextCaptures;
+                  const existingSave = loadLocalSave();
+                  if (existingSave) {
+                    writeLocalSave({
+                      ...existingSave,
+                      flags: { ...existingSave.flags, zackCaptures: nextCaptures },
+                    });
+                  }
+                  b.bullets = [];
+                  b.soulMode = 'red';
+                  b.zackV33.currentArena = { ...ZACK_BASE_ARENA };
+                  b.zackV33.activeRound = null;
+                  b.zackV33.captureActiveLines = getZackCaptureLines(nextCaptures);
+                  b.zackV33.captureDialogueIndex = 0;
+                  b.zackV33.captureOptionsOpen = false;
+                  b.zackV33.captureChoiceIdx = 0;
+                  b.mood = 'shocked';
+                  b.enemySpeech = 'P-PARA TUDO!!';
+                  b.subPhase = 'zack_capture';
+                  b.invulnTimer = 0;
+                  this.justPressed.clear();
+                  audio.playCancel();
+                  this.emitSnapshot();
+                  return;
+                }
                 if (b.enemyId === 'asriel_boss') {
                   this.stats.hp = this.stats.maxHp;
                   b.refusedDeathCount += 1;
@@ -5921,6 +6460,39 @@ export class ShatteredtaleEngine {
             this.startEventDialogue('true_pacifist_toriel_interrupt');
             return;
           }
+          if (b.enemyId === 'zack_boss' && b.zackV33) {
+            const finishedRound = b.zackV33.activeRound;
+            b.zackV33.lastRoundDodgedClean = b.zackV33.hitsTakenThisRound === 0;
+            b.zackV33.hitsTakenThisRound = 0;
+            b.zackV33.currentArena = { ...ZACK_BASE_ARENA };
+            b.zackV33.activeRound = null;
+            b.bullets = [];
+            if (finishedRound?.postRoundFlag === 'round9_interrupted') {
+              b.zackV33.round9Interrupted = true;
+            }
+            if (finishedRound?.postRoundFlag === 'round12_cleared') {
+              b.zackV33.round12Cleared = true;
+              if (!b.zackV33.isGenocide) {
+                b.spareable = true;
+                b.enemySpeech = ZACK_PACIFIST_FINAL_SPEECH;
+                b.mood = 'happy';
+              }
+            }
+            if (finishedRound?.postRoundFlag === 'round13_cleared') {
+              b.zackV33.round13Cleared = true;
+              b.enemySpeech = ZACK_GENOCIDE_EXHAUSTED_SPEECH;
+              b.mood = 'sad';
+            }
+            b.zackV33.roundIndex += 1;
+            b.flavorText = finishedRound
+              ? getZackPostRoundFlavor(b.zackV33, finishedRound)
+              : def.flavorTexts[b.turnNumber % def.flavorTexts.length] ?? b.flavorText;
+            b.subPhase = 'menu';
+            this.justPressed.clear();
+            this.navHoldDir = null;
+            this.navHoldTimer = 0;
+            break;
+          }
           if (b.enemyId === 'asriel_boss') {
             if (b.asrielPhase === 1 && b.turnNumber >= 5) {
               b.asrielPhase = 2;
@@ -5950,6 +6522,69 @@ export class ShatteredtaleEngine {
           this.justPressed.clear();
           this.navHoldDir = null;
           this.navHoldTimer = 0;
+        }
+        break;
+      }
+
+      case 'zack_capture': {
+        const zrt = b.zackV33;
+        if (!zrt) {
+          b.subPhase = 'menu';
+          break;
+        }
+        const totalCaptures = Number(this.flags.zackCaptures ?? 0);
+        const choices = getZackCaptureChoices(totalCaptures);
+        if (!zrt.captureOptionsOpen) {
+          if (this.consumePress('confirm') || this.consumePress('cancel')) {
+            if (zrt.captureDialogueIndex + 1 < zrt.captureActiveLines.length) {
+              zrt.captureDialogueIndex += 1;
+              audio.playConfirm();
+            } else {
+              zrt.captureOptionsOpen = true;
+              zrt.captureChoiceIdx = 0;
+              audio.playConfirm();
+            }
+          }
+          break;
+        }
+        if (this.consumePress('up') || this.consumePress('left')) {
+          zrt.captureChoiceIdx = navigateLinearIndex(zrt.captureChoiceIdx, choices.length, -1);
+          audio.playMoveCursor();
+        } else if (this.consumePress('down') || this.consumePress('right')) {
+          zrt.captureChoiceIdx = navigateLinearIndex(zrt.captureChoiceIdx, choices.length, 1);
+          audio.playMoveCursor();
+        } else if (this.consumePress('confirm')) {
+          const picked = choices[zrt.captureChoiceIdx]?.id ?? 'retry';
+          if (picked === 'retry') {
+            this.stats.hp = this.stats.maxHp;
+            audio.playConfirm();
+            this.startBattle('zack_boss', 'zack_boss_complete');
+          } else if (picked === 'skip') {
+            // Pular após 3 capturas: avança história SEM marcar vitória normal nem conceder XP/OURO/POUPADOS!
+            this.stats.hp = this.stats.maxHp;
+            this.flags.zackBossDone = true;
+            this.flags.zackBattleSkipped = true;
+            this.flags.zackOutcome = 'none';
+            this.battle = null;
+            this.rooms = buildAllRooms(this.flags);
+            this.mode = 'dialogue';
+            this.updateRoomMusic();
+            audio.playConfirm();
+            this.startDialogue(getZackSkippedPostDialogue());
+            return;
+          } else {
+            // Voltar à arena com HP restaurado (sem marcar batalha como concluída)
+            this.stats.hp = this.stats.maxHp;
+            this.battle = null;
+            this.playerX = 188;
+            this.playerY = 120;
+            this.facing = 'right';
+            this.mode = 'overworld';
+            this.updateRoomMusic();
+            audio.playCancel();
+            this.emitSnapshot();
+            return;
+          }
         }
         break;
       }
@@ -6373,9 +7008,25 @@ export class ShatteredtaleEngine {
       if (b.enemyId === 'blue_boss') {
         b.messageText = getBlueCheckDescription(b.blueRound);
         b.bluePendingActionSpeech = BLUE_CHECK_REPLY;
+      } else if (b.enemyId === 'zack_boss' && b.zackV33) {
+        const zs = getZackStatsForRoute(b.zackV33.route);
+        b.messageText = b.zackV33.isGenocide
+          ? `* ZACK - ATK ${zs.atk} DEF ${zs.def}. Determinado a proteger o que restou de Snowdin com ossos brancos, azuis, laranjas e a alma azul.`
+          : `* ZACK - ATK ${zs.atk} DEF ${zs.def}. 15 anos, duas semanas na Guarda Real. Criativo com ossos brancos, azuis, laranjas e a alma azul.`;
       } else {
         b.messageText = def.checkText;
       }
+      b.subPhase = 'message';
+      return;
+    }
+
+    if (b.enemyId === 'zack_boss' && b.zackV33) {
+      b.zackActCount += 1;
+      const res = handleZackAct(b.zackV33, actId);
+      b.messageText = res.messageText;
+      b.zackV33.pendingSpeech = res.enemySpeech;
+      b.zackV33.pendingMood = res.mood;
+      b.mood = res.mood;
       b.subPhase = 'message';
       return;
     }
@@ -7006,6 +7657,15 @@ export class ShatteredtaleEngine {
       return null;
     }
 
+    if (b.enemyId === 'zack_boss' && b.zackV33) {
+      const nextRound = getZackRound(b.zackV33.route, b.zackV33.roundIndex);
+      const hpRatio = this.stats.maxHp > 0 ? this.stats.hp / this.stats.maxHp : 1;
+      const picked = selectZackRoundSpeech(b.zackV33, nextRound, hpRatio);
+      b.mood = picked.mood;
+      b.lastEnemySpeech = picked.speech;
+      return picked.speech;
+    }
+
     const totalActs =
       (b.napstaCheerCount ?? 0) +
       (b.lesserPetCount ?? 0) +
@@ -7115,6 +7775,36 @@ export class ShatteredtaleEngine {
       b.bullets = [];
       b.playerShots = [];
       b.activeGravityPull = null;
+      return;
+    }
+
+    if (b.enemyId === 'zack_boss' && b.zackV33) {
+      const rt = b.zackV33;
+      const round = getZackRound(rt.route, rt.roundIndex);
+      rt.activeRound = round;
+      rt.roundElapsed = 0;
+      rt.spawnCursor = 0;
+      rt.interruptedThisRound = false;
+      rt.hitsTakenThisRound = 0;
+      rt.currentArena = { ...ZACK_BASE_ARENA };
+      b.subPhase = 'dodge';
+      b.dodgeTimer = round.duration;
+      b.soulMode = round.initialSoulMode;
+      b.soulX = 160;
+      b.soulY = round.initialSoulMode === 'blue' ? ZACK_BASE_ARENA.y + ZACK_BASE_ARENA.h - 6 : 146;
+      b.soulVy = 0;
+      b.soulGrounded = round.initialSoulMode === 'blue';
+      b.lastSoulX = undefined;
+      b.lastSoulY = undefined;
+      b.playerShots = [];
+      b.shotCooldown = 0;
+      b.activeGravityPull = null;
+      b.bullets = [];
+      while (rt.spawnCursor < round.events.length && round.events[rt.spawnCursor].spawnAt <= 0.001) {
+        b.bullets.push(zackEventToBullet(round.events[rt.spawnCursor]));
+        rt.spawnCursor += 1;
+      }
+      b.enemySpeech = '';
       return;
     }
 
@@ -9120,6 +9810,19 @@ export class ShatteredtaleEngine {
         { x: 192, y: 48, w: 96, h: 80, roof: '#3d6e8f' }, // Shop
         { x: 352, y: 48, w: 96, h: 80, roof: '#a85a2c' }, // Grillby's
       ];
+      // Librarby cabin cozy roof & warm windows (south-west block: cols 5..10, rows 15..18)
+      ctx.fillStyle = '#336e61';
+      ctx.fillRect(76, 232, 104, 12);
+      ctx.fillStyle = '#f2f7ff';
+      ctx.fillRect(74, 230, 108, 5);
+      for (const wx of [90, 152]) {
+        ctx.fillStyle = '#2d1a11';
+        ctx.fillRect(wx - 1, 260, 16, 14);
+        ctx.fillStyle = '#ffd97a';
+        ctx.fillRect(wx, 261, 14, 12);
+        ctx.fillStyle = '#4a2c1d';
+        ctx.fillRect(wx + 6, 261, 2, 12);
+      }
       for (const c of cabins) {
         // Pitched cabin gable + snow trim
         ctx.fillStyle = c.roof;
@@ -9894,6 +10597,13 @@ export class ShatteredtaleEngine {
           16
         );
       }
+      if (b.enemyId === 'zack_boss' && b.zackV33) {
+        const totalRounds = b.zackV33.isGenocide ? 13 : 12;
+        const shownRound = Math.min(totalRounds, b.zackV33.roundIndex + 1);
+        ctx.fillStyle = b.zackV33.isGenocide ? '#ff7a6b' : '#38b6ff';
+        ctx.font = 'bold 7px monospace';
+        ctx.fillText(`ROUND ${shownRound}/${totalRounds}`, 232, 16);
+      }
       if (b.enemyId === 'mettaton_boss') {
         const shownEx = b.exDisplayedRatings ?? b.exRatings;
         ctx.fillStyle = '#ff66b2';
@@ -9926,8 +10636,12 @@ export class ShatteredtaleEngine {
       }
     }
 
-    // Enemy speech bubble
-    if (b.subPhase === 'enemy_speech' && b.enemySpeech) {
+    // Enemy speech bubble (including live interruption speech in Zack Round 9)
+    if (
+      (b.subPhase === 'enemy_speech' ||
+        (b.enemyId === 'zack_boss' && b.zackV33?.interruptedThisRound)) &&
+      b.enemySpeech
+    ) {
       const bubbleX = 194;
       const bubbleW = 116;
       const fontSize = 7;
@@ -9956,6 +10670,8 @@ export class ShatteredtaleEngine {
     const box = isDodge
       ? b.enemyId === 'blue_boss'
         ? b.blueBox
+        : b.enemyId === 'zack_boss' && b.zackV33
+        ? b.zackV33.currentArena
         : { x: 102, y: 104, w: 116, h: 84 }
       : isWideShow
       ? { x: 40, y: 102, w: 240, h: 86 }
@@ -9974,6 +10690,30 @@ export class ShatteredtaleEngine {
 
     if (b.subPhase === 'menu') {
       this.drawWrappedText(ctx, b.flavorText, box.x + 12, box.y + 22, box.w - 24, 12, '#ffffff', 9);
+    } else if (b.subPhase === 'zack_capture' && b.zackV33) {
+      const zrt = b.zackV33;
+      const capCount = Number(this.flags.zackCaptures ?? 0);
+      if (!zrt.captureOptionsOpen) {
+        const line = zrt.captureActiveLines[zrt.captureDialogueIndex] ?? '';
+        this.drawWrappedText(ctx, line, box.x + 12, box.y + 20, box.w - 24, 12, '#ffffff', 8.5);
+        if (Math.sin(this.totalTime * 6) > -0.2) {
+          ctx.fillStyle = '#ffe44d';
+          ctx.font = '8px monospace';
+          ctx.fillText('▼', box.x + box.w - 14, box.y + box.h - 8);
+        }
+      } else {
+        ctx.fillStyle = '#38b6ff';
+        ctx.font = 'bold 7px monospace';
+        ctx.fillText(`CAPTURADA (${capCount}x) — O QUE DESEJA FAZER?`, box.x + 12, box.y + 15);
+        const choices = getZackCaptureChoices(capCount);
+        choices.forEach((ch, idx) => {
+          const cy = box.y + 32 + idx * 17;
+          if (idx === zrt.captureChoiceIdx) drawSoul(ctx, box.x + 18, cy - 3, '#ff2233');
+          ctx.fillStyle = idx === zrt.captureChoiceIdx ? '#ffe44d' : '#ffffff';
+          ctx.font = '8px monospace';
+          ctx.fillText(`* ${ch.label}`, box.x + 28, cy);
+        });
+      }
     } else if (b.subPhase === 'message' || b.subPhase === 'end_wait') {
       this.drawWrappedText(ctx, b.messageText, box.x + 12, box.y + 22, box.w - 24, 12, '#ffffff', 9);
       if (Math.sin(this.totalTime * 6) > -0.2) {
@@ -10312,8 +11052,8 @@ export class ShatteredtaleEngine {
         ctx.fillRect(Math.round(shot.x - 1), Math.round(shot.y - 4), 3, 7);
       }
 
-      // Fala de fase do chefe, só no começo do turno para não disputar atenção com os ataques.
-      const said = bossLine(b.enemyId, b.turnNumber, routeTone(this.flags));
+      // Fala de fase do chefe (Zack V3.3 usa falas próprias em enemy_speech/interrupção).
+      const said = b.enemyId === 'zack_boss' ? null : bossLine(b.enemyId, b.turnNumber, routeTone(this.flags));
       if (said && b.subPhase === 'dodge' && b.dodgeTimer > 2) {
         ctx.save();
         ctx.font = '7px monospace';

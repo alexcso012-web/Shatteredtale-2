@@ -65,6 +65,11 @@ export type RoomId =
   | 'snowdin_waterfall_gate'
   | 'snowdin_brothers_house'
   | 'snowdin_undyne_house'
+  | 'snowdin_library'
+  | 'snowdin_frozen_river'
+  | 'snowdin_secret_glade'
+  | 'snowdin_zack_atelier'
+  | 'snowdin_zack_outpost'
   | 'waterfall_entry'
   | 'waterfall_caverns'
   | 'waterfall_gerson_shop'
@@ -204,6 +209,8 @@ export type PortraitId =
   | 'moldsmal_npc'
   | 'vegetoid_npc'
   | 'loox_npc'
+  | 'librarian'
+  | 'angler'
   | 'frisk';
 
 export type SpeakerVoice =
@@ -367,6 +374,8 @@ export interface StoryFlags {
   innSlept: boolean;
   zackBossDone: boolean;
   zackOutcome: 'none' | 'spared' | 'killed';
+  zackCaptures: number;
+  zackBattleSkipped: boolean;
   snowdinCompleted: boolean;
   snowdinKillsCount: number;
   snowdinSparesCount: number;
@@ -374,6 +383,56 @@ export interface StoryFlags {
   brothersHouseVisited: boolean;
   cookingEventDone: boolean;
   cookingQuality: 'none' | 'perfect' | 'chaotic';
+  // V3.2 Snowdin Expansion & 5 New Zack Puzzles
+  snowdinLibraryVisited: boolean;
+  snowdinLibraryBooksRead: string;
+  snowdinRiverVisited: boolean;
+  snowdinFishCount: number;
+  snowdinFishLog: string;
+  snowdinFishRareFound: boolean;
+  snowdinRiverCacheFound: boolean;
+  snowdinGladeVisited: boolean;
+  snowdinGladeSecretFound: boolean;
+  snowdinGladeCrackSeen: boolean;
+  snowdinTownBunnyTalks: number;
+  snowdinTownBearTalks: number;
+  snowdinTownKidTalks: number;
+  snowdinInnBookSeen: boolean;
+  snowdinShopShelfSeen: boolean;
+  // Zack New Puzzle 1: Bússola dos Ventos Congelados
+  zpWindA: number;
+  zpWindB: number;
+  zpWindC: number;
+  zpWindD: number;
+  zpWindAttempts: number;
+  zpWindHints: number;
+  zpWindSolved: boolean;
+  zpWindAltSolved: boolean;
+  // Zack New Puzzle 2: Cofre da Patrulha (Três Discos)
+  zpDial1: number;
+  zpDial2: number;
+  zpDial3: number;
+  zpDialAttempts: number;
+  zpDialHints: number;
+  zpDialSolved: boolean;
+  // Zack New Puzzle 3: Rota do Gelo Fino
+  zpIcePath: string;
+  zpIceAttempts: number;
+  zpIceHints: number;
+  zpIceSolved: boolean;
+  zpIceAltSolved: boolean;
+  // Zack New Puzzle 4: Eco dos Sinos da Guarda
+  zpBellStep: number;
+  zpBellAttempts: number;
+  zpBellHints: number;
+  zpBellSolved: boolean;
+  // Zack New Puzzle 5: Balança de Suprimentos
+  zpScaleMask: number;
+  zpScaleSnow: boolean;
+  zpScaleAttempts: number;
+  zpScaleHints: number;
+  zpScaleSolved: boolean;
+  zpScaleAltSolved: boolean;
   // Act 3: Waterfall flags
   waterfallEntered: boolean;
   kidMet: boolean;
@@ -555,7 +614,13 @@ export type TileType =
   | 53 // Vila FDS wooden footbridge (walkable)
   | 54 // My Lady human warm hardwood floor (walkable)
   | 55 // My Lady clean ceramic tile floor (walkable)
-  | 56; // Soft pastel/rose woven carpet (walkable)
+  | 56 // Soft pastel/rose woven carpet (walkable)
+  | 57 // Snowdin Library warm oak hardwood floor (walkable)
+  | 58 // Snowdin Library navy-burgundy reading carpet (walkable)
+  | 59 // Snowdin Frozen River deep shimmering water/ice (solid)
+  | 60 // Secret Glade deep twilight snowdrift floor (walkable)
+  | 61 // Secret Glade ancient carved frost stone (walkable)
+  | 62; // Zack puzzle courtyard stone-ice pad (walkable)
 
 export interface DoorTrigger {
   x: number;
@@ -738,6 +803,43 @@ export interface RoomObject {
     | 'street_fountain'
     | 'key_dish'
     | 'double_bed'
+    | 'librarian_npc'
+    | 'angler_npc'
+    | 'bookshelf_tall'
+    | 'bookshelf_small'
+    | 'reading_table'
+    | 'kids_rug_corner'
+    | 'book_stack'
+    | 'culture_display'
+    | 'fishing_spot'
+    | 'tackle_bucket'
+    | 'frozen_relic'
+    | 'frost_monolith'
+    | 'snow_lantern'
+    | 'bulletin_board'
+    | 'weathervane_n'
+    | 'weathervane_e'
+    | 'weathervane_s'
+    | 'weathervane_w'
+    | 'patrol_dial_0'
+    | 'patrol_dial_1'
+    | 'patrol_dial_2'
+    | 'ice_pad_idle'
+    | 'ice_pad_lit'
+    | 'ice_pad_crack'
+    | 'bell_cyan'
+    | 'bell_gold'
+    | 'bell_red'
+    | 'bell_green'
+    | 'crate_light'
+    | 'crate_med'
+    | 'crate_heavy'
+    | 'balance_scale'
+    | 'honor_medal'
+    | 'display_shelf'
+    | 'guest_book'
+    | 'patrol_crate'
+    | 'dog_bowl'
     | 'none';
   hiddenIfFlag?: keyof StoryFlags;
   shownIfFlag?: keyof StoryFlags;

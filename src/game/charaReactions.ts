@@ -232,6 +232,36 @@ export function getCharaComment(
     );
   } else if (roomId === 'snowdin_brothers_house' && metZack && metBlue) {
     pool.push({ text: '* Um quarto cheio de troféus de guarda, o outro cheio de contas não pagas. Combinação impecável.', portrait: 'chara_neutral' });
+  } else if (roomId === 'snowdin_library') {
+    pool.push(
+      route === 'genocide'
+        ? { text: '* Estantes cheias e nenhum leitor. Até o erro na placa parece mais triste agora.', portrait: 'chara_cold' }
+        : { text: '* Finalmente um lugar que leva leitura a sério — mesmo com a placa escrita errado lá fora.', portrait: 'chara_amused' }
+    );
+  } else if (roomId === 'snowdin_frozen_river') {
+    pool.push(
+      Number(flags.snowdinFishCount ?? 0) > 0
+        ? { text: '* Você realmente ficou pescando no meio do frio. Ao menos não mordeu a isca junto.', portrait: 'chara_amused' }
+        : { text: '* Água gelada, um píer rangendo e zero pressa. Bem a cara de Snowdin.', portrait: 'chara_neutral' }
+    );
+  } else if (roomId === 'snowdin_secret_glade') {
+    pool.push({ text: '* Uma clareira fora dos mapas. Quieta demais... gosto da paz, só não confio muito nessas fendas.', portrait: 'chara_neutral' });
+  } else if (roomId === 'snowdin_zack_atelier') {
+    pool.push(
+      flags.zpWindAltSolved
+        ? { text: '* Calibrar uma bússola ao contrário e ainda vencer o puzzle? Admiro a petulância.', portrait: 'chara_amused' }
+        : route === 'genocide'
+          ? { text: '* O pátio dos ventos está vazio. Nenhum aplauso dessa vez.', portrait: 'chara_cold' }
+          : { text: '* Cata-ventos, discos e orgulho de recruta. Usa a cabeça antes de girar tudo.', portrait: 'chara_amused' }
+    );
+  } else if (roomId === 'snowdin_zack_outpost') {
+    pool.push(
+      flags.zpScaleAltSolved
+        ? { text: '* Empilhar neve numa balança oficial de guarda... eu realmente precisava ver isso.', portrait: 'chara_amused' }
+        : route === 'genocide'
+          ? { text: '* Sinos parados e caixas frias. Silêncio absoluto.', portrait: 'chara_cold' }
+          : { text: '* Três desafios seguidos só pra ele se exibir. Pelo menos nenhum deles é injusto.', portrait: 'chara_amused' }
+    );
   } else if (roomId === 'waterfall_caverns') {
     pool.push({ text: '* Pedras úmidas e ecos distantes. Parece haver alguma passagem escondida por essas paredes.', portrait: 'chara_neutral' });
   } else if (roomId === 'waterfall_gerson_shop' && flags.gersonVisited) {

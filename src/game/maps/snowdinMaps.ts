@@ -8,6 +8,7 @@ import {
 } from './waterfallMaps';
 import { buildHotlandRooms } from './hotlandMaps';
 import { canUnlockSnowdinTraining, getStoryRouteTone } from '../rules';
+import { buildSnowdinV32Rooms } from './snowdinV32Maps';
 
 function makeGrid(w: number, h: number, fill: TileType = 13, border: TileType = 16): TileType[][] {
   const grid: TileType[][] = [];
@@ -118,7 +119,12 @@ export function buildSnowdinRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
   paintRect(townGrid, 14, 7, 2, 1, 14); // Shop doorway
   paintRect(townGrid, 22, 3, 6, 5, 19); // Grillby's tavern
   paintRect(townGrid, 24, 7, 2, 1, 14); // Grillby's doorway
+  paintRect(entryGrid, 4, 0, 2, 2, 14); // Discreet north opening to snowdin_secret_glade
+  paintRect(bridgeGrid, 5, 13, 3, 2, 14); // South path to snowdin_frozen_river
+  paintRect(puzzleGrid, 10, 0, 3, 3, 14); // North path to snowdin_zack_atelier
+  paintRect(greaterGrid, 3, 0, 3, 7, 14); // North path to snowdin_zack_outpost
   paintRect(townGrid, 5, 15, 6, 4, 19); // Librarby exterior
+  paintRect(townGrid, 7, 15, 2, 1, 14); // Librarby doorway (snowdin_library)
   paintRect(townGrid, 21, 15, 6, 4, 19); // Blue & Zack's House exterior
   paintRect(townGrid, 23, 15, 2, 1, 14); // Brothers' House doorway
   paintRect(townGrid, 14, 18, 4, 4, 14); // South path to Undyne's House (training yard)
@@ -184,6 +190,16 @@ export function buildSnowdinRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
           spawnX: 28,
           spawnY: 112,
           spawnFacing: 'right',
+        },
+        {
+          x: 64,
+          y: 0,
+          w: 32,
+          h: 18,
+          targetRoom: 'snowdin_secret_glade',
+          spawnX: 136,
+          spawnY: 180,
+          spawnFacing: 'up',
         },
       ],
       objects: [
@@ -293,6 +309,16 @@ export function buildSnowdinRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
           spawnY: 112,
           spawnFacing: 'right',
         },
+        {
+          x: 80,
+          y: 222,
+          w: 48,
+          h: 18,
+          targetRoom: 'snowdin_frozen_river',
+          spawnX: 96,
+          spawnY: 32,
+          spawnFacing: 'down',
+        },
       ],
       objects: [
         {
@@ -304,6 +330,16 @@ export function buildSnowdinRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
           solid: true,
           sprite: 'sentry_booth',
           onInteractId: 'inspect_blue_sentry',
+        },
+        {
+          id: 'bridge_patrol_note',
+          x: 134,
+          y: 78,
+          w: 16,
+          h: 16,
+          solid: true,
+          sprite: 'patrol_crate',
+          onInteractId: 'inspect_bridge_patrol_note',
         },
         {
           id: 'bridge_sign',
@@ -416,6 +452,16 @@ export function buildSnowdinRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
           sprite: 'sign',
           onInteractId: 'sign_blue_magic_hint',
         },
+        {
+          id: 'doggo_bowls',
+          x: 212,
+          y: 74,
+          w: 16,
+          h: 14,
+          solid: true,
+          sprite: 'dog_bowl',
+          onInteractId: 'inspect_doggo_bowls',
+        },
       ],
       triggers: [
         {
@@ -463,6 +509,16 @@ export function buildSnowdinRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
           lockedMessage: flags.zackSeqSolved
             ? 'Os espinhos de gelo bloqueiam o caminho! Puxe as duas alavancas do Zack!'
             : 'Complete primeiro a ronda das três placas do Zack!',
+        },
+        {
+          x: 160,
+          y: 0,
+          w: 48,
+          h: 18,
+          targetRoom: 'snowdin_zack_atelier',
+          spawnX: 176,
+          spawnY: 204,
+          spawnFacing: 'up',
         },
       ],
       objects: [
@@ -706,6 +762,16 @@ export function buildSnowdinRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
           hiddenIfFlag: 'lesserDogDone',
           onInteractId: 'lesser_dog_encounter',
         },
+        {
+          id: 'dogs_trail_crate',
+          x: 108,
+          y: 62,
+          w: 18,
+          h: 18,
+          solid: true,
+          sprite: 'patrol_crate',
+          onInteractId: 'inspect_dogs_trail_crate',
+        },
       ],
       triggers: [
         {
@@ -759,6 +825,16 @@ export function buildSnowdinRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
           requiredFlag: 'greaterDogDone',
           lockedMessage: 'Uma armadura gigante e fofa está bloqueando a ponte!',
         },
+        {
+          x: 48,
+          y: 0,
+          w: 48,
+          h: 18,
+          targetRoom: 'snowdin_zack_outpost',
+          spawnX: 192,
+          spawnY: 204,
+          spawnFacing: 'up',
+        },
       ],
       objects: [
         {
@@ -771,6 +847,16 @@ export function buildSnowdinRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
           sprite: 'greater_dog_npc',
           hiddenIfFlag: 'greaterDogDone',
           onInteractId: 'greater_dog_encounter',
+        },
+        {
+          id: 'greater_polish',
+          x: 78,
+          y: 162,
+          w: 16,
+          h: 16,
+          solid: true,
+          sprite: 'patrol_crate',
+          onInteractId: 'inspect_greater_polish',
         },
         {
           id: 'greater_crack',
@@ -874,6 +960,16 @@ export function buildSnowdinRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
           spawnY: 36,
           spawnFacing: 'down',
         },
+        {
+          x: 112,
+          y: 238,
+          w: 32,
+          h: 18,
+          targetRoom: 'snowdin_library',
+          spawnX: 168,
+          spawnY: 196,
+          spawnFacing: 'up',
+        },
       ],
       objects: [
         {
@@ -928,13 +1024,33 @@ export function buildSnowdinRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
         },
         {
           id: 'town_librarby_sign',
-          x: 116,
-          y: 230,
+          x: 76,
+          y: 224,
           w: 16,
           h: 16,
           solid: true,
           sprite: 'sign',
           onInteractId: 'sign_town_librarby',
+        },
+        {
+          id: 'town_bulletin_board',
+          x: 268,
+          y: 152,
+          w: 20,
+          h: 18,
+          solid: true,
+          sprite: 'bulletin_board',
+          onInteractId: 'inspect_town_bulletin',
+        },
+        {
+          id: 'town_mitten_box',
+          x: 200,
+          y: 236,
+          w: 18,
+          h: 16,
+          solid: true,
+          sprite: 'patrol_crate',
+          onInteractId: 'inspect_town_mitten_box',
         },
         {
           id: 'town_bunny_npc',
@@ -1020,6 +1136,26 @@ export function buildSnowdinRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
           sprite: 'shopkeeper_npc',
           onInteractId: 'talk_snowdin_shopkeeper',
         },
+        {
+          id: 'shop_shelf',
+          x: 28,
+          y: 38,
+          w: 32,
+          h: 22,
+          solid: true,
+          sprite: 'display_shelf',
+          onInteractId: 'inspect_shop_shelf',
+        },
+        {
+          id: 'shop_rack',
+          x: 232,
+          y: 44,
+          w: 22,
+          h: 20,
+          solid: true,
+          sprite: 'patrol_crate',
+          onInteractId: 'inspect_shop_rack',
+        },
       ],
       triggers: [],
     },
@@ -1053,6 +1189,26 @@ export function buildSnowdinRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
           solid: true,
           sprite: 'innkeeper_npc',
           onInteractId: 'talk_snowdin_innkeeper',
+        },
+        {
+          id: 'inn_guestbook',
+          x: 116,
+          y: 58,
+          w: 20,
+          h: 18,
+          solid: true,
+          sprite: 'guest_book',
+          onInteractId: 'inspect_inn_guestbook',
+        },
+        {
+          id: 'inn_frame',
+          x: 152,
+          y: 34,
+          w: 18,
+          h: 16,
+          solid: true,
+          sprite: 'wall_photo',
+          onInteractId: 'inspect_inn_frame',
         },
         {
           id: 'inn_bed',
@@ -1118,46 +1274,64 @@ export function buildSnowdinRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
           sprite: 'blue_npc',
           onInteractId: 'talk_blue_grillbys',
         },
+        // Bug fix: never show Doggo alive at Grillby's if Doggo was killed!
+        ...(flags.doggoDone && flags.doggoOutcome !== 'killed' && getStoryRouteTone(flags) !== 'genocide'
+          ? [
+              {
+                id: 'grillbys_dog_patron',
+                x: 248,
+                y: 120,
+                w: 18,
+                h: 18,
+                solid: true,
+                sprite: 'doggo_npc' as const,
+                onInteractId: 'talk_doggo_grillbys',
+              },
+            ]
+          : []),
+        ...(getStoryRouteTone(flags) !== 'genocide'
+          ? [
+              {
+                id: 'grillbys_bear_patron',
+                x: 248,
+                y: 168,
+                w: 18,
+                h: 20,
+                solid: true,
+                sprite: 'town_bear' as const,
+                onInteractId: 'talk_patron_grillbys',
+              },
+              {
+                id: 'grillbys_fuku_patron',
+                x: 68,
+                y: 132,
+                w: 18,
+                h: 20,
+                solid: true,
+                sprite: 'fuku_fire_npc' as const,
+                onInteractId: 'talk_fuku_grillbys',
+              },
+              {
+                id: 'grillbys_villager_patron',
+                x: 68,
+                y: 174,
+                w: 18,
+                h: 20,
+                solid: true,
+                sprite: 'town_bunny' as const,
+                onInteractId: 'talk_grillbys_villager',
+              },
+            ]
+          : []),
         {
-          id: 'grillbys_dog_patron',
-          x: 248,
-          y: 120,
-          w: 18,
-          h: 18,
+          id: 'grillbys_candle',
+          x: 158,
+          y: 140,
+          w: 16,
+          h: 16,
           solid: true,
-          sprite: 'doggo_npc',
-          shownIfFlag: 'doggoDone',
-          onInteractId: 'talk_doggo_grillbys',
-        },
-        {
-          id: 'grillbys_bear_patron',
-          x: 248,
-          y: 168,
-          w: 18,
-          h: 20,
-          solid: true,
-          sprite: 'town_bear',
-          onInteractId: 'talk_patron_grillbys',
-        },
-        {
-          id: 'grillbys_fuku_patron',
-          x: 68,
-          y: 132,
-          w: 18,
-          h: 20,
-          solid: true,
-          sprite: 'fuku_fire_npc',
-          onInteractId: 'talk_fuku_grillbys',
-        },
-        {
-          id: 'grillbys_villager_patron',
-          x: 68,
-          y: 174,
-          w: 18,
-          h: 20,
-          solid: true,
-          sprite: 'town_bunny',
-          onInteractId: 'talk_grillbys_villager',
+          sprite: 'lamp_warm',
+          onInteractId: 'inspect_grillbys_candle',
         },
         {
           id: 'grillbys_jukebox',
@@ -1446,6 +1620,7 @@ export function buildSnowdinRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
       ],
       triggers: [],
     },
+    ...buildSnowdinV32Rooms(flags),
   };
 }
 
