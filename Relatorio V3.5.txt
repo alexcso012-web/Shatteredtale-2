@@ -1,0 +1,89 @@
+SHATTEREDTALE V3.5 — RELATÓRIO DE EXPANSÃO E AUDITORIA DE HOTLAND
+=================================================================
+
+1. RESUMO DA VERSÃO V3.5
+------------------------
+Base: Shatteredtale V3.4 (preservando integralmente Ruínas, Snowdin,
+Waterfall, Blue Last Breath, Batalha Genocida do Blue e Batalha do Zack).
+
+2. 15 NOVAS SALAS CONECTADAS (TODAS ALCANÇÁVEIS A PARTIR DE hotland_entry)
+--------------------------------------------------------------------------
+- Fundições:
+  * hotland_foundry_valves (4 válvulas na ordem Gama → Alfa → Delta → Beta)
+  * hotland_foundry_platforms (plataformas térmicas cíclicas verde/âmbar/vermelho)
+  * hotland_foundry_machines (desvio de fluxo térmico e desligamento das turbinas)
+- Complexo de Transporte:
+  * hotland_transport_hub (esteiras reversíveis + acesso ao Clube de Arte)
+  * hotland_transport_crates (2 caixas empurráveis até placas laranjas + reset)
+  * hotland_transport_elevators (ordem Centro → Norte → Sul)
+- Área Opcional — Clube de Arte (SEM So Sorry!):
+  * hotland_art_club (3 artistas originais: Mina, Téo e Luma, cavalete 6x6
+    interativo com clique/toque e teclado [Setas]+[Z]/[C]/[X], escultura,
+    quadros, mural e lanche único após concluir uma pintura)
+- Distrito Comercial & Setor de Pesquisa Abandonado:
+  * hotland_market_district (barracas, NPCs e Barraca de Cookies do Blue na Pacifista)
+  * hotland_research_wing (logs do passado científico de Blue e Alphys + anexo trancado)
+  * hotland_blue_walk (Mirante Vulcânico com convite de passeio do Blue na Pacifista)
+- Energia, Espetáculo Musical e Segurança:
+  * hotland_energy_grid (rede acoplada de 4 nós de energia com feixes visuais)
+  * hotland_musical_stage (Palco Musical MTT interativo com 3 atos, holofotes,
+    indicadores de progresso e suporte a teclado e toque)
+  * hotland_security_gauntlet (puzzle combinado: caixa + sensor + lasers alternados)
+- CORE Expandido:
+  * core_cooling_duct (purga Leste → Oeste → Centro + item térmico)
+  * core_archive_room (registros técnicos antigos e pistas sutis sobre Blue)
+
+3. EVENTOS EXCLUSIVOS, GRILLBY'S E ENCONTRO REFORMULADO
+-------------------------------------------------------
+- Barraca de Cookies do Blue (Pacifista estrita):
+  * 3 sabores com compra real em Ouro e adição ao inventário
+  * 7 assuntos selecionáveis com marcação ✓ dos tópicos visitados
+  * Variações de diálogo por visitas, compras, recusas e conclusão dos 7 tópicos
+  * Retorno fluido entre assuntos e balcão
+  * Correção dos menus (action → triggerAction) e retrato (heats_npc → heats)
+- Passeio com Blue → Grillby's existente (snowdin_grillbys):
+  * Escolha Sim/Não respeitada de verdade, com variação se recusar e voltar
+  * Fala de aceitação concluída antes da transição (onCompleteAction)
+  * Caminhada animada em 4 direções com abanar de cauda e colisão real no bar
+  * Grillby's enriquecido com NPCs, jukebox, mesas e reconhecimento de cumprimentos
+  * História de amizade Blue & Toriel (sem romance) com variação viva/morta e
+    ameaça implícita na rota Pacifista
+- Encontro de Blue e Undyne (Terraço):
+  * Fluxo completo: decoração → sequência de chegada (Alphys/Undyne/Blue) →
+    3 minigames jogáveis (Chá e Mira, Espaguete do Zack, Invasão do Mettaton) →
+    reação por desempenho → cena emocional completa
+  * Proteção contra recompensa duplicada (starfait e vínculo)
+- Alphys:
+  * Chamadas contextuais nas novas salas na Pacifista/Neutra
+  * BLOQUEIO ESTRITO na rota Genocida (não ajuda nem orienta puzzles)
+
+4. CORREÇÕES TÉCNICAS E DE BUILD APLICADAS
+------------------------------------------
+- Movido case 'show_musical' para o loop de batalha em src/game/engine.ts
+  (antes estava fora de escopo e referenciava b e dt indefinidos).
+- Corrigidos erros TypeScript em hotlandV35Dialogues.ts e snowdinMaps.ts
+  (snowdin_villager_npc → town_bear).
+- Limitado o lanche do Clube de Arte a 1 retirada por save (hlArtSnackTaken).
+- Atalho [C]/Tab para ciclar cores no cavalete 6x6 pelo teclado.
+- Polimento visual nas plataformas térmicas (pisca âmbar/pontos), emissores
+  de laser na Segurança Combinada e holofotes/dots no Palco Musical MTT.
+- Atualizado makeGenocideFlags() em hotlandV35.test.ts para a cota real (20/16/18)
+  e adicionados testes de regressão para menus da barraca e gancho do encontro.
+- Atualizados index.html, TitleScreen.tsx, Shatteredtale V3.5.html,
+  jogar/Shatteredtale.html, Shatteredtale V3.5.zip e Shatteredtale-Atualizado.zip.
+
+5. VERIFICAÇÃO EXECUTADA
+------------------------
+- tsc --noEmit: OK (0 erros)
+- vite build: OK
+- node build-standalone.mjs: OK (jogar/Shatteredtale.html + Shatteredtale V3.5.html)
+- Testes automatizados (tsx):
+  * hotlandV35.test.ts: 8/8 OK
+  * rules.test.ts: 13/13 OK
+  * auditFixes.test.ts: 8/8 OK
+  * zackBattleV33.test.ts: 11/11 OK
+  * blueFairness.test.ts: OK
+  * combat.test.ts: 44/44 OK
+
+Observação: não houve teste manual interativo no navegador durante esta sessão;
+todas as verificações acima são de compilação, tipagem e testes automatizados.
