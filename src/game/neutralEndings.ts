@@ -123,6 +123,23 @@ export const IGNORED_ENEMY_IDS = new Set<string>([
   'amalgamate_endogeny',
 ]);
 
+/** The four main political leaders whose combined death triggers Dog Ruler / Leaderless. */
+export const FOUR_MAIN_LEADER_BOSS_IDS = new Set<string>([
+  'toriel_boss',
+  'zack_boss',
+  'undyne_boss',
+  'mettaton_boss',
+  'mettaton_neo',
+]);
+
+/** Finale encounters that are not secondary Subterrâneo bosses in Neutral route checks. */
+export const FINALE_BOSS_IDS = new Set<string>([
+  'asgore_boss',
+  'blue_boss',
+  'omega_flowey_boss',
+  'asriel_boss',
+]);
+
 export const KEY_CHARACTER_LABELS: Record<string, string> = {
   toriel: 'Toriel',
   zack: 'Zack',
@@ -286,7 +303,58 @@ export function countCommonAndBossKills(
   return { commonKills: derivedCommon, bossKills, hasDetailedLog: false };
 }
 
-function computeAliveAndDead(flags: StoryFlags): { alive: string[]; dead: string[] } {
+/**
+ * Checks whether any boss / important character outside the four main leaders
+ * (Muffet, Royal Guards, Snowdin dogs, Mad Dummy, or any extra killed boss in enemyEncounters)
+ * was killed. Used so neutral_dog_ruler never ignores recorded boss deaths.
+ */
+export function getKilledSecondaryBosses(
+  flags: StoryFlags,
+  enemyEncounters?: EnemyEncounterRecord[]
+): string[] {
+  const killed = new Set<string>();
+  if (flags.muffetOutcome === 'killed') killed.add('Muffet');
+  if (flags.rgOutcome === 'killed') killed.add('RG 01 e RG 02');
+  if (flags.doggoOutcome === 'killed') killed.add('Doggo');
+  if (flags.dogsCoupleOutcome === 'killed') killed.add('Dogamy e Dogaressa');
+  if (flags.lesserDogOutcome === 'killed') killed.add('Lesser Dog');
+  if (flags.greaterDogOutcome === 'killed') killed.add('Greater Dog');
+  if (flags.madDummyOutcome === 'killed') killed.add('Boneco Furioso');
+
+  if (Array.isArray(enemyEncounters)) {
+    for (const enc of enemyEncounters) {
+      if (enc.outcome !== 'killed' || IGNORED_ENEMY_IDS.has(enc.enemyId) || !enc.isBoss) continue;
+      if (FOUR_MAIN_LEADER_BOSS_IDS.has(enc.enemyId) || FINALE_BOSS_IDS.has(enc.enemyId)) continue;
+      if (enc.enemyId === 'muffet_boss') killed.add('Muffet');
+      else if (enc.enemyId === 'royal_guards') killed.add('RG 01 e RG 02');
+      else if (enc.enemyId === 'doggo') killed.add('Doggo');
+      else if (enc.enemyId === 'dogamy_dogaressa') killed.add('Dogamy e Dogaressa');
+      else if (enc.enemyId === 'lesser_dog') killed.add('Lesser Dog');
+      else if (enc.enemyId === 'greater_dog') killed.add('Greater Dog');
+      else if (enc.enemyId === 'mad_dummy') killed.add('Boneco Furioso');
+      else killed.add(enc.enemyId);
+    }
+  }
+
+  return Array.from(killed);
+}
+
+export function hasNonLeaderBossKills(
+  flags: StoryFlags,
+  bossKills: number,
+  enemyEncounters?: EnemyEncounterRecord[]
+): boolean {
+  if (getKilledSecondaryBosses(flags, enemyEncounters).length > 0) {
+    return true;
+  }
+  // Also guard against bossKills exceeding the 4 main leader kills (Toriel, Zack, Undyne, Mettaton).
+  if (bossKills > 4) {
+    return true;
+  }
+  return false;
+}
+
+function computeAliveAndDead(flags: StoryFlags, enemyEncounters?: EnemyEncounterRecord[]): { alive: string[]; dead: string[] } {
   const alive: string[] = [];
   const dead: string[] = [];
   const check = (killed: boolean, label: string) => {
@@ -299,6 +367,10 @@ function computeAliveAndDead(flags: StoryFlags): { alive: string[]; dead: string
   check(flags.mettatonOutcome === 'killed', 'Mettaton');
   check(flags.muffetOutcome === 'killed', 'Muffet');
   check(flags.rgOutcome === 'killed', 'RG 01 e RG 02');
+  // Include any killed secondary bosses (Snowdin dogs / Mad Dummy / extra logged bosses) without cluttering alive list.
+  for (const label of getKilledSecondaryBosses(flags, enemyEncounters)) {
+    if (!dead.includes(label)) dead.push(label);
+  }
   // Blue is always alive in Neutral (Blue genocide boss only exists in Genocide).
   alive.push('Blue');
   // Alphys's death is never invented.
@@ -480,7 +552,7 @@ export function resolveNeutralEnding(
     waterfall: flags.killsWaterfall ?? 0,
     hotland: flags.killsHotland ?? 0,
   };
-  const { alive, dead } = computeAliveAndDead(flags);
+  const { alive, dead } = computeAliveAndDead(flags, memInput?.enemyEncounters);
   const friskUndyneTrust = resolveFriskUndyneTrust(flags, memInput);
   const floweyEndChoice: FloweyEndChoice =
     flags.floweyEndChoice === 'spared' || flags.floweyEndChoice === 'killed'
@@ -563,13 +635,19 @@ export function resolveNeutralEnding(
   }
   // Priority 6: All four leaders dead
   else {
-    if (commonKills === 0) {
+    const secondaryBossesKilled = hasNonLeaderBossKills(flags, bossKills, memInput?.enemyEncounters);
+    if (commonKills === 0 && !secondaryBossesKilled) {
       id = 'neutral_dog_ruler';
-      priorityReason = 'all_four_leaders_dead_zero_common_kills';
+      priorityReason = 'all_four_leaders_dead_zero_common_and_no_extra_boss_kills';
     } else {
       id = 'neutral_leaderless';
       variation = commonKills >= 20 ? 'harsher' : 'softer';
-      priorityReason = commonKills >= 20 ? 'all_four_leaders_dead_common_kills_ge_20' : 'all_four_leaders_dead_common_kills_under_20';
+      priorityReason =
+        secondaryBossesKilled && commonKills === 0
+          ? 'all_four_leaders_dead_secondary_bosses_killed'
+          : commonKills >= 20
+            ? 'all_four_leaders_dead_common_kills_ge_20'
+            : 'all_four_leaders_dead_common_kills_under_20';
     }
   }
 
@@ -673,7 +751,7 @@ function buildNeutralSummaryText(
 export function getNeutralEpilogueScript(
   res: NeutralEndingResolution,
   flags: StoryFlags,
-  opts?: { blueTorielMetInTimeline?: boolean }
+  opts?: { blueTorielMetInTimeline?: boolean; blueUndyneDatedInTimeline?: boolean }
 ): NeutralEpilogueLine[] {
   const torielAlive = flags.torielOutcome !== 'killed';
   const zackAlive = flags.zackOutcome !== 'killed';
@@ -681,6 +759,11 @@ export function getNeutralEpilogueScript(
   const mettatonAlive = flags.mettatonOutcome !== 'killed';
   const muffetAlive = flags.muffetOutcome !== 'killed';
   const blueTorielKnown = Boolean(opts?.blueTorielMetInTimeline && flags.blueTorielMet);
+  // Uses the game's real blueUndyneDateDone & blueUndyneBond thresholds (rules.ts: >=1, waterfallV34.ts: >=2)
+  const blueUndyneDated = Boolean(opts?.blueUndyneDatedInTimeline ?? flags.blueUndyneDateDone);
+  const blueUndyneBond = Math.max(0, Number(flags.blueUndyneBond ?? 0));
+  const blueUndyneStrongBond = blueUndyneBond >= 2;
+  const blueUndyneInitialBond = blueUndyneBond >= 1;
 
   const lines: NeutralEpilogueLine[] = [];
 
@@ -724,6 +807,31 @@ export function getNeutralEpilogueScript(
         sceneBeat: 'undyne_salute',
         accent: '#4a98ff',
       });
+      if (blueUndyneDated) {
+        lines.push({
+          speaker: 'Blue',
+          portrait: 'blue_flustered',
+          text: '* ...ah, e sobre aquele encontro no terraço de Hotland... a gente ainda sai pra tomar chá quando as coisas acalmarem. ela não deixou eu esquecer.',
+          sceneBeat: 'blue_undyne_bond',
+          accent: '#38b6ff',
+        });
+      } else if (blueUndyneStrongBond) {
+        lines.push({
+          speaker: 'Undyne',
+          portrait: 'undyne_confident',
+          text: '* E diga pro preguiçoso parar de rir lá atrás! Depois de tudo em Waterfall, pelo menos ele começou a aparecer na hora certa.',
+          sceneBeat: 'blue_undyne_bond',
+          accent: '#4a98ff',
+        });
+      } else if (blueUndyneInitialBond) {
+        lines.push({
+          speaker: 'Blue',
+          portrait: 'blue_calm',
+          text: '* aliás, a Undyne ainda tá tentando descobrir como eu acabo cozinhando melhor do que ela sem nem suar.',
+          sceneBeat: 'blue_undyne_bond',
+          accent: '#38b6ff',
+        });
+      }
       break;
     }
 
@@ -766,6 +874,23 @@ export function getNeutralEpilogueScript(
           accent: '#e8413a',
         });
       }
+      if (blueUndyneDated) {
+        lines.push({
+          speaker: 'Blue',
+          portrait: 'blue_anxious',
+          text: '* ...mesmo depois do encontro no terraço, até eu tô com dificuldade de olhar na cara dela sem sentir esse clima estranho. o que aconteceu no caminho pesou pra todo mundo.',
+          sceneBeat: 'blue_undyne_bond',
+          accent: '#38b6ff',
+        });
+      } else if (blueUndyneStrongBond) {
+        lines.push({
+          speaker: 'Blue',
+          portrait: 'blue_anxious',
+          text: '* ela e eu até tínhamos começado a nos entender melhor... mas agora ela só fala de guarda e vigilância.',
+          sceneBeat: 'blue_undyne_bond',
+          accent: '#38b6ff',
+        });
+      }
       break;
     }
 
@@ -801,6 +926,23 @@ export function getNeutralEpilogueScript(
             accent: '#ff6452',
           });
         }
+        if (blueUndyneDated) {
+          lines.push({
+            speaker: 'Blue',
+            portrait: 'blue_anxious',
+            text: '* ...é difícil ficar em lados opostos depois do terraço em Hotland. eu entendo por que ela se revoltou, só... queria que não tivesse chegado nesse ponto.',
+            sceneBeat: 'blue_undyne_bond',
+            accent: '#38b6ff',
+          });
+        } else if (blueUndyneStrongBond) {
+          lines.push({
+            speaker: 'Blue',
+            portrait: 'blue_serious',
+            text: '* eu e ela quase viramos bons aliados antes disso tudo... agora só resta manter a calma pros dois lados.',
+            sceneBeat: 'blue_undyne_bond',
+            accent: '#38b6ff',
+          });
+        }
       } else {
         lines.push({
           speaker: 'Blue',
@@ -823,6 +965,23 @@ export function getNeutralEpilogueScript(
           sceneBeat: 'blue_toriel_maternal',
           accent: '#38b6ff',
         });
+        if (blueUndyneDated) {
+          lines.push({
+            speaker: 'Blue',
+            portrait: 'blue_serious',
+            text: '* ...eu ainda olho pra vista de Hotland de vez em quando e lembro daquele encontro. não vou fingir que não dói.',
+            sceneBeat: 'blue_undyne_memory',
+            accent: '#38b6ff',
+          });
+        } else if (blueUndyneStrongBond) {
+          lines.push({
+            speaker: 'Blue',
+            portrait: 'blue_serious',
+            text: '* ...faz falta ouvir a risada barulhenta dela pelos corredores. a gente mal teve tempo.',
+            sceneBeat: 'blue_undyne_memory',
+            accent: '#38b6ff',
+          });
+        }
         if (zackAlive) {
           lines.push({
             speaker: 'Zack',
@@ -867,6 +1026,23 @@ export function getNeutralEpilogueScript(
           accent: '#ff6452',
         });
       }
+      if (blueUndyneDated) {
+        lines.push({
+          speaker: 'Blue',
+          portrait: 'blue_calm',
+          text: '* ...pelo menos quando ela tira a armadura pra descansar no fim do turno, ainda me deixa levar um café. depois do encontro em Hotland, eu não podia deixar ela carregar isso sozinha.',
+          sceneBeat: 'blue_undyne_bond',
+          accent: '#38b6ff',
+        });
+      } else if (blueUndyneStrongBond) {
+        lines.push({
+          speaker: 'Undyne',
+          portrait: 'undyne_confident',
+          text: '* E... antes que eu esqueça: pelo menos o Blue tá cumprindo o turno direito desde que conversamos de verdade.',
+          sceneBeat: 'blue_undyne_bond',
+          accent: '#4a98ff',
+        });
+      }
       break;
     }
 
@@ -901,6 +1077,23 @@ export function getNeutralEpilogueScript(
           accent: '#ff6452',
         });
       }
+      if (blueUndyneDated) {
+        lines.push({
+          speaker: 'Blue',
+          portrait: 'blue_serious',
+          text: '* ...a Undyne ia odiar esse circo todo. às vezes eu ainda lembro da gente rindo no terraço acima dos refletores. é só isso que sobra desse canal.',
+          sceneBeat: 'blue_undyne_memory',
+          accent: '#38b6ff',
+        });
+      } else if (blueUndyneStrongBond) {
+        lines.push({
+          speaker: 'Blue',
+          portrait: 'blue_serious',
+          text: '* ...ela ia desligar esses telões com uma lança se ainda estivesse aqui. faz falta.',
+          sceneBeat: 'blue_undyne_memory',
+          accent: '#38b6ff',
+        });
+      }
       break;
     }
 
@@ -933,6 +1126,23 @@ export function getNeutralEpilogueScript(
         sceneBeat: 'zack_blue_throne',
         accent: '#38b6ff',
       });
+      if (blueUndyneDated) {
+        lines.push({
+          speaker: 'Blue',
+          portrait: 'blue_anxious',
+          text: '* ...se a Undyne estivesse aqui, ia tá berrando conselhos pro Zack no meio da sala do trono. depois do que a gente dividiu em Hotland... dói ver esse lugar tão quieto.',
+          sceneBeat: 'blue_undyne_memory',
+          accent: '#38b6ff',
+        });
+      } else if (blueUndyneStrongBond) {
+        lines.push({
+          speaker: 'Blue',
+          portrait: 'blue_serious',
+          text: '* ...a Undyne tinha acabado de me chamar pra treinar mais vezes. agora só sobrou eu tentando segurar o Zack de pé.',
+          sceneBeat: 'blue_undyne_memory',
+          accent: '#38b6ff',
+        });
+      }
       break;
     }
 
@@ -958,6 +1168,15 @@ export function getNeutralEpilogueScript(
         sceneBeat: 'dog_throne',
         accent: '#ffffff',
       });
+      if (blueUndyneDated) {
+        lines.push({
+          speaker: 'Blue',
+          portrait: 'blue_serious',
+          text: '* ...ha. a Undyne ia rir depois de berrar com esse cachorro por uma hora. é difícil lembrar do terraço sem ela aqui pra ver isso.',
+          sceneBeat: 'blue_undyne_memory',
+          accent: '#38b6ff',
+        });
+      }
       break;
     }
 
@@ -1000,6 +1219,23 @@ export function getNeutralEpilogueScript(
           accent: '#38b6ff',
         });
       }
+      if (blueUndyneDated) {
+        lines.push({
+          speaker: 'Blue',
+          portrait: 'blue_serious',
+          text: '* ...eu continuo passando longe do terraço de Hotland. não tenho estômago pra ver aquele lugar vazio depois de tudo.',
+          sceneBeat: 'blue_undyne_memory',
+          accent: '#38b6ff',
+        });
+      } else if (blueUndyneStrongBond) {
+        lines.push({
+          speaker: 'Blue',
+          portrait: 'blue_serious',
+          text: '* ...a Undyne não devia ter sumido assim. não depois de finalmente ter baixado a guarda com a gente.',
+          sceneBeat: 'blue_undyne_memory',
+          accent: '#38b6ff',
+        });
+      }
       break;
     }
 
@@ -1034,6 +1270,15 @@ export function getNeutralEpilogueScript(
           accent: '#ff52b8',
         });
       }
+      if (blueUndyneDated) {
+        lines.push({
+          speaker: 'Alphys',
+          portrait: 'alphys_blush',
+          text: '* ...O Blue mal falou desde que perdeu a Undyne. E-eu também não sei como seguir depois de ver os dois tão felizes lá no terraço.',
+          sceneBeat: 'blue_undyne_memory',
+          accent: '#ffd659',
+        });
+      }
       break;
     }
 
@@ -1054,6 +1299,23 @@ export function getNeutralEpilogueScript(
         sceneBeat: 'mixed_call',
         accent: '#38b6ff',
       });
+      if (blueUndyneDated && undyneAlive) {
+        lines.push({
+          speaker: 'Blue',
+          portrait: 'blue_calm',
+          text: '* pelo menos a Undyne ainda tá inteira. a gente prometeu se ver de novo no terraço quando a poeira baixar.',
+          sceneBeat: 'blue_undyne_bond',
+          accent: '#38b6ff',
+        });
+      } else if (blueUndyneDated && !undyneAlive) {
+        lines.push({
+          speaker: 'Blue',
+          portrait: 'blue_serious',
+          text: '* ...e eu ainda sinto falta dela. aquele encontro em Hotland vai ficar na minha cabeça por muito tempo.',
+          sceneBeat: 'blue_undyne_memory',
+          accent: '#38b6ff',
+        });
+      }
       break;
     }
   }

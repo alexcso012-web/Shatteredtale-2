@@ -10,6 +10,11 @@ import {
   splitEncounterSpecies,
 } from './neutralEndings';
 import { classifyAct5Route, QUOTA } from './rules';
+import {
+  drawNeutralEndingScene,
+  NEUTRAL_SCENE_BEAT_PROFILES,
+  resolveNeutralSceneBeatProfile,
+} from './sprites';
 import { createInitialStoryMemory, loadSaveSlot, StoryMemorySystem, writeSaveSlot } from './storyMemory';
 
 function createMemoryStorage() {
@@ -366,4 +371,200 @@ test('14. True Pacifist and Genocide routes are strictly protected from Neutral 
   genFlags.sparesCount = 0;
   assert.equal(classifyAct5Route(genFlags), 'genocide');
   assert.equal(resolveNeutralEnding(genFlags, { previousNeutralClears: 0 }), null);
+});
+
+function createMockCanvasCtx(): { ctx: CanvasRenderingContext2D; ops: string[] } {
+  const ops: string[] = [];
+  const noop = () => {};
+  const ctx = {
+    fillStyle: '#000000',
+    strokeStyle: '#ffffff',
+    lineWidth: 1,
+    font: '8px monospace',
+    save: () => ops.push('save'),
+    restore: () => ops.push('restore'),
+    translate: (x: number, y: number) => ops.push(`translate:${x},${y}`),
+    fillRect: (x: number, y: number, w: number, h: number) => ops.push(`fillRect:${x},${y},${w},${h}`),
+    strokeRect: (x: number, y: number, w: number, h: number) => ops.push(`strokeRect:${x},${y},${h},${w}`),
+    beginPath: noop,
+    closePath: noop,
+    moveTo: noop,
+    lineTo: noop,
+    arc: noop,
+    ellipse: noop,
+    fill: noop,
+    stroke: noop,
+    fillText: (t: string) => ops.push(`text:${t}`),
+  } as unknown as CanvasRenderingContext2D;
+  return { ctx, ops };
+}
+
+test('15. Dog Ruler blocks Muffet, Royal Guards, and extra boss kills even when commonKills === 0', () => {
+  const baseDog = () => {
+    const f = makeBaseNeutralFlags();
+    f.torielOutcome = 'killed';
+    f.zackOutcome = 'killed';
+    f.undyneOutcome = 'killed';
+    f.mettatonOutcome = 'killed';
+    f.killsCount = 4;
+    return f;
+  };
+
+  // Pure 4 leaders killed, 0 common kills, Muffet & RG spared -> Dog Ruler
+  const cleanDog = resolveNeutralEnding(baseDog(), { previousNeutralClears: 0 });
+  assert.ok(cleanDog);
+  assert.equal(cleanDog.id, 'neutral_dog_ruler');
+
+  // Muffet killed + commonKills === 0 -> MUST NOT be Dog Ruler
+  const muffetFlags = baseDog();
+  muffetFlags.muffetOutcome = 'killed';
+  muffetFlags.killsCount = 5;
+  const muffetRes = resolveNeutralEnding(muffetFlags, { previousNeutralClears: 0 });
+  assert.ok(muffetRes);
+  assert.equal(muffetRes.id, 'neutral_leaderless');
+  assert.ok(muffetRes.dead.includes('Muffet'));
+
+  // Royal Guards killed + commonKills === 0 -> MUST NOT be Dog Ruler
+  const rgFlags = baseDog();
+  rgFlags.rgOutcome = 'killed';
+  rgFlags.killsCount = 5;
+  const rgRes = resolveNeutralEnding(rgFlags, { previousNeutralClears: 0 });
+  assert.ok(rgRes);
+  assert.equal(rgRes.id, 'neutral_leaderless');
+  assert.ok(rgRes.dead.includes('RG 01 e RG 02'));
+
+  // Extra logged boss (doggo) in enemyEncounters + commonKills === 0 -> MUST NOT be Dog Ruler
+  const encFlags = baseDog();
+  encFlags.killsCount = 5;
+  const mem = new StoryMemorySystem(createInitialStoryMemory('slot_1'));
+  for (const [id, room] of [
+    ['toriel_boss', 'ruins_end'],
+    ['zack_boss', 'snowdin_end'],
+    ['undyne_boss', 'waterfall_end'],
+    ['mettaton_boss', 'core_end'],
+    ['doggo', 'snowdin_2'],
+  ] as const) {
+    mem.recordEnemyEncounter({ enemyId: id, outcome: 'killed', roomId: room, flags: encFlags });
+  }
+  const encRes = mem.resolveAndLockNeutralEnding(encFlags, 0);
+  assert.ok(encRes);
+  assert.equal(encRes.id, 'neutral_leaderless');
+  assert.equal(encRes.commonKills, 0);
+  assert.equal(encRes.bossKills, 5);
+  assert.ok(encRes.dead.includes('Doggo'));
+});
+
+test('16. Blue & Undyne epilogue variations respect blueUndyneDateDone, blueUndyneBond, and Undyne survival', () => {
+  // Situation A: Date completed & Undyne alive (Family)
+  const famDated = makeBaseNeutralFlags();
+  famDated.blueUndyneDateDone = true;
+  famDated.blueUndyneBond = 3;
+  const famDatedScript = getNeutralEpilogueScript(resolveNeutralEnding(famDated, { previousNeutralClears: 0 })!, famDated);
+  assert.ok(famDatedScript.some((l) => l.sceneBeat === 'blue_undyne_bond' && /terra[cç]o|encontro/i.test(l.text)));
+
+  // Situation A (tense): Betrayed Undyne with date done does NOT turn idealized/romantic
+  const betDated = makeBaseNeutralFlags();
+  betDated.blueUndyneDateDone = true;
+  betDated.blueUndyneBond = 3;
+  betDated.killsCount = 2;
+  betDated.killsRuins = 2;
+  const betDatedScript = getNeutralEpilogueScript(resolveNeutralEnding(betDated, { previousNeutralClears: 0 })!, betDated);
+  assert.ok(betDatedScript.some((l) => l.sceneBeat === 'blue_undyne_bond' && /dificuldade|pesou/i.test(l.text)));
+
+  // Situation B: Date NOT done & bond 0 -> never invents a date
+  const famNoDate = makeBaseNeutralFlags();
+  famNoDate.blueUndyneDateDone = false;
+  famNoDate.blueUndyneBond = 0;
+  const famNoDateScript = getNeutralEpilogueScript(resolveNeutralEnding(famNoDate, { previousNeutralClears: 0 })!, famNoDate);
+  assert.ok(!famNoDateScript.some((l) => /terra[cç]o|encontro/i.test(l.text)));
+
+  // Situation D: Real bond thresholds without date (bond=1 vs bond>=2)
+  const famBond1 = makeBaseNeutralFlags();
+  famBond1.blueUndyneDateDone = false;
+  famBond1.blueUndyneBond = 1;
+  const sBond1 = getNeutralEpilogueScript(resolveNeutralEnding(famBond1, { previousNeutralClears: 0 })!, famBond1);
+  assert.ok(sBond1.some((l) => l.sceneBeat === 'blue_undyne_bond' && /cozinhando/i.test(l.text)));
+  assert.ok(!sBond1.some((l) => /terra[cç]o|encontro/i.test(l.text)));
+
+  const famBond2 = makeBaseNeutralFlags();
+  famBond2.blueUndyneDateDone = false;
+  famBond2.blueUndyneBond = 2;
+  const sBond2 = getNeutralEpilogueScript(resolveNeutralEnding(famBond2, { previousNeutralClears: 0 })!, famBond2);
+  assert.ok(sBond2.some((l) => l.sceneBeat === 'blue_undyne_bond' && /Waterfall/i.test(l.text)));
+  assert.ok(!sBond2.some((l) => /terra[cç]o|encontro/i.test(l.text)));
+
+  // Situation C: Undyne dead + date completed -> NO present-tense Undyne line; uses blue_undyne_memory
+  const mttDeadUndyne = makeBaseNeutralFlags();
+  mttDeadUndyne.torielOutcome = 'killed';
+  mttDeadUndyne.undyneOutcome = 'killed';
+  mttDeadUndyne.killsCount = 2;
+  mttDeadUndyne.blueUndyneDateDone = true;
+  mttDeadUndyne.blueUndyneBond = 3;
+  const mttScript = getNeutralEpilogueScript(resolveNeutralEnding(mttDeadUndyne, { previousNeutralClears: 0 })!, mttDeadUndyne);
+  assert.ok(!mttScript.some((l) => l.speaker === 'Undyne'));
+  assert.ok(mttScript.some((l) => l.sceneBeat === 'blue_undyne_memory' && l.speaker === 'Blue'));
+});
+
+test('17. Every sceneBeat emitted by Neutral epilogues has a registered staging profile and renders cleanly', () => {
+  const sampleFlags = makeBaseNeutralFlags();
+  sampleFlags.blueUndyneDateDone = true;
+  sampleFlags.blueUndyneBond = 3;
+  const scenarios: Array<() => ReturnType<typeof makeBaseNeutralFlags>> = [
+    () => makeBaseNeutralFlags(), // family
+    () => ({ ...sampleFlags, killsCount: 2, killsRuins: 2 }), // betrayed_undyne
+    () => ({ ...sampleFlags, killsCount: 10, killsRuins: 10 }), // exiled rebellion
+    () => ({ ...sampleFlags, undyneOutcome: 'killed', killsCount: 1 }), // exiled resigns
+    () => ({ ...sampleFlags, torielOutcome: 'killed', killsCount: 1 }), // undyne ruler
+    () => ({ ...sampleFlags, torielOutcome: 'killed', undyneOutcome: 'killed', killsCount: 2 }), // mettaton ruler
+    () => ({ ...sampleFlags, torielOutcome: 'killed', undyneOutcome: 'killed', mettatonOutcome: 'killed', killsCount: 3 }), // zack ruler
+    () => ({ ...sampleFlags, torielOutcome: 'killed', zackOutcome: 'killed', undyneOutcome: 'killed', mettatonOutcome: 'killed', killsCount: 4 }), // dog ruler
+    () => ({ ...sampleFlags, torielOutcome: 'killed', zackOutcome: 'killed', undyneOutcome: 'killed', mettatonOutcome: 'killed', killsCount: 25, killsRuins: 10, killsSnowdin: 11 }), // leaderless harsh
+    () => ({
+      ...sampleFlags,
+      torielOutcome: 'killed',
+      zackOutcome: 'killed',
+      undyneOutcome: 'killed',
+      mettatonOutcome: 'spared',
+      killsRuins: QUOTA.ruins,
+      killsSnowdin: QUOTA.snowdin,
+      killsWaterfall: QUOTA.waterfall,
+      killsHotland: 3,
+      sparesCount: 1,
+      killsCount: QUOTA.ruins + QUOTA.snowdin + QUOTA.waterfall + 6,
+    }), // alphys evacuation
+  ];
+
+  const seenBeats = new Set<string>();
+  for (const make of scenarios) {
+    const f = make();
+    const res = resolveNeutralEnding(f, { previousNeutralClears: 0 });
+    assert.ok(res);
+    const script = getNeutralEpilogueScript(res, f);
+    const alive = new Set(res.alive);
+    const firstBeat = script[0]?.sceneBeat;
+    const midBeat = script[1]?.sceneBeat;
+    assert.notDeepEqual(
+      resolveNeutralSceneBeatProfile(res.id, firstBeat),
+      resolveNeutralSceneBeatProfile(res.id, midBeat),
+      `Expected distinct sceneBeat staging within ${res.id}`
+    );
+
+    for (const line of script) {
+      assert.ok(line.sceneBeat, `Missing sceneBeat in ${res.id}: ${line.text}`);
+      assert.ok(
+        line.sceneBeat! in NEUTRAL_SCENE_BEAT_PROFILES,
+        `Unregistered sceneBeat "${line.sceneBeat}" in ${res.id}`
+      );
+      seenBeats.add(line.sceneBeat!);
+      const { ctx, ops } = createMockCanvasCtx();
+      drawNeutralEndingScene(ctx, res.id, res.variation, 1.5, alive, Boolean(line.isFloweyAfterCall), line.sceneBeat, 0.25);
+      assert.ok(ops.length > 0);
+    }
+
+    // Fallback check when sceneBeat is omitted
+    const { ctx, ops } = createMockCanvasCtx();
+    drawNeutralEndingScene(ctx, res.id, res.variation, 2.0, alive, false);
+    assert.ok(ops.length > 0);
+  }
+  assert.ok(seenBeats.size >= 15, `Expected rich variety of sceneBeats, saw ${seenBeats.size}`);
 });

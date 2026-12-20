@@ -10813,6 +10813,9 @@ export class ShatteredtaleEngine {
             blueTorielMetInTimeline: Boolean(
               this.flags.blueTorielMet || this.memory.data.relationships.blue_toriel?.met === true
             ),
+            blueUndyneDatedInTimeline: Boolean(
+              this.flags.blueUndyneDateDone || this.memory.data.relationships.blue_undyne?.romanceActive
+            ),
           })
         : [];
       const totalSteps = Math.max(4, script.length);
@@ -11458,6 +11461,9 @@ export class ShatteredtaleEngine {
             blueTorielMetInTimeline: Boolean(
               this.flags.blueTorielMet || this.memory.data.relationships.blue_toriel?.met === true
             ),
+            blueUndyneDatedInTimeline: Boolean(
+              this.flags.blueUndyneDateDone || this.memory.data.relationships.blue_undyne?.romanceActive
+            ),
           })
         : [
             {
@@ -11476,14 +11482,16 @@ export class ShatteredtaleEngine {
       ctx.fillStyle = '#0c0914';
       ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
 
-      // Dedicated animated pixel-art scene for this Neutral ending
+      // Dedicated animated pixel-art scene staged dynamically by sceneBeat and beatTime
       drawNeutralEndingScene(
         ctx,
         res?.id ?? 'neutral_mixed_default',
         res?.variation,
         this.totalTime,
         aliveSet,
-        Boolean(line.isFloweyAfterCall)
+        Boolean(line.isFloweyAfterCall),
+        line.sceneBeat,
+        c.timer
       );
 
       // Header bar: call status or post-call Flowey
