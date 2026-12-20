@@ -5,6 +5,8 @@ interface GameModalsProps {
   snapshot: EngineSnapshot;
   onResume: () => void;
   onToggleMute: () => void;
+  onMusicVolumeChange: (volume: number) => void;
+  onSfxVolumeChange: (volume: number) => void;
   onRetryGameOver: () => void;
   onReturnToTitle: () => void;
   onContinueSave: () => void;
@@ -24,6 +26,8 @@ export const GameModals: React.FC<GameModalsProps> = ({
   snapshot,
   onResume,
   onToggleMute,
+  onMusicVolumeChange,
+  onSfxVolumeChange,
   onRetryGameOver,
   onReturnToTitle,
   onContinueSave,
@@ -56,6 +60,36 @@ export const GameModals: React.FC<GameModalsProps> = ({
             >
               {snapshot.muted ? 'Áudio: Desligado' : 'Áudio: Ligado'}
             </button>
+            <div className="space-y-2.5 border border-purple-500/30 bg-[#120c1a] px-4 py-3 text-left text-xs text-stone-300">
+              <label className="flex flex-col gap-1">
+                <span className="flex items-center justify-between tabular-nums">
+                  <span>Volume da Música</span>
+                  <span className="text-yellow-300">{Math.round((snapshot.musicVolume ?? 0.7) * 100)}%</span>
+                </span>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  value={Math.round((snapshot.musicVolume ?? 0.7) * 100)}
+                  onChange={(e) => onMusicVolumeChange(Number(e.target.value) / 100)}
+                  className="h-1.5 w-full cursor-pointer accent-yellow-400"
+                />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="flex items-center justify-between tabular-nums">
+                  <span>Volume dos Efeitos</span>
+                  <span className="text-cyan-300">{Math.round((snapshot.sfxVolume ?? 0.85) * 100)}%</span>
+                </span>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  value={Math.round((snapshot.sfxVolume ?? 0.85) * 100)}
+                  onChange={(e) => onSfxVolumeChange(Number(e.target.value) / 100)}
+                  className="h-1.5 w-full cursor-pointer accent-cyan-400"
+                />
+              </label>
+            </div>
             <button
               type="button"
               onClick={onReturnToTitle}

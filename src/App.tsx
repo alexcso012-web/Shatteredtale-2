@@ -75,14 +75,22 @@ export default function App() {
       engine.clearInputs();
     };
 
+    const handleFirstGesture = () => {
+      engine.unlockAudio();
+    };
+
     window.addEventListener('keydown', handleKeyDown, { passive: false });
     window.addEventListener('keyup', handleKeyUp);
     window.addEventListener('blur', handleBlur);
+    window.addEventListener('pointerdown', handleFirstGesture, { once: true, passive: true });
+    window.addEventListener('touchstart', handleFirstGesture, { once: true, passive: true });
 
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keyup', handleKeyUp);
       window.removeEventListener('blur', handleBlur);
+      window.removeEventListener('pointerdown', handleFirstGesture);
+      window.removeEventListener('touchstart', handleFirstGesture);
       engine.detachCanvas();
     };
   }, []);
@@ -233,6 +241,8 @@ export default function App() {
           snapshot={currentSnap}
           onResume={() => engineRef.current?.togglePause()}
           onToggleMute={() => engineRef.current?.toggleMute()}
+          onMusicVolumeChange={(v) => engineRef.current?.setMusicVolume(v)}
+          onSfxVolumeChange={(v) => engineRef.current?.setSfxVolume(v)}
           onRetryGameOver={() => engineRef.current?.retryAfterGameOver()}
           onReturnToTitle={() => engineRef.current?.returnToTitle()}
           onContinueSave={() => engineRef.current?.continueGame()}

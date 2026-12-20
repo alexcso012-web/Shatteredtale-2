@@ -1,53 +1,193 @@
+import {
+  LegacyMusicTrack,
+  MUSIC_MANIFEST,
+  MUSIC_PRIORITY,
+  MusicLayerName,
+  MusicTrack,
+} from './musicManifest';
 import { SpeakerVoice } from './types';
 
-type MusicTrack =
-  | 'none'
-  | 'ruins'
-  | 'home'
-  | 'tense'
-  | 'flowey'
-  | 'battle'
-  | 'boss'
-  | 'snowdin'
-  | 'town'
-  | 'grillbys'
-  | 'zack'
-  | 'waterfall'
-  | 'undyne'
-  | 'gaster'
-  | 'hotland'
-  | 'lab'
-  | 'mettaton'
-  | 'muffet'
-  | 'core'
-  | 'date'
-  | 'true_lab'
-  | 'new_home'
-  | 'judgement'
-  | 'blue_boss'
-  | 'asgore'
-  | 'omega_flowey'
-  | 'asriel_hopes'
-  | 'his_theme'
-  | 'surface_sunset'
-  | 'credits'
-  | 'chara_void';
+export type { MusicTrack };
+
+export type AudioPlaybackSource = 'external' | 'fallback_synth' | 'none';
+
+export interface PlayMusicOptions {
+  fadeMs?: number;
+  forceRestart?: boolean;
+  layer?: MusicLayerName;
+  basePath?: string;
+}
+
+interface ActiveLayerEntry {
+  source: string;
+  track: MusicTrack;
+  layer: MusicLayerName;
+  priority: number;
+  fadeMs?: number;
+}
+
+const AUDIO_PREFS_KEY = 'shatteredtale_audio_prefs_v3';
+const DEFAULT_MUSIC_VOLUME = 0.7;
+const DEFAULT_SFX_VOLUME = 0.85;
+
+function clamp01(value: number): number {
+  if (!Number.isFinite(value)) return 0;
+  return Math.max(0, Math.min(1, value));
+}
+
+function resolveLegacyFallback(track: MusicTrack): LegacyMusicTrack {
+  if (track === 'none') return 'none';
+  return MUSIC_MANIFEST[track]?.replacesLegacy ?? 'tense';
+}
+
+function getTrackLayer(track: MusicTrack, explicit?: MusicLayerName): MusicLayerName {
+  if (explicit) return explicit;
+  if (track === 'none') return 'ambient';
+  return MUSIC_MANIFEST[track]?.layer ?? 'ambient';
+}
 
 class SoundEngine {
   private ctx: AudioContext | null = null;
   private unlocked = false;
   private muted = false;
+  private musicVolume = DEFAULT_MUSIC_VOLUME;
+  private sfxVolume = DEFAULT_SFX_VOLUME;
+
   private currentTrack: MusicTrack = 'none';
+  private activeLayer: MusicLayerName = 'ambient';
+  private playbackSource: AudioPlaybackSource = 'none';
+  private ambientTrack: MusicTrack = 'none';
+  private sceneLayers = new Map<string, ActiveLayerEntry>();
+
   private stepTimer: number | null = null;
   private stepIndex = 0;
   private noiseBuffer: AudioBuffer | null = null;
   private musicMaster: GainNode | null = null;
 
+  private htmlAudio: HTMLAudioElement | null = null;
+  private fadeTimer: number | null = null;
+  private fadeOutTimer: number | null = null;
+  private missingUrls = new Set<string>();
+  private externalBasePath = './audio';
+  private playToken = 0;
+
+  constructor() {
+    this.loadPreferences();
+  }
+
+  private loadPreferences(): void {
+    try {
+      if (typeof localStorage === 'undefined') return;
+      const raw = localStorage.getItem(AUDIO_PREFS_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as Partial<{
+        muted: boolean;
+        musicVolume: number;
+        sfxVolume: number;
+      }>;
+      if (typeof parsed.muted === 'boolean') this.muted = parsed.muted;
+      if (typeof parsed.musicVolume === 'number') this.musicVolume = clamp01(parsed.musicVolume);
+      if (typeof parsed.sfxVolume === 'number') this.sfxVolume = clamp01(parsed.sfxVolume);
+    } catch {
+      // Ignore storage access errors in restricted environments
+    }
+  }
+
+  private savePreferences(): void {
+    try {
+      if (typeof localStorage === 'undefined') return;
+      localStorage.setItem(
+        AUDIO_PREFS_KEY,
+        JSON.stringify({
+          muted: this.muted,
+          musicVolume: this.musicVolume,
+          sfxVolume: this.sfxVolume,
+        })
+      );
+    } catch {
+      // Ignore storage quota/privacy errors
+    }
+  }
+
+  public setExternalBasePath(basePath: string): void {
+    this.externalBasePath = basePath.replace(/\/+$/, '') || './audio';
+  }
+
+  public getExternalBasePath(): string {
+    return this.externalBasePath;
+  }
+
+  public clearMissingCache(): void {
+    this.missingUrls.clear();
+  }
+
+  public getMusicVolume(): number {
+    return this.musicVolume;
+  }
+
+  public getSfxVolume(): number {
+    return this.sfxVolume;
+  }
+
+  public setMusicVolume(volume: number): void {
+    this.musicVolume = clamp01(volume);
+    this.savePreferences();
+    this.applyCurrentMusicVolume();
+  }
+
+  public setSfxVolume(volume: number): void {
+    this.sfxVolume = clamp01(volume);
+    this.savePreferences();
+  }
+
+  public getActiveTrack(): MusicTrack {
+    return this.currentTrack;
+  }
+
+  public getActiveLayer(): MusicLayerName {
+    return this.activeLayer;
+  }
+
+  public getTrackSource(): AudioPlaybackSource {
+    return this.playbackSource;
+  }
+
+  public getAmbientTrack(): MusicTrack {
+    return this.ambientTrack;
+  }
+
+  public hasSceneLayer(source?: string): boolean {
+    if (source) return this.sceneLayers.has(source);
+    return this.sceneLayers.size > 0;
+  }
+
+  private applyCurrentMusicVolume(): void {
+    const effective = this.muted ? 0 : this.musicVolume;
+    if (this.htmlAudio) {
+      try {
+        this.htmlAudio.volume = effective;
+      } catch {
+        // Ignore restricted audio element errors
+      }
+    }
+    if (this.ctx && this.musicMaster) {
+      try {
+        const now = this.ctx.currentTime;
+        this.musicMaster.gain.cancelScheduledValues(now);
+        this.musicMaster.gain.setValueAtTime(Math.max(0.0001, effective), now);
+      } catch {
+        // Ignore scheduling errors
+      }
+    }
+  }
+
   private ensureContext(): AudioContext | null {
     if (this.muted || !this.unlocked) return null;
     if (typeof window === 'undefined') return null;
     if (!this.ctx) {
-      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtx) return null;
       this.ctx = new AudioCtx();
     }
@@ -60,7 +200,10 @@ class SoundEngine {
   private ensureMusicMaster(ctx: AudioContext): GainNode {
     if (!this.musicMaster) {
       this.musicMaster = ctx.createGain();
-      this.musicMaster.gain.setValueAtTime(1, ctx.currentTime);
+      this.musicMaster.gain.setValueAtTime(
+        Math.max(0.0001, this.muted ? 0 : this.musicVolume),
+        ctx.currentTime
+      );
       this.musicMaster.connect(ctx.destination);
     }
     return this.musicMaster;
@@ -80,8 +223,16 @@ class SoundEngine {
   }
 
   public unlock(): void {
-    this.unlocked = true;
+    if (!this.unlocked) {
+      this.unlocked = true;
+    }
     this.ensureContext();
+    // Se já houver uma trilha selecionada aguardando desbloqueio no mobile/desktop, retoma agora.
+    if (!this.muted && this.currentTrack !== 'none' && this.playbackSource === 'none') {
+      const desired = this.currentTrack;
+      const layer = this.activeLayer;
+      this.startTrackInternal(desired, { layer, forceRestart: true, fadeMs: 250 });
+    }
   }
 
   public isMuted(): boolean {
@@ -90,12 +241,16 @@ class SoundEngine {
 
   public setMuted(mute: boolean): void {
     this.muted = mute;
+    this.savePreferences();
     if (mute) {
-      this.stopMusicLoop();
+      this.stopAllMusicImmediate();
+      this.playbackSource = 'none';
     } else if (this.currentTrack !== 'none') {
-      const track = this.currentTrack;
-      this.currentTrack = 'none';
-      this.playMusic(track);
+      this.startTrackInternal(this.currentTrack, {
+        layer: this.activeLayer,
+        forceRestart: true,
+        fadeMs: 200,
+      });
     }
   }
 
@@ -104,36 +259,387 @@ class SoundEngine {
     return this.muted;
   }
 
+  private clearFadeTimers(): void {
+    if (this.fadeTimer !== null) {
+      if (typeof window !== 'undefined') window.clearInterval(this.fadeTimer);
+      else clearInterval(this.fadeTimer);
+      this.fadeTimer = null;
+    }
+    if (this.fadeOutTimer !== null) {
+      if (typeof window !== 'undefined') window.clearTimeout(this.fadeOutTimer);
+      else clearTimeout(this.fadeOutTimer);
+      this.fadeOutTimer = null;
+    }
+  }
+
+  private stopHtmlAudio(): void {
+    if (this.htmlAudio) {
+      try {
+        this.htmlAudio.onended = null;
+        this.htmlAudio.ontimeupdate = null;
+        this.htmlAudio.onerror = null;
+        this.htmlAudio.pause();
+        this.htmlAudio.currentTime = 0;
+      } catch {
+        // Ignore media teardown errors
+      }
+      this.htmlAudio = null;
+    }
+  }
+
+  private stopMusicLoop(): void {
+    if (this.stepTimer !== null) {
+      if (typeof window !== 'undefined') window.clearInterval(this.stepTimer);
+      else clearInterval(this.stepTimer);
+      this.stepTimer = null;
+    }
+  }
+
+  private stopAllMusicImmediate(): void {
+    this.playToken++;
+    this.clearFadeTimers();
+    this.stopHtmlAudio();
+    this.stopMusicLoop();
+  }
+
   public fadeToSilence(durationMs = 350): void {
+    this.sceneLayers.clear();
+    this.ambientTrack = 'none';
     this.currentTrack = 'none';
-    const ctx = this.ctx;
-    if (!ctx || !this.musicMaster) {
+    this.activeLayer = 'ambient';
+    this.playbackSource = 'none';
+    this.playToken++;
+    this.clearFadeTimers();
+
+    const ms = Math.max(40, durationMs);
+    const activeHtml = this.htmlAudio;
+    const startHtmlVol = activeHtml ? activeHtml.volume : 0;
+
+    if (this.ctx && this.musicMaster) {
+      try {
+        const now = this.ctx.currentTime;
+        const g = this.musicMaster.gain;
+        g.cancelScheduledValues(now);
+        g.setValueAtTime(Math.max(0.0001, g.value), now);
+        g.exponentialRampToValueAtTime(0.0001, now + ms / 1000);
+      } catch {
+        // Ignore scheduling errors
+      }
+    }
+
+    if (activeHtml && typeof window !== 'undefined') {
+      const steps = 8;
+      let step = 0;
+      this.fadeTimer = window.setInterval(() => {
+        step++;
+        const ratio = Math.max(0, 1 - step / steps);
+        try {
+          activeHtml.volume = clamp01(startHtmlVol * ratio);
+        } catch {
+          // Ignore
+        }
+        if (step >= steps) this.clearFadeTimers();
+      }, Math.max(16, Math.floor(ms / steps)));
+    }
+
+    if (typeof window !== 'undefined') {
+      this.fadeOutTimer = window.setTimeout(() => {
+        if (this.currentTrack === 'none') {
+          this.stopHtmlAudio();
+          this.stopMusicLoop();
+        }
+      }, ms + 20);
+    } else {
+      this.stopHtmlAudio();
       this.stopMusicLoop();
+    }
+  }
+
+  // === SISTEMA DE CAMADAS COM PRIORIDADE (V3.0) ===
+
+  private resolveEffectiveLayer(): { track: MusicTrack; layer: MusicLayerName; fadeMs?: number } {
+    let best: ActiveLayerEntry | null = null;
+    for (const entry of this.sceneLayers.values()) {
+      if (!best || entry.priority >= best.priority) {
+        best = entry;
+      }
+    }
+    if (best) {
+      return { track: best.track, layer: best.layer, fadeMs: best.fadeMs };
+    }
+    return { track: this.ambientTrack, layer: 'ambient' };
+  }
+
+  private applyEffectiveLayer(options?: PlayMusicOptions): void {
+    const resolved = this.resolveEffectiveLayer();
+    if (resolved.track === 'none') {
+      this.sceneLayers.size === 0 && (this.ambientTrack = 'none');
+      this.stopAllMusicImmediate();
+      this.currentTrack = 'none';
+      this.activeLayer = 'ambient';
+      this.playbackSource = 'none';
       return;
     }
-    try {
-      const now = ctx.currentTime;
-      const g = this.musicMaster.gain;
-      g.cancelScheduledValues(now);
-      g.setValueAtTime(Math.max(0.0001, g.value), now);
-      g.exponentialRampToValueAtTime(0.0001, now + Math.max(0.05, durationMs / 1000));
-    } catch {
-      // Ignore scheduling errors
+    if (
+      !options?.forceRestart &&
+      this.currentTrack === resolved.track &&
+      this.playbackSource !== 'none'
+    ) {
+      this.activeLayer = resolved.layer;
+      return;
     }
-    window.setTimeout(() => {
-      if (this.currentTrack === 'none') this.stopMusicLoop();
-    }, durationMs);
+    this.startTrackInternal(resolved.track, {
+      ...options,
+      layer: resolved.layer,
+      fadeMs: options?.fadeMs ?? resolved.fadeMs ?? 380,
+    });
   }
+
+  /** Atualiza a trilha ambiente da sala sem interromper cenas/personagens/batalhas ativas. */
+  public setAmbient(track: MusicTrack, options?: PlayMusicOptions): void {
+    this.ambientTrack = track;
+    if (this.sceneLayers.size > 0) {
+      // Uma camada de prioridade maior (personagem/cutscene/batalha/chefe/final) continua tocando.
+      return;
+    }
+    this.applyEffectiveLayer(options);
+  }
+
+  /** Ativa uma trilha em uma camada de cena (diálogo, personagem, cutscene, batalha, chefe, pausa). */
+  public pushSceneTrack(
+    track: MusicTrack,
+    source: string,
+    options?: PlayMusicOptions
+  ): void {
+    if (track === 'none') {
+      this.clearSceneTrack(source, options);
+      return;
+    }
+    const layer = getTrackLayer(track, options?.layer);
+    this.sceneLayers.set(source, {
+      source,
+      track,
+      layer,
+      priority: MUSIC_PRIORITY[layer],
+      fadeMs: options?.fadeMs,
+    });
+    this.applyEffectiveLayer(options);
+  }
+
+  /** Remove uma camada de cena e restaura suavemente a trilha subjacente (ex.: ambiente da sala). */
+  public clearSceneTrack(source: string, options?: PlayMusicOptions): void {
+    if (!this.sceneLayers.has(source)) return;
+    this.sceneLayers.delete(source);
+    this.applyEffectiveLayer(options);
+  }
+
+  public clearAllSceneLayers(options?: PlayMusicOptions): void {
+    this.sceneLayers.clear();
+    this.applyEffectiveLayer(options);
+  }
+
+  /** API compatível com V2.3 — gerencia trilha direta ou silêncio completo. */
+  public playMusic(track: MusicTrack, options?: PlayMusicOptions): void {
+    if (track === 'none') {
+      this.sceneLayers.clear();
+      this.ambientTrack = 'none';
+      this.currentTrack = 'none';
+      this.activeLayer = 'ambient';
+      this.playbackSource = 'none';
+      this.stopAllMusicImmediate();
+      return;
+    }
+    const layer = getTrackLayer(track, options?.layer);
+    if (layer === 'ambient') {
+      this.ambientTrack = track;
+      this.applyEffectiveLayer(options);
+      return;
+    }
+    // Camadas explícitas via playMusic usam a chave 'direct' para não vazar entre modos.
+    this.sceneLayers.set('direct', {
+      source: 'direct',
+      track,
+      layer,
+      priority: MUSIC_PRIORITY[layer],
+      fadeMs: options?.fadeMs,
+    });
+    this.applyEffectiveLayer(options);
+  }
+
+  private getCandidateUrls(track: Exclude<MusicTrack, 'none'>, basePath?: string): string[] {
+    const def = MUSIC_MANIFEST[track];
+    if (!def) return [];
+    const root = (basePath ?? this.externalBasePath).replace(/\/+$/, '');
+    return [`${root}/${def.altFilename}`, `${root}/${def.filename}`];
+  }
+
+  private startTrackInternal(track: MusicTrack, options?: PlayMusicOptions): void {
+    this.stopAllMusicImmediate();
+    const token = this.playToken;
+
+    this.currentTrack = track;
+    this.activeLayer = getTrackLayer(track, options?.layer);
+    if (track === 'none' || this.muted) {
+      this.playbackSource = 'none';
+      return;
+    }
+
+    if (typeof window === 'undefined') {
+      this.playbackSource = 'none';
+      return;
+    }
+
+    // Tenta carregar faixa real externa (.ogg / .mp3). Se indisponível, cai no sintetizador legado com segurança.
+    const candidates = this.getCandidateUrls(track, options?.basePath).filter(
+      (url) => !this.missingUrls.has(url)
+    );
+    if (candidates.length > 0 && typeof Audio !== 'undefined') {
+      this.tryPlayExternalChain(track, candidates, 0, token, options?.fadeMs ?? 380);
+      return;
+    }
+
+    this.startLegacyFallbackSynth(track);
+  }
+
+  private tryPlayExternalChain(
+    track: Exclude<MusicTrack, 'none'>,
+    urls: string[],
+    index: number,
+    token: number,
+    fadeMs: number
+  ): void {
+    if (token !== this.playToken || this.muted || this.currentTrack !== track) return;
+    if (index >= urls.length) {
+      this.startLegacyFallbackSynth(track);
+      return;
+    }
+
+    const url = urls[index];
+    const def = MUSIC_MANIFEST[track];
+    let el: HTMLAudioElement;
+    try {
+      el = new Audio(url);
+    } catch {
+      this.missingUrls.add(url);
+      this.tryPlayExternalChain(track, urls, index + 1, token, fadeMs);
+      return;
+    }
+
+    el.preload = 'auto';
+    el.loop = Boolean(def?.loop);
+    el.volume = 0;
+
+    let settled = false;
+    const failAndNext = () => {
+      if (settled) return;
+      settled = true;
+      this.missingUrls.add(url);
+      try {
+        el.onended = null;
+        el.ontimeupdate = null;
+        el.onerror = null;
+        el.pause();
+      } catch {
+        // Ignore
+      }
+      if (this.htmlAudio === el) this.htmlAudio = null;
+      this.tryPlayExternalChain(track, urls, index + 1, token, fadeMs);
+    };
+
+    el.onerror = failAndNext;
+
+    if (def?.loop && (def.loopStart || def.loopEnd)) {
+      el.ontimeupdate = () => {
+        if (this.htmlAudio !== el) return;
+        const end = def.loopEnd ?? (Number.isFinite(el.duration) && el.duration > 0 ? el.duration - 0.05 : 0);
+        if (end > 0 && el.currentTime >= end) {
+          el.currentTime = Math.max(0, def.loopStart ?? 0);
+        }
+      };
+    }
+
+    el.onended = () => {
+      if (this.htmlAudio !== el) return;
+      if (def?.loop) {
+        el.currentTime = Math.max(0, def.loopStart ?? 0);
+        el.play().catch(() => {});
+      } else {
+        // Faixa não-looping (ex.: entrada de personagem) terminou: volta suavemente para a trilha anterior.
+        this.htmlAudio = null;
+        this.playbackSource = 'none';
+        if (this.sceneLayers.has('dialogue')) {
+          this.clearSceneTrack('dialogue', { fadeMs: 320 });
+        }
+      }
+    };
+
+    this.htmlAudio = el;
+    const playPromise = el.play();
+    if (playPromise && typeof playPromise.then === 'function') {
+      playPromise
+        .then(() => {
+          if (token !== this.playToken || this.muted || this.currentTrack !== track) {
+            try {
+              el.pause();
+              el.currentTime = 0;
+            } catch {
+              // Ignore
+            }
+            return;
+          }
+          settled = true;
+          this.playbackSource = 'external';
+          this.fadeInHtmlAudio(el, fadeMs);
+        })
+        .catch(() => {
+          failAndNext();
+        });
+    } else {
+      settled = true;
+      this.playbackSource = 'external';
+      this.fadeInHtmlAudio(el, fadeMs);
+    }
+  }
+
+  private fadeInHtmlAudio(el: HTMLAudioElement, fadeMs: number): void {
+    const target = this.muted ? 0 : this.musicVolume;
+    if (fadeMs <= 40 || typeof window === 'undefined') {
+      el.volume = target;
+      return;
+    }
+    this.clearFadeTimers();
+    const steps = 10;
+    let step = 0;
+    this.fadeTimer = window.setInterval(() => {
+      if (this.htmlAudio !== el) {
+        this.clearFadeTimers();
+        return;
+      }
+      step++;
+      const currentTarget = this.muted ? 0 : this.musicVolume;
+      try {
+        el.volume = clamp01(currentTarget * (step / steps));
+      } catch {
+        // Ignore
+      }
+      if (step >= steps) this.clearFadeTimers();
+    }, Math.max(16, Math.floor(fadeMs / steps)));
+  }
+
+  // === EFEITOS SONOROS (controlados por sfxVolume) ===
 
   private playTone(
     freq: number,
     duration: number,
     type: OscillatorType = 'square',
     volume = 0.05,
-    slideTo?: number
+    slideTo?: number,
+    isMusic = false
   ): void {
     const ctx = this.ensureContext();
     if (!ctx || this.muted) return;
+    const scale = isMusic ? this.musicVolume : this.sfxVolume;
+    if (scale <= 0.001) return;
     try {
       const now = ctx.currentTime;
       const osc = ctx.createOscillator();
@@ -143,10 +649,10 @@ class SoundEngine {
       if (slideTo) {
         osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), now + duration);
       }
-      gain.gain.setValueAtTime(volume, now);
+      gain.gain.setValueAtTime(Math.max(0.0002, volume * scale), now);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(isMusic ? this.ensureMusicMaster(ctx) : ctx.destination);
       osc.start(now);
       osc.stop(now + duration + 0.01);
     } catch {
@@ -164,7 +670,7 @@ class SoundEngine {
     detune = 0
   ): void {
     const ctx = this.ensureContext();
-    if (!ctx || this.muted || freq <= 0) return;
+    if (!ctx || this.muted || freq <= 0 || this.musicVolume <= 0.001) return;
     try {
       const now = ctx.currentTime;
       const osc = ctx.createOscillator();
@@ -192,7 +698,7 @@ class SoundEngine {
 
   private playKick(volume: number): void {
     const ctx = this.ensureContext();
-    if (!ctx || this.muted) return;
+    if (!ctx || this.muted || this.musicVolume <= 0.001) return;
     try {
       const now = ctx.currentTime;
       const osc = ctx.createOscillator();
@@ -213,7 +719,7 @@ class SoundEngine {
 
   private playHat(volume: number, length = 0.04): void {
     const ctx = this.ensureContext();
-    if (!ctx || this.muted) return;
+    if (!ctx || this.muted || this.musicVolume <= 0.001) return;
     try {
       const now = ctx.currentTime;
       const src = ctx.createBufferSource();
@@ -235,7 +741,7 @@ class SoundEngine {
   }
 
   public playVoiceBlip(voice: SpeakerVoice = 'narrator'): void {
-    if (this.muted) return;
+    if (this.muted || this.sfxVolume <= 0.001) return;
     switch (voice) {
       case 'toriel':
         this.playTone(240 + Math.random() * 25, 0.045, 'triangle', 0.055);
@@ -373,34 +879,33 @@ class SoundEngine {
     this.playTone(96, 0.2, 'sawtooth', 0.09, 38);
   }
 
-  private stopMusicLoop(): void {
-    if (this.stepTimer !== null) {
-      window.clearInterval(this.stepTimer);
-      this.stepTimer = null;
+  // === FALLBACK LEGADO (usado somente quando o arquivo externo .ogg/.mp3 não estiver presente) ===
+
+  private startLegacyFallbackSynth(requestedTrack: Exclude<MusicTrack, 'none'>): void {
+    const track = resolveLegacyFallback(requestedTrack);
+    if (track === 'none' || this.muted || typeof window === 'undefined') {
+      this.playbackSource = 'none';
+      return;
     }
-  }
 
-  public playMusic(track: MusicTrack): void {
-    if (this.currentTrack === track && this.stepTimer !== null) return;
-    this.currentTrack = track;
-    this.stopMusicLoop();
-    if (this.muted || track === 'none' || typeof window === 'undefined') return;
-
+    this.playbackSource = 'fallback_synth';
     this.stepIndex = 0;
 
-    // Restaura ganho mestre ao iniciar nova trilha após um fadeToSilence
+    // Restaura ganho mestre respeitando musicVolume atual
     if (this.ctx && this.musicMaster) {
       try {
         const now = this.ctx.currentTime;
         this.musicMaster.gain.cancelScheduledValues(now);
-        this.musicMaster.gain.setValueAtTime(1, now);
+        this.musicMaster.gain.setValueAtTime(Math.max(0.0001, this.musicVolume), now);
       } catch {
         // Ignore
       }
     }
 
-    // Faixas e assinaturas originais
-    const patterns: Record<Exclude<MusicTrack, 'none'>, { tempoMs: number; notes: number[]; wave: OscillatorType; vol: number }> = {
+    const patterns: Record<
+      Exclude<LegacyMusicTrack, 'none'>,
+      { tempoMs: number; notes: number[]; wave: OscillatorType; vol: number }
+    > = {
       ruins: {
         tempoMs: 280,
         wave: 'triangle',
@@ -585,21 +1090,21 @@ class SoundEngine {
 
     const p = patterns[track];
 
-    // REGRA ABSOLUTA: a música de Blue Genocida permanece 100% idêntica ao original
-    // (monofônica, square crua, sem filtro, sem harmonia, sem baixo, sem bateria).
+    // Fallback legado de blue_boss preservado enquanto audio/blue_boss.(ogg|mp3) não é fornecido.
+    // Assim que o arquivo externo for adicionado em public/audio/, o motor reproduzirá a composição completa de 5 seções.
     if (track === 'blue_boss') {
       this.stepTimer = window.setInterval(() => {
         if (this.muted) return;
         const freq = p.notes[this.stepIndex % p.notes.length];
         this.stepIndex++;
         if (freq > 0) {
-          this.playTone(freq, (p.tempoMs / 1000) * 0.85, p.wave, p.vol);
+          this.playTone(freq, (p.tempoMs / 1000) * 0.85, p.wave, p.vol, undefined, true);
         }
       }, p.tempoMs);
       return;
     }
 
-    const drumTracks = new Set<MusicTrack>([
+    const drumTracks = new Set<LegacyMusicTrack>([
       'battle',
       'boss',
       'zack',
@@ -613,7 +1118,7 @@ class SoundEngine {
       'asriel_hopes',
       'credits',
     ]);
-    const ambientTracks = new Set<MusicTrack>([
+    const ambientTracks = new Set<LegacyMusicTrack>([
       'home',
       'tense',
       'true_lab',
@@ -624,7 +1129,7 @@ class SoundEngine {
       'gaster',
       'grillbys',
     ]);
-    const intenseTracks = new Set<MusicTrack>([
+    const intenseTracks = new Set<LegacyMusicTrack>([
       'boss',
       'undyne',
       'core',
@@ -634,8 +1139,7 @@ class SoundEngine {
       'mettaton',
       'muffet',
     ]);
-    // Motivo original "Fissura" (quinta + terça menor sutil em oitava superior) para dar identidade própria a Shatteredtale
-    const fissuraCounter: Partial<Record<MusicTrack, number[]>> = {
+    const fissuraCounter: Partial<Record<LegacyMusicTrack, number[]>> = {
       ruins: [0, 493.88, 0, 587.33, 0, 523.25, 0, 493.88],
       snowdin: [0, 587.33, 0, 739.99, 0, 659.25, 0, 587.33],
       waterfall: [0, 329.63, 0, 440.0, 0, 392.0, 0, 329.63],
@@ -658,10 +1162,15 @@ class SoundEngine {
       this.stepIndex++;
 
       if (freq > 0) {
-        // Voz principal aquecida com filtro low-pass e envelope suave
-        this.playPolyVoice(freq, stepSec * (isAmbient ? 1.55 : 0.92), p.wave, p.vol * 0.95, leadCutoff, isAmbient ? 0.045 : 0.01);
+        this.playPolyVoice(
+          freq,
+          stepSec * (isAmbient ? 1.55 : 0.92),
+          p.wave,
+          p.vol * 0.95,
+          leadCutoff,
+          isAmbient ? 0.045 : 0.01
+        );
 
-        // Dobra em harmonia sutil (oitava/quinta) para encorpar o arranjo sem saturar
         if (isAmbient && idx % 2 === 0) {
           this.playPolyVoice(freq * 1.5, stepSec * 2.1, 'sine', p.vol * 0.28, 1100, 0.08, -4);
         } else if (isIntense && idx % 2 === 0) {
@@ -669,7 +1178,6 @@ class SoundEngine {
         }
       }
 
-      // Contramelodia autoral "Fissura" nos mapas centrais
       if (counterSeq && idx % 2 === 1) {
         const cf = counterSeq[Math.floor(idx / 2) % counterSeq.length];
         if (cf > 0) {
@@ -677,11 +1185,17 @@ class SoundEngine {
         }
       }
 
-      // Baixo em pulso nos tempos fortes
       if (!isAmbient && idx % 4 === 0) {
         const root = p.notes[idx % p.notes.length] || p.notes[0];
         if (root > 0) {
-          this.playPolyVoice(root * 0.25 < 55 ? root * 0.5 : root * 0.25, stepSec * 2.8, 'triangle', p.vol * 0.72, 420, 0.018);
+          this.playPolyVoice(
+            root * 0.25 < 55 ? root * 0.5 : root * 0.25,
+            stepSec * 2.8,
+            'triangle',
+            p.vol * 0.72,
+            420,
+            0.018
+          );
         }
       } else if (isAmbient && idx % 8 === 0) {
         const padRoot = p.notes[idx % p.notes.length] || p.notes[0];
@@ -690,7 +1204,6 @@ class SoundEngine {
         }
       }
 
-      // Percussão leve apenas em faixas ativas e batalhas
       if (hasDrums) {
         if (idx % 4 === 0) this.playKick(isIntense ? 0.042 : 0.03);
         if (idx % 2 === 1) this.playHat(isIntense ? 0.014 : 0.009, 0.035);

@@ -20,6 +20,7 @@ import { canUnlockSnowdinTraining, getStoryRouteTone as routeTone } from './rule
 import { applyZack } from './zackPuzzles';
 import { gateSpare } from './spareProgress';
 import { audio } from './audio';
+import { resolveBattleMusic, resolveEventMusic, resolveRoomAmbientMusic } from './musicManifest';
 import {
   BLUE_CHECK_REPLY,
   BLUE_DIALOGUES,
@@ -485,6 +486,9 @@ export class ShatteredtaleEngine {
       stats: { ...this.stats },
       inventoryCount: this.inventory.length,
       muted: audio.isMuted(),
+      musicVolume: audio.getMusicVolume(),
+      sfxVolume: audio.getSfxVolume(),
+      currentTrack: audio.getActiveTrack(),
       hasSave: save !== null,
       saveSummary: save
         ? (() => {
@@ -1310,6 +1314,20 @@ export class ShatteredtaleEngine {
   public toggleMute(): void {
     audio.toggleMute();
     this.emitSnapshot();
+  }
+
+  public setMusicVolume(volume: number): void {
+    audio.setMusicVolume(volume);
+    this.emitSnapshot();
+  }
+
+  public setSfxVolume(volume: number): void {
+    audio.setSfxVolume(volume);
+    this.emitSnapshot();
+  }
+
+  public unlockAudio(): void {
+    audio.unlock();
   }
 
   // Input handlers
@@ -2293,38 +2311,39 @@ export class ShatteredtaleEngine {
     const room = this.rooms[this.roomId];
     if (!room) return;
     if (this.mode === 'cutscene' && this.cutscene) {
+      audio.clearSceneTrack('dialogue');
+      audio.clearSceneTrack('battle');
+      audio.clearSceneTrack('direct');
       if (this.cutscene.kind === 'asriel_hug' || this.cutscene.kind === 'asriel_reunion_barrier') {
-        audio.playMusic('his_theme');
+        audio.pushSceneTrack('his_theme', 'cutscene');
       } else if (this.cutscene.kind === 'surface_sunset') {
-        audio.playMusic('surface_sunset');
+        audio.pushSceneTrack('surface_sunset', 'cutscene');
       } else if (this.cutscene.kind === 'credits') {
-        audio.playMusic('credits');
+        audio.pushSceneTrack('credits', 'cutscene');
       } else if (this.cutscene.kind === 'genocide_chara') {
-        audio.playMusic('chara_void');
+        audio.pushSceneTrack('chara_void', 'cutscene');
       } else {
-        audio.playMusic('tense');
+        audio.pushSceneTrack('tense', 'cutscene', { layer: 'cutscene' });
       }
       return;
     }
     if (this.mode === 'battle') {
-      if (this.battle?.showKind) audio.playMusic('mettaton');
-      else if (this.battle?.enemyId === 'toriel_boss') audio.playMusic('boss');
-      else if (this.battle?.enemyId === 'zack_boss') audio.playMusic('zack');
-      else if (this.battle?.enemyId === 'undyne_boss') audio.playMusic('undyne');
-      else if (this.battle?.enemyId === 'royal_guards' || this.battle?.enemyId === 'mettaton_boss')
-        audio.playMusic('mettaton');
-      else if (this.battle?.enemyId === 'mettaton_neo') audio.playMusic('tense');
-      else if (this.battle?.enemyId === 'muffet_boss') audio.playMusic('muffet');
-      else if (this.battle?.enemyId === 'blue_boss') audio.playMusic('blue_boss');
-      else if (this.battle?.enemyId === 'asgore_boss') audio.playMusic('asgore');
-      else if (this.battle?.enemyId === 'omega_flowey_boss') audio.playMusic('omega_flowey');
-      else if (this.battle?.enemyId === 'asriel_boss') audio.playMusic('asriel_hopes');
-      else if (this.battle?.enemyId === 'amalgamate_endogeny') audio.playMusic('true_lab');
-      else if (this.battle?.enemyId === 'flowey_tutorial') audio.playMusic('flowey');
-      else audio.playMusic('battle');
+      audio.clearSceneTrack('dialogue');
+      audio.clearSceneTrack('cutscene');
+      audio.clearSceneTrack('direct');
+      const track = resolveBattleMusic({
+        enemyId: this.battle?.enemyId,
+        showKind: this.battle?.showKind,
+        undying: this.battle?.undying,
+        asrielPhase: this.battle?.asrielPhase,
+      });
+      audio.pushSceneTrack(track, 'battle');
       return;
     }
-    audio.playMusic(room.music);
+    audio.clearSceneTrack('battle');
+    audio.clearSceneTrack('cutscene');
+    audio.clearSceneTrack('direct');
+    audio.setAmbient(resolveRoomAmbientMusic(this.roomId, room.music, this.flags));
   }
 
   // Dialogue system
@@ -2349,6 +2368,10 @@ export class ShatteredtaleEngine {
       this.surpriseOverlayTimer = 1.45;
       audio.playHurt();
     }
+    const eventMusic = resolveEventMusic(eventId, this.flags);
+    if (eventMusic) {
+      audio.pushSceneTrack(eventMusic, 'dialogue');
+    }
     this.startDialogue(lines);
   }
 
@@ -2365,6 +2388,7 @@ export class ShatteredtaleEngine {
   private updateDialogue(dt: number): void {
     const line = this.dialogueQueue[this.dialogueIdx];
     if (!line) {
+      audio.clearSceneTrack('dialogue');
       this.mode = 'overworld';
       this.emitSnapshot();
       return;
@@ -2451,6 +2475,7 @@ export class ShatteredtaleEngine {
       this.dialogueQueue = [];
       this.activeDialogueEventId = '';
       if (this.mode === 'dialogue') {
+        audio.clearSceneTrack('dialogue');
         this.mode = 'overworld';
         this.emitSnapshot();
       }
@@ -5281,7 +5306,7 @@ export class ShatteredtaleEngine {
           b.mood = 'normal';
           b.messageText = '* UNDYNE THE UNDYING bloqueia o caminho. Ela não vai cair.';
           this.flags.seenScenes = `${this.flags.seenScenes ?? ''},undying`;
-          audio.playMusic('undyne');
+          audio.pushSceneTrack('undyne_undying', 'battle');
           b.subPhase = 'menu';
         }
         break;
@@ -5753,6 +5778,7 @@ export class ShatteredtaleEngine {
             if (b.asrielPhase === 1 && b.turnNumber >= 5) {
               b.asrielPhase = 2;
               b.mood = 'angel';
+              audio.pushSceneTrack('asriel_phase2', 'battle');
               b.flavorText = '* O ar se rasga! Asriel Dreemurr assume sua Forma Final — o Anjo da Morte!';
             } else if (b.asrielPhase === 2 && b.turnNumber >= 8) {
               b.asrielPhase = 3;

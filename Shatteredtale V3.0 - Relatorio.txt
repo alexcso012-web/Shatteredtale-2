@@ -1,0 +1,241 @@
+================================================================
+SHATTEREDTALE V3.0 — RELATÓRIO DA RECONSTRUÇÃO MUSICAL
+================================================================
+
+1. IDENTIFICAÇÃO DA VERSÃO
+----------------------------------------------------------------
+- Versão anterior: V2.3
+- Versão atual: V3.0 (package.json: 3.0.0)
+- Escopo: Arquitetura de trilha sonora, manifesto musical, motor
+  híbrido de reprodução, leitmotifs originais, controles de
+  volume/mudo e documentação de prompts para Lyria 4.
+- Fora de escopo (preservado): mapas, puzzles, textos de diálogo,
+  regras de batalha e mecânicas de gameplay.
+
+2. SITUAÇÃO DO GOOGLE LYRIA (lyria-4)
+----------------------------------------------------------------
+- Variável GEMINI_API_KEY presente no ambiente: NÃO.
+- Fluxo de chave paga para lyria-4: RECUSADO pelo usuário.
+- Arquivos .mp3/.ogg gerados automaticamente: NENHUM (0/63).
+- Postura adotada: nenhuma música falsa ou loop de oscilador foi
+  apresentado como composição final. O motor V3.0 está pronto para
+  carregar automaticamente faixas reais colocadas em public/audio/
+  (ou ./audio/ ao lado de Shatteredtale V3.0.html), usando o
+  sintetizador legado V2.3 apenas como fallback seguro enquanto
+  os arquivos externos não forem importados.
+
+3. RESUMO DA AUDITORIA MUSICAL (V2.3 -> V3.0)
+----------------------------------------------------------------
+- Faixas legadas na V2.3: 31 IDs (100% Web Audio sintetizador simples).
+- Faixas catalogadas na V3.0: 63 entradas únicas no manifesto.
+- Famílias de leitmotifs originais: 13.
+- Principais lacunas corrigidas na arquitetura:
+  * Blue fora do Genocídio ganhou tema próprio separado de blue_boss.
+  * Zack, Undyne, Toriel, Gaster, Alphys e Flowey ganharam temas de
+    aparição/interação separados das batalhas.
+  * Undyne the Undying, Mettaton Show, Mettaton EX e Mettaton NEO
+    foram desmembrados em faixas independentes.
+  * Elites do CORE (Final Froggit, Knight Knight, Madjick), Guardas
+    Reais, Endogeny, Napstablook e Asriel Fase 2+ ganharam IDs próprios.
+  * Salas que compartilhavam home/town (Pousada de Snowdin, Casa dos
+    Irmãos, Casa da Undyne, Vila Temmie, MTT Resort) foram separadas.
+  * Atmosfera dedicada para regiões evacuadas no Genocídio.
+
+4. ARQUITETURA DO NOVO MOTOR DE ÁUDIO (src/game/audio.ts)
+----------------------------------------------------------------
+- Reprodução híbrida: tenta ./audio/<id>.ogg, depois ./audio/<id>.mp3
+  e cai no sintetizador legado apenas se o arquivo não existir.
+- Cache de URLs ausentes: evita spam de requisições 404 ou erros.
+- Pilha de camadas com prioridade:
+  ambient (1) < character (2) < cutscene (3) < battle (4) < boss (5) < ending (6).
+- Trocas de sala (setAmbient) não interrompem músicas de personagem,
+  cutscene ou batalha ativas.
+- Prevenção de reprodução dupla: pausa/limpa a faixa anterior antes
+  de iniciar uma nova.
+- Suporte a fade-in, fade-out, loopStart/loopEnd e faixas não-looping.
+- Volumes independentes (musicVolume e sfxVolume) e mute persistidos
+  em localStorage (shatteredtale_audio_prefs_v3).
+- Desbloqueio automático de áudio mobile no primeiro gesto de toque.
+
+5. CONTROLES DE INTERFACE ADICIONADOS
+----------------------------------------------------------------
+- Modal de Pausa (GameModals.tsx): controles deslizantes em pt-BR
+  para "Volume da Música" e "Volume dos Efeitos", além do botão Ligar/
+  Desligar Áudio.
+- Tela Inicial (TitleScreen.tsx): subtítulo atualizado com V3.0.
+- HTML (index.html): <title> e meta description sincronizados.
+- metadata.json: nome preservado sem renomear.
+
+6. LEITMOTIFS ORIGINAIS
+----------------------------------------------------------------
+- Motivo da Fissura / Frisk: Frisk, Ruínas, New Home, Desfecho | Ré menor / Ré dórico (recorrente em sextas abertas)
+- Identidade de Blue (Fora do Genocídio): Blue Natsuki — encontros, Grillby’s, caverna dos desejos, casa dos irmãos | Fá lídio / Lá menor suave
+- Tema de Blue Genocida (Julgamento): Batalha Genocida de Blue (blue_boss) exclusivamente | Dó# menor / Frígio dominante (escala tensa e trágica)
+- Motivo de Zack: Zack — aparições, puzzles, cozinha em Waterfall, batalha | Sol maior / Mi menor heroico
+- Motivo de Undyne: Undyne — emboscada, Pico, casa, encontro com Blue, Undying | Mi menor / Lá menor épico
+- Motivo de Toriel: Toriel — casa, cuidados maternais, batalha protetora | Fá maior / Ré menor melancólico
+- Motivo de Gaster (Limbo): Gaster — aparição, partida de xadrez, Limbo | Atonal cromático sobre pedal de Si bemol
+- Motivo de Flowey: Flowey — tutorial, aparições sombrias, Omega Flowey | Dó maior infantil distorcendo para Ré bemol menor dissonante
+- Motivo de Mettaton: Mettaton — shows de TV, EX, NEO | Lá menor disco / Mi menor industrial
+- Motivo de Muffet: Muffet — confronto nas teias de Hotland | Mi menor harmônico
+- Motivo de Alphys: Alphys — laboratório, encontros nervosos, apoio no CORE | Dó maior / Lá menor tímido
+- Motivo de Asgore: Asgore — trono, batalha final na Barreira | Si menor nobre
+- Motivo de Asriel: Asriel — batalha final, forma final, reencontro e memória | Sol maior / Dó maior luminoso
+
+7. PRIORIDADE MÁXIMA — BLUE GENOCIDA (blue_boss)
+----------------------------------------------------------------
+- Estrutura especificada em AUDIO_PROMPTS_LYRIA4.md (4m30s, 156 BPM,
+  C# menor / Frígio dominante, zero semelhança com Megalovania):
+  1) Introdução (0:00-0:28)
+  2) Desenvolvimento (0:28-1:15)
+  3) Aumento de intensidade (1:15-2:10)
+  4) Clímax (2:10-3:30)
+  5) Seção final / fechamento (3:30-4:30) com loopStart em 14.0s.
+- Blue fora do Genocídio usa família separada (blue_non_genocide).
+- Fallback legado isolado em "if (track === 'blue_boss')" preservado
+  até que public/audio/blue_boss.(ogg|mp3) seja importado.
+
+8. TABELA COMPLETA DE FAIXAS DO MANIFESTO V3.0
+----------------------------------------------------------------
+[ruins] Ecos das Ruínas | cat=region | camada=ambient | loop=sim | alvo=160s | 92 BPM | D minor | legado=ruins | status=pendente_externo
+[home] Lareira de Toriel | cat=locale | camada=ambient | loop=sim | alvo=150s | 78 BPM | F major | legado=home | status=pendente_externo
+[tense] Silêncio Antes da Porta | cat=atmosphere | camada=ambient | loop=sim | alvo=120s | 70 BPM | A minor | legado=tense | status=pendente_externo
+[snowdin] Trilha de Snowdin | cat=region | camada=ambient | loop=sim | alvo=155s | 112 BPM | G major | legado=snowdin | status=pendente_externo
+[town] Vila sob a Neve | cat=locale | camada=ambient | loop=sim | alvo=165s | 108 BPM | C major | legado=town | status=pendente_externo
+[snowdin_inn] Pousada de Snowdin | cat=locale | camada=ambient | loop=sim | alvo=120s | 84 BPM | Eb major | legado=home | status=pendente_externo
+[grillbys] Brasas do Grillby’s | cat=locale | camada=ambient | loop=sim | alvo=150s | 88 BPM | D minor | legado=grillbys | status=pendente_externo
+[brothers_house] Casa dos Irmãos Natsuki | cat=locale | camada=ambient | loop=sim | alvo=145s | 98 BPM | F major | legado=home | status=pendente_externo
+[undyne_house] Casa da Capitã | cat=locale | camada=ambient | loop=sim | alvo=140s | 104 BPM | E minor | legado=town | status=pendente_externo
+[waterfall] Cavernas de Waterfall | cat=region | camada=ambient | loop=sim | alvo=185s | 82 BPM | A minor | legado=waterfall | status=pendente_externo
+[temmie_village] Vila Temmie | cat=locale | camada=ambient | loop=sim | alvo=110s | 128 BPM | Bb major | legado=town | status=pendente_externo
+[hotland] Forjas de Hotland | cat=region | camada=ambient | loop=sim | alvo=170s | 118 BPM | C minor | legado=hotland | status=pendente_externo
+[lab] Laboratório da Dra. Alphys | cat=locale | camada=ambient | loop=sim | alvo=140s | 114 BPM | A minor | legado=lab | status=pendente_externo
+[mtt_resort] Lobby do MTT Resort | cat=locale | camada=ambient | loop=sim | alvo=155s | 102 BPM | G minor | legado=town | status=pendente_externo
+[core] Coração do CORE | cat=region | camada=ambient | loop=sim | alvo=190s | 132 BPM | D minor | legado=core | status=pendente_externo
+[true_lab] Subsolo de Determinação | cat=region | camada=ambient | loop=sim | alvo=175s | 64 BPM | C minor | legado=true_lab | status=pendente_externo
+[new_home] Caminhos de New Home | cat=region | camada=ambient | loop=sim | alvo=200s | 86 BPM | F major | legado=new_home | status=pendente_externo
+[judgement] Salão do Julgamento | cat=region | camada=ambient | loop=sim | alvo=170s | 72 BPM | D minor | legado=judgement | status=pendente_externo
+[genocide_ambient] Ecos Vazios (Rota Genocida) | cat=atmosphere | camada=ambient | loop=sim | alvo=180s | 56 BPM | C# minor | legado=tense | status=pendente_externo
+[blue_appearance] Entrada de Blue Natsuki | cat=appearance | camada=character | loop=nao | alvo=26s | 94 BPM | A minor | legado=tense | status=pendente_externo
+[blue_theme] Blue Natsuki — Entre Fissuras | cat=character | camada=character | loop=sim | alvo=150s | 96 BPM | F lydian | legado=grillbys | status=pendente_externo
+[blue_calm] Blue — Pausa no Silêncio | cat=character | camada=character | loop=sim | alvo=135s | 76 BPM | A minor | legado=home | status=pendente_externo
+[blue_emotional] Blue — Peso da Memória | cat=character | camada=character | loop=sim | alvo=160s | 68 BPM | D minor | legado=tense | status=pendente_externo
+[zack_appearance] Chegada de Zack! | cat=appearance | camada=character | loop=nao | alvo=22s | 132 BPM | G major | legado=snowdin | status=pendente_externo
+[zack_chill] Zack — Aulas e Puzzles | cat=character | camada=character | loop=sim | alvo=130s | 120 BPM | G major | legado=town | status=pendente_externo
+[zack_emotional] Zack — Cachecol na Neve | cat=character | camada=character | loop=sim | alvo=135s | 74 BPM | E minor | legado=tense | status=pendente_externo
+[undyne_appearance] Sombra da Capitã | cat=appearance | camada=character | loop=nao | alvo=25s | 124 BPM | E minor | legado=tense | status=pendente_externo
+[undyne_chase] Pico da Perseguição | cat=appearance | camada=character | loop=sim | alvo=115s | 146 BPM | E minor | legado=undyne | status=pendente_externo
+[toriel_theme] Cuidado Materno | cat=character | camada=character | loop=sim | alvo=145s | 80 BPM | F major | legado=home | status=pendente_externo
+[gaster_appearance] Fenda do Limbo | cat=appearance | camada=character | loop=nao | alvo=28s | 60 BPM | Bb chromatic | legado=gaster | status=pendente_externo
+[gaster] Partida no Limbo | cat=character | camada=character | loop=sim | alvo=165s | 78 BPM | Bb chromatic | legado=gaster | status=pendente_externo
+[alphys_theme] Dra. Alphys em Ação | cat=character | camada=character | loop=sim | alvo=130s | 122 BPM | C major | legado=lab | status=pendente_externo
+[flowey] Seu Melhor Amigo? | cat=character | camada=character | loop=sim | alvo=105s | 126 BPM | C major | legado=flowey | status=pendente_externo
+[flowey_menace] Pétalas Sem Alma | cat=character | camada=character | loop=sim | alvo=115s | 84 BPM | Db minor | legado=tense | status=pendente_externo
+[frisk_theme] Determinação | cat=character | camada=cutscene | loop=sim | alvo=140s | 88 BPM | D dorian | legado=new_home | status=pendente_externo
+[date] Terraço ao Entardecer | cat=locale | camada=ambient | loop=sim | alvo=140s | 92 BPM | E major | legado=date | status=pendente_externo
+[blue_undyne_date] Entre Lanças e Estrelas | cat=cutscene | camada=cutscene | loop=sim | alvo=165s | 100 BPM | G major | legado=date | status=pendente_externo
+[battle] Confronto no Subterrâneo | cat=battle | camada=battle | loop=sim | alvo=120s | 138 BPM | E minor | legado=battle | status=pendente_externo
+[napstablook_theme] Melodia Fantasmagórica | cat=battle | camada=battle | loop=sim | alvo=125s | 112 BPM | F# minor | legado=battle | status=pendente_externo
+[toriel_battle] Coração em Chamas | cat=boss | camada=boss | loop=sim | alvo=165s | 142 BPM | D minor | legado=boss | status=pendente_externo
+[boss] Duelo Decisivo (Legado) | cat=boss | camada=boss | loop=sim | alvo=140s | 140 BPM | D minor | legado=boss | status=pendente_externo
+[zack] Marcha do Futuro Guarda! | cat=boss | camada=boss | loop=sim | alvo=165s | 148 BPM | G major | legado=zack | status=pendente_externo
+[undyne] Lança da Justiça | cat=boss | camada=boss | loop=sim | alvo=175s | 158 BPM | E minor | legado=undyne | status=pendente_externo
+[undyne_undying] Determinação Inquebrável | cat=boss | camada=boss | loop=sim | alvo=210s | 166 BPM | F minor | legado=undyne | status=pendente_externo
+[royal_guards_battle] Guarda Real em Formação | cat=elite | camada=battle | loop=sim | alvo=140s | 144 BPM | C minor | legado=mettaton | status=pendente_externo
+[muffet] Valsa de Seda Carmim | cat=boss | camada=boss | loop=sim | alvo=165s | 146 BPM | E harmonic minor | legado=muffet | status=pendente_externo
+[mettaton_show] No Ar com Mettaton! | cat=boss | camada=boss | loop=sim | alvo=150s | 130 BPM | A minor | legado=mettaton | status=pendente_externo
+[mettaton_ex_boss] Estrela do CORE (Mettaton EX) | cat=boss | camada=boss | loop=sim | alvo=205s | 136 BPM | B minor | legado=mettaton | status=pendente_externo
+[mettaton_neo] Refletor Apagado (Mettaton NEO) | cat=boss | camada=boss | loop=sim | alvo=135s | 128 BPM | E minor | legado=tense | status=pendente_externo
+[mettaton] Espetáculo Mettaton (Legado) | cat=boss | camada=boss | loop=sim | alvo=150s | 132 BPM | A minor | legado=mettaton | status=pendente_externo
+[final_froggit_battle] Sábio do Núcleo | cat=elite | camada=battle | loop=sim | alvo=135s | 134 BPM | D minor | legado=battle | status=pendente_externo
+[knight_knight_battle] Alabarda de Estrelas | cat=elite | camada=battle | loop=sim | alvo=140s | 138 BPM | B minor | legado=battle | status=pendente_externo
+[madjick_battle] Orbes do Arcano | cat=elite | camada=battle | loop=sim | alvo=140s | 140 BPM | G minor | legado=battle | status=pendente_externo
+[endogeny_battle] Amálgama no Escuro | cat=elite | camada=battle | loop=sim | alvo=150s | 108 BPM | F minor | legado=true_lab | status=pendente_externo
+[blue_boss] Veredito da Fissura (Blue Genocida) | cat=boss | camada=boss | loop=sim | alvo=270s | 156 BPM | C# minor | legado=blue_boss | status=pendente_externo
+[asgore] Peso da Coroa | cat=boss | camada=boss | loop=sim | alvo=215s | 132 BPM | B minor | legado=asgore | status=pendente_externo
+[omega_flowey] Jardim do Pesadelo | cat=boss | camada=boss | loop=sim | alvo=210s | 162 BPM | D chromatic | legado=omega_flowey | status=pendente_externo
+[asriel_hopes] Céu Estilhaçado | cat=boss | camada=boss | loop=sim | alvo=225s | 152 BPM | G major | legado=asriel_hopes | status=pendente_externo
+[asriel_phase2] Salve Cada Alma | cat=boss | camada=boss | loop=sim | alvo=220s | 158 BPM | A major | legado=asriel_hopes | status=pendente_externo
+[his_theme] Memória que Restou | cat=ending | camada=ending | loop=sim | alvo=175s | 74 BPM | G major | legado=his_theme | status=pendente_externo
+[surface_sunset] Horizonte Sem Barreira | cat=ending | camada=ending | loop=sim | alvo=185s | 84 BPM | E major | legado=surface_sunset | status=pendente_externo
+[credits] Última Fissura (Créditos) | cat=ending | camada=ending | loop=nao | alvo=210s | 118 BPM | C major | legado=credits | status=pendente_externo
+[chara_void] Depois do Fim | cat=ending | camada=ending | loop=sim | alvo=150s | 52 BPM | C minor | legado=chara_void | status=pendente_externo
+
+9. ARQUIVOS CRIADOS E MODIFICADOS
+----------------------------------------------------------------
+Criados:
+- src/game/musicManifest.ts
+- src/game/musicSystem.test.ts
+- AUDIO_PROMPTS_LYRIA4.md
+- public/audio/README.md
+- Shatteredtale V3.0.html
+- Shatteredtale V3.0.zip
+- Shatteredtale V3.0 - Relatorio.txt
+Modificados:
+- src/game/audio.ts (motor híbrido V3.0)
+- src/game/types.ts (campos opcionais de áudio em EngineSnapshot)
+- src/game/engine.ts (ganchos musicais mínimos e controles de volume)
+- src/components/GameModals.tsx (sliders de volume)
+- src/components/TitleScreen.tsx (indicação V3.0)
+- src/App.tsx (unlock mobile e callbacks de volume)
+- index.html e package.json (versão 3.0.0)
+- jogar/Shatteredtale.html (sincronizado com V3.0)
+
+10. PRESERVAÇÃO DO BLUE GENOCIDA (SHA-256 ANTES vs DEPOIS)
+----------------------------------------------------------------
+src/game/blueBattle.ts
+  ANTES : 81b6450f1eae66f98dd7cdf493eb6c750cb04fe0827d1a1cb750523ea0b45708
+  DEPOIS: 81b6450f1eae66f98dd7cdf493eb6c750cb04fe0827d1a1cb750523ea0b45708 (IDÊNTICO)
+src/game/blueFairness.test.ts
+  ANTES : 8c175e3d2fe34954fac9b400d1c537c17f4601e385605792eae5e0d795829e10
+  DEPOIS: 8c175e3d2fe34954fac9b400d1c537c17f4601e385605792eae5e0d795829e10 (IDÊNTICO)
+src/game/data/newHomeDialogues.ts
+  ANTES : 5414ca0caf7646c32419832b3e517881db808926e341f14f0e47509660ab270c
+  DEPOIS: 5414ca0caf7646c32419832b3e517881db808926e341f14f0e47509660ab270c (IDÊNTICO)
+src/game/arsenal.ts
+  ANTES : b7b9e78c5f99767b080ebea3c6978f4cc845887f1168418675012eeb75322811
+  DEPOIS: b7b9e78c5f99767b080ebea3c6978f4cc845887f1168418675012eeb75322811 (IDÊNTICO)
+src/game/difficulty.ts
+  ANTES : 73a1341b8f97c88bb9b36523096569bd5d7a3646c1182bfa98c40522cfaf2376
+  DEPOIS: 73a1341b8f97c88bb9b36523096569bd5d7a3646c1182bfa98c40522cfaf2376 (IDÊNTICO)
+
+11. HASHES DOS ARQUIVOS DE ÁUDIO, ENGINE E STANDALONE
+----------------------------------------------------------------
+- src/game/audio.ts        : 1506cbaac08e54808254c356f4b4034420518a952a6b55df4e753f5b3271d7ae
+- src/game/musicManifest.ts: fe49c3894321f04b9b14bec69806a749b0167378bd7930ed57daa313eb61539f
+- src/game/engine.ts       : 3395e5e8db3c0bb088c2e136da9e2ac21403efdcba03779659b9c4994560e1c6
+- Shatteredtale V3.0.html  : 3770c17794817efa8e7f6a7b377e4531a9b58b0b34d36c832dc0823ffb124bb1
+- jogar/Shatteredtale.html : 3770c17794817efa8e7f6a7b377e4531a9b58b0b34d36c832dc0823ffb124bb1
+
+12. VERIFICAÇÃO E TESTES (CLASSIFICAÇÃO HONESTA)
+----------------------------------------------------------------
+- [Teste automatizado] npx tsx --test src/game/*.test.ts src/game/maps/*.test.ts -> 112/112 aprovados.
+- [Teste automatizado] npm run lint (tsc --noEmit) -> 0 erros.
+- [Teste automatizado] Build Vite (compile_applet) -> concluído sem erros.
+- [Testado em execução] node build-standalone.mjs -> gerou HTML único de 1.233.164 bytes.
+- [Inspeção estática] Revisão das chamadas de prioridade em engine.ts e preservação de Blue Genocida.
+- [Não verificado] Audição real em navegador/caixa de som (ambiente sem dispositivo de áudio e sem faixas Lyria geradas).
+- [Não verificado] Reprodução real em smartphone físico (desbloqueio implementado via pointerdown/touchstart).
+
+13. LIMITAÇÕES ATUAIS
+----------------------------------------------------------------
+- As 63 composições instrumentais externas (.ogg/.mp3) estão pendentes
+  porque a chave paga de API para Lyria 4 não foi habilitada.
+- Sem esses arquivos, o jogo toca o sintetizador legado V2.3 como fallback.
+
+14. COMO CONCLUIR A IMPORTAÇÃO DAS MÚSICAS REAIS
+----------------------------------------------------------------
+1. Abra AUDIO_PROMPTS_LYRIA4.md e gere cada faixa começando por
+   blue_boss, blue_theme, undyne_undying, mettaton_ex_boss e regions.
+2. Salve como .ogg (preferencial) ou .mp3 em public/audio/ no projeto
+   ou em ./audio/ ao lado de Shatteredtale V3.0.html.
+3. O jogo detecta e carrega automaticamente cada arquivo sem exigir
+   alterações no código.
+4. Guia de normalização com ffmpeg disponível em public/audio/README.md.
+
+15. CONCLUSÃO
+----------------------------------------------------------------
+Shatteredtale V3.0 entrega a infraestrutura musical definitiva,
+manifesto completo com 63 faixas e 13 leitmotifs, controles de volume
+independentes, preservação total do Blue Genocida e documentação
+completa para importação direta das composições instrumentais reais.

@@ -852,6 +852,9 @@ export interface EngineSnapshot {
   stats: PlayerStats;
   inventoryCount: number;
   muted: boolean;
+  musicVolume?: number;
+  sfxVolume?: number;
+  currentTrack?: string;
   hasSave: boolean;
   saveSummary: {
     roomName: string;
