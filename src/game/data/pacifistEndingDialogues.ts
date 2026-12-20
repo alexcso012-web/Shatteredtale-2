@@ -17,7 +17,7 @@ export function getPacifistEndingEventDialogue(
         voice: 'narrator',
       },
       {
-        text: '* Tudo o que trouxe você até este instante respira devagar. Antes da Sala do Trono, há tempo para uma última pausa.',
+        text: '* Tudo o que trouxe você até este instante respira devagar. Diante de você, logo adiante, está a Barreira.',
         voice: 'narrator',
       },
     ];
@@ -229,6 +229,97 @@ export function getPacifistEndingEventDialogue(
           voice: 'dog',
         },
       ];
+
+    // --- V3.8: Humanos na superfície jogável (somente pós-Barreira na Verdadeira Pacifista) ---
+    case 'talk_surface_human_traveler':
+      return isTruePacifistEnding(flags) && flags.barrierBroken
+        ? [
+            {
+              text: '* Moradora Humana: "Eu subi a trilha só para ver o pôr do sol e dei de cara com uma cidade inteira saindo da montanha! Confesso que tomei um susto... mas vocês parecem gente muito boa."',
+              speaker: 'Clara (Caminhante)',
+              voice: 'monster',
+            },
+          ]
+        : null;
+
+    case 'talk_surface_human_cautious':
+      return isTruePacifistEnding(flags) && flags.barrierBroken
+        ? [
+            {
+              text: '* Morador Cauteloso: "...Olha, ainda é meio estranho ver monstros de verdade tão perto da cidade. Mas ninguém aqui machucou ninguém... acho que vai dar pra aprender a conviver aos poucos."',
+              speaker: 'Mateus (Morador)',
+              voice: 'monster',
+            },
+          ]
+        : null;
+
+    case 'talk_surface_human_kid':
+      return isTruePacifistEnding(flags) && flags.barrierBroken
+        ? [
+            {
+              text: '* Criança Humana: "EI!! Esse garoto sem braços me mostrou uma corrida maluca até a árvore! Ele cai o tempo inteiro mas é MUITO rápido! Quer brincar com a gente?!"',
+              speaker: 'Léo (Criança)',
+              voice: 'kid',
+            },
+          ]
+        : null;
+
+    case 'talk_surface_mk_friends':
+      return isTruePacifistEnding(flags) && flags.barrierBroken
+        ? [
+            {
+              text: '* Monster Kid: "CARA!! Esse humano aqui é MUITO legal!! Ele não liga nem um pouco pra eu não ter braços e disse que amanhã a gente vai jogar futebol com a turma toda!"',
+              speaker: 'Monster Kid',
+              portrait: 'kid_excited',
+              voice: 'kid',
+            },
+          ]
+        : null;
+
+    case 'talk_surface_human_worker':
+      return isTruePacifistEnding(flags) && flags.barrierBroken
+        ? [
+            {
+              text: '* Guia Florestal: "Eu estava trazendo placas novas para o mirante quando aquele sujeito de armadura se ofereceu para carregar os postes sozinho! É... acho que temos ajuda de sobra."',
+              speaker: 'Rafael (Guia)',
+              voice: 'monster',
+            },
+          ]
+        : null;
+
+    case 'talk_surface_rg_human':
+      return isTruePacifistEnding(flags) && flags.barrierBroken
+        ? [
+            {
+              text: '* RG 01: "A gente combinou de ajudar o pessoal da montanha a arrumar as trilhas lá embaixo! Humanos são surpreendentemente legais quando não têm medo de armadura."',
+              speaker: 'Guarda Real',
+              portrait: 'rg01',
+              voice: 'guard',
+            },
+          ]
+        : null;
+
+    case 'talk_surface_human_family':
+      return isTruePacifistEnding(flags) && flags.barrierBroken
+        ? [
+            {
+              text: '* Mãe Humana: "Minha filha ficou encantada com as roupas daquela rainha alta ali em cima. Obrigada por deixar o dia de hoje tão calmo para todo mundo."',
+              speaker: 'Helena (Visitante)',
+              voice: 'monster',
+            },
+          ]
+        : null;
+
+    case 'talk_surface_human_curious':
+      return isTruePacifistEnding(flags) && flags.barrierBroken
+        ? [
+            {
+              text: '* Fotógrafa: "Não acredito que vim fotografar o horizonte e acabei registrando o momento mais histórico da humanidade... Você e seus amigos podem olhar para o Sol na próxima foto?"',
+              speaker: 'Sofia (Fotógrafa)',
+              voice: 'monster',
+            },
+          ]
+        : null;
 
     default:
       return null;

@@ -706,12 +706,17 @@ export interface StoryFlags {
   nhStoryMask: number;
   blueTorielMet: boolean;
   asrielLostSoulsMask: number;
+  // V3.8 Story Memory & consolidation flags
+  asrielLostSoulActsJson: string;
+  creditsCompleted: boolean;
+  surfaceHumanTalksMask: number;
   droppedItemsJson: string;
   [key: string]: boolean | number | string;
 }
 
 export interface SaveData {
   version: number;
+  slotId?: 'slot_1' | 'slot_2' | 'slot_3';
   roomId: RoomId;
   x: number;
   y: number;
@@ -720,6 +725,7 @@ export interface SaveData {
   inventory: string[];
   dimensionalBox?: string[];
   flags: StoryFlags;
+  memory?: import('./storyMemory').StoryMemoryData;
   playTimeSeconds: number;
   savedAtIso: string;
 }
@@ -1029,6 +1035,12 @@ export interface RoomObject {
   | 'guard_helper_npc'
   | 'resort_bellhop_npc'
   | 'music_spot'
+  | 'human_npc_0'
+  | 'human_npc_1'
+  | 'human_npc_2'
+  | 'human_npc_3'
+  | 'human_npc_4'
+  | 'human_npc_5'
   | 'none';
   hiddenIfFlag?: keyof StoryFlags;
   shownIfFlag?: keyof StoryFlags;

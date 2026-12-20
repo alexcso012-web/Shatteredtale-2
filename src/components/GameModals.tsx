@@ -11,6 +11,7 @@ interface GameModalsProps {
   onReturnToTitle: () => void;
   onContinueSave: () => void;
   onNewGame: () => void;
+  onOpenMemoryDebug?: () => void;
 }
 
 function formatDuration(sec: number): string {
@@ -32,6 +33,7 @@ export const GameModals: React.FC<GameModalsProps> = ({
   onReturnToTitle,
   onContinueSave,
   onNewGame,
+  onOpenMemoryDebug,
 }) => {
   if (snapshot.mode === 'paused') {
     return (
@@ -90,6 +92,15 @@ export const GameModals: React.FC<GameModalsProps> = ({
                 />
               </label>
             </div>
+            {onOpenMemoryDebug && (
+              <button
+                type="button"
+                onClick={onOpenMemoryDebug}
+                className="cursor-pointer border border-cyan-500/40 bg-[#0d1420] px-4 py-2 text-[11px] text-cyan-300 hover:border-cyan-300"
+              >
+                Memória Narrativa (Dev)
+              </button>
+            )}
             <button
               type="button"
               onClick={onReturnToTitle}

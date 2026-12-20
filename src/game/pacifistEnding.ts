@@ -1,4 +1,5 @@
 import { classifyAct5Route } from './rules';
+import { NarrativeContext } from './storyMemory';
 import { BattleBullet, EnemyId, StoryFlags } from './types';
 
 /** Fonte única da verdade para exclusividade da Rota Verdadeira Pacifista. */
@@ -964,13 +965,13 @@ export const LOST_SOUL_GROUPS: Record<LostSoulGroupId, LostSoulGroupDef> = {
     ],
     acts: [
       {
-        id: 'recall_pie',
+        id: 'tea_memory',
         label: 'Lembrar o Chá e a Torta',
         reply: '* Você fala sobre o cheiro de canela na lareira e as xícaras de chá dourado. As chamas baixam um pouco.',
         progress: 1,
       },
       {
-        id: 'recall_mercy',
+        id: 'hold_hands',
         label: 'Segurar as Mãos Deles',
         reply: '* Você lembra que nenhum dos dois precisa carregar a dor de ontem sozinho. Um brilho quente dissipa a sombra!',
         progress: 1,
@@ -1115,28 +1116,32 @@ export function spawnLostSoulBullets(
   }
 
   if (groupId === 'undyne') {
-    // Lanças rítmicas vindas de 4 direções (sensação da alma verde)
+    // Lanças rítmicas da ALMA VERDE: sempre alinhadas aos 4 eixos cardeais para bloqueio real com o escudo!
     const dirs = [
-      { x: cx, y: box.y - 12, vx: 0, vy: 58 },
-      { x: cx, y: box.y + box.h + 12, vx: 0, vy: -58 },
-      { x: box.x - 12, y: cy, vx: 58, vy: 0 },
-      { x: box.x + box.w + 12, y: cy, vx: -58, vy: 0 },
+      { x: cx, y: box.y - 10, vx: 0, vy: 56, dir: 'up' as const },
+      { x: cx, y: box.y + box.h + 10, vx: 0, vy: -56, dir: 'down' as const },
+      { x: box.x - 10, y: cy, vx: 56, vy: 0, dir: 'left' as const },
+      { x: box.x + box.w + 10, y: cy, vx: -56, vy: 0, dir: 'right' as const },
     ];
-    for (let i = 0; i < 6; i++) {
-      const d = dirs[(i + step) % dirs.length];
+    const count = 6 + Math.min(2, step);
+    for (let i = 0; i < count; i++) {
+      const idx = (i * 3 + step) % dirs.length;
+      const d = dirs[idx];
       bullets.push({
         x: d.x,
         y: d.y,
         vx: d.vx,
         vy: d.vy,
-        delay: 0.28 + i * 0.36,
+        delay: 0.42 + i * 0.44,
         radius: 4.5,
         damage: 6,
         kind: 'spear',
         age: 0,
-        maxAge: 3.8,
-        color: i % 2 === 0 ? '#38d8ff' : '#ffe44d',
-      });
+        maxAge: 4.2,
+        color: i % 2 === 0 ? '#4cff6a' : '#ffe44d',
+        green: true,
+        arrowDir: d.dir,
+      } as BattleBullet & { green: boolean; arrowDir: 'up' | 'down' | 'left' | 'right' });
     }
     return bullets;
   }
@@ -1248,11 +1253,149 @@ export function spawnLostSoulBullets(
 //    BLUE & TORIEL, PÔR DO SOL E CRÉDITOS)
 // =============================================================================
 
+export type PhysicalGesture =
+  | 'idle'
+  | 'approach'
+  | 'turn_toward'
+  | 'hand_on_shoulder'
+  | 'embrace'
+  | 'release_embrace'
+  | 'step_back'
+  | 'kneeling'
+  | 'reaching'
+  | 'relieved'
+  | 'helping_up'
+  | 'laugh'
+  | 'wave'
+  | 'blush'
+  | 'look_horizon';
+
+export interface InterventionBeat {
+  speaker: string;
+  text: string;
+  focus: 'asgore' | 'toriel' | 'undyne' | 'alphys' | 'zack' | 'blue' | 'blue_toriel' | 'blue_undyne' | 'flowey' | 'all' | 'asriel';
+  gesture: PhysicalGesture;
+  blueTorielStage?: 'none' | 'approach' | 'turn_toward' | 'hand_on_shoulder' | 'embrace' | 'release_embrace' | 'step_back';
+  recordsFirstMeeting?: boolean;
+}
+
+/**
+ * Intervenção em Asgore (EXCLUSIVA da Verdadeira Pacifista).
+ * O PRIMEIRO encontro pessoal entre Blue Natsuki e Toriel acontece AQUI — com
+ * dinâmica estritamente maternal, animação física real e Asgore reagindo feliz!
+ */
+export function getInterventionBeats(flags: StoryFlags, ctx?: NarrativeContext): InterventionBeat[] {
+  const dated = ctx ? ctx.relationships.blueUndyneDated : Boolean(flags.blueUndyneDateDone);
+  return [
+    {
+      speaker: 'Asgore',
+      text: '* Asgore ergue o tridente mais uma vez... com o coração pesado e os olhos marejados.',
+      focus: 'asgore',
+      gesture: 'idle',
+    },
+    {
+      speaker: '',
+      text: '* *WHOOSH!* Uma labareda dourada atravessa o salão e empurra o tridente de Asgore para longe!',
+      focus: 'toriel',
+      gesture: 'approach',
+    },
+    {
+      speaker: 'Toriel',
+      text: '* Toriel: "CHEGA! Nenhuma criança vai morrer para pagar pelos nossos erros, Asgore! Eu não vou permitir isso outra vez!"',
+      focus: 'toriel',
+      gesture: 'approach',
+    },
+    {
+      speaker: 'Undyne',
+      text: '* Undyne: "Achou mesmo que eu ia perder essa festa?! Nós corremos o Subsolo inteiro atrás de você!"',
+      focus: 'undyne',
+      gesture: 'laugh',
+    },
+    {
+      speaker: 'Alphys',
+      text: '* Alphys: "E-eu contei toda a verdade às famílias... e trouxe todo mundo que você ajudou!"',
+      focus: 'alphys',
+      gesture: 'wave',
+    },
+    {
+      speaker: 'Zack',
+      text: '* Zack: "POSITIVO! E eu trouxe minha prancheta de paz oficial — caso alguém queira espaguete antes da reunião!"',
+      focus: 'zack',
+      gesture: 'wave',
+    },
+    {
+      speaker: 'Blue Natsuki',
+      text: dated
+        ? '* Blue Natsuki: "...heh. parece que até no fim do mundo a gente acaba lado a lado, né capitã?" Undyne fica vermelha e ri!'
+        : '* Blue Natsuki: "parece que todo mundo chegou inteiro mesmo. ...muito bem, alphys. você conseguiu."',
+      focus: 'blue_undyne',
+      gesture: dated ? 'blush' : 'wave',
+    },
+    // --- PRIMEIRO ENCONTRO PESSOAL ENTRE BLUE E TORIEL (DINÂMICA MATERNAL!) ---
+    {
+      speaker: 'Toriel',
+      text: '* Toriel se vira devagar... e para diante de Blue: "Espere... essa voz! Você é o jovem das piadas de \'toc-toc\' atrás da porta das Ruínas!"',
+      focus: 'blue_toriel',
+      gesture: 'turn_toward',
+      blueTorielStage: 'turn_toward',
+    },
+    {
+      speaker: 'Blue Natsuki',
+      text: '* Blue coça a nuca, meio sem jeito: "...e-eh. oi, senhora da porta. ao vivo a senhora é bem mais alta do que parecia pelo eco. prometo que minhas piadas melhoraram um pouco."',
+      focus: 'blue_toriel',
+      gesture: 'blush',
+      blueTorielStage: 'approach',
+    },
+    {
+      speaker: 'Toriel',
+      text: '* Toriel apoia a mão com suavidade no ombro dele: "Oh, céus... finalmente conheço você pessoalmente! Você cuidou tanto desta criança... e parece tão cansado, querido."',
+      focus: 'blue_toriel',
+      gesture: 'hand_on_shoulder',
+      blueTorielStage: 'hand_on_shoulder',
+    },
+    {
+      speaker: 'Toriel',
+      text: '* Toriel envolve Blue em um abraço maternal calmo e firme. Blue pisca surpreso por um instante... e depois relaxa os ombros: "...obrigado. sério. foi bom ver você fora de trás daquela pedra."',
+      focus: 'blue_toriel',
+      gesture: 'embrace',
+      blueTorielStage: 'embrace',
+      recordsFirstMeeting: true,
+    },
+    {
+      speaker: 'Asgore',
+      text: '* (Asgore observa com um sorriso tranquilo e genuinamente feliz) "Tori não sorria com esse calor maternal há anos... fico realmente alegre por vocês dois." Toriel solta o abraço com delicadeza.',
+      focus: 'asgore',
+      gesture: 'release_embrace',
+      blueTorielStage: 'release_embrace',
+    },
+    {
+      speaker: 'Flowey',
+      text: '* Flowey: "*HAHAHA!* Que cena comovente... Obrigado por reunirem TODAS AS ALMAS DO SUBSOLO no mesmo lugar!" — Vinhas negras prendem os amigos!',
+      focus: 'flowey',
+      gesture: 'step_back',
+      blueTorielStage: 'step_back',
+    },
+    {
+      speaker: 'Amigos',
+      text: '* Toriel, Blue, Zack, Undyne, Alphys e Asgore erguem sua magia juntos: "NÓS ACREDITAMOS EM VOCÊ, FRISK!!"',
+      focus: 'all',
+      gesture: 'reaching',
+    },
+    {
+      speaker: 'Asriel Dreemurr',
+      text: '* A luz explode em infinitas cores... As seis almas e todos os corações se unem diante do príncipe perdido: ASRIEL DREEMURR!',
+      focus: 'asriel',
+      gesture: 'idle',
+    },
+  ];
+}
+
 export interface ReunionBeat {
   speaker: string;
   text: string;
   focus: 'all' | 'toriel_asgore' | 'undyne_alphys' | 'blue_toriel' | 'blue_undyne' | 'zack_frisk';
-  gesture?: 'approach' | 'hand_on_shoulder' | 'hug' | 'laugh' | 'wave' | 'blush';
+  gesture?: PhysicalGesture;
+  poseScene?: 'kneeling_circle' | 'comforting' | 'warm_group' | 'helping_rise' | 'playful_duo';
 }
 
 export function getAsrielChildFarewellLines(): Array<{ speaker: string; text: string; expr: 'sad' | 'cry' | 'warm' | 'bye' }> {
@@ -1301,118 +1444,117 @@ export function getAsrielChildFarewellLines(): Array<{ speaker: string; text: st
 }
 
 /**
- * Reencontro animado após a destruição da Barreira + o PRIMEIRO encontro pessoal
- * entre Blue e Toriel (dinâmica estritamente maternal!) + reação positiva de Asgore
- * + coexistência da variação Blue & Undyne conforme flags.blueUndyneDateDone.
+ * Reencontro pós-Barreira com poses reais (ajoelhados em volta de Frisk -> alívio ->
+ * ajudando Frisk a levantar!). Reconhece via StoryMemorySystem que Blue e Toriel JÁ se
+ * conheceram na intervenção (sem repetir apresentação!).
  */
-export function getReunionAwakeningBeats(flags: StoryFlags): ReunionBeat[] {
-  const dated = Boolean(flags.blueUndyneDateDone);
+export function getReunionAwakeningBeats(flags: StoryFlags, ctx?: NarrativeContext): ReunionBeat[] {
+  const dated = ctx ? ctx.relationships.blueUndyneDated : Boolean(flags.blueUndyneDateDone);
+  const alreadyMetBT = ctx ? ctx.relationships.blueTorielMet : Boolean(flags.blueTorielMet);
   return [
     {
       speaker: '',
-      text: '* A luz quente da Sala do Trono desperta você devagar. Todos os seus amigos estão ajoelhados em volta, aliviados.',
+      text: '* A luz dourada da Sala do Trono desperta você devagar. Seus amigos estão ajoelhados em volta, esperando com o coração na mão.',
       focus: 'all',
-      gesture: 'approach',
+      gesture: 'kneeling',
+      poseScene: 'kneeling_circle',
     },
     {
       speaker: 'Toriel',
-      text: '* "Frisk...! Graças aos céus, você acordou! Você está sentindo alguma dor? Tem certeza de que está bem mesmo?"',
+      text: '* "Frisk...! Graças aos céus, você acordou! Venha devagar, não precisa forçar o corpo agora."',
       focus: 'toriel_asgore',
-      gesture: 'approach',
+      gesture: 'reaching',
+      poseScene: 'kneeling_circle',
     },
     {
       speaker: 'Asgore',
-      text: '* "Que alívio imenso, criança... A Barreira finalmente se foi. O céu está esperando por todos nós."',
+      text: '* "Que alívio imenso, criança... Todos sentimos algo nos segurar juntos lá dentro. A Barreira finalmente se foi."',
       focus: 'toriel_asgore',
-      gesture: 'wave',
+      gesture: 'relieved',
+      poseScene: 'comforting',
     },
     {
       speaker: 'Zack',
-      text: '* "FRISK!! Você dormiu só por uns minutos, mas pareceu uma eternidade inteira! Eu quase fiz outro espaguete só pra te acordar pelo cheiro!"',
+      text: '* "FRISK!! Você dormiu só por uns minutos, mas pareceu uma eternidade! Deixa eu te ajudar a levantar!"',
       focus: 'zack_frisk',
-      gesture: 'laugh',
+      gesture: 'helping_up',
+      poseScene: 'helping_rise',
     },
     {
       speaker: 'Undyne',
-      text: '* "NGAHHH! É isso aí!! Ninguém segura a gente agora! Quando chegarmos lá fora, vou comemorar levantando um pedregulho!"',
+      text: '* "NGAHHH! É isso aí!! Eu nunca vou esquecer o rosto que você fez enfrentando aquele poder todo! Bora respirar ar de verdade lá fora!"',
       focus: 'undyne_alphys',
       gesture: 'laugh',
+      poseScene: 'warm_group',
     },
     {
       speaker: 'Alphys',
-      text: '* "E-eu fiquei tão preocupada... mas funcionou, Frisk! A gente... a gente conseguiu mesmo!"',
+      text: '* "E-eu ainda estou tremendo um pouco... mas você trouxe todos nós de volta. Obrigada, Frisk."',
       focus: 'undyne_alphys',
+      gesture: 'relieved',
+      poseScene: 'warm_group',
+    },
+    // Continuidade: Blue & Toriel JÁ se conheceram na intervenção — carinho natural, sem reapresentação!
+    alreadyMetBT
+      ? {
+          speaker: 'Toriel',
+          text: '* Toriel se vira para Blue com naturalidade, ajeitando o capuz dele com carinho maternal: "Você também está bem, querido? Depois daquela confusão toda, preciso ver se nenhum dos meus dois pequenos saiu machucado."',
+          focus: 'blue_toriel',
+          gesture: 'hand_on_shoulder',
+          poseScene: 'comforting',
+        }
+      : {
+          speaker: 'Toriel',
+          text: '* Toriel oferece a mão gentilmente para Blue: "Você parece cansado, querido. Obrigada por estar ao lado desta criança."',
+          focus: 'blue_toriel',
+          gesture: 'hand_on_shoulder',
+          poseScene: 'comforting',
+        },
+    {
+      speaker: 'Blue Natsuki',
+      text: alreadyMetBT
+        ? '* Blue solta um sorriso cansado e verdadeiro: "...tô inteiro, toriel. acho que depois de hoje nem eu consigo reclamar de preocupação de mãe."'
+        : '* "...heh. valeu mesmo, rainha toriel. é bom estar fora daquela neblina."',
+      focus: 'blue_toriel',
       gesture: 'wave',
-    },
-    // CENA ESSENCIAL: PRIMEIRO ENCONTRO PESSOAL ENTRE BLUE E TORIEL (DINÂMICA MATERNAL)
-    {
-      speaker: '',
-      text: '* Por um segundo, a sala inteira fica um pouco mais calma. Toriel vira o olhar devagar... e para diante de Blue Natsuki.',
-      focus: 'blue_toriel',
-      gesture: 'approach',
-    },
-    {
-      speaker: 'Toriel',
-      text: '* "Espere um pouco... você é a voz por trás da porta das Ruínas, não é? Meu jovem amigo das piadas de \'toc-toc\'?"',
-      focus: 'blue_toriel',
-      gesture: 'approach',
-    },
-    {
-      speaker: 'Blue Natsuki',
-      text: '* "...e-eh. oi, senhora da porta. ou... rainha toriel. enfim, ao vivo a senhora é bem mais alta do que parecia pelo eco."',
-      focus: 'blue_toriel',
-      gesture: 'blush',
-    },
-    {
-      speaker: 'Toriel',
-      text: '* "Oh, céus... finalmente posso conhecer você pessoalmente! Ouvi tanto sobre como você ajudou a cuidar desta criança pelo caminho."',
-      focus: 'blue_toriel',
-      gesture: 'hand_on_shoulder',
-    },
-    {
-      speaker: 'Toriel',
-      text: '* "Venha cá, querido. Você também parece tão cansado... está se alimentando direito? Alguém precisa lembrar você de descansar às vezes!"',
-      focus: 'blue_toriel',
-      gesture: 'hug',
-    },
-    {
-      speaker: 'Blue Natsuki',
-      text: '* "...heh. calma lá, eu tô acostumado a improvisar... mas obrigado. sério. foi bom finalmente ver você fora de trás daquela pedra."',
-      focus: 'blue_toriel',
-      gesture: 'blush',
+      poseScene: 'comforting',
     },
     {
       speaker: 'Asgore',
-      text: '* (Observando de perto com um sorriso tranquilo e feliz) "Faz tanto tempo desde que vi Tori sorrir com esse calor maternal... fico realmente feliz por vocês dois."',
+      text: '* Asgore sorri tranquilo vendo o cuidado entre os dois: "O jardim do castelo nunca pareceu tão vivo quanto agora. Fico feliz por ver nossa pequena família crescendo em paz."',
       focus: 'toriel_asgore',
-      gesture: 'wave',
+      gesture: 'relieved',
+      poseScene: 'warm_group',
     },
-    // Variação coexistente de Blue & Undyne (respeita blueUndyneDateDone!)
     dated
       ? {
           speaker: 'Undyne',
-          text: '* "EI, Blue! Nem tenta fingir que não ficou todo vermelho com o abraço da rainha! ...Mas sério, foi legal demais ver você sorrindo assim."',
+          text: '* "EI, Blue! Nem adianta fingir durão depois de corar de novo! ...Bora ver o sol lá fora juntos?"',
           focus: 'blue_undyne',
           gesture: 'blush',
+          poseScene: 'playful_duo',
         }
       : {
           speaker: 'Undyne',
-          text: '* "HA! Não sabia que você ficava sem piada na frente da rainha, velho amigo! Guarda um fôlego pro ar livre!"',
+          text: '* "Ei, Blue! Ainda tá de pé nossa caminhada até a superfície, né? Prometo não correr rápido demais!"',
           focus: 'blue_undyne',
           gesture: 'laugh',
+          poseScene: 'playful_duo',
         },
     dated
       ? {
           speaker: 'Blue Natsuki',
-          text: '* "...olha só quem fala, capitã. você quase chorou quando a barreira quebrou. vem cá, bora ver o sol juntos antes que eu mude de ideia."',
+          text: '* "...olha só quem fala, capitã. você quase chorou quando a barreira quebrou. mas é... eu vou junto."',
           focus: 'blue_undyne',
           gesture: 'blush',
+          poseScene: 'playful_duo',
         }
       : {
           speaker: 'Blue Natsuki',
-          text: '* "heh, pode deixar. depois de tantos anos dentro dessa montanha, eu até topo uma caminhada de verdade lá fora."',
+          text: '* "...heh. se tiver lanche no caminho, eu vou até o fim da estrada."',
           focus: 'blue_undyne',
           gesture: 'wave',
+          poseScene: 'playful_duo',
         },
   ];
 }
@@ -1421,87 +1563,110 @@ export interface SunsetLine {
   speaker: string;
   text: string;
   focus: 'all' | 'zack' | 'blue' | 'undyne' | 'alphys' | 'asgore' | 'toriel';
+  gesture?: PhysicalGesture;
 }
 
-export function getSunsetDialogueLines(flags: StoryFlags): SunsetLine[] {
-  const dated = Boolean(flags.blueUndyneDateDone);
+/**
+ * 13 diálogos revisados da cena do pôr do sol: naturais, coerentes com o StoryMemorySystem,
+ * respeitando o encontro Blue & Toriel já ocorrido na intervenção e o vínculo Blue & Undyne.
+ */
+export function getSunsetDialogueLines(flags: StoryFlags, ctx?: NarrativeContext): SunsetLine[] {
+  const dated = ctx ? ctx.relationships.blueUndyneDated : Boolean(flags.blueUndyneDateDone);
+  const btMet = ctx ? ctx.relationships.blueTorielMet : Boolean(flags.blueTorielMet);
   return [
     {
       speaker: '',
-      text: '* O vento fresco da superfície move a grama dourada. Pela primeira vez em gerações, ninguém tem teto sobre a cabeça.',
+      text: '* O vento limpo da superfície balança a grama dourada. Pela primeira vez em gerações, ninguém tem teto de pedra sobre a cabeça.',
       focus: 'all',
+      gesture: 'look_horizon',
     },
     {
       speaker: 'Zack',
-      text: '* "Blue!! OLHA ISSO! O Sol inteiro é gigante e não desliga nunca! Eu preciso contar pra todo mundo da Guarda — quer dizer, ex-Guarda!"',
+      text: '* "BLUE!! Olha o tamanho desse Sol — e ninguém precisa trocar lâmpada! Vou precisar de um caderno inteiro só para anotar o nome de tudo aqui fora!"',
       focus: 'zack',
+      gesture: 'wave',
     },
     {
       speaker: 'Blue Natsuki',
-      text: '* "tecnicamente ele desliga à noite, zack. mas não esquenta... agora você vai ter todo o tempo do mundo pra aprender a dirigir aquele conversível vermelho."',
+      text: '* "calma aí, zack. o sol até que se esconde de noite... mas é bom mesmo ver você sorrindo assim. agora a gente finalmente tem tempo pra aquele conversível vermelho."',
       focus: 'blue',
+      gesture: 'relieved',
     },
     {
       speaker: 'Zack',
-      text: '* "SÉRIO?! Mas eu só vou dirigir devagar quando você estiver tirando um cochilo no banco do lado, prometo!"',
+      text: '* "E eu vou deixar você cochilar no banco do passageiro! Só vou buzinar quando a gente passar por uma lanchonete!"',
       focus: 'zack',
+      gesture: 'laugh',
     },
     dated
       ? {
           speaker: 'Undyne',
-          text: '* "Ei, Blue... eu ainda não acredito que a gente saiu daquele terraço em Hotland direto pra ver o horizonte de verdade. Da próxima vez a gente leva um cobertor e vê o mar."',
+          text: '* "Sabe o que é mais doido, Blue? Lembra do terraço em Hotland? Agora a gente tem o oceano inteiro pra dividir no próximo encontro."',
           focus: 'undyne',
+          gesture: 'blush',
         }
       : {
           speaker: 'Undyne',
-          text: '* "Ei, Blue! Ainda tá de pé nossa corrida até o oceano de verdade, né? Sem reclamar que o vento tá cansativo!"',
+          text: '* "Ei, Blue! Ainda tá de pé nossa corrida até a costa? Quero ver se você reclama do vento salgado!"',
           focus: 'undyne',
+          gesture: 'laugh',
         },
     dated
       ? {
           speaker: 'Blue Natsuki',
-          text: '* "...só se você prometer não me jogar dentro da onda na primeira foto, capitã. ...mas é. eu vou junto."',
+          text: '* "...só promete não me jogar na primeira onda, capitã. ...valeu por esperar por mim lá em cima."',
           focus: 'blue',
+          gesture: 'blush',
         }
       : {
           speaker: 'Blue Natsuki',
-          text: '* "se você me deixar parar pra comer batata frita no caminho, eu penso no seu caso."',
+          text: '* "só se você deixar eu parar pra comer batata frita na metade do caminho."',
           focus: 'blue',
+          gesture: 'wave',
         },
     {
       speaker: 'Alphys',
-      text: '* "E-eu estava com tanto medo de que os humanos lá embaixo nos rejeitassem... mas ouvir vocês planejando o futuro faz meu coração acalmar."',
+      text: '* "Eu fiquei com tanto medo de que os humanos lá embaixo tivessem medo da gente... mas ver o jeito que as crianças nos olharam hoje me deixou mais leve."',
       focus: 'alphys',
+      gesture: 'relieved',
     },
     {
       speaker: 'Undyne',
-      text: '* "Ei, doutora! Se alguém torcer o nariz lá fora, vai ter que discutir comigo primeiro! E olha só — você já é a pessoa mais corajosa que eu conheço."',
+      text: '* "Doutora, você segurou a barra por todo mundo lá dentro! Aqui fora não vai ser diferente — e se alguém torcer o nariz, eu encaro primeiro!"',
       focus: 'undyne',
+      gesture: 'hand_on_shoulder',
     },
     {
       speaker: 'Toriel',
-      text: '* "Blue, querido... você continua bem aí na ponta? Se precisar de um lugar calmo para dormir quando chegarmos à cidade, há sempre uma cama pronta e torta no forno."',
+      text: btMet
+        ? '* "Blue, querido... sei que já lhe disse isso mais cedo, mas repito sem pressa: há sempre uma cama pronta para você — e uma torta no forno."'
+        : '* "Blue, querido... há sempre uma cama pronta para você — e uma torta no forno."',
       focus: 'toriel',
+      gesture: 'hand_on_shoulder',
     },
     {
       speaker: 'Blue Natsuki',
-      text: '* "...valeu mesmo, toriel. parece que conhecer você de verdade foi o melhor final que eu poderia ter imaginado."',
+      text: '* "...heh. valeu, toriel. acho que eu não sou tão bom em aceitar essas coisas, mas... não vou recusar essa torta dessa vez."',
       focus: 'blue',
+      gesture: 'relieved',
     },
     {
       speaker: 'Asgore',
-      text: '* "O passado não pode ser apagado, Tori... mas olhar para todos vocês sob esta luz me dá esperança de recomeçarmos como amigos do mundo inteiro."',
+      text: '* "Não podemos apagar os erros do passado, Tori... mas olhar para todos eles sob esta luz me faz acreditar que podemos ser ótimos vizinhos da humanidade."',
       focus: 'asgore',
+      gesture: 'look_horizon',
     },
     {
       speaker: 'Toriel',
-      text: '* "Concordo, Asgore. Temos muito trabalho e muita gentileza para ensinar — e finalmente podemos fazer isso sem medo."',
+      text: '* "Eu também acredito, Asgore. Há muito para ensinar, muitas histórias para contar... e finalmente faremos isso sem medo."',
       focus: 'toriel',
+      gesture: 'relieved',
     },
     {
       speaker: 'Zack',
-      text: '* "E antes de descer a colina... ei, Frisk! Todo mundo aqui quer saber o que você vai fazer agora!"',
+      text: '* "Ei, Frisk! Antes de descermos a colina com o resto da turma... o que você vai fazer agora?"',
       focus: 'zack',
+      gesture: 'approach',
     },
   ];
 }
@@ -1514,9 +1679,10 @@ export interface CreditsCardDef {
   bubble: string;
 }
 
-export function getCreditsCards(flags: StoryFlags): CreditsCardDef[] {
-  const dated = Boolean(flags.blueUndyneDateDone);
-  const stayed = flags.torielStayChoice === 'stay';
+export function getCreditsCards(flags: StoryFlags, ctx?: NarrativeContext): CreditsCardDef[] {
+  const dated = ctx ? ctx.relationships.blueUndyneDated : Boolean(flags.blueUndyneDateDone);
+  const stayChoice = ctx ? ctx.torielStayChoice : flags.torielStayChoice;
+  const stayed = stayChoice === 'stay';
   return [
     {
       title: 'ZACK & BLUE — ESTRADA ABERTA',
@@ -1528,8 +1694,8 @@ export function getCreditsCards(flags: StoryFlags): CreditsCardDef[] {
     {
       title: 'UNDYNE, ALPHYS & BLUE — PRAIA DO SOL',
       body: dated
-        ? 'Depois do encontro em Hotland, os três vivem marcando fins de tarde na praia. Undyne impressiona as crianças humanas enquanto Blue e ela dividem um sorvete.'
-        : 'Undyne enfim mostrou o oceano de verdade para Alphys e Blue — e ninguém quis ir embora antes do anoitecer.',
+        ? 'Depois do encontro em Hotland, Blue e Undyne vivem marcando fins de tarde na praia com Alphys. Todos dividem risadas, ondas e sorvetes.'
+        : 'Undyne enfim mostrou o oceano de verdade para Alphys e Blue — como grandes amigos, rindo até o anoitecer.',
       bubbleX: 84,
       bubbleY: 56,
       bubble: 'OLHA ESSA ONDA!',

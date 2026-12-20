@@ -1,10 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Volume2, VolumeX, Pause } from 'lucide-react';
 import { GameModals } from './components/GameModals';
+import { StoryMemoryDebugModal } from './components/StoryMemoryDebugModal';
 import { TitleScreen } from './components/TitleScreen';
 import { TouchControls } from './components/TouchControls';
 import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from './game/constants';
 import { ShatteredtaleEngine } from './game/engine';
+import { type SaveSlotId } from './game/storyMemory';
 import { EngineSnapshot } from './game/types';
 
 export default function App() {
@@ -12,6 +14,16 @@ export default function App() {
   const engineRef = useRef<ShatteredtaleEngine | null>(null);
 
   const [snapshot, setSnapshot] = useState<EngineSnapshot | null>(null);
+  const [memoryDebugOpen, setMemoryDebugOpen] = useState(false);
+  const [memoryReportJson, setMemoryReportJson] = useState('');
+  const [activeSlot, setActiveSlot] = useState<SaveSlotId>('slot_1');
+
+  const refreshMemoryDebug = () => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    setActiveSlot(engine.getActiveSaveSlotId());
+    setMemoryReportJson(engine.getStoryMemoryDebugReport());
+  };
 
   useEffect(() => {
     const engine = new ShatteredtaleEngine((nextSnap) => {
@@ -45,6 +57,18 @@ export default function App() {
     }
 
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.code === 'F9' || (e.shiftKey && e.code === 'KeyM')) {
+        e.preventDefault();
+        setMemoryDebugOpen((prev) => {
+          const next = !prev;
+          if (next) {
+            setActiveSlot(engine.getActiveSaveSlotId());
+            setMemoryReportJson(engine.getStoryMemoryDebugReport());
+          }
+          return next;
+        });
+        return;
+      }
       const currentMode = document.body.dataset.mode;
       if (
         ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab'].includes(e.code) ||
@@ -247,8 +271,25 @@ export default function App() {
           onReturnToTitle={() => engineRef.current?.returnToTitle()}
           onContinueSave={() => engineRef.current?.continueGame()}
           onNewGame={() => engineRef.current?.startNewGame(false)}
+          onOpenMemoryDebug={() => {
+            refreshMemoryDebug();
+            setMemoryDebugOpen(true);
+          }}
         />
       )}
+
+      <StoryMemoryDebugModal
+        open={memoryDebugOpen}
+        reportJson={memoryReportJson}
+        activeSlot={activeSlot}
+        onRefresh={refreshMemoryDebug}
+        onSelectSlot={(slotId) => {
+          engineRef.current?.switchSaveSlot(slotId);
+          setActiveSlot(slotId);
+          refreshMemoryDebug();
+        }}
+        onClose={() => setMemoryDebugOpen(false)}
+      />
     </div>
   );
 }

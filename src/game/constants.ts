@@ -965,6 +965,9 @@ export function createInitialFlags(): StoryFlags {
     nhStoryMask: 0,
     blueTorielMet: false,
     asrielLostSoulsMask: 0,
+    asrielLostSoulActsJson: '{}',
+    creditsCompleted: false,
+    surfaceHumanTalksMask: 0,
     droppedItemsJson: '[]',
   };
 }

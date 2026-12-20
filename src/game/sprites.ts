@@ -932,6 +932,18 @@ export function drawRoomObject(
   if (art && drawArt(ctx, art[0], obj.x + art[1], obj.y + art[2] + (Math.sin(time * 2) > 0 ? 0 : 1))) return;
   const { x, y, w, h, sprite } = obj;
   switch (sprite) {
+    case 'human_npc_0':
+    case 'human_npc_1':
+    case 'human_npc_2':
+    case 'human_npc_3':
+    case 'human_npc_4':
+    case 'human_npc_5': {
+      const idx = Math.max(0, Math.min(5, Number(sprite.slice(-1)))) as 0 | 1 | 2 | 3 | 4 | 5;
+      const waving = idx === 0 || idx === 2 || idx === 4 || idx === 5;
+      const walking = idx === 3;
+      drawHumanNpc(ctx, idx, x + Math.max(0, (w - 12) / 2), y + Math.max(0, h - 20), time, walking, waving);
+      break;
+    }
     case 'save_star': {
       const pulse = Math.sin(time * 5) > 0 ? 1 : 0;
       px(ctx, x + 6, y + 2, 4, 12, '#ffe44d');
@@ -5258,5 +5270,261 @@ export function drawHumanNpc(
   px(ctx, bx + 7, headY + 3, 1, 2, '#1f1621');
 }
 
+export type BlueTorielEmbraceStage =
+  | 'none'
+  | 'approach'
+  | 'turn_toward'
+  | 'hand_on_shoulder'
+  | 'embrace'
+  | 'release_embrace'
+  | 'step_back';
 
+/**
+ * Physical maternal first-meeting choreography between Toriel and Blue Natsuki.
+ * No heart icon replaces the embrace: arms, shoulders, head tilt and spacing animate smoothly.
+ */
+export function drawTorielEmbraceBlue(
+  ctx: CanvasRenderingContext2D,
+  centerX: number,
+  groundY: number,
+  stage: BlueTorielEmbraceStage,
+  time: number
+): void {
+  const breathe = Math.sin(time * 2.2) * 0.6;
+  const cx = Math.round(centerX);
+  const gy = Math.round(groundY);
 
+  // Spacing between Toriel (left, taller) and Blue (right, slightly shorter)
+  let torX = cx - 22;
+  let blueX = cx + 18;
+  let armOut = false;
+  let embracing = false;
+  let blueHandOnTor = false;
+
+  if (stage === 'turn_toward') {
+    torX = cx - 24;
+    blueX = cx + 22;
+  } else if (stage === 'approach') {
+    const glide = Math.min(1, 0.5 + 0.5 * Math.sin(time * 2.2));
+    torX = cx - 20 + Math.round(glide * 4);
+    blueX = cx + 18 - Math.round(glide * 4);
+  } else if (stage === 'hand_on_shoulder') {
+    torX = cx - 13;
+    blueX = cx + 10;
+    armOut = true;
+  } else if (stage === 'embrace') {
+    torX = cx - 6;
+    blueX = cx + 4;
+    embracing = true;
+    blueHandOnTor = true;
+  } else if (stage === 'release_embrace') {
+    torX = cx - 14;
+    blueX = cx + 12;
+    armOut = true;
+  } else if (stage === 'step_back') {
+    torX = cx - 24;
+    blueX = cx + 22;
+  }
+
+  // Soft ground shadows
+  ctx.fillStyle = 'rgba(0,0,0,0.32)';
+  fillEllipseSafe(ctx, torX, gy + 1, 11, 3);
+  fillEllipseSafe(ctx, blueX, gy + 1, 8.5, 2.6);
+
+  // Toriel base (robe/body)
+  const tx = torX;
+  const ty = gy + Math.round(breathe);
+  px(ctx, tx - 8, ty - 22, 16, 22, '#f0e9f7');
+  px(ctx, tx - 7, ty - 22, 14, 10, '#5a32a8');
+  px(ctx, tx - 4, ty - 19, 8, 12, '#7848cc');
+  px(ctx, tx - 2, ty - 18, 4, 4, '#ffe44d'); // Delta rune emblem hint
+  // Toriel head & ears
+  px(ctx, tx - 6, ty - 33, 12, 11, '#ffffff');
+  px(ctx, tx - 8, ty - 32, 3, 9, '#f0e9f7');
+  px(ctx, tx + 5, ty - 32, 3, 9, '#f0e9f7');
+  // Horns
+  px(ctx, tx - 5, ty - 36, 2, 3, '#fff0c8');
+  px(ctx, tx + 3, ty - 36, 2, 3, '#fff0c8');
+  // Kind gentle eyes (slightly bowed/soft during embrace)
+  if (embracing) {
+    px(ctx, tx - 3, ty - 28, 3, 1, '#3b2454');
+    px(ctx, tx + 1, ty - 28, 3, 1, '#3b2454');
+    px(ctx, tx - 1, ty - 25, 3, 1, '#7c3f68');
+  } else {
+    px(ctx, tx - 3, ty - 29, 2, 2, '#2d1c3d');
+    px(ctx, tx + 2, ty - 29, 2, 2, '#2d1c3d');
+    px(ctx, tx - 1, ty - 25, 3, 1, '#6f355c');
+  }
+
+  // Blue Natsuki base (hoodie/shorts/slippers)
+  const bx = blueX;
+  const by = gy + Math.round(breathe * 0.8);
+  // Legs & slippers
+  px(ctx, bx - 4, by - 5, 3, 5, '#1d273b');
+  px(ctx, bx + 1, by - 5, 3, 5, '#1d273b');
+  px(ctx, bx - 5, by - 1, 4, 2, '#f49cb8');
+  px(ctx, bx + 1, by - 1, 4, 2, '#f49cb8');
+  // Hoodie torso
+  px(ctx, bx - 6, by - 17, 12, 12, '#3d7be0');
+  px(ctx, bx - 4, by - 16, 8, 10, '#eef4ff');
+  px(ctx, bx - 6, by - 17, 3, 12, '#2e61b8');
+  px(ctx, bx + 3, by - 17, 3, 12, '#2e61b8');
+  // Head
+  px(ctx, bx - 5, by - 26, 10, 9, '#f2f7ff');
+  px(ctx, bx - 3, by - 22, 6, 4, '#f2f7ff');
+  // Flustered/relieved eyes
+  if (embracing) {
+    px(ctx, bx - 3, by - 22, 2, 1, '#263859');
+    px(ctx, bx + 1, by - 22, 2, 1, '#263859');
+    px(ctx, bx - 1, by - 19, 3, 1, '#31496e');
+  } else {
+    px(ctx, bx - 3, by - 23, 2, 2, '#1f2d47');
+    px(ctx, bx + 1, by - 23, 2, 2, '#1f2d47');
+    if (stage === 'approach' || stage === 'hand_on_shoulder' || stage === 'release_embrace') {
+      px(ctx, bx - 4, by - 20, 2, 1, '#ff99b8');
+      px(ctx, bx + 2, by - 20, 2, 1, '#ff99b8');
+    }
+    px(ctx, bx - 1, by - 19, 3, 1, '#2e466b');
+  }
+  // Short blue scarf tail
+  px(ctx, bx + 4, by - 18, 4, 2, '#6ec5ff');
+
+  // Expressive foreground arms drawn on top so embrace reads cleanly
+  if (embracing) {
+    // Toriel wraps both white paws gently across Blue's shoulders and upper back
+    px(ctx, tx + 2, ty - 20, 11, 4, '#5a32a8');
+    px(ctx, tx + 11, ty - 19, 4, 4, '#ffffff');
+    px(ctx, tx + 4, ty - 15, 10, 3, '#7848cc');
+    px(ctx, tx + 12, ty - 15, 3, 3, '#ffffff');
+    // Blue relaxes and brings one hand lightly against Toriel's sleeve
+    if (blueHandOnTor) {
+      px(ctx, bx - 9, by - 15, 7, 3, '#3d7be0');
+      px(ctx, bx - 11, by - 14, 3, 3, '#f2f7ff');
+    }
+  } else if (armOut) {
+    // Toriel gently sets one hand on Blue's shoulder
+    px(ctx, tx + 4, ty - 20, 11, 3, '#5a32a8');
+    px(ctx, tx + 14, ty - 20, 3, 3, '#ffffff');
+    px(ctx, bx - 6, by - 15, 2, 5, '#3d7be0');
+  } else {
+    px(ctx, tx + 5, ty - 19, 3, 8, '#5a32a8');
+    px(ctx, bx - 7, by - 15, 2, 6, '#3d7be0');
+  }
+}
+
+export type AwakeningPose = 'kneeling' | 'reaching' | 'relieved' | 'helping_up' | 'standing';
+
+/**
+ * Dedicated Reunion Awakening poses matching the dialogue ("ajoelhados em volta de Frisk",
+ * reaching out, relieved breath, helping Frisk stand back up).
+ */
+export function drawAwakeningPoseSprite(
+  ctx: CanvasRenderingContext2D,
+  who: 'toriel' | 'asgore' | 'blue' | 'zack' | 'undyne' | 'alphys' | 'frisk',
+  centerX: number,
+  groundY: number,
+  pose: AwakeningPose,
+  time: number
+): void {
+  const x = Math.round(centerX);
+  const breathe = Math.sin(time * 2.4 + x * 0.1) * 0.5;
+  const kneeDrop = pose === 'kneeling' ? 6 : pose === 'reaching' ? 5 : pose === 'helping_up' ? 3 : 0;
+  const y = Math.round(groundY + breathe);
+
+  ctx.fillStyle = 'rgba(0,0,0,0.3)';
+  fillEllipseSafe(ctx, x, groundY + 1, who === 'asgore' ? 12 : 8.5, 2.8);
+
+  if (who === 'frisk') {
+    if (pose === 'kneeling') {
+      // Resting/waking seated on golden flowers
+      px(ctx, x - 6, y - 4, 12, 4, '#4e79c7');
+      px(ctx, x - 5, y - 12, 10, 8, '#6a5acd');
+      px(ctx, x - 5, y - 10, 10, 2, '#f086b0');
+      px(ctx, x - 5, y - 20, 10, 8, '#f1c29b');
+      px(ctx, x - 6, y - 21, 12, 4, '#4a2b1c');
+      px(ctx, x - 3, y - 16, 2, 1, '#2a1a12');
+      px(ctx, x + 2, y - 16, 2, 1, '#2a1a12');
+    } else if (pose === 'helping_up') {
+      // Rising halfway with one arm reaching upward
+      px(ctx, x - 4, y - 7, 3, 7, '#2d4570');
+      px(ctx, x + 1, y - 5, 3, 5, '#2d4570');
+      px(ctx, x - 5, y - 15, 10, 8, '#6a5acd');
+      px(ctx, x - 5, y - 12, 10, 2, '#f086b0');
+      px(ctx, x + 4, y - 18, 3, 6, '#f1c29b');
+      px(ctx, x - 5, y - 23, 10, 8, '#f1c29b');
+      px(ctx, x - 6, y - 24, 12, 4, '#4a2b1c');
+      px(ctx, x - 3, y - 19, 2, 1, '#2a1a12');
+      px(ctx, x + 2, y - 19, 2, 1, '#2a1a12');
+    } else {
+      drawArt(ctx, 'frisk', x, y);
+    }
+    return;
+  }
+
+  const palette: Record<
+    Exclude<typeof who, 'frisk'>,
+    { body: string; trim: string; head: string; eye: string; h: number }
+  > = {
+    toriel: { body: '#5a32a8', trim: '#f0e9f7', head: '#ffffff', eye: '#2d1c3d', h: 20 },
+    asgore: { body: '#6e2a9e', trim: '#ffe44d', head: '#f8e6b8', eye: '#3b2416', h: 24 },
+    blue: { body: '#3d7be0', trim: '#eef4ff', head: '#f2f7ff', eye: '#1f2d47', h: 16 },
+    zack: { body: '#ff7043', trim: '#fff1d6', head: '#ffe3bd', eye: '#3d2214', h: 18 },
+    undyne: { body: '#2c3d59', trim: '#ff4f5a', head: '#4e8df0', eye: '#1b1d2e', h: 19 },
+    alphys: { body: '#f0ece1', trim: '#8fa3bd', head: '#f2d95c', eye: '#2f2718', h: 15 },
+  };
+  const p = palette[who];
+  const bodyTop = y - p.h + kneeDrop;
+
+  // Kneeling folded legs / standing legs
+  if (kneeDrop > 0) {
+    px(ctx, x - 7, y - 4, 14, 4, p.body);
+    px(ctx, x - 5, y - 3, 10, 2, p.trim);
+  } else {
+    px(ctx, x - 4, y - 6, 3, 6, p.body);
+    px(ctx, x + 1, y - 6, 3, 6, p.body);
+  }
+
+  // Torso
+  px(ctx, x - 6, bodyTop, 12, p.h - 4 - kneeDrop, p.body);
+  px(ctx, x - 3, bodyTop + 1, 6, Math.max(4, p.h - 7 - kneeDrop), p.trim);
+
+  // Arms based on emotional pose
+  if (pose === 'reaching' || pose === 'helping_up') {
+    const dir = x > 160 ? -1 : 1;
+    px(ctx, x + (dir > 0 ? 5 : -11), bodyTop + 2, 6, 3, p.body);
+    px(ctx, x + (dir > 0 ? 10 : -13), bodyTop + 2, 3, 3, p.head);
+  } else if (pose === 'relieved') {
+    // Hand over heart / relaxed shoulders
+    px(ctx, x - 6, bodyTop + 3, 4, 4, p.head);
+    px(ctx, x + 4, bodyTop + 4, 3, 5, p.body);
+  } else {
+    px(ctx, x - 8, bodyTop + 2, 2, 6, p.body);
+    px(ctx, x + 6, bodyTop + 2, 2, 6, p.body);
+  }
+
+  // Head
+  const headY = bodyTop - 10;
+  px(ctx, x - 5, headY, 10, 10, p.head);
+  if (who === 'toriel' || who === 'asgore') {
+    px(ctx, x - 7, headY + 1, 2, 7, p.head);
+    px(ctx, x + 5, headY + 1, 2, 7, p.head);
+    px(ctx, x - 4, headY - 3, 2, 3, '#fff0c8');
+    px(ctx, x + 2, headY - 3, 2, 3, '#fff0c8');
+    if (who === 'asgore') px(ctx, x - 5, headY - 4, 10, 3, '#ffe44d');
+  } else if (who === 'undyne') {
+    px(ctx, x - 3, headY - 5, 6, 5, '#e83e4c'); // ponytail
+    px(ctx, x + 1, headY + 3, 3, 2, '#14131c'); // eyepatch
+  } else if (who === 'alphys') {
+    px(ctx, x - 4, headY + 3, 3, 2, '#ffffff');
+    px(ctx, x + 1, headY + 3, 3, 2, '#ffffff');
+  }
+
+  // Eyes (soft happy arcs when relieved, alert warm dots when kneeling/reaching)
+  if (pose === 'relieved') {
+    px(ctx, x - 3, headY + 4, 2, 1, p.eye);
+    px(ctx, x + 1, headY + 4, 2, 1, p.eye);
+  } else {
+    px(ctx, x - 3, headY + 4, 2, 2, p.eye);
+    if (who !== 'undyne') px(ctx, x + 1, headY + 4, 2, 2, p.eye);
+  }
+}

@@ -242,12 +242,15 @@ import {
   drawSurfaceBackdrop,
   drawTile,
   drawToriel,
+  drawTorielEmbraceBlue,
+  drawAwakeningPoseSprite,
   drawWallShadowsAndDoors,
 } from './sprites';
 import {
   AsgoreTelegraphKind,
   getAsrielChildFarewellLines,
   getCreditsCards,
+  getInterventionBeats,
   getLostSoulIdForAct,
   getNewHomeStoryEncounter,
   getReunionAwakeningBeats,
@@ -260,6 +263,17 @@ import {
   spawnAsrielExpandedBullets,
   spawnLostSoulBullets,
 } from './pacifistEnding';
+import {
+  SAVE_SCHEMA_VERSION,
+  StoryMemorySystem,
+  type SaveSlotId,
+  createInitialStoryMemory,
+  getActiveSaveSlot,
+  loadSaveSlot,
+  migrateLegacySaveMemory,
+  setActiveSaveSlot,
+  writeSaveSlot,
+} from './storyMemory';
 import {
   BattleBullet,
   DialogueLine,
@@ -389,7 +403,7 @@ interface BattleState {
   royalGuardsActCount: number;
   muffetActCount: number;
   mettatonActCount: number;
-  soulMode: 'red' | 'blue' | 'purple' | 'yellow';
+  soulMode: 'red' | 'blue' | 'purple' | 'yellow' | 'green';
   soulVy?: number;
   soulGrounded?: boolean;
   purpleLane: 0 | 1 | 2;
@@ -582,6 +596,8 @@ export class ShatteredtaleEngine {
   private inventory: string[] = [];
   private dimensionalBox: string[] = ['glamburger'];
   private flags: StoryFlags = createInitialFlags();
+  public activeSlot: SaveSlotId = getActiveSaveSlot();
+  public memory: StoryMemorySystem = new StoryMemorySystem(createInitialStoryMemory(this.activeSlot), this.activeSlot);
   private playTimeSeconds = 0;
 
   // Intro state
@@ -767,6 +783,8 @@ export class ShatteredtaleEngine {
     this.inventory = [];
     this.dimensionalBox = ['glamburger'];
     this.flags = createInitialFlags();
+    this.memory.reset(this.activeSlot);
+    this.memory.syncFromFlags(this.flags, 'ruins_start');
     this.rooms = buildAllRooms(this.flags);
     this.roomId = 'ruins_start';
     this.playerX = 152;
@@ -1446,12 +1464,39 @@ export class ShatteredtaleEngine {
   }
 
   public continueGame(): boolean {
-    const save = loadLocalSave();
+    const save = loadSaveSlot(this.activeSlot) ?? loadLocalSave();
     if (!save) return false;
     audio.unlock();
     this.loadFromSave(save);
     this.emitSnapshot();
     return true;
+  }
+
+  public getActiveSaveSlotId(): SaveSlotId {
+    return this.activeSlot;
+  }
+
+  public switchSaveSlot(slotId: SaveSlotId): boolean {
+    this.activeSlot = slotId;
+    setActiveSaveSlot(slotId);
+    const save = loadSaveSlot(slotId);
+    if (save) {
+      this.loadFromSave(save);
+      this.emitSnapshot();
+      return true;
+    }
+    this.memory.reset(slotId);
+    this.emitSnapshot();
+    return false;
+  }
+
+  public getStoryMemoryDebugReport(): string {
+    this.memory.syncFromFlags(this.flags, this.roomId);
+    return this.memory.exportDebugReport(this.flags);
+  }
+
+  public exportStoryMemoryJson(): string {
+    return this.getStoryMemoryDebugReport();
   }
 
   private loadFromSave(save: SaveData): void {
@@ -1460,6 +1505,17 @@ export class ShatteredtaleEngine {
       Array.isArray(save.dimensionalBox) ? [...save.dimensionalBox] : ['glamburger']
     ).inventory;
     this.flags = { ...createInitialFlags(), ...save.flags };
+    if (save.slotId === 'slot_1' || save.slotId === 'slot_2' || save.slotId === 'slot_3') {
+      this.activeSlot = save.slotId;
+      setActiveSaveSlot(save.slotId);
+    }
+    const migratedMemory = migrateLegacySaveMemory(save, this.activeSlot);
+    this.memory = new StoryMemorySystem(migratedMemory, this.activeSlot);
+    this.memory.restoreLostSoulActsFromJson(
+      this.flags.asrielLostSoulActsJson,
+      this.flags.asrielLostSoulsMask ?? 0
+    );
+    this.memory.syncFromFlags(this.flags, save.roomId);
     this.hlBlueHotlandWalk = null;
     this.hlBlueShortcutFlashTimer = 0;
     // Prevent being stranded mid-walk if saved on Hotland overlook before reaching Grillby's
@@ -2217,7 +2273,16 @@ export class ShatteredtaleEngine {
         audio.playConfirm();
         this.storyEncounter.beatIdx += 1;
         if (this.storyEncounter.beatIdx >= this.storyEncounter.def.beats.length) {
-          this.flags.nhStoryMask = (this.flags.nhStoryMask ?? 0) | this.storyEncounter.def.bit;
+          const enc = this.storyEncounter.def;
+          this.flags.nhStoryMask = (this.flags.nhStoryMask ?? 0) | enc.bit;
+          this.memory.recordEvent({
+            id: enc.id,
+            label: `New Home História: ${enc.title}`,
+            status: 'completed',
+            roomId: enc.roomId,
+            participants: ['frisk', enc.enemySprite],
+            outcome: 'heard',
+          });
           this.storyEncounter = null;
           this.emitSnapshot();
         }
@@ -3438,6 +3503,31 @@ export class ShatteredtaleEngine {
     const eventMusic = resolveEventMusic(eventId, this.flags);
     if (eventMusic) {
       audio.pushSceneTrack(eventMusic, 'dialogue');
+    }
+    if (eventId.startsWith('talk_surface_') && this.flags.barrierBroken && isTruePacifistEnding(this.flags)) {
+      const bitMap: Record<string, number> = {
+        talk_surface_human_traveler: 1,
+        talk_surface_human_cautious: 2,
+        talk_surface_human_kid: 4,
+        talk_surface_mk_friends: 8,
+        talk_surface_human_worker: 16,
+        talk_surface_rg_human: 32,
+        talk_surface_human_family: 64,
+        talk_surface_human_curious: 128,
+      };
+      const bit = bitMap[eventId] ?? 0;
+      if (bit) {
+        this.flags.surfaceHumanTalksMask = (this.flags.surfaceHumanTalksMask ?? 0) | bit;
+      }
+      this.memory.setOptionalAction('surface_human_chats', 'completed');
+      this.memory.recordEvent({
+        id: eventId,
+        label: `Conversou na superfície: ${eventId}`,
+        status: 'completed',
+        roomId: 'surface_overlook',
+        participants: ['frisk'],
+        outcome: 'talked',
+      });
     }
     this.startDialogue(lines);
   }
@@ -6153,8 +6243,11 @@ export class ShatteredtaleEngine {
   }
 
   private saveNow(): void {
+    this.flags.asrielLostSoulActsJson = this.memory.serializeLostSoulActsMap();
+    this.memory.syncFromFlags(this.flags, this.roomId);
     const save: SaveData = {
-      version: 1,
+      version: SAVE_SCHEMA_VERSION,
+      slotId: this.activeSlot,
       roomId: this.roomId,
       x: Math.round(this.playerX),
       y: Math.round(this.playerY),
@@ -6163,10 +6256,11 @@ export class ShatteredtaleEngine {
       inventory: [...this.inventory],
       dimensionalBox: [...this.dimensionalBox],
       flags: { ...this.flags },
+      memory: this.memory.getSnapshot(),
       playTimeSeconds: this.playTimeSeconds,
       savedAtIso: new Date().toISOString(),
     };
-    writeLocalSave(save);
+    writeSaveSlot(this.activeSlot, save);
   }
 
   // Overworld Menu
@@ -6846,7 +6940,10 @@ export class ShatteredtaleEngine {
     if (b.enemyId !== 'asriel_boss') return def.acts;
     if (b.activeLostSoul) {
       const grp = LOST_SOUL_GROUPS[b.activeLostSoul];
-      return grp.acts.map((a) => ({ id: a.id, name: a.label }));
+      return grp.acts.map((a) => ({
+        id: a.id,
+        name: this.memory.isLostSoulActDone(b.activeLostSoul!, a.id) ? `${a.label} [FEITO]` : a.label,
+      }));
     }
     if (b.asrielPhase <= 2) {
       return def.acts.filter((a) => a.id === 'hope' || a.id === 'dream');
@@ -7687,6 +7784,9 @@ export class ShatteredtaleEngine {
             b.activeLostSoul = null;
             b.lostSoulProgress = 0;
             b.lostSoulStep = 0;
+            b.greenTurn = false;
+            b.shield = undefined;
+            b.soulMode = 'red';
             if ((b.asrielSavedMask & 15) === 15 && b.asrielPhase < 4) {
               b.asrielPhase = 4;
               b.asrielFinalSeqStep = 0;
@@ -8857,6 +8957,16 @@ export class ShatteredtaleEngine {
             this.flags.asrielSaved = true;
             this.flags.barrierBroken = true;
             this.flags.postGameUnlocked = true;
+            this.memory.syncFromFlags(this.flags, this.roomId);
+            this.memory.recordEvent({
+              id: 'asriel_saved',
+              label: 'Asriel salvo e Barreira quebrada',
+              status: 'completed',
+              roomId: 'barrier_room',
+              participants: ['frisk', 'asriel'],
+              outcome: 'saved',
+              consequences: ['barrier_broken'],
+            });
             this.surpriseOverlayKind = 'barrier_shatter';
             this.surpriseOverlayTimer = 1.5;
             this.rooms = buildAllRooms(this.flags);
@@ -9468,10 +9578,21 @@ export class ShatteredtaleEngine {
         if (b.activeLostSoul) {
           const grp = LOST_SOUL_GROUPS[b.activeLostSoul];
           const chosen = grp.acts.find((a) => a.id === actId) ?? grp.acts[0];
-          b.lostSoulProgress = (b.lostSoulProgress ?? 0) + chosen.progress;
-          if (b.lostSoulProgress >= grp.acts.length) {
+          const allActIds = grp.acts.map((a) => a.id);
+          const res = this.memory.recordLostSoulAct(b.activeLostSoul, chosen.id, allActIds);
+          if (!res.accepted) {
+            audio.playCancel();
+            b.messageText = '* Você já despertou essa memória! Escolha outra ação para continuar.';
+            b.lostSoulPostMsg = 'menu';
+            this.emitSnapshot();
+            break;
+          }
+          this.flags.asrielLostSoulActsJson = this.memory.serializeLostSoulActsMap();
+          b.lostSoulProgress = res.completedCount;
+          if (res.completedAll) {
             b.asrielSavedMask |= grp.bit;
             this.flags.asrielLostSoulsMask = (this.flags.asrielLostSoulsMask ?? 0) | grp.bit;
+            this.memory.completeLostSoulGroup(b.activeLostSoul, true);
             this.stats.hp = Math.min(this.stats.maxHp, this.stats.hp + 8);
             this.battleSparkleTimer = 0.75;
             audio.playSave();
@@ -9479,7 +9600,7 @@ export class ShatteredtaleEngine {
             b.lostSoulPostMsg = 'finish';
           } else {
             audio.playConfirm();
-            b.messageText = `${chosen.reply} (${b.lostSoulProgress}/${grp.acts.length} memórias despertas!)`;
+            b.messageText = `${chosen.reply} (${res.completedCount}/${res.totalCount} memórias despertas!)`;
             b.lostSoulPostMsg = 'dodge';
           }
           this.emitSnapshot();
@@ -9805,17 +9926,35 @@ export class ShatteredtaleEngine {
       const box = { x: 102, y: 104, w: 116, h: 84 };
       if (b.activeLostSoul) {
         const grp = LOST_SOUL_GROUPS[b.activeLostSoul];
+        this.memory.recordLostSoulAttack(b.activeLostSoul);
         b.bullets = spawnLostSoulBullets(b.activeLostSoul, box, b.lostSoulStep ?? 0);
         b.asrielAttackLabel = `ALMA PERDIDA: ${grp.name}`;
         b.dodgeTimer = 3.7;
-        b.soulMode = grp.soulMode === 'blue' ? 'blue' : 'red';
-        if (b.soulMode === 'blue') {
+        if (grp.soulMode === 'green') {
+          b.soulMode = 'green';
+          b.greenTurn = true;
+          b.shield = 'up';
+          b.soulX = box.x + box.w / 2;
+          b.soulY = box.y + box.h / 2;
+          b.soulGrounded = false;
+          b.soulVy = 0;
+        } else if (grp.soulMode === 'blue') {
+          b.greenTurn = false;
+          b.shield = undefined;
+          b.soulMode = 'blue';
           b.soulY = box.y + box.h - 6;
           b.soulGrounded = true;
           b.soulVy = 0;
+        } else {
+          b.greenTurn = false;
+          b.shield = undefined;
+          b.soulMode = 'red';
         }
         return;
       }
+      b.greenTurn = false;
+      b.shield = undefined;
+      b.soulMode = 'red';
       const exp = spawnAsrielExpandedBullets(
         b.asrielPhase,
         box,
@@ -10327,16 +10466,51 @@ export class ShatteredtaleEngine {
     c.timer += dt;
 
     if (c.kind === 'toriel_intervention') {
-      const totalSteps = 10;
+      const ctx = this.memory.getNarrativeContext(this.flags);
+      const beats = getInterventionBeats(this.flags, ctx);
       if (this.consumePress('confirm') || this.consumePress('cancel')) {
         audio.playConfirm();
         c.step += 1;
         c.timer = 0;
+        const beat = beats[Math.min(beats.length - 1, c.step)];
         if (c.step === 1) audio.playEncounterAlert();
-        if (c.step === 7) audio.playCancel();
-        if (c.step >= totalSteps) {
+        if (beat?.recordsFirstMeeting && !this.flags.blueTorielMet) {
+          this.flags.blueTorielMet = true;
+          this.memory.recordEvent({
+            id: 'blue_toriel_first_meeting',
+            label: 'Primeiro encontro pessoal entre Blue e Toriel',
+            status: 'completed',
+            roomId: 'barrier_room',
+            participants: ['blue', 'toriel', 'asgore', 'frisk', 'undyne', 'alphys', 'zack'],
+            outcome: 'maternal_embrace',
+            consequences: ['blue_toriel_met', 'asgore_pleased'],
+          });
+          this.memory.setRelationship('blue_toriel', {
+            met: true,
+            metInEvent: 'blue_toriel_first_meeting',
+            hugged: true,
+            stage: 'maternal_warm',
+            romanceActive: false,
+            sharedEvents: ['blue_toriel_first_meeting'],
+            notes: ['Abraço maternal na intervenção de Asgore'],
+          }, ['blue', 'toriel']);
+          this.memory.grantKnowledge('toriel', 'blue_met_personally', 'blue_toriel_first_meeting');
+          this.memory.grantKnowledge('blue', 'toriel_met_personally', 'blue_toriel_first_meeting');
+          this.memory.grantKnowledge('asgore', 'blue_toriel_met', 'blue_toriel_first_meeting');
+          this.memory.syncFromFlags(this.flags, 'barrier_room');
+        }
+        if (beat?.focus === 'flowey') audio.playCancel();
+        if (c.step >= beats.length) {
           this.cutscene = null;
           this.flags.asrielCheckpoint = true;
+          this.memory.recordEvent({
+            id: 'toriel_intervention',
+            label: 'Intervenção de Toriel e dos amigos',
+            status: 'completed',
+            roomId: 'barrier_room',
+            participants: ['toriel', 'asgore', 'blue', 'zack', 'undyne', 'alphys', 'frisk'],
+            outcome: 'friends_united',
+          });
           this.stats.hp = this.stats.maxHp;
           this.saveNow();
           this.startBattle('asriel_boss', 'asriel_boss_complete');
@@ -10378,15 +10552,22 @@ export class ShatteredtaleEngine {
     }
 
     if (c.kind === 'reunion_awakening') {
-      const beats = getReunionAwakeningBeats(this.flags);
+      const beats = getReunionAwakeningBeats(this.flags, this.memory.getNarrativeContext(this.flags));
       if (this.consumePress('confirm') || this.consumePress('cancel')) {
         audio.playConfirm();
         c.step += 1;
         c.timer = 0;
         if (c.step >= beats.length) {
           this.cutscene = null;
-          this.flags.blueTorielMet = true;
           this.flags.postGameUnlocked = true;
+          this.memory.recordEvent({
+            id: 'reunion_awakening',
+            label: 'Despertar com os amigos após quebrar a Barreira',
+            status: 'completed',
+            roomId: 'throne_room',
+            participants: ['frisk', 'toriel', 'asgore', 'blue', 'zack', 'undyne', 'alphys'],
+            outcome: 'awakened',
+          });
           this.rooms = buildAllRooms(this.flags);
           this.roomId = 'throne_room';
           this.playerX = 152;
@@ -10411,7 +10592,7 @@ export class ShatteredtaleEngine {
     }
 
     if (c.kind === 'surface_sunset') {
-      const choiceStep = getSunsetDialogueLines(this.flags).length;
+      const choiceStep = getSunsetDialogueLines(this.flags, this.memory.getNarrativeContext(this.flags)).length;
       if (c.step === choiceStep) {
         if (this.consumePress('up') || this.consumePress('left')) {
           c.choiceIdx = 0;
@@ -10423,7 +10604,24 @@ export class ShatteredtaleEngine {
         }
         if (this.consumePress('confirm')) {
           audio.playConfirm();
-          this.flags.torielStayChoice = c.choiceIdx === 0 ? 'stay' : 'leave';
+          const chosen = c.choiceIdx === 0 ? 'stay' : 'leave';
+          this.flags.torielStayChoice = chosen;
+          this.flags.surfaceSunsetDone = true;
+          this.memory.recordEvent({
+            id: 'surface_sunset',
+            label: 'Pôr do sol na superfície',
+            status: 'completed',
+            roomId: 'surface_overlook',
+            participants: ['frisk', 'toriel', 'asgore', 'blue', 'zack', 'undyne', 'alphys'],
+            outcome: chosen,
+            relatedChoices: ['toriel_stay_choice'],
+          });
+          this.memory.recordChoice({
+            id: 'toriel_stay_choice',
+            option: chosen,
+            eventId: 'surface_sunset',
+            consequences: [chosen === 'stay' ? 'stays_with_toriel' : 'travels_own_path'],
+          });
           this.startCutscene('credits', 'true_pacifist');
         }
       } else if (this.consumePress('confirm') || this.consumePress('cancel')) {
@@ -10435,7 +10633,7 @@ export class ShatteredtaleEngine {
     }
 
     if (c.kind === 'credits') {
-      const cards = getCreditsCards(this.flags);
+      const cards = getCreditsCards(this.flags, this.memory.getNarrativeContext(this.flags));
       c.scrollY += dt * 16;
       if (c.timer > 6.5 || (c.timer > 0.8 && (this.consumePress('confirm') || this.consumePress('cancel')))) {
         if (c.step < cards.length - 1) {
@@ -10443,6 +10641,15 @@ export class ShatteredtaleEngine {
           c.timer = 0;
           audio.playConfirm();
         } else {
+          this.flags.creditsCompleted = true;
+          this.memory.recordEvent({
+            id: 'credits_true_pacifist',
+            label: 'Créditos da Rota Verdadeira Pacifista',
+            status: 'completed',
+            roomId: 'surface_overlook',
+            participants: ['frisk'],
+            outcome: 'completed',
+          });
           this.cutscene = null;
           this.mode = 'chapter_end';
           this.saveNow();
@@ -10508,11 +10715,20 @@ export class ShatteredtaleEngine {
       ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
 
     if (c.kind === 'toriel_intervention') {
-      const dated = Boolean(this.flags.blueUndyneDateDone);
+      const nctx = this.memory.getNarrativeContext(this.flags);
+      const beats = getInterventionBeats(this.flags, nctx);
+      const beat = beats[Math.min(beats.length - 1, c.step)];
+      const dated = nctx.relationships.blueUndyneDated;
       const t = this.totalTime;
       const flash = c.step === 1 && c.timer < 0.35;
+      const isFlowey = beat.focus === 'flowey';
+      const isAllMagic = beat.focus === 'all';
+      const isAsriel = beat.focus === 'asriel';
+      const btStage = beat.blueTorielStage ?? 'none';
+      const isBT = btStage !== 'none';
+
       // Throne Room barrier backdrop
-      ctx.fillStyle = flash ? '#fff2cc' : c.step >= 7 ? '#16091e' : '#24172b';
+      ctx.fillStyle = flash ? '#fff2cc' : isFlowey || isAllMagic ? '#16091e' : '#24172b';
       ctx.fillRect(0, 0, LOGICAL_WIDTH, 146);
       ctx.fillStyle = '#3a243d';
       ctx.fillRect(0, 108, LOGICAL_WIDTH, 38);
@@ -10520,11 +10736,14 @@ export class ShatteredtaleEngine {
         ctx.fillStyle = '#e8c448';
         ctx.fillRect(fx, 114 + (fx % 3) * 4, 3, 2);
       }
-      // Animated characters entering sequentially!
+
       const enter = Math.min(1, c.timer * 2.2);
-      // Asgore (knocked back on step 1+)
-      const asgX = c.step === 0 ? 186 : c.step >= 1 ? 222 + Math.round(Math.sin(t * 2) * 1) : 186;
-      drawAsgorePacifist(ctx, asgX, 82, t, c.step === 1 && c.timer < 0.5 ? 0.4 : 0, c.step === 0 ? 'fierce' : c.step === 1 ? 'knockback' : 'hesitant', 'none', 0);
+      // Asgore — knocked back on step 1, warm & relieved during Blue-Toriel maternal moment!
+      const asgX = c.step === 0 ? 186 : beat.focus === 'asgore' ? 216 : 230 + Math.round(Math.sin(t * 2) * 1);
+      const asgPose =
+        c.step === 0 ? 'fierce' : c.step === 1 ? 'knockback' : isBT || beat.focus === 'asgore' ? 'calm' : 'hesitant';
+      drawAsgorePacifist(ctx, asgX, 82, t, c.step === 1 && c.timer < 0.5 ? 0.4 : 0, asgPose, 'none', 0);
+
       // Fireball knocking trident back on step 1
       if (c.step === 1 && c.timer < 0.9) {
         const p = Math.min(1, c.timer / 0.65);
@@ -10538,32 +10757,56 @@ export class ShatteredtaleEngine {
         ctx.arc(fbx, 82, 8, 0, Math.PI * 2);
         ctx.fill();
       }
-      // Frisk standing brave in the center
-      drawFrisk(ctx, 144, 92, c.step >= 7 ? 'up' : 'right', 0);
-      // Toriel enters on step 2+
-      if (c.step >= 2) {
-        const torX = Math.round(c.step === 2 ? 40 + enter * 68 : 108);
-        drawToriel(ctx, torX, 82, 'right', c.step === 2 && enter < 1 ? t * 6 : 0);
+
+      // Frisk watching with quiet warmth (stepping slightly aside during Blue-Toriel maternal meeting)
+      drawFrisk(ctx, isBT ? 94 : 144, 92, isFlowey || isAllMagic || isAsriel ? 'up' : 'right', 0);
+
+      if (isBT && !isFlowey && !isAllMagic && !isAsriel) {
+        // Real physical maternal embrace choreography — NO heart icon replacing the hug!
+        drawTorielEmbraceBlue(ctx, 154, 112, btStage, t);
+      } else {
+        if (c.step >= 2) {
+          const torX = Math.round(c.step === 2 ? 40 + enter * 68 : 108);
+          drawToriel(ctx, torX, 82, 'right', c.step === 2 && enter < 1 ? t * 6 : 0);
+        }
+        if (c.step >= 6) {
+          const blX = dated ? 88 : 278;
+          drawRoomObject(
+            ctx,
+            { id: 'ti_b', x: blX, y: 92, w: 16, h: 20, solid: false, sprite: 'blue_npc', onInteractId: '' },
+            t
+          );
+        }
       }
-      // Friends arrive sequentially (Undyne, Alphys, Zack, Blue)
+
+      // Friends enter sequentially and stay present in the room
       if (c.step >= 3) {
-        drawRoomObject(ctx, { id: 'ti_u', x: Math.round(c.step === 3 ? 12 + enter * 56 : 68), y: 86, w: 18, h: 24, solid: false, sprite: 'undyne_npc', onInteractId: '' }, t);
+        drawRoomObject(
+          ctx,
+          { id: 'ti_u', x: Math.round(c.step === 3 ? 12 + enter * 50 : 62), y: 86, w: 18, h: 24, solid: false, sprite: 'undyne_npc', onInteractId: '' },
+          t
+        );
       }
       if (c.step >= 4) {
-        drawRoomObject(ctx, { id: 'ti_a', x: Math.round(c.step === 4 ? 8 + enter * 34 : 42), y: 90, w: 18, h: 20, solid: false, sprite: 'alphys_npc', onInteractId: '' }, t);
+        drawRoomObject(
+          ctx,
+          { id: 'ti_a', x: Math.round(c.step === 4 ? 8 + enter * 28 : 34), y: 90, w: 18, h: 20, solid: false, sprite: 'alphys_npc', onInteractId: '' },
+          t
+        );
       }
       if (c.step >= 5) {
-        drawRoomObject(ctx, { id: 'ti_z', x: 256, y: 88, w: 16, h: 22, solid: false, sprite: 'zack_npc', onInteractId: '' }, t);
+        drawRoomObject(
+          ctx,
+          { id: 'ti_z', x: 264, y: 88, w: 16, h: 22, solid: false, sprite: 'zack_npc', onInteractId: '' },
+          t
+        );
       }
-      if (c.step >= 6) {
-        const blX = dated ? 88 : 278;
-        drawRoomObject(ctx, { id: 'ti_b', x: blX, y: 92, w: 16, h: 20, solid: false, sprite: 'blue_npc', onInteractId: '' }, t);
-      }
-      // Flowey vines trapping everyone on step 7-8
-      if (c.step >= 7 && c.step <= 8) {
+
+      // Flowey vines trapping everyone
+      if (isFlowey || isAllMagic) {
         ctx.strokeStyle = '#36b54f';
         ctx.lineWidth = 3;
-        [48, 74, 114, 224, 260, 282].forEach((vx) => {
+        [44, 72, 114, 224, 260, 286].forEach((vx) => {
           ctx.beginPath();
           ctx.moveTo(vx, 128);
           ctx.lineTo(vx + Math.sin(t * 6 + vx) * 4, 86);
@@ -10571,39 +10814,24 @@ export class ShatteredtaleEngine {
         });
         drawFlowey(ctx, 152, 42, t, 'wicked');
       }
-      if (c.step === 8) {
-        // Magic shields from all friends blocking Flowey!
+      if (isAllMagic) {
         ctx.fillStyle = 'rgba(255, 232, 102, 0.35)';
         ctx.beginPath();
         ctx.arc(152, 96, 26 + Math.sin(t * 10) * 3, 0, Math.PI * 2);
         ctx.fill();
       }
-      if (c.step >= 9) {
-        // Brilliant rainbow transformation flash revealing Asriel!
+      if (isAsriel) {
         ctx.fillStyle = `hsla(${(t * 160) % 360}, 90%, 72%, 0.38)`;
         ctx.fillRect(0, 0, LOGICAL_WIDTH, 146);
         drawBattleSprite(ctx, 'asriel_boss', 160, 62, t, 0, false, 'god');
       }
-      const script = [
-        '* Asgore ergue o tridente mais uma vez... com o coração pesado e os olhos marejados.',
-        '* *WHOOSH!* Uma labareda dourada atravessa o salão e empurra o tridente de Asgore para longe!',
-        '* Toriel: "CHEGA! Nenhuma criança vai morrer para pagar pelos nossos erros, Asgore! Eu não vou permitir isso outra vez!"',
-        '* Undyne: "Achou mesmo que eu ia perder essa festa?! Nós corremos o Subsolo inteiro atrás de você!"',
-        '* Alphys: "E-eu contei toda a verdade às famílias... e trouxe todo mundo que você ajudou!"',
-        '* Zack: "POSITIVO! E eu trouxe minha prancheta de paz oficial — caso alguém queira espaguete antes da reunião!"',
-        dated
-          ? '* Blue Natsuki: "...heh. parece que até no fim do mundo a gente acaba lado a lado, né capitã?" Undyne fica vermelha e ri!'
-          : '* Blue Natsuki: "parece que todo mundo chegou inteiro mesmo. ...muito bem, alphys. você conseguiu."',
-        '* Flowey: "*HAHAHA!* Obrigado por reunirem TODAS AS ALMAS DO SUBSOLO no mesmo lugar!" — Vinhas negras prendem os amigos!',
-        '* Toriel, Blue, Zack, Undyne, Alphys e Asgore erguem sua magia juntos: "NÓS ACREDITAMOS EM VOCÊ, FRISK!!"',
-        '* A luz explode em infinitas cores... As seis almas e todos os corações se unem diante do príncipe perdido: ASRIEL DREEMURR!',
-      ];
+
       ctx.fillStyle = '#08060c';
       ctx.fillRect(14, 146, 292, 82);
-      ctx.strokeStyle = c.step >= 7 ? '#ff66b2' : '#ffe44d';
+      ctx.strokeStyle = isFlowey || isAllMagic ? '#ff66b2' : '#ffe44d';
       ctx.lineWidth = 2;
       ctx.strokeRect(14, 146, 292, 82);
-      this.drawWrappedText(ctx, script[Math.min(c.step, script.length - 1)], 24, 162, 272, 12, '#ffffff', 8.5);
+      this.drawWrappedText(ctx, beat.text, 24, 162, 272, 12, '#ffffff', 8.5);
       ctx.fillStyle = '#ffe44d';
       ctx.font = '8px monospace';
       ctx.fillText('[Z / Clique] Continuar ▼', 174, 218);
@@ -10721,7 +10949,8 @@ export class ShatteredtaleEngine {
     }
 
     if (c.kind === 'reunion_awakening') {
-      const beats = getReunionAwakeningBeats(this.flags);
+      const nctx = this.memory.getNarrativeContext(this.flags);
+      const beats = getReunionAwakeningBeats(this.flags, nctx);
       const beat = beats[Math.min(beats.length - 1, c.step)];
       const t = this.totalTime;
       // Warm sunlit throne room awakening backdrop
@@ -10745,31 +10974,33 @@ export class ShatteredtaleEngine {
         ctx.fillStyle = fx % 36 === 10 ? '#ffe875' : '#ffcf4d';
         ctx.fillRect(fx, 118 + (fx % 3) * 4, 2, 2);
       }
-      // Characters animate into focus for the maternal Blue & Toriel meeting!
-      const isBT = beat.focus === 'blue_toriel';
-      const bob = Math.round(Math.sin(t * 3.5) * 1);
-      const torX = isBT ? 128 : 108;
-      const blueX = isBT ? (beat.gesture === 'hug' ? 148 : 162) : 206;
-      const asgX = 82;
-      drawRoomObject(ctx, { id: 'ra_al', x: 36, y: 94, w: 18, h: 20, solid: false, sprite: 'alphys_npc', onInteractId: '' }, t);
-      drawRoomObject(ctx, { id: 'ra_as', x: asgX, y: 84 + (beat.focus === 'toriel_asgore' ? -bob : 0), w: 22, h: 28, solid: false, sprite: 'asgore_npc', onInteractId: '' }, t);
-      drawToriel(ctx, torX, 86, 'right', isBT && beat.gesture === 'approach' ? t * 4 : 0);
-      if (isBT && beat.gesture === 'hug') {
-        drawSoul(ctx, 145, 76 - Math.round((t * 8) % 10), '#ffe44d');
-      }
-      drawFrisk(ctx, isBT ? 98 : 146, 98, isBT ? 'right' : 'down', 0);
-      drawRoomObject(ctx, { id: 'ra_bl', x: blueX, y: 94 + (isBT ? bob : 0), w: 16, h: 20, solid: false, sprite: 'blue_npc', onInteractId: '' }, t);
-      drawRoomObject(ctx, { id: 'ra_za', x: 238, y: 92 + (beat.focus === 'zack_frisk' ? -Math.abs(bob) * 2 : 0), w: 16, h: 22, solid: false, sprite: 'zack_npc', onInteractId: '' }, t);
-      drawRoomObject(ctx, { id: 'ra_un', x: beat.focus === 'blue_undyne' ? 186 : 268, y: 88, w: 18, h: 24, solid: false, sprite: 'undyne_npc', onInteractId: '' }, t);
-      // Small heart/sparkle accents when Asgore smiles warmly at Toriel & Blue
-      if (beat.focus === 'blue_toriel') {
-        ctx.fillStyle = '#ffe44d';
-        ctx.font = 'bold 7px monospace';
-        ctx.fillText('♥', torX + 18, 76 + bob);
-      }
+      // Real kneeling / reaching / relieved / helping_up poses matching dialogue!
+      const scene = beat.poseScene ?? 'kneeling_circle';
+      const friskPose = scene === 'kneeling_circle' ? 'kneeling' : scene === 'helping_rise' ? 'helping_up' : 'standing';
+      const friendPose = (who: 'toriel' | 'asgore' | 'blue' | 'zack' | 'undyne' | 'alphys') => {
+        if (scene === 'kneeling_circle') {
+          if (who === 'toriel' && beat.gesture === 'reaching') return 'reaching';
+          return 'kneeling';
+        }
+        if (scene === 'helping_rise') {
+          return who === 'zack' ? 'helping_up' : 'relieved';
+        }
+        if (scene === 'comforting') {
+          return who === 'toriel' || who === 'blue' || who === 'asgore' ? 'relieved' : 'standing';
+        }
+        return beat.gesture === 'relieved' ? 'relieved' : 'standing';
+      };
+      drawAwakeningPoseSprite(ctx, 'alphys', 44, 114, friendPose('alphys'), t);
+      drawAwakeningPoseSprite(ctx, 'asgore', 82, 116, friendPose('asgore'), t);
+      drawAwakeningPoseSprite(ctx, 'toriel', 118, 118, friendPose('toriel'), t);
+      drawAwakeningPoseSprite(ctx, 'frisk', 160, 122, friskPose, t);
+      drawAwakeningPoseSprite(ctx, 'zack', scene === 'helping_rise' ? 186 : 204, 118, friendPose('zack'), t);
+      drawAwakeningPoseSprite(ctx, 'blue', beat.focus === 'blue_toriel' ? 142 : 240, 116, friendPose('blue'), t);
+      drawAwakeningPoseSprite(ctx, 'undyne', 276, 114, friendPose('undyne'), t);
+
       ctx.fillStyle = '#08060c';
       ctx.fillRect(14, 146, 292, 82);
-      ctx.strokeStyle = isBT ? '#ffe44d' : '#ffbc42';
+      ctx.strokeStyle = beat.focus === 'blue_toriel' ? '#ffe44d' : '#ffbc42';
       ctx.lineWidth = 2;
       ctx.strokeRect(14, 146, 292, 82);
       this.drawWrappedText(ctx, beat.text, 24, 162, 272, 12, '#ffffff', 8.5);
@@ -10806,9 +11037,15 @@ export class ShatteredtaleEngine {
         ctx.fillRect(Math.round(pxX), Math.round(pxY), 2, 2);
       }
 
-      const sunsetLines = getSunsetDialogueLines(this.flags);
+      const sunsetLines = getSunsetDialogueLines(this.flags, this.memory.getNarrativeContext(this.flags));
       const activeFocus = c.step < sunsetLines.length ? sunsetLines[c.step].focus : 'toriel';
-      const animBob = (who: string) => (activeFocus === who ? Math.round(Math.sin(t * 6) * 1.4) : Math.round(Math.sin(t * 2.2 + who.length) * 0.6));
+      const activeGesture = c.step < sunsetLines.length ? sunsetLines[c.step].gesture : 'idle';
+      const animBob = (who: string) =>
+        activeFocus === who
+          ? Math.round(Math.sin(t * (activeGesture === 'laugh' ? 9 : 5)) * 1.4)
+          : Math.round(Math.sin(t * 2.1 + who.length) * 0.6);
+      const walkShift = (who: string) =>
+        activeFocus === who && activeGesture === 'approach' ? Math.round(Math.sin(Math.min(1, c.timer) * Math.PI) * 6) : 0;
       // Ground shadows beneath cliff characters
       ctx.fillStyle = 'rgba(24, 16, 20, 0.34)';
       [68, 100, 126, 154, 190, 218, 248].forEach((sx) => {
@@ -10816,14 +11053,14 @@ export class ShatteredtaleEngine {
         ctx.ellipse(sx, 111, 8, 2.2, 0, 0, Math.PI * 2);
         ctx.fill();
       });
-      // Animated friends standing together on the mountain cliff
-      drawRoomObject(ctx, { id: 's_alphys', x: 60, y: 89 + animBob('alphys'), w: 18, h: 20, solid: false, sprite: 'alphys_npc', onInteractId: '' }, t);
-      drawRoomObject(ctx, { id: 's_asgore', x: 89, y: 81 + animBob('asgore'), w: 22, h: 28, solid: false, sprite: 'asgore_npc', onInteractId: '' }, t);
-      drawToriel(ctx, 116, 82 + animBob('toriel'), 'right', activeFocus === 'toriel' ? t * 2 : 0);
-      drawFrisk(ctx, 146, 93, 'right', 0);
-      drawRoomObject(ctx, { id: 's_blue', x: 182, y: 90 + animBob('blue'), w: 16, h: 20, solid: false, sprite: 'blue_npc', onInteractId: '' }, t);
-      drawRoomObject(ctx, { id: 's_zack', x: 210, y: 88 + animBob('zack'), w: 16, h: 22, solid: false, sprite: 'zack_npc', onInteractId: '' }, t);
-      drawRoomObject(ctx, { id: 's_undyne', x: 240, y: 86 + animBob('undyne'), w: 18, h: 24, solid: false, sprite: 'undyne_npc', onInteractId: '' }, t);
+      // Animated friends standing together on the mountain cliff (with gentle nods, horizon gazes & walks)
+      drawRoomObject(ctx, { id: 's_alphys', x: 60 + walkShift('alphys'), y: 89 + animBob('alphys'), w: 18, h: 20, solid: false, sprite: 'alphys_npc', onInteractId: '' }, t);
+      drawRoomObject(ctx, { id: 's_asgore', x: 89 + walkShift('asgore'), y: 81 + animBob('asgore'), w: 22, h: 28, solid: false, sprite: 'asgore_npc', onInteractId: '' }, t);
+      drawToriel(ctx, 116 + walkShift('toriel'), 82 + animBob('toriel'), 'right', activeFocus === 'toriel' ? t * 2 : 0);
+      drawFrisk(ctx, 146, 93, activeGesture === 'look_horizon' ? 'up' : 'right', 0);
+      drawRoomObject(ctx, { id: 's_blue', x: 182 - walkShift('blue'), y: 90 + animBob('blue'), w: 16, h: 20, solid: false, sprite: 'blue_npc', onInteractId: '' }, t);
+      drawRoomObject(ctx, { id: 's_zack', x: 210 - walkShift('zack'), y: 88 + animBob('zack'), w: 16, h: 22, solid: false, sprite: 'zack_npc', onInteractId: '' }, t);
+      drawRoomObject(ctx, { id: 's_undyne', x: 240 - walkShift('undyne'), y: 86 + animBob('undyne'), w: 18, h: 24, solid: false, sprite: 'undyne_npc', onInteractId: '' }, t);
 
       // Soft warm golden-hour rim light glaze uniting the scene
       ctx.fillStyle = 'rgba(255, 198, 102, 0.11)';
@@ -10856,7 +11093,7 @@ export class ShatteredtaleEngine {
     }
 
     if (c.kind === 'credits') {
-      const cards = getCreditsCards(this.flags);
+      const cards = getCreditsCards(this.flags, this.memory.getNarrativeContext(this.flags));
       const idx = Math.min(cards.length - 1, Math.floor(c.step));
       const card = cards[idx];
       const t = this.totalTime;
@@ -12420,16 +12657,8 @@ export class ShatteredtaleEngine {
 
     ctx.restore();
 
-    // Warm golden-hour atmosphere glaze & human visitors over Surface Overlook
+    // Warm golden-hour atmosphere glaze over Surface Overlook (humans are real interactive NPCs in newHomeMaps.ts!)
     if (this.roomId === 'surface_overlook') {
-      if (this.flags.postGameUnlocked) {
-        ctx.save();
-        ctx.translate(-camX, -camY);
-        drawHumanNpc(ctx, 0, 56, 114, this.totalTime, false, true);
-        drawHumanNpc(ctx, 1, 316, 110, this.totalTime, false, true);
-        drawHumanNpc(ctx, 3, 272, 152, this.totalTime, true, false);
-        ctx.restore();
-      }
       ctx.save();
       const wash = ctx.createLinearGradient(0, 0, 0, LOGICAL_HEIGHT);
       wash.addColorStop(0, 'rgba(255, 198, 102, 0.14)');
@@ -14479,7 +14708,13 @@ export class ShatteredtaleEngine {
             ctx,
             b.soulX,
             b.soulY,
-            b.soulMode === 'purple' ? '#c84bff' : b.soulMode === 'blue' ? '#2f5bff' : '#ff2233'
+            b.soulMode === 'green'
+              ? '#4cff6a'
+              : b.soulMode === 'purple'
+                ? '#c84bff'
+                : b.soulMode === 'blue'
+                  ? '#2f5bff'
+                  : '#ff2233'
           );
         }
       }

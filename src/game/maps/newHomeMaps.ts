@@ -111,10 +111,10 @@ export function buildNewHomeRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
     paintRect(judgeGrid, px, 12, 1, 2, 45);
   }
 
-  // 7b. new_home_the_end (28x14) — "The End": corredor dourado amplo, quase vazio, SEM flores douradas (exclusivo True Pacifist)
+  // 7b. new_home_the_end (28x14) — "The End": pausa narrativa logo ANTES da Barreira (Judgement Hall -> Throne Room -> The End -> Barrier, exclusivo True Pacifist)
   const theEndGrid = makeGrid(28, 14, 44, 45);
-  paintRect(theEndGrid, 0, 5, 2, 4, 44); // West back to Judgement Hall
-  paintRect(theEndGrid, 26, 5, 2, 4, 44); // East to Throne Room
+  paintRect(theEndGrid, 0, 5, 2, 4, 44); // West back to Throne Room
+  paintRect(theEndGrid, 26, 5, 2, 4, 44); // East to The Barrier
   for (let px = 6; px <= 22; px += 8) {
     paintRect(theEndGrid, px, 1, 1, 1, 45);
     paintRect(theEndGrid, px, 12, 1, 1, 45);
@@ -123,7 +123,7 @@ export function buildNewHomeRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
   // 8. throne_room (26x20)
   const throneGrid = makeGrid(26, 20, 46, 40);
   paintRect(throneGrid, 0, 8, 2, 4, 46); // West back to Judgement Hall
-  paintRect(throneGrid, 11, 0, 4, 2, 46); // North archway to The Barrier
+  paintRect(throneGrid, 11, 0, 4, 2, 46); // North archway to The End (TP) or Barrier (Neutral/Geno)
 
   // 9. barrier_room (24x18)
   const barrierGrid = makeGrid(24, 18, 47, 40);
@@ -1632,9 +1632,9 @@ export function buildNewHomeRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
           y: 96,
           w: 18,
           h: 64,
-          targetRoom: route === 'true_pacifist' ? 'new_home_the_end' : 'throne_room',
+          targetRoom: 'throne_room',
           spawnX: 28,
-          spawnY: route === 'true_pacifist' ? 104 : 144,
+          spawnY: 144,
           spawnFacing: 'right',
           requiredFlag: 'judgementDone',
           lockedMessage: 'O peso de cada escolha ainda aguarda no centro deste corredor.',
@@ -1684,20 +1684,20 @@ export function buildNewHomeRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
           y: 80,
           w: 18,
           h: 64,
-          targetRoom: 'judgement_hall',
-          spawnX: 462,
-          spawnY: 112,
-          spawnFacing: 'left',
+          targetRoom: 'throne_room',
+          spawnX: 196,
+          spawnY: 36,
+          spawnFacing: 'down',
         },
         {
           x: 430,
           y: 80,
           w: 18,
           h: 64,
-          targetRoom: 'throne_room',
-          spawnX: 28,
-          spawnY: 144,
-          spawnFacing: 'right',
+          targetRoom: 'barrier_room',
+          spawnX: 182,
+          spawnY: 236,
+          spawnFacing: 'up',
         },
       ],
       objects: [
@@ -1738,9 +1738,9 @@ export function buildNewHomeRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
           y: 128,
           w: 18,
           h: 64,
-          targetRoom: route === 'true_pacifist' ? 'new_home_the_end' : 'judgement_hall',
-          spawnX: route === 'true_pacifist' ? 404 : 462,
-          spawnY: route === 'true_pacifist' ? 104 : 112,
+          targetRoom: 'judgement_hall',
+          spawnX: 462,
+          spawnY: 112,
           spawnFacing: 'left',
         },
         {
@@ -1748,10 +1748,10 @@ export function buildNewHomeRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
           y: 0,
           w: 64,
           h: 18,
-          targetRoom: 'barrier_room',
-          spawnX: 182,
-          spawnY: 236,
-          spawnFacing: 'up',
+          targetRoom: route === 'true_pacifist' ? 'new_home_the_end' : 'barrier_room',
+          spawnX: route === 'true_pacifist' ? 28 : 182,
+          spawnY: route === 'true_pacifist' ? 104 : 236,
+          spawnFacing: route === 'true_pacifist' ? 'right' : 'up',
         },
       ],
       objects: throneObjects,
@@ -1771,10 +1771,10 @@ export function buildNewHomeRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
           y: 270,
           w: 64,
           h: 18,
-          targetRoom: 'throne_room',
-          spawnX: 196,
-          spawnY: 36,
-          spawnFacing: 'down',
+          targetRoom: route === 'true_pacifist' ? 'new_home_the_end' : 'throne_room',
+          spawnX: route === 'true_pacifist' ? 404 : 196,
+          spawnY: route === 'true_pacifist' ? 104 : 36,
+          spawnFacing: route === 'true_pacifist' ? 'left' : 'down',
         },
         {
           x: 160,
@@ -1883,6 +1883,91 @@ export function buildNewHomeRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
           sprite: 'alphys_npc',
           onInteractId: 'trigger_surface_sunset_finale',
         },
+        // V3.8: Humanos reais exploráveis na superfície — somente após a Barreira ser destruída na Verdadeira Pacifista!
+        ...(route === 'true_pacifist' && flags.barrierBroken
+          ? [
+              {
+                id: 'surface_human_traveler',
+                x: 42,
+                y: 120,
+                w: 16,
+                h: 22,
+                solid: true,
+                sprite: 'human_npc_0' as const,
+                onInteractId: 'talk_surface_human_traveler',
+              },
+              {
+                id: 'surface_human_cautious',
+                x: 78,
+                y: 166,
+                w: 16,
+                h: 22,
+                solid: true,
+                sprite: 'human_npc_1' as const,
+                onInteractId: 'talk_surface_human_cautious',
+              },
+              {
+                id: 'surface_human_kid_a',
+                x: 284,
+                y: 158,
+                w: 14,
+                h: 20,
+                solid: true,
+                sprite: 'human_npc_2' as const,
+                onInteractId: 'talk_surface_human_kid',
+              },
+              {
+                id: 'surface_mk_npc',
+                x: 312,
+                y: 160,
+                w: 16,
+                h: 18,
+                solid: true,
+                sprite: 'kid_monster_npc' as const,
+                onInteractId: 'talk_surface_mk_friends',
+              },
+              {
+                id: 'surface_human_guard_chat',
+                x: 316,
+                y: 118,
+                w: 16,
+                h: 22,
+                solid: true,
+                sprite: 'human_npc_3' as const,
+                onInteractId: 'talk_surface_human_worker',
+              },
+              {
+                id: 'surface_rg_npc',
+                x: 342,
+                y: 118,
+                w: 18,
+                h: 22,
+                solid: true,
+                sprite: 'rg_guard_npc' as const,
+                onInteractId: 'talk_surface_rg_human',
+              },
+              {
+                id: 'surface_human_family',
+                x: 132,
+                y: 186,
+                w: 16,
+                h: 22,
+                solid: true,
+                sprite: 'human_npc_4' as const,
+                onInteractId: 'talk_surface_human_family',
+              },
+              {
+                id: 'surface_human_photographer',
+                x: 232,
+                y: 184,
+                w: 16,
+                h: 22,
+                solid: true,
+                sprite: 'human_npc_5' as const,
+                onInteractId: 'talk_surface_human_curious',
+              },
+            ]
+          : []),
       ],
       triggers: [
         {

@@ -6,6 +6,7 @@ import { buildNewHomeRooms } from './maps/newHomeMaps';
 import {
   getAsrielChildFarewellLines,
   getCreditsCards,
+  getInterventionBeats,
   getLostSoulIdForAct,
   getNewHomeStoryEncounter,
   getReunionAwakeningBeats,
@@ -118,31 +119,34 @@ test('new_home_the_end room exists, has no golden flowers, has save point, and g
   const saveObj = theEnd.objects.find((o) => o.id === 'save_the_end_obj');
   assert.ok(saveObj, 'The End must contain save_the_end_obj');
 
-  // Verify transitions route through new_home_the_end in True Pacifist
+  // V3.8: Verify transitions route Judgement Hall -> Throne Room -> The End -> Barrier in True Pacifist
   const tpJudgement = tpRooms.judgement_hall;
   const tpThrone = tpRooms.throne_room;
-  assert.ok(tpJudgement && tpThrone);
-  assert.ok(tpJudgement.doors.some((d) => d.targetRoom === 'new_home_the_end'));
+  const tpBarrier = tpRooms.barrier_room;
+  assert.ok(tpJudgement && tpThrone && tpBarrier);
+  assert.ok(tpJudgement.doors.some((d) => d.targetRoom === 'throne_room'));
+  assert.ok(!tpJudgement.doors.some((d) => d.targetRoom === 'new_home_the_end'));
   assert.ok(tpThrone.doors.some((d) => d.targetRoom === 'new_home_the_end'));
+  assert.ok(tpBarrier.doors.some((d) => d.targetRoom === 'new_home_the_end'));
 
-  // Verify The End connects back to judgement_hall and forward to throne_room
-  assert.ok(theEnd.doors.some((d) => d.targetRoom === 'judgement_hall'));
+  // Verify The End connects back to throne_room and forward to barrier_room
   assert.ok(theEnd.doors.some((d) => d.targetRoom === 'throne_room'));
+  assert.ok(theEnd.doors.some((d) => d.targetRoom === 'barrier_room'));
 
   // Verify Neutral and Genocide bypass new_home_the_end completely
-  const neutralJudgement = neutralRooms.judgement_hall;
   const neutralThrone = neutralRooms.throne_room;
-  assert.ok(neutralJudgement && neutralThrone);
-  assert.ok(neutralJudgement.doors.some((d) => d.targetRoom === 'throne_room'));
-  assert.ok(!neutralJudgement.doors.some((d) => d.targetRoom === 'new_home_the_end'));
-  assert.ok(neutralThrone.doors.some((d) => d.targetRoom === 'judgement_hall'));
+  const neutralBarrier = neutralRooms.barrier_room;
+  assert.ok(neutralThrone && neutralBarrier);
+  assert.ok(neutralThrone.doors.some((d) => d.targetRoom === 'barrier_room'));
+  assert.ok(!neutralThrone.doors.some((d) => d.targetRoom === 'new_home_the_end'));
+  assert.ok(neutralBarrier.doors.some((d) => d.targetRoom === 'throne_room'));
 
-  const genoJudgement = genoRooms.judgement_hall;
   const genoThrone = genoRooms.throne_room;
-  assert.ok(genoJudgement && genoThrone);
-  assert.ok(genoJudgement.doors.some((d) => d.targetRoom === 'throne_room'));
-  assert.ok(!genoJudgement.doors.some((d) => d.targetRoom === 'new_home_the_end'));
-  assert.ok(genoThrone.doors.some((d) => d.targetRoom === 'judgement_hall'));
+  const genoBarrier = genoRooms.barrier_room;
+  assert.ok(genoThrone && genoBarrier);
+  assert.ok(genoThrone.doors.some((d) => d.targetRoom === 'barrier_room'));
+  assert.ok(!genoThrone.doors.some((d) => d.targetRoom === 'new_home_the_end'));
+  assert.ok(genoBarrier.doors.some((d) => d.targetRoom === 'throne_room'));
 });
 
 test('NEW_HOME_STORY_ENCOUNTERS has 6 non-combat encounters with valid sprites and True Pacifist-only triggers', () => {
@@ -256,40 +260,49 @@ test('LOST_SOUL_GROUPS defines all 4 playable groups with distinct ACTs and atta
   }
 
   assert.ok(spawnLostSoulBullets('toriel_asgore', TEST_BOX, 0).every((b) => b.kind === 'fire'));
-  assert.ok(spawnLostSoulBullets('undyne', TEST_BOX, 0).every((b) => b.kind === 'spear'));
+  const undyneBullets = spawnLostSoulBullets('undyne', TEST_BOX, 0);
+  assert.ok(undyneBullets.every((b) => b.kind === 'spear' && (b as { green?: boolean }).green === true));
   assert.ok(spawnLostSoulBullets('alphys', TEST_BOX, 0).some((b) => b.kind === 'orb'));
   const bzBullets = spawnLostSoulBullets('blue_zack', TEST_BOX, 0);
   assert.ok(bzBullets.some((b) => b.rule === 'blue'));
   assert.ok(bzBullets.some((b) => b.rule === 'orange'));
 });
 
-test('Asriel child farewell, maternal Blue-Toriel reunion, warm Asgore, and sunset variations', () => {
+test('Asriel child farewell, Blue-Toriel maternal first meeting in intervention, kneeling reunion, and sunset V3.8', () => {
   const farewell = getAsrielChildFarewellLines();
   assert.ok(farewell.length >= 7);
   const farewellText = farewell.map((l) => l.text).join(' ');
   assert.match(farewellText, /Chara/i);
   assert.match(farewellText, /Barreira/i);
 
-  const reunionDated = getReunionAwakeningBeats(makeTruePacifistFlags({ blueUndyneDateDone: true }));
-  const reunionPlatonic = getReunionAwakeningBeats(makeTruePacifistFlags({ blueUndyneDateDone: false }));
+  // V3.8: First personal meeting between Blue & Toriel happens during toriel_intervention with physical embrace
+  const intervention = getInterventionBeats(makeTruePacifistFlags({ blueUndyneDateDone: true }));
+  assert.ok(intervention.length >= 14);
+  assert.ok(intervention.some((b) => b.blueTorielStage === 'embrace' && b.recordsFirstMeeting));
+  assert.ok(intervention.some((b) => b.blueTorielStage === 'hand_on_shoulder'));
+  assert.ok(intervention.some((b) => b.blueTorielStage === 'release_embrace'));
+  const interventionAsgore = intervention.find((b) => b.speaker === 'Asgore' && b.text.includes('Tori'));
+  assert.ok(interventionAsgore);
+  assert.match(interventionAsgore.text, /alegre|feliz/i);
 
-  // Must include Blue & Toriel maternal first meeting
+  // Reunion Awakening acknowledges Blue & Toriel ALREADY met (no repeat intro) and uses kneeling poses
+  const reunionDated = getReunionAwakeningBeats(makeTruePacifistFlags({ blueUndyneDateDone: true, blueTorielMet: true }));
+  const reunionPlatonic = getReunionAwakeningBeats(makeTruePacifistFlags({ blueUndyneDateDone: false, blueTorielMet: true }));
+  assert.ok(reunionDated.some((b) => b.poseScene === 'kneeling_circle'));
+  assert.ok(reunionDated.some((b) => b.poseScene === 'helping_rise'));
   assert.ok(reunionDated.some((b) => b.focus === 'blue_toriel'));
   assert.match(reunionDated.map((b) => b.text).join(' '), /maternal/i);
-
-  // Asgore reacts warmly/happily
-  const asgoreBeat = reunionDated.find((b) => b.speaker === 'Asgore' && b.text.includes('Tori'));
-  assert.ok(asgoreBeat);
-  assert.match(asgoreBeat.text, /feliz/i);
 
   // Coexistence with blueUndyneDateDone
   const datedText = reunionDated.filter((b) => b.focus === 'blue_undyne').map((b) => b.text).join(' ');
   const platonicText = reunionPlatonic.filter((b) => b.focus === 'blue_undyne').map((b) => b.text).join(' ');
   assert.notEqual(datedText, platonicText);
 
-  const sunsetDated = getSunsetDialogueLines(makeTruePacifistFlags({ blueUndyneDateDone: true }));
-  const sunsetPlatonic = getSunsetDialogueLines(makeTruePacifistFlags({ blueUndyneDateDone: false }));
+  const sunsetDated = getSunsetDialogueLines(makeTruePacifistFlags({ blueUndyneDateDone: true, blueTorielMet: true }));
+  const sunsetPlatonic = getSunsetDialogueLines(makeTruePacifistFlags({ blueUndyneDateDone: false, blueTorielMet: true }));
+  assert.equal(sunsetDated.length, 13);
   assert.match(sunsetDated.map((l) => l.text).join(' '), /terraço em Hotland/i);
+  assert.match(sunsetDated.map((l) => l.text).join(' '), /há sempre uma cama pronta para você — e uma torta no forno\./i);
   assert.notEqual(
     sunsetDated.map((l) => l.text).join(' '),
     sunsetPlatonic.map((l) => l.text).join(' ')
@@ -351,4 +364,26 @@ test('Post-game New Home NPC cast and dialogues are wired when postGameUnlocked 
     const d = getEventDialogue(id, flags);
     assert.ok(d && d.length > 0, `Dialogue ${id} should be defined and non-empty`);
   }
+});
+
+test('surface_overlook hosts 6 distinct interactive human NPCs only in True Pacifist after barrierBroken', () => {
+  const tpPost = buildNewHomeRooms(makeTruePacifistFlags({ barrierBroken: true, postGameUnlocked: true }));
+  const tpPre = buildNewHomeRooms(makeTruePacifistFlags({ barrierBroken: false, postGameUnlocked: false }));
+  const neutral = buildNewHomeRooms(makeNeutralFlags({ barrierBroken: true, postGameUnlocked: true }));
+
+  assert.ok(tpPost.surface_overlook && tpPre.surface_overlook && neutral.surface_overlook);
+  const spritesPost = new Set(tpPost.surface_overlook.objects.map((o) => o.sprite));
+  for (const h of ['human_npc_0', 'human_npc_1', 'human_npc_2', 'human_npc_3', 'human_npc_4', 'human_npc_5'] as const) {
+    assert.ok(spritesPost.has(h), `Missing ${h} on surface_overlook`);
+  }
+  const humanTalkIds = tpPost.surface_overlook.objects
+    .filter((o) => o.sprite.startsWith('human_npc_'))
+    .map((o) => o.onInteractId);
+  for (const tid of humanTalkIds) {
+    const lines = getEventDialogue(tid, makeTruePacifistFlags({ barrierBroken: true, postGameUnlocked: true }));
+    assert.ok(lines.length > 0, `Missing dialogue for ${tid}`);
+  }
+
+  assert.equal(tpPre.surface_overlook.objects.filter((o) => o.sprite.startsWith('human_npc_')).length, 0);
+  assert.equal(neutral.surface_overlook.objects.filter((o) => o.sprite.startsWith('human_npc_')).length, 0);
 });
