@@ -179,7 +179,7 @@ export function getHotlandV35EventDialogue(eventId: string, flags: StoryFlags): 
       return flags.hlArtPrizeTaken
         ? [line('Mesa', '* Restam migalhas coloridas e canecas com manchas de tinta.')]
         : [
-            line('Mesa', '* Há uma caixinha de "Biscoito do Cavalete" reservada para visitantes que participarem.'),
+            line('Mesa', '* Há uma caixinha de "Macaron de Neon" reservada para visitantes que participarem.'),
             line('Mesa', '* (Termine uma pintura no cavalete para ajudar o trio!)'),
           ];
 
@@ -390,9 +390,9 @@ export function getHotlandV35EventDialogue(eventId: string, flags: StoryFlags): 
           ? [line('Blue', '* E gostei de ver você falando com o pessoal do bar. Eles são gente boa.', 'blue_smirk', 'blue')]
           : []),
         line('Blue', '* Toda vez que o Grillby acende a chapa, eu lembro de uma época engraçada.', 'blue_smirk', 'blue'),
-        line('Blue', '* Eu costumava sentar perto daquela porta grande no fim de Snowdin. Um dia uma voz começou a responder do outro lado.', 'blue_calm', 'blue'),
-        line('Blue', '* A gente nunca disse os nomes um pro outro — só apelidos bobos e piadas de "toc-toc" péssimas.', 'blue_smirk', 'blue'),
-        line('Blue', '* Sério, ela ria de umas piadas que fariam até o Zack pedir demissão da Guarda.', 'blue_calm', 'blue'),
+        line('Blue', '* Um dia eu tava bem frustrado e parei perto daquela porta grande no fim de Snowdin.', 'blue_calm', 'blue'),
+        line('Blue', '* Do nada, uma voz começou a contar umas piadas de "toc-toc" tão ruins... que eu não consegui segurar o riso.', 'blue_smirk', 'blue'),
+        line('Blue', '* A gente passou a se visitar sempre. Aprendemos piadas juntos, rimos do nada... e nunca dissemos os nomes de verdade — só apelidos bobos.', 'blue_calm', 'blue'),
         line('Blue', '* Um dia ela ficou quieta por um instante e me pediu uma promessa: se um humano caísse ali... eu deveria proteger essa pessoa.', 'blue_serious', 'blue'),
       ];
       if (variant === 'dead') {
@@ -403,10 +403,11 @@ export function getHotlandV35EventDialogue(eventId: string, flags: StoryFlags): 
         );
       } else {
         base.push(
-          line('Blue', '* Sorte a minha que você não deu trabalho pra aquela promessa... e que ela ainda tá lá, sã e salva.', 'blue_calm', 'blue'),
-          line('Blue', '* Porque, sinceramente...', 'blue_serious', 'blue'),
-          line('Blue', '* ...você tem sorte de ela ainda estar viva. Se fosse diferente, essa conversa seria bem mais curta.', 'blue_serious', 'blue'),
-          line('Blue', '* Hah. Relaxa, olha a sua cara! Tô só brincando — mais ou menos.', 'blue_smirk', 'blue'),
+          line('Blue', '* Eu ainda passo lá às vezes. A "Velha Moça" continua firme, rindo das mesmas piadas terríveis — e ela importa muito pra mim.', 'blue_calm', 'blue'),
+          line('Blue', '* Porque, falando sério por um segundo...', 'blue_serious', 'blue'),
+          line('Blue', '* ...se algum dia eu descobrisse que ela não tava mais viva, você nem teria conseguido entrar em Snowdin.', 'blue_serious', 'blue'),
+          line('Blue', '* Você teria morrido no primeiro segundo.', 'blue_serious', 'blue'),
+          line('Blue', '* ...Hah. Olha a sua cara! Relaxa, pivete, eu tô só brincando — mais ou menos.', 'blue_smirk', 'blue'),
           line('Blue', '* Anda, vamos comer antes que o Grillby cobre aluguel da mesa!', 'blue_calm', 'blue')
         );
       }
@@ -593,6 +594,37 @@ export function getHotlandV35EventDialogue(eventId: string, flags: StoryFlags): 
         line('Blue', '* Na verdade a gente só tenta manter tudo em pé sem ninguém surtar.', 'blue_calm', 'blue'),
         line('Alphys', '* E... obrigada por virem. De verdade. Eu morria de medo de estragar tudo.', 'alphys_shy', 'alphys'),
         line('Blue', '* Ninguém estragou nada. Só o molho, talvez. Mas a companhia compensou.', 'blue_smirk', 'blue'),
+      ];
+
+    case 'hl_date_obj_notebook':
+      return flags.blueUndyneDateDone
+        ? [
+            line('Caderno', '* "CAPÍTULO 15 — REVISADO: o silêncio depois da risada funcionou melhor do que qualquer explosão."'),
+            line('Alphys', '* E-ei! Eu já disse pra não ler as anotações de campo!!', 'alphys_blush', 'alphys'),
+          ]
+        : [
+            line('Caderno', '* Um caderno cor-de-rosa escondido pela metade embaixo do vaso.'),
+            line('Caderno', '* Rascunho visível: "Plano A: chá elegante. Plano B: se tudo der errado, culpar o Mettaton."'),
+          ];
+
+    case 'hl_date_obj_zack_note':
+      return [
+        line('Bilhete', '* Cartão escrito em letra enorme e energética: "RECEITA OFICIAL DO ZACK!!"'),
+        line('Bilhete', '* "1) Molho. 2) Fogo ALTO. 3) Uma pitada opcional de glitter que o Blue escondeu na gaveta!"'),
+        line('Bilhete', '* No rodapé, em letra miúda: "não use o glitter — B."'),
+      ];
+
+    case 'hl_date_obj_lights':
+      return [
+        line(
+          'Mirante',
+          flags.datePrepDecor === 'neon'
+            ? '* As luzes neon rosa e ciano refletem nas janelas do Resort. Parece até palco de programa de TV.'
+            : flags.datePrepDecor === 'waterfall'
+              ? '* As lanternas azul-turquesa balançam devagar sobre a brisa quente, lembrando o silêncio de Waterfall.'
+              : '* Do alto do terraço dá para ver as luzes distantes do CORE pulsando entre as nuvens de vapor.'
+        ),
+        line('Mirante', '* Mesmo em Hotland, a noite aqui em cima tem uma calma rara.'),
       ];
 
     default:

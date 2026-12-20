@@ -85,6 +85,7 @@ export function buildHotlandRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
   paintRect(guardsGrid, 0, 6, 3, 4, 29); // West platform
   paintRect(guardsGrid, 23, 6, 3, 4, 29); // East platform
   paintRect(guardsGrid, 3, 6, 20, 4, 32); // Long metal bridge over lava
+  paintRect(guardsGrid, 6, 10, 4, 2, 29); // Safe lookout platform for recruit helper
 
   // 6. hotland_news_studio (24x16)
   const newsGrid = makeGrid(24, 16, 29, 31);
@@ -1560,6 +1561,36 @@ export function buildHotlandRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
           shownIfFlag: 'blueUndyneDateDone',
           onInteractId: 'talk_undyne_after_date',
         },
+        {
+          id: 'terrace_notebook_obj',
+          x: 84,
+          y: 112,
+          w: 18,
+          h: 18,
+          solid: true,
+          sprite: 'diary_desk',
+          onInteractId: 'hl_date_obj_notebook',
+        },
+        {
+          id: 'terrace_zack_note_obj',
+          x: 246,
+          y: 116,
+          w: 16,
+          h: 16,
+          solid: true,
+          sprite: 'sign',
+          onInteractId: 'hl_date_obj_zack_note',
+        },
+        {
+          id: 'terrace_railing_view',
+          x: 168,
+          y: 74,
+          w: 18,
+          h: 16,
+          solid: true,
+          sprite: 'telescope',
+          onInteractId: 'hl_date_obj_lights',
+        },
       ],
       triggers: [
         {
@@ -1932,7 +1963,7 @@ export function buildHotlandRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
         },
         {
           id: 'core_crossroads_crack',
-          x: 244,
+          x: 292,
           y: 176,
           w: 24,
           h: 24,

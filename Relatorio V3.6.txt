@@ -1,0 +1,86 @@
+SHATTEREDTALE V3.6 — RELATÓRIO DE AUDITORIA, CORREÇÕES E FINALIZAÇÃO DE HOTLAND
+=============================================================================
+
+BASE OBRIGATÓRIA: Shatteredtale V3.5
+ENTREGA: Shatteredtale V3.6.html (+ Shatteredtale V3.6.zip)
+
+1. RESUMO DAS ALTERAÇÕES
+------------------------
+- Banca de Cookies do Blue: criados 3 itens distintos em ITEMS (blue_cookie_choc,
+  blue_cookie_cinnamon e blue_cookie_star) com nome, descrição e ID próprios,
+  mantendo compatibilidade total e migração segura para saves antigos com
+  'blue_cookie' (sem perda de itens e sem alterar os demais slots).
+- Passeio com Blue (Mirante -> Grillby's): corrigido o teletransporte imediato.
+  Ao aceitar ("Sim"), Blue agora caminha fisicamente com animações em 4 direções
+  por hotland_blue_walk, aguarda Frisk caso se afaste, e apenas ao chegarem ao
+  ponto luminoso leste dispara o "BUFF!" (atalho) para o snowdin_grillbys
+  existente. Recusar ("Não") preserva a exploração livre sem iniciar caminhada.
+- Conversa sobre Toriel (exclusiva Pacifista, Toriel viva): reescrita mantendo
+  a narrativa nostálgica das piadas de "toc-toc", visitas recorrentes, apelidos
+  (sem nomes reais) e aprendendo piadas juntos, agora com a ameaça hipotética
+  explícita enquanto Toriel está viva ("se algum dia eu descobrisse que ela não
+  tava mais viva, você nem teria conseguido entrar em Snowdin — teria morrido no
+  primeiro segundo"), retornando ao humor com dúvida sutil ("mais ou menos").
+- Encontro de Blue e Undyne (hotland_date_terrace):
+  * Adicionados 3 objetos examináveis no terraço (caderno escondido da Alphys,
+    bilhete da receita do Zack e mirante/iluminação).
+  * Eliminada a repetição da introdução/decoração em blue_undyne_date_scene após
+    o minigame, com reação específica por desempenho (great/fun/chaos).
+  * Os 3 minigames deixaram de ser barras horizontais idênticas e agora têm
+    mecânicas e visuais distintos:
+      1. Chá e Mira: arena 2D com xícara voadora, mira circular (teclado/toque) e sequência.
+      2. Espaguete do Zack: 3 estágios (escolha de ingrediente -> fogo no verde -> mexer a panela).
+      3. Invasão do Mettaton: holofote rosa varrendo o palco enquanto Frisk desvia [←/→] e Blue corta o cabo.
+- Correções de auditoria de mapa e itens:
+  * hotland_guards_bridge: plataforma segura adicionada para rg_helper_recruit
+    (antes posicionado sobre lava).
+  * core_crossroads: core_crossroads_crack movida para piso sólido (antes sobre lava).
+  * core_cooling_duct: proteção de coleta única (coreCoolingTeaTaken + hiddenIfFlag)
+    em hl_core_cooling_tea para evitar item infinito.
+  * hotland_foundry_valves: corrigido erro de digitação ("As comportas térmicas").
+  * hotland_art_club: rastreamento de conversa individual (hlArtTalkMask) com
+    Mina, Téo e Luma e alinhamento do nome do lanche ("Macaron de Neon").
+  * hotland_musical_stage: cue sonoro ao avançar cada nota na fase de demonstração.
+- Versão atualizada para V3.6 em index.html e TitleScreen.tsx.
+
+2. ÁREAS E SISTEMAS AUDITADOS (41 salas)
+----------------------------------------
+- Fundições: hotland_foundry_valves, hotland_foundry_platforms, hotland_foundry_machines
+- Transporte: hotland_transport_hub, hotland_transport_crates, hotland_transport_elevators
+- Distrito comercial e eventos Blue: hotland_market_district, hotland_blue_walk, snowdin_grillbys (existente)
+- Pesquisa e Clube de Arte: hotland_research_wing, hotland_art_club (Mina, Téo e Luma; sem So Sorry)
+- Desafios e shows: hotland_energy_grid, hotland_musical_stage, hotland_security_gauntlet
+- CORE expandido e existentes: core_cooling_duct, core_archive_room, core_crossroads e demais salas do CORE
+- Hotland existente: hotland_entry, hotland_lab, hotland_guards_bridge, hotland_muffet_lair, mtt_resort_lobby, mtt_resort_alley, hotland_date_terrace
+- Sistemas preservados sem alteração: batalha Genocida do Blue (blueBattle.ts), batalha do Zack (zackBattleV33.ts), Blue Last Breath, Ruínas, Snowdin (exceto melhorias no Grillby's existente), Waterfall e batalhas existentes de RG/Muffet/Mettaton.
+
+3. TESTES AUTOMATIZADOS EXECUTADOS (152/152 PASS)
+-------------------------------------------------
+- npx tsx src/game/hotlandV35.test.ts: 11/11 pass
+- npx tsx src/game/rules.test.ts: 13/13 pass
+- npx tsx src/game/auditFixes.test.ts: 8/8 pass
+- npx tsx src/game/auditRoundFixes.test.ts: 5/5 pass
+- npx tsx src/game/battleAudit.test.ts: 6/6 pass
+- npx tsx src/game/blueFairness.test.ts: 11/11 pass
+- npx tsx src/game/globalAudit.test.ts: 7/7 pass
+- npx tsx src/game/musicSystem.test.ts: 4/4 pass
+- npx tsx src/game/refinementFixes.test.ts: 6/6 pass
+- npx tsx src/game/snowdinV32.test.ts: 4/4 pass
+- npx tsx src/game/undyneDialogueBug.test.ts: 3/3 pass
+- npx tsx src/game/vilaFds.test.ts: 7/7 pass
+- npx tsx src/game/waterfallV34.test.ts: 7/7 pass
+- npx tsx src/game/zackBattleV33.test.ts: 11/11 pass
+- npx tsx src/game/combat.test.ts: 44/44 pass
+- npx tsx src/game/maps/ruinsMaps.test.ts: 5/5 pass
+- TypeScript (tsc --noEmit): 0 erros
+- Build Vite (compile_applet): sucesso
+- Build standalone (node build-standalone.mjs): Shatteredtale V3.6.html gerado
+
+4. TESTES QUE NÃO PUDERAM SER REALIZADOS
+----------------------------------------
+- Gameplay manual completa em navegador desktop (teclado) do início ao fim de
+  Hotland/CORE.
+- Teste manual em dispositivo móvel real (toque/D-pad) da caminhada física com
+  Blue, dos 3 minigames do Terraço e do Palco Musical.
+- Inspeção visual/sonora subjetiva em tempo real do fluxo completo de áudio e
+  animações quadro a quadro no navegador.

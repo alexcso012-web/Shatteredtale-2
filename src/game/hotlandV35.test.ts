@@ -1,20 +1,24 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createInitialFlags } from './constants';
+import { createInitialFlags, ITEMS } from './constants';
 import { buildAllRooms } from './maps/snowdinMaps';
 import { getEventDialogue } from './data/dialogues';
 import { getAlphysPhoneV35Call } from './data/hotlandV35Dialogues';
+import { checkCollisionAt, parseSaveData, serializeSaveData } from './rules';
 import {
   advanceOrderPuzzle,
   areCratesOnTargets,
   BLUE_COOKIE_FLAVORS,
+  BLUE_WALK_SHORTCUT_POS,
   CORE_COOLING_ORDER,
   countCookieTopics,
   createArtCanvasState,
+  createBlueHotlandWalkState,
   createDateMettatonState,
   createDatePastaState,
   createDateTeaState,
   createMusicalShowState,
+  DATE_PASTA_INGREDIENTS,
   evaluateArtCanvas,
   FOUNDRY_VALVE_ORDER,
   getBlueTorielStoryVariant,
@@ -29,9 +33,11 @@ import {
   isHotlandBlueCookieEligible,
   isHotlandBlueWalkEligible,
   isSecurityLaserActive,
+  normalizeLegacyBlueCookies,
   paintArtCell,
   pressMusicalTile,
   shootDateTea,
+  stepBlueHotlandWalk,
   stepDateMettaton,
   stepDatePasta,
   stepDateTea,
@@ -142,18 +148,23 @@ test('Strict route separation for Blue Cookie Stand, Blue Walk, and Alphys phone
   assert.ok(pacCall.some((l) => l.text.includes('Gama')));
 });
 
-test('Toriel friendship story in existing Grillby’s respects Toriel alive/dead state with no romance', () => {
+test('Toriel friendship story in existing Grillby’s respects Toriel alive/dead state with clear hypothetical threat', () => {
   const pac = makePacifistFlags();
   assert.equal(getBlueTorielStoryVariant(pac), 'alive');
   const aliveLines = getEventDialogue('hl_blue_toriel_story', pac).map((l) => l.text).join(' ');
   assert.ok(aliveLines.includes('toc-toc'));
-  assert.ok(aliveLines.includes('ainda estar viva'));
+  assert.ok(aliveLines.includes('apelidos'));
+  assert.ok(aliveLines.includes('Velha Moça'));
+  assert.ok(aliveLines.includes('nem teria conseguido entrar em Snowdin'));
+  assert.ok(aliveLines.includes('morrido no primeiro segundo'));
+  assert.ok(aliveLines.includes('mais ou menos'));
 
   const dead = makePacifistFlags();
   dead.torielOutcome = 'killed';
   assert.equal(getBlueTorielStoryVariant(dead), 'dead');
   const deadLines = getEventDialogue('hl_blue_toriel_story', dead).map((l) => l.text).join(' ');
   assert.ok(deadLines.includes('ninguém responde'));
+  assert.ok(!deadLines.includes('morrido no primeiro segundo'));
 });
 
 test('Foundry, Transport Elevators, CORE Cooling order puzzles and Energy Grid are solvable', () => {
@@ -227,24 +238,36 @@ test('Mettaton Musical Show, Art Club canvas, and Date Terrace 3 minigames progr
   for (let i = 0; i < 5; i++) cv = paintArtCell(cv, i, 1, 4);
   assert.equal(evaluateArtCanvas(cv), 'harmony');
 
-  // Date minigames
+  // Date minigames (3 distinct mechanics)
   let tea = createDateTeaState();
   tea = stepDateTea(tea, 0.1);
   tea.cursorX = tea.targetX;
+  tea.cursorY = tea.targetY;
   tea = shootDateTea(tea);
   assert.equal(tea.hits, 1);
+  assert.equal(tea.streak, 1);
 
   let pasta = createDatePastaState();
+  assert.equal(DATE_PASTA_INGREDIENTS.length, 3);
+  pasta.ingredientIdx = 0; // Molho Caseiro (+35)
+  pasta = triggerDatePasta(pasta);
+  assert.equal(pasta.step, 1);
   pasta = stepDatePasta(pasta, 0.1);
   pasta.heatX = 0.5;
-  pasta = triggerDatePasta(pasta);
-  assert.equal(pasta.score, 40);
+  pasta = triggerDatePasta(pasta); // Perfect heat (+40)
+  assert.equal(pasta.step, 2);
+  assert.equal(pasta.score, 75);
+  for (let i = 0; i < 6 && !pasta.done; i++) pasta = triggerDatePasta(pasta); // Stir to 100 (+40)
+  assert.equal(pasta.done, true);
+  assert.equal(pasta.score, 115);
 
   let mtt = createDateMettatonState();
   mtt = stepDateMettaton(mtt, 0.1);
-  mtt.barX = 0.5;
+  // Dodge safely outside spotlight
+  mtt.friskX = mtt.spotX > 0.5 ? 0.15 : 0.85;
   mtt = triggerDateMettaton(mtt);
-  assert.equal(mtt.cableProgress, 30);
+  assert.equal(mtt.cableProgress, 22);
+  assert.equal(mtt.score, 26);
 
   assert.equal(getDateMgTier(100), 'great');
   assert.equal(getDateMgTier(70), 'fun');
@@ -264,4 +287,99 @@ test('Cookie Stand choices use triggerAction and Date arrival hooks minigame cle
   }
   const arrival = getEventDialogue('hl_date_arrival_seq', pac);
   assert.equal(arrival[arrival.length - 1].onCompleteAction, 'hl_date_launch_selected_mg');
+
+  // After minigame, blue_undyne_date_scene skips duplicate decor intro
+  const postMgFlags = { ...pac, hlDateMgDone: true, hlDateMgTier: 'great' as const, datePrepDecor: 'neon' };
+  const postMgLines = getEventDialogue('blue_undyne_date_scene', postMgFlags).map((l) => l.text).join(' ');
+  assert.ok(!postMgLines.includes('samambaia'));
+  assert.ok(postMgLines.includes('revanche justa'));
+});
+
+test('V3.6: 3 distinct Blue cookie items exist and legacy blue_cookie migrates safely', () => {
+  const ids = BLUE_COOKIE_FLAVORS.map((f) => f.itemId);
+  assert.equal(new Set(ids).size, 3);
+  for (const flavor of BLUE_COOKIE_FLAVORS) {
+    const def = ITEMS[flavor.itemId];
+    assert.ok(def, `Missing ITEMS entry for ${flavor.itemId}`);
+    assert.equal(def.price, 15);
+    assert.ok(def.name.length > 0 && def.description.length > 0);
+  }
+  // Legacy save compatibility
+  assert.ok(ITEMS.blue_cookie, 'Legacy blue_cookie must remain valid in ITEMS');
+  const migrated = normalizeLegacyBlueCookies(['spider_donut', 'blue_cookie', 'starfait', 'blue_cookie']);
+  assert.equal(migrated.migrated, 2);
+  assert.deepEqual(migrated.inventory, ['spider_donut', 'blue_cookie_choc', 'starfait', 'blue_cookie_choc']);
+});
+
+test('V3.6: Blue physical walk in hotland_blue_walk waits for Frisk, avoids obstacles, and triggers shortcut only at exit', () => {
+  const f = makePacifistFlags();
+  const rooms = buildAllRooms(f);
+  const walkRoom = rooms.hotland_blue_walk!;
+  // Verify shortcut position itself is walkable
+  assert.equal(
+    checkCollisionAt(walkRoom, f, BLUE_WALK_SHORTCUT_POS.x + 2, BLUE_WALK_SHORTCUT_POS.y + 6, 12, 9),
+    false,
+    'BLUE_WALK_SHORTCUT_POS must be walkable'
+  );
+  // Start walk and confirm Blue waits if Frisk stays far behind
+  let st = createBlueHotlandWalkState(200, 96);
+  for (let i = 0; i < 60; i++) st = stepBlueHotlandWalk(st, 200, 140, 0.1);
+  assert.equal(st.waitingForPlayer, true);
+  assert.equal(st.arrived, false);
+  // Now Frisk follows closely and both reach the shortcut exit
+  for (let i = 0; i < 120 && !st.arrived; i++) {
+    st = stepBlueHotlandWalk(st, st.blueX - 10, st.blueY + 4, 0.1);
+  }
+  assert.equal(st.arrived, true);
+});
+
+test('V3.6: Audited lava fixes, Date Terrace objects, CORE cooling tea guard, and save roundtrip', () => {
+  const f = makePacifistFlags();
+  const rooms = buildAllRooms(f);
+
+  // Guard helper in hotland_guards_bridge is now on solid floor, NOT lava
+  const bridge = rooms.hotland_guards_bridge!;
+  const helper = bridge.objects.find((o) => o.id === 'rg_helper_recruit')!;
+  const htx = Math.floor((helper.x + helper.w / 2) / 16);
+  const hty = Math.floor((helper.y + helper.h / 2) / 16);
+  assert.notEqual(bridge.tiles[hty]?.[htx], 30, 'rg_helper_recruit must not stand on lava');
+
+  // CORE crossroads crack is on solid floor, NOT lava
+  const cc = rooms.core_crossroads!;
+  const crack = cc.objects.find((o) => o.id === 'core_crossroads_crack')!;
+  const ctx = Math.floor((crack.x + crack.w / 2) / 16);
+  const cty = Math.floor((crack.y + crack.h / 2) / 16);
+  assert.notEqual(cc.tiles[cty]?.[ctx], 30, 'core_crossroads_crack must not sit on lava');
+
+  // Date Terrace has 3 new inspectable objects with valid dialogues
+  const terrace = rooms.hotland_date_terrace!;
+  for (const oid of ['terrace_notebook_obj', 'terrace_zack_note_obj', 'terrace_railing_view']) {
+    const obj = terrace.objects.find((o) => o.id === oid);
+    assert.ok(obj, `Missing Date Terrace object ${oid}`);
+    const dl = getEventDialogue(obj.onInteractId!, f);
+    assert.ok(dl.length > 0 && !dl[0].text.includes('Nada'), `Missing dialogue for ${oid}`);
+  }
+
+  // CORE cooling tea loot is hidden once taken
+  const cooledRooms = buildAllRooms({ ...f, coreCoolingSolved: true, coreCoolingTeaTaken: true });
+  const loot = cooledRooms.core_cooling_duct!.objects.find((o) => o.id === 'cooling_loot')!;
+  assert.equal(loot.hiddenIfFlag, 'coreCoolingTeaTaken');
+
+  // Save/load roundtrip keeps V3.6 flags and distinct cookie items intact
+  const saveRaw = serializeSaveData({
+    version: 1,
+    roomId: 'hotland_market_district',
+    x: 220,
+    y: 120,
+    facing: 'up',
+    stats: { name: 'Frisk', lv: 1, hp: 20, maxHp: 20, baseAtk: 10, baseDef: 10, xp: 0, gold: 45, weaponId: 'stick', armorId: 'bandage' },
+    inventory: ['blue_cookie_choc', 'blue_cookie_cinnamon', 'blue_cookie_star'],
+    flags: { ...f, hlCookieBoughtCount: 3, hlBlueWalkDone: true, coreCoolingTeaTaken: true },
+    playTimeSeconds: 1200,
+    savedAtIso: '2026-12-20T00:00:00.000Z',
+  });
+  const parsed = parseSaveData(saveRaw)!;
+  assert.deepEqual(parsed.inventory, ['blue_cookie_choc', 'blue_cookie_cinnamon', 'blue_cookie_star']);
+  assert.equal(parsed.flags.coreCoolingTeaTaken, true);
+  assert.equal(parsed.flags.hlBlueWalkDone, true);
 });

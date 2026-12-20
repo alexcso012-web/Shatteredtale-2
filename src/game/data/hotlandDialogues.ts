@@ -1365,17 +1365,46 @@ export function getHotlandEventDialogue(eventId: string, flags: StoryFlags): Dia
                 },
               ];
 
+      const afterMinigame = Boolean(flags.hlDateMgDone);
+      const tierLine: DialogueLine | null = afterMinigame
+        ? flags.hlDateMgTier === 'great'
+          ? {
+              text: '* Hah! Ok, confesso que você mandou bem demais. Tô devendo uma revanche justa lá em Waterfall!',
+              speaker: 'Undyne',
+              portrait: 'undyne_confident',
+              voice: 'undyne',
+            }
+          : flags.hlDateMgTier === 'fun'
+            ? {
+                text: '* Não foi desastre nenhum — até a Alphys parou de tremer por cinco segundos.',
+                speaker: 'Blue Natsuki',
+                portrait: 'blue_smirk',
+                voice: 'blue',
+              }
+            : {
+                text: '* Que caos glorioso! Se o objetivo era quebrar o gelo, a gente derreteu o terraço inteiro!',
+                speaker: 'Undyne',
+                portrait: 'undyne_confident',
+                voice: 'undyne',
+              }
+        : null;
+
       return [
-        {
-          text: decorLine,
-          voice: 'narrator',
-        },
-        {
-          text: '* N-não saiam ainda!! A Frisk e eu preparamos tudo com muito carinho!! ...B-quer dizer, eu vou só checar aquela samambaia ali atrás!',
-          speaker: 'Alphys',
-          portrait: 'alphys_nervous',
-          voice: 'alphys',
-        },
+        ...(afterMinigame
+          ? []
+          : [
+              {
+                text: decorLine,
+                voice: 'narrator' as const,
+              },
+              {
+                text: '* N-não saiam ainda!! A Frisk e eu preparamos tudo com muito carinho!! ...B-quer dizer, eu vou só checar aquela samambaia ali atrás!',
+                speaker: 'Alphys',
+                portrait: 'alphys_nervous' as const,
+                voice: 'alphys' as const,
+              },
+            ]),
+        ...(tierLine ? [tierLine] : []),
         {
           text: '* ...Então. A nossa pequena observadora humana realmente armou isso tudo junto com a Alphys, hein?',
           speaker: 'Blue Natsuki',
@@ -1388,7 +1417,7 @@ export function getHotlandEventDialogue(eventId: string, flags: StoryFlags): Dia
           portrait: 'undyne_confident',
           voice: 'undyne',
         },
-        ...activityLines,
+        ...(afterMinigame ? [] : activityLines),
         {
           text: '* Ei... você lembra daquele parquinho velho perto de Snowdin? Quando a gente era moleque e você jurava que ia quebrar todas as pedras da caverna no soco?',
           speaker: 'Blue Natsuki',

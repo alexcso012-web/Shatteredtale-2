@@ -73,7 +73,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
             SHATTEREDTALE
           </h1>
           <p className="mt-3 text-sm tracking-widest text-purple-300/90 sm:text-base">
-            Shatteredtale V3.5 · Atos 1–5 (Expansão de Hotland &amp; CORE)
+            Shatteredtale V3.6 · Atos 1–5 (Hotland &amp; CORE Finalizados)
           </p>
         </div>
 

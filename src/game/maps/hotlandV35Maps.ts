@@ -189,7 +189,7 @@ export function buildHotlandV35Rooms(flags: StoryFlags): Partial<Record<RoomId, 
           spawnY: 112,
           spawnFacing: 'right',
           requiredFlag: 'hlFoundryValvesSolved',
-          lockedMessage: 'A comportas térmicas seguem travadas! Alinhe as 4 válvulas na ordem indicada no painel.',
+          lockedMessage: 'As comportas térmicas seguem travadas! Alinhe as 4 válvulas na ordem indicada no painel.',
         },
       ],
       objects: [
@@ -1007,7 +1007,7 @@ export function buildHotlandV35Rooms(flags: StoryFlags): Partial<Record<RoomId, 
           sprite: 'telescope',
           onInteractId: 'hl_blue_walk_view',
         },
-        ...(showWalkBlue
+        ...(showWalkBlue && !flags.hlBlueWalkActive
           ? [
               {
                 id: 'blue_walk_npc',
@@ -1329,6 +1329,7 @@ export function buildHotlandV35Rooms(flags: StoryFlags): Partial<Record<RoomId, 
           solid: false,
           sprite: 'ribbon_sparkle',
           shownIfFlag: 'coreCoolingSolved',
+          hiddenIfFlag: 'coreCoolingTeaTaken',
           onInteractId: 'hl_core_cooling_tea',
         },
       ],

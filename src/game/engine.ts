@@ -46,13 +46,16 @@ import {
   areCratesOnTargets,
   ART_PALETTE,
   BLUE_COOKIE_FLAVORS,
+  BLUE_WALK_SHORTCUT_POS,
   CORE_COOLING_ORDER,
   countCookieTopics,
   createArtCanvasState,
+  createBlueHotlandWalkState,
   createDateMettatonState,
   createDatePastaState,
   createDateTeaState,
   createMusicalShowState,
+  DATE_PASTA_INGREDIENTS,
   evaluateArtCanvas,
   FOUNDRY_VALVE_NAMES,
   FOUNDRY_VALVE_ORDER,
@@ -69,9 +72,11 @@ import {
   isSecurityLaserActive,
   MUSICAL_COLOR_HEX,
   MUSICAL_COLORS,
+  normalizeLegacyBlueCookies,
   paintArtCell,
   pressMusicalTile,
   shootDateTea,
+  stepBlueHotlandWalk,
   stepDateMettaton,
   stepDatePasta,
   stepDateTea,
@@ -81,6 +86,7 @@ import {
   triggerDateMettaton,
   triggerDatePasta,
   type ArtCanvasState,
+  type BlueHotlandWalkState,
   type DateMettatonState,
   type DatePastaState,
   type DateTeaState,
@@ -527,6 +533,8 @@ export class ShatteredtaleEngine {
   private hlBlueWalkFacing: Direction = 'down';
   private hlBlueWalkPhase = 0;
   private hlBlueGreetCount = 0;
+  private hlBlueHotlandWalk: BlueHotlandWalkState | null = null;
+  private hlBlueShortcutFlashTimer = 0;
 
   private torielX = 152;
   private torielY = 110;
@@ -1412,9 +1420,17 @@ export class ShatteredtaleEngine {
   }
 
   private loadFromSave(save: SaveData): void {
-    this.inventory = [...save.inventory];
-    this.dimensionalBox = Array.isArray(save.dimensionalBox) ? [...save.dimensionalBox] : ['glamburger'];
+    this.inventory = normalizeLegacyBlueCookies([...save.inventory]).inventory;
+    this.dimensionalBox = normalizeLegacyBlueCookies(
+      Array.isArray(save.dimensionalBox) ? [...save.dimensionalBox] : ['glamburger']
+    ).inventory;
     this.flags = { ...createInitialFlags(), ...save.flags };
+    this.hlBlueHotlandWalk = null;
+    this.hlBlueShortcutFlashTimer = 0;
+    // Prevent being stranded mid-walk if saved on Hotland overlook before reaching Grillby's
+    if (save.roomId === 'hotland_blue_walk' && this.flags.hlBlueWalkActive && !this.flags.hlBlueWalkDone) {
+      this.flags.hlBlueWalkActive = false;
+    }
     this.syncCoreFlags();
     this.stats = reconcilePlayerProgression({ ...save.stats }, this.flags);
     this.rooms = buildAllRooms(this.flags);
@@ -1645,11 +1661,30 @@ export class ShatteredtaleEngine {
         return;
       }
       if (this.hlDateTea) {
-        this.hlDateTea.cursorX = Math.max(0.08, Math.min(0.92, (lx - 40) / 240));
+        this.hlDateTea.cursorX = Math.max(0.08, Math.min(0.92, (lx - 36) / 248));
+        this.hlDateTea.cursorY = Math.max(0.12, Math.min(0.88, (ly - 72) / 86));
         this.justPressed.add('confirm');
         return;
       }
-      if (this.hlDatePasta || this.hlDateMettaton) {
+      if (this.hlDatePasta) {
+        if (this.hlDatePasta.step === 0) {
+          for (let i = 0; i < DATE_PASTA_INGREDIENTS.length; i++) {
+            const cardX = 36 + i * 84;
+            if (lx >= cardX && lx <= cardX + 76 && ly >= 82 && ly <= 134) {
+              this.hlDatePasta.ingredientIdx = i;
+              this.justPressed.add('confirm');
+              return;
+            }
+          }
+          return;
+        }
+        this.justPressed.add('confirm');
+        return;
+      }
+      if (this.hlDateMettaton) {
+        if (ly >= 76 && ly <= 132) {
+          this.hlDateMettaton.friskX = Math.max(0.08, Math.min(0.92, (lx - 36) / 248));
+        }
         this.justPressed.add('confirm');
         return;
       }
@@ -2212,10 +2247,13 @@ export class ShatteredtaleEngine {
       return;
     }
 
-    // --- Hotland V3.5 Date Minigame 1: Chá e Mira ---
+    // --- Hotland V3.6 Date Minigame 1: Chá e Mira (2D teacup toss arena) ---
     if (this.hlDateTea) {
       if (dx !== 0) {
-        this.hlDateTea.cursorX = Math.max(0.08, Math.min(0.92, this.hlDateTea.cursorX + dx * dt * 0.9));
+        this.hlDateTea.cursorX = Math.max(0.08, Math.min(0.92, this.hlDateTea.cursorX + dx * dt * 0.95));
+      }
+      if (dy !== 0) {
+        this.hlDateTea.cursorY = Math.max(0.12, Math.min(0.88, this.hlDateTea.cursorY + dy * dt * 0.95));
       }
       if (this.consumePress('confirm')) {
         this.hlDateTea = shootDateTea(this.hlDateTea);
@@ -2233,8 +2271,17 @@ export class ShatteredtaleEngine {
       return;
     }
 
-    // --- Hotland V3.5 Date Minigame 2: Espaguete do Zack ---
+    // --- Hotland V3.6 Date Minigame 2: Espaguete do Zack (ingredient + heat + stir!) ---
     if (this.hlDatePasta) {
+      if (this.hlDatePasta.step === 0) {
+        if (this.consumePress('left')) {
+          this.hlDatePasta.ingredientIdx = (this.hlDatePasta.ingredientIdx + 2) % DATE_PASTA_INGREDIENTS.length;
+          audio.playMoveCursor();
+        } else if (this.consumePress('right')) {
+          this.hlDatePasta.ingredientIdx = (this.hlDatePasta.ingredientIdx + 1) % DATE_PASTA_INGREDIENTS.length;
+          audio.playMoveCursor();
+        }
+      }
       if (this.consumePress('confirm')) {
         this.hlDatePasta = triggerDatePasta(this.hlDatePasta);
         audio.playConfirm();
@@ -2251,8 +2298,11 @@ export class ShatteredtaleEngine {
       return;
     }
 
-    // --- Hotland V3.5 Date Minigame 3: Invasão do Mettaton ---
+    // --- Hotland V3.6 Date Minigame 3: Invasão do Mettaton (dodge spotlight & cut cable!) ---
     if (this.hlDateMettaton) {
+      if (dx !== 0) {
+        this.hlDateMettaton.friskX = Math.max(0.08, Math.min(0.92, this.hlDateMettaton.friskX + dx * dt * 0.92));
+      }
       if (this.consumePress('confirm')) {
         this.hlDateMettaton = triggerDateMettaton(this.hlDateMettaton);
         audio.playConfirm();
@@ -2647,6 +2697,44 @@ export class ShatteredtaleEngine {
         }
       }
 
+      if (this.hlBlueShortcutFlashTimer > 0) {
+        this.hlBlueShortcutFlashTimer = Math.max(0, this.hlBlueShortcutFlashTimer - dt);
+      }
+
+      // Blue physical walk inside `hotland_blue_walk` before the "BUFF!" shortcut to Grillby's
+      if (this.hlBlueHotlandWalk && this.hlBlueHotlandWalk.active && this.roomId === 'hotland_blue_walk') {
+        const prevX = this.hlBlueHotlandWalk.blueX;
+        const prevY = this.hlBlueHotlandWalk.blueY;
+        const nextWalk = stepBlueHotlandWalk(this.hlBlueHotlandWalk, this.playerX, this.playerY, dt);
+        if (!checkCollisionAt(room, this.flags, nextWalk.blueX + 2, nextWalk.blueY + 6, 12, 9)) {
+          this.hlBlueHotlandWalk = nextWalk;
+        } else {
+          // Try axis-separated fallback if a bench/telescope clips the direct line
+          if (!checkCollisionAt(room, this.flags, nextWalk.blueX + 2, prevY + 6, 12, 9)) {
+            this.hlBlueHotlandWalk = { ...nextWalk, blueY: prevY };
+          } else if (!checkCollisionAt(room, this.flags, prevX + 2, nextWalk.blueY + 6, 12, 9)) {
+            this.hlBlueHotlandWalk = { ...nextWalk, blueX: prevX };
+          } else {
+            this.hlBlueHotlandWalk = { ...nextWalk, blueX: prevX, blueY: prevY, phase: 0 };
+          }
+        }
+        if (this.hlBlueHotlandWalk.arrived) {
+          this.hlBlueHotlandWalk = null;
+          this.hlBlueShortcutFlashTimer = 0.65;
+          audio.playSpare();
+          this.startDialogue([
+            {
+              speaker: 'Blue',
+              portrait: 'blue_smirk',
+              voice: 'blue',
+              text: '* Chegamos no meu canto favorito. Segura aí... BUFF! (Um atalho rápido depois...)',
+              onCompleteAction: 'hl_blue_walk_go_grillbys',
+            },
+          ]);
+          return;
+        }
+      }
+
       // Blue live 4-direction walking companion during Walk event in existing snowdin_grillbys!
       if (this.flags.hlBlueWalkActive && this.roomId === 'snowdin_grillbys') {
         const btx = this.playerX + (this.facing === 'right' ? -22 : this.facing === 'left' ? 22 : 16);
@@ -3025,6 +3113,12 @@ export class ShatteredtaleEngine {
       this.hlDateTea = null;
       this.hlDatePasta = null;
       this.hlDateMettaton = null;
+      if (targetRoom !== 'hotland_blue_walk') {
+        this.hlBlueHotlandWalk = null;
+        if (this.flags.hlBlueWalkActive && targetRoom !== 'snowdin_grillbys' && !this.flags.hlBlueWalkDone) {
+          this.flags.hlBlueWalkActive = false;
+        }
+      }
       if (targetRoom === 'hotland_foundry_platforms') this.flags.hlFoundryPlatformsVisited = true;
       if (targetRoom === 'hotland_transport_hub') this.flags.hlTransportHubVisited = true;
       if (targetRoom === 'hotland_market_district') this.flags.hlMarketVisited = true;
@@ -3032,6 +3126,7 @@ export class ShatteredtaleEngine {
       if (targetRoom === 'hotland_art_club') this.flags.hlArtClubVisited = true;
       if (targetRoom === 'core_archive_room') this.flags.coreArchiveVisited = true;
       if (targetRoom === 'snowdin_grillbys' && this.flags.hlBlueWalkActive) {
+        this.hlBlueShortcutFlashTimer = 0.45;
         this.hlBlueWalkX = spawnX + 18;
         this.hlBlueWalkY = spawnY;
         this.hlBlueWalkFacing = 'up';
@@ -3224,6 +3319,9 @@ export class ShatteredtaleEngine {
     if (eventId === 'hl_blue_cookie_talk' || eventId === 'hl_blue_cookie_stand') {
       this.flags.hlCookieVisits = Number(this.flags.hlCookieVisits ?? 0) + 1;
     }
+    if (eventId === 'hl_art_mina') this.flags.hlArtTalkMask = Number(this.flags.hlArtTalkMask ?? 0) | 1;
+    if (eventId === 'hl_art_teo') this.flags.hlArtTalkMask = Number(this.flags.hlArtTalkMask ?? 0) | 2;
+    if (eventId === 'hl_art_luma') this.flags.hlArtTalkMask = Number(this.flags.hlArtTalkMask ?? 0) | 4;
     if (eventId === 'hl_research_log_1') this.flags.hlResearchLogsMask = Number(this.flags.hlResearchLogsMask ?? 0) | 1;
     if (eventId === 'hl_research_log_2') this.flags.hlResearchLogsMask = Number(this.flags.hlResearchLogsMask ?? 0) | 2;
     if (eventId === 'hl_research_log_3') this.flags.hlResearchLogsMask = Number(this.flags.hlResearchLogsMask ?? 0) | 4;
@@ -5681,7 +5779,7 @@ export class ShatteredtaleEngine {
           this.inventory.push('art_canvas_snack');
           audio.playHeal();
           this.emitSnapshot();
-          this.startDialogue([{ text: '* Você pegou um Biscoito do Cavalete! (+26 HP)', voice: 'narrator' }]);
+          this.startDialogue([{ text: '* Você pegou um Macaron de Neon! (+26 HP)', voice: 'narrator' }]);
         } else {
           this.startDialogue([{ text: '* Sua mochila está cheia no momento.', voice: 'narrator' }]);
         }
@@ -5714,7 +5812,7 @@ export class ShatteredtaleEngine {
           break;
         }
         this.stats.gold -= flavor.price;
-        this.inventory.push('blue_cookie');
+        this.inventory.push(flavor.itemId);
         this.flags.hlCookieBoughtCount = Number(this.flags.hlCookieBoughtCount ?? 0) + 1;
         audio.playSpare();
         this.emitSnapshot();
@@ -5754,18 +5852,20 @@ export class ShatteredtaleEngine {
         this.flags.hlBlueWalkOffered = true;
         this.flags.hlBlueWalkActive = true;
         this.flags.hlBlueWalkDeclined = false;
+        this.hlBlueHotlandWalk = createBlueHotlandWalkState(200, 96);
+        this.rooms = buildAllRooms(this.flags);
         this.startDialogue([
           {
             speaker: 'Blue',
             portrait: 'blue_smirk',
             voice: 'blue',
-            text: '* Fechado! Eu conheço um atalho bem mais curto até o Grillby’s. Vem comigo!',
-            onCompleteAction: 'hl_blue_walk_go_grillbys',
+            text: '* Fechado! Vem caminhando comigo até o canto leste da passarela — eu conheço um atalho bom até o Grillby’s!',
           },
         ]);
         break;
       case 'hl_blue_walk_go_grillbys':
         if (!this.flags.hlBlueWalkActive) break;
+        this.hlBlueHotlandWalk = null;
         this.mode = 'overworld';
         audio.playSpare();
         this.transitionToRoom('snowdin_grillbys', 164, 196, 'up');
@@ -5887,11 +5987,17 @@ export class ShatteredtaleEngine {
         break;
       }
       case 'hl_core_cooling_tea':
-        if (this.inventory.length < 8) {
+        if (this.flags.coreCoolingTeaTaken) {
+          this.startDialogue([{ text: '* O suporte térmico já está vazio.', voice: 'narrator' }]);
+        } else if (this.inventory.length < 8) {
+          this.flags.coreCoolingTeaTaken = true;
           this.inventory.push('core_coolant_tea');
           audio.playHeal();
+          this.rooms = buildAllRooms(this.flags);
           this.emitSnapshot();
-          this.startDialogue([{ text: '* Você pegou um Chá Refrigerante do CORE! (+32 HP)', voice: 'narrator' }]);
+          this.startDialogue([{ text: '* Você pegou um Chá Criogênico do CORE! (+32 HP)', voice: 'narrator' }]);
+        } else {
+          this.startDialogue([{ text: '* Sua mochila está cheia no momento.', voice: 'narrator' }]);
         }
         break;
       case 'hl_date_start_tea':
@@ -8444,7 +8550,14 @@ export class ShatteredtaleEngine {
       case 'show_musical': {
         if (!b.musicalState) break;
         const prevPhase = b.musicalState.phase;
+        const prevDemoIdx = b.musicalState.demoIdx;
         b.musicalState = stepMusicalShow(b.musicalState, dt);
+        if (
+          b.musicalState.phase === 'demo' &&
+          (prevPhase !== 'demo' || b.musicalState.demoIdx !== prevDemoIdx)
+        ) {
+          audio.playPuzzleClick();
+        }
         b.ratings = b.musicalState.crowd;
         if (b.musicalState.phase === 'input') {
           if (this.consumePress('left')) {
@@ -11858,6 +11971,37 @@ export class ShatteredtaleEngine {
 
     drawActors();
 
+    // Draw Blue physically walking across the Hotland overlook toward the shortcut!
+    if (this.hlBlueHotlandWalk && this.hlBlueHotlandWalk.active && this.roomId === 'hotland_blue_walk') {
+      const bw = this.hlBlueHotlandWalk;
+      // Glowing cyan shortcut shimmer on the east overlook
+      const pulse = 0.45 + 0.35 * Math.sin(this.totalTime * 5);
+      ctx.save();
+      ctx.fillStyle = `rgba(94, 242, 255, ${pulse * 0.45})`;
+      ctx.beginPath();
+      ctx.arc(BLUE_WALK_SHORTCUT_POS.x + 8, BLUE_WALK_SHORTCUT_POS.y + 10, 14 + Math.sin(this.totalTime * 4) * 2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = `rgba(180, 250, 255, ${pulse})`;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.restore();
+      drawBlueWalking(ctx, bw.blueX + 8, bw.blueY + 18, bw.facing, bw.phase, this.totalTime);
+      const hint = bw.waitingForPlayer
+        ? 'Ei, pivete! Vem cá!'
+        : bw.chatterStage >= 2
+          ? 'Atalho logo ali!'
+          : bw.chatterStage === 1
+            ? 'Por aqui →'
+            : 'Me segue!';
+      ctx.save();
+      ctx.fillStyle = 'rgba(10, 16, 28, 0.78)';
+      ctx.fillRect(Math.round(bw.blueX - 24), Math.round(bw.blueY - 14), 64, 12);
+      ctx.fillStyle = '#8ef6ff';
+      ctx.font = 'bold 6px monospace';
+      ctx.fillText(hint, Math.round(bw.blueX - 20), Math.round(bw.blueY - 6));
+      ctx.restore();
+    }
+
     // Draw Blue live 4-direction animated walking companion during Walk event in Grillby's!
     if (this.flags.hlBlueWalkActive && this.roomId === 'snowdin_grillbys') {
       drawBlueWalking(
@@ -11868,6 +12012,15 @@ export class ShatteredtaleEngine {
         this.hlBlueWalkPhase,
         this.totalTime
       );
+    }
+
+    // Brief "BUFF!" flash overlay during Blue's shortcut teleport
+    if (this.hlBlueShortcutFlashTimer > 0) {
+      const alpha = Math.min(1, this.hlBlueShortcutFlashTimer / 0.45);
+      ctx.save();
+      ctx.fillStyle = `rgba(140, 240, 255, ${alpha * 0.65})`;
+      ctx.fillRect(0, 0, 1000, 1000);
+      ctx.restore();
     }
 
     // Keep Flowey visible during the post-tutorial rescue dialogue until Toriel's fireball drives him away
@@ -12372,78 +12525,175 @@ export class ShatteredtaleEngine {
       ctx.restore();
     }
 
-    // --- Hotland V3.5 Date Minigame Overlays ---
+    // --- Hotland V3.6 Date Minigame Overlays (3 Distinct Visual & Mechanical Games!) ---
     if (this.hlDateTea) {
       const dtState = this.hlDateTea;
       ctx.save();
-      ctx.fillStyle = 'rgba(14, 18, 30, 0.94)';
-      ctx.fillRect(22, 46, 276, 144);
+      ctx.fillStyle = 'rgba(10, 20, 34, 0.95)';
+      ctx.fillRect(20, 38, 280, 160);
       ctx.strokeStyle = '#5ff0ff';
       ctx.lineWidth = 2;
-      ctx.strokeRect(22, 46, 276, 144);
+      ctx.strokeRect(20, 38, 280, 160);
       ctx.fillStyle = '#ffe97d';
       ctx.font = 'bold 9px monospace';
-      ctx.fillText(`ENCONTRO 1: CHA E MIRA  (${dtState.hits}/5)`, 40, 68);
-      ctx.fillStyle = '#25314a';
-      ctx.fillRect(40, 102, 240, 22);
-      ctx.fillStyle = '#ffe066';
-      ctx.fillRect(40 + dtState.targetX * 240 - 12, 98, 24, 30);
+      ctx.fillText(`CHÁ E MIRA — ${dtState.hits}/5  SEQ:${dtState.streak}`, 34, 56);
+      // 2D teacup toss arena
+      const ax = 36, ay = 72, aw = 248, ah = 86;
+      ctx.fillStyle = '#192a44';
+      ctx.fillRect(ax, ay, aw, ah);
+      ctx.strokeStyle = '#3d6ea3';
+      ctx.strokeRect(ax, ay, aw, ah);
+      // Target teacup + steam
+      const tx = ax + dtState.targetX * aw;
+      const ty = ay + dtState.targetY * ah;
+      ctx.fillStyle = 'rgba(255,255,255,0.45)';
+      ctx.fillRect(tx - 4, ty - 14 - Math.sin(this.totalTime * 6) * 2, 2, 5);
+      ctx.fillRect(tx + 2, ty - 16 - Math.cos(this.totalTime * 6) * 2, 2, 5);
+      ctx.fillStyle = '#f5f0e1';
+      ctx.fillRect(tx - 10, ty - 7, 20, 13);
+      ctx.fillStyle = '#36c28f';
+      ctx.fillRect(tx - 8, ty - 5, 16, 4);
+      ctx.strokeStyle = '#ffe066';
+      ctx.strokeRect(tx + 10, ty - 4, 4, 7);
+      // Saucer crosshair reticle
+      const cx = ax + dtState.cursorX * aw;
+      const cy = ay + dtState.cursorY * ah;
+      ctx.strokeStyle = dtState.lastHitTimer > 0 ? (dtState.lastHit ? '#64ff9e' : '#ff4d6d') : '#5ff0ff';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 11, 0, Math.PI * 2);
+      ctx.stroke();
       ctx.fillStyle = '#5ff0ff';
-      ctx.fillRect(40 + dtState.cursorX * 240 - 2, 92, 4, 42);
+      ctx.fillRect(cx - 2, cy - 2, 4, 4);
       ctx.fillStyle = '#e6f8ff';
-      ctx.font = '8px monospace';
-      ctx.fillText(dtState.feedback, 40, 152);
-      ctx.fillText(`Tiros restantes: ${dtState.shotsLeft}  [←/→] [Z/Clique]`, 40, 172);
+      ctx.font = '7px monospace';
+      ctx.fillText(dtState.feedback, 34, 174);
+      ctx.fillText(`Tiros: ${dtState.shotsLeft}  |  [Setas/Toque] + [Z]`, 34, 188);
       ctx.restore();
     }
     if (this.hlDatePasta) {
       const dp = this.hlDatePasta;
       ctx.save();
-      ctx.fillStyle = 'rgba(30, 14, 18, 0.94)';
-      ctx.fillRect(22, 46, 276, 144);
+      ctx.fillStyle = 'rgba(34, 14, 16, 0.95)';
+      ctx.fillRect(20, 38, 280, 160);
       ctx.strokeStyle = '#ff914d';
       ctx.lineWidth = 2;
-      ctx.strokeRect(22, 46, 276, 144);
+      ctx.strokeRect(20, 38, 280, 160);
       ctx.fillStyle = '#ffd485';
       ctx.font = 'bold 9px monospace';
-      ctx.fillText(`ENCONTRO 2: ESPAGUETE DO ZACK (${dp.step + 1}/3)`, 38, 68);
-      ctx.fillStyle = '#3d2228';
-      ctx.fillRect(40, 104, 240, 20);
-      ctx.fillStyle = '#48d994';
-      ctx.fillRect(40 + 240 * 0.37, 104, 240 * 0.26, 20);
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(40 + dp.heatX * 240 - 2, 96, 4, 36);
+      ctx.fillText(`ESPAGUETE DO ZACK (${dp.step + 1}/3)  PTS:${dp.score}`, 32, 56);
+      if (dp.step === 0) {
+        ctx.fillStyle = '#ffe9d6';
+        ctx.font = '8px monospace';
+        ctx.fillText('Escolha o ingrediente secreto:', 36, 74);
+        DATE_PASTA_INGREDIENTS.forEach((ing, i) => {
+          const cardX = 36 + i * 84;
+          const sel = dp.ingredientIdx === i;
+          ctx.fillStyle = sel ? '#5a2b20' : '#2d1a1e';
+          ctx.fillRect(cardX, 82, 76, 52);
+          ctx.strokeStyle = sel ? '#ffe44d' : '#73484c';
+          ctx.lineWidth = sel ? 2 : 1;
+          ctx.strokeRect(cardX, 82, 76, 52);
+          // Colored icon blob
+          ctx.fillStyle = i === 0 ? '#e64b35' : i === 1 ? '#ff9914' : '#7de2ff';
+          ctx.beginPath();
+          ctx.arc(cardX + 38, 102, 10, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 6px monospace';
+          ctx.fillText(ing.label.slice(0, 12), cardX + 6, 126);
+        });
+      } else if (dp.step === 1) {
+        ctx.fillStyle = '#ffe9d6';
+        ctx.font = '8px monospace';
+        ctx.fillText('Regule o fogo da panela no verde!', 40, 82);
+        ctx.fillStyle = '#3d2228';
+        ctx.fillRect(40, 102, 240, 22);
+        ctx.fillStyle = '#48d994';
+        ctx.fillRect(40 + 240 * 0.36, 102, 240 * 0.28, 22);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(40 + dp.heatX * 240 - 3, 95, 6, 36);
+        // Flame icons
+        ctx.fillStyle = '#ff6b2b';
+        ctx.fillRect(40, 134, 10, 6);
+        ctx.fillStyle = '#48d994';
+        ctx.fillRect(150, 134, 20, 6);
+        ctx.fillStyle = '#ff3838';
+        ctx.fillRect(270, 134, 10, 6);
+      } else {
+        // Step 2: Bubbling pot stirring bar!
+        ctx.fillStyle = '#ffe9d6';
+        ctx.font = '8px monospace';
+        ctx.fillText(`Mexe rápido! Tempo: ${dp.stirTimeLeft.toFixed(1)}s`, 40, 78);
+        // Pot visual
+        ctx.fillStyle = '#5c5468';
+        ctx.fillRect(128, 86, 64, 34);
+        ctx.fillStyle = dp.chosenIngredient === 'glitter' ? '#6bd8ff' : '#d94d2e';
+        ctx.fillRect(132, 92, 56, 14);
+        // Stir spoon wobble
+        const wobble = Math.sin(this.totalTime * 14 + dp.stirProgress * 0.2) * 14;
+        ctx.fillStyle = '#d9b382';
+        ctx.fillRect(158 + wobble, 76, 4, 26);
+        // Progress bar
+        ctx.fillStyle = '#2d1a1e';
+        ctx.fillRect(40, 130, 240, 16);
+        ctx.fillStyle = '#ffca3a';
+        ctx.fillRect(40, 130, (dp.stirProgress / 100) * 240, 16);
+        ctx.strokeStyle = '#ffffff';
+        ctx.strokeRect(40, 130, 240, 16);
+      }
       ctx.fillStyle = '#ffe9d6';
-      ctx.font = '8px monospace';
-      ctx.fillText(dp.feedback, 36, 154);
-      ctx.fillText(`Pontos: ${dp.score}   [Z/Clique] no verde!`, 40, 172);
+      ctx.font = '7px monospace';
+      ctx.fillText(dp.feedback, 32, 174);
+      ctx.fillText(dp.step === 0 ? '[←/→] Escolher  |  [Z/Clique] Confirmar' : '[Z/Clique] Ação!', 32, 188);
       ctx.restore();
     }
     if (this.hlDateMettaton) {
       const dm = this.hlDateMettaton;
       ctx.save();
-      ctx.fillStyle = 'rgba(28, 12, 34, 0.94)';
-      ctx.fillRect(22, 46, 276, 144);
+      ctx.fillStyle = dm.caughtFlash > 0 ? 'rgba(92, 16, 44, 0.95)' : 'rgba(22, 10, 32, 0.95)';
+      ctx.fillRect(20, 38, 280, 160);
       ctx.strokeStyle = '#ff5cb8';
       ctx.lineWidth = 2;
-      ctx.strokeRect(22, 46, 276, 144);
+      ctx.strokeRect(20, 38, 280, 160);
       ctx.fillStyle = '#ff94d2';
       ctx.font = 'bold 9px monospace';
-      ctx.fillText(`ENCONTRO 3: INVASAO DO METTATON!`, 46, 68);
-      ctx.fillStyle = '#2d1c3d';
-      ctx.fillRect(40, 96, 240, 18);
-      ctx.fillStyle = '#ffca3a';
-      ctx.fillRect(40 + 240 * 0.32, 96, 240 * 0.36, 18);
-      ctx.fillStyle = '#5ff0ff';
-      ctx.fillRect(40 + dm.barX * 240 - 3, 90, 6, 30);
+      ctx.fillText(`INVASÃO DO METTATON!  (${dm.timeLeft.toFixed(0)}s)`, 34, 56);
+      // Stage floor + sweeping pink spotlight cone!
+      const sx = 36, sy = 74, sw = 248, sh = 60;
+      ctx.fillStyle = '#180d24';
+      ctx.fillRect(sx, sy, sw, sh);
+      const spotPx = sx + dm.spotX * sw;
+      const spotHalf = dm.spotW * sw;
+      ctx.fillStyle = 'rgba(255, 92, 184, 0.34)';
+      ctx.beginPath();
+      ctx.moveTo(spotPx - 8, sy);
+      ctx.lineTo(spotPx + 8, sy);
+      ctx.lineTo(spotPx + spotHalf, sy + sh);
+      ctx.lineTo(spotPx - spotHalf, sy + sh);
+      ctx.closePath();
+      ctx.fill();
+      // Props (safe shadow spots visually hinted)
+      ctx.fillStyle = '#2d4a3a';
+      ctx.fillRect(sx + 20, sy + sh - 18, 16, 18);
+      ctx.fillRect(sx + 208, sy + sh - 18, 16, 18);
+      // Frisk silhouette marker
+      const fx = sx + dm.friskX * sw;
+      ctx.fillStyle = Math.abs(dm.friskX - dm.spotX) <= dm.spotW ? '#ff4d6d' : '#5ff0ff';
+      ctx.fillRect(fx - 5, sy + sh - 16, 10, 14);
+      ctx.fillStyle = '#ffe97d';
+      ctx.fillRect(fx - 4, sy + sh - 20, 8, 5);
+      // Cable cut progress bar
+      ctx.fillStyle = '#241430';
+      ctx.fillRect(36, 144, 248, 12);
       ctx.fillStyle = '#36c28f';
-      ctx.fillRect(40, 128, (dm.cableProgress / 100) * 240, 10);
+      ctx.fillRect(36, 144, (dm.cableProgress / 100) * 248, 12);
       ctx.strokeStyle = '#ffffff';
-      ctx.strokeRect(40, 128, 240, 10);
+      ctx.strokeRect(36, 144, 248, 12);
       ctx.fillStyle = '#ffe8f5';
-      ctx.font = '8px monospace';
-      ctx.fillText(dm.feedback, 36, 158);
-      ctx.fillText(`Cabo cortado: ${dm.cableProgress}%   [Z/Clique]`, 40, 176);
+      ctx.font = '7px monospace';
+      ctx.fillText(dm.feedback, 32, 174);
+      ctx.fillText(`Cabo do Blue: ${dm.cableProgress}%  |  [←/→] Desviar  [Z] Cortar`, 32, 188);
       ctx.restore();
     }
   }

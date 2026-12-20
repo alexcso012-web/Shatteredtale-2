@@ -96,10 +96,125 @@ export function countCookieTopics(mask: number): number {
 export const BLUE_COOKIE_TOPICS_FULL_MASK = 0b1111111; // 7 topics
 
 export const BLUE_COOKIE_FLAVORS = [
-  { id: 'choc', name: 'Gotas de Chocolate', price: 15, note: 'o favorito do Zack antes de ele reclamar do excesso' },
-  { id: 'cinnamon', name: 'Canela Quentinha', price: 15, note: 'com aroma que lembra o forno da cidade' },
-  { id: 'star', name: 'Estrela de Baunilha', price: 15, note: 'cortado meio torto, mas assado no ponto' },
+  {
+    id: 'choc',
+    itemId: 'blue_cookie_choc',
+    name: 'Gotas de Chocolate',
+    price: 15,
+    note: 'o favorito do Zack antes de ele reclamar do excesso',
+  },
+  {
+    id: 'cinnamon',
+    itemId: 'blue_cookie_cinnamon',
+    name: 'Canela Quentinha',
+    price: 15,
+    note: 'com aroma que lembra o forno da cidade',
+  },
+  {
+    id: 'star',
+    itemId: 'blue_cookie_star',
+    name: 'Estrela de Baunilha',
+    price: 15,
+    note: 'cortado meio torto, mas assado no ponto',
+  },
 ] as const;
+
+/**
+ * Safely migrate legacy saves that contain `'blue_cookie'` without deleting
+ * any item or touching unrelated inventory slots.
+ */
+export function normalizeLegacyBlueCookies(inventory: string[]): {
+  inventory: string[];
+  migrated: number;
+} {
+  let migrated = 0;
+  const next = inventory.map((item) => {
+    if (item === 'blue_cookie') {
+      migrated++;
+      return 'blue_cookie_choc';
+    }
+    return item;
+  });
+  return { inventory: next, migrated };
+}
+
+/** Coordinates on the east side of `hotland_blue_walk` where Blue triggers his shortcut to Grillby's. */
+export const BLUE_WALK_SHORTCUT_POS = { x: 344, y: 120 } as const;
+
+export interface BlueHotlandWalkState {
+  active: boolean;
+  blueX: number;
+  blueY: number;
+  facing: 'up' | 'down' | 'left' | 'right';
+  phase: number;
+  chatterStage: number;
+  waitingForPlayer: boolean;
+  arrived: boolean;
+}
+
+export function createBlueHotlandWalkState(startX = 200, startY = 96): BlueHotlandWalkState {
+  return {
+    active: true,
+    blueX: startX,
+    blueY: startY,
+    facing: 'right',
+    phase: 0,
+    chatterStage: 0,
+    waitingForPlayer: false,
+    arrived: false,
+  };
+}
+
+/** Advance Blue physically toward the Hotland overlook shortcut, waiting if Frisk falls behind. */
+export function stepBlueHotlandWalk(
+  state: BlueHotlandWalkState,
+  playerX: number,
+  playerY: number,
+  dt: number
+): BlueHotlandWalkState {
+  if (!state.active || state.arrived) return state;
+  const s: BlueHotlandWalkState = { ...state };
+  const targetX = BLUE_WALK_SHORTCUT_POS.x;
+  const targetY = BLUE_WALK_SHORTCUT_POS.y;
+  const dx = targetX - s.blueX;
+  const dy = targetY - s.blueY;
+  const distToGoal = Math.hypot(dx, dy);
+  const distToPlayer = Math.hypot(playerX - s.blueX, playerY - s.blueY);
+
+  // Trigger "BUFF!" shortcut once both Blue and Frisk reach the exit zone
+  if (distToGoal <= 14 && Math.hypot(playerX - targetX, playerY - targetY) <= 34) {
+    s.arrived = true;
+    s.phase = 0;
+    s.waitingForPlayer = false;
+    return s;
+  }
+
+  // Wait naturally for Frisk if too far behind so the walk feels shared
+  if (distToPlayer > 72 && distToGoal > 14) {
+    s.waitingForPlayer = true;
+    s.phase = 0;
+    const pdx = playerX - s.blueX;
+    const pdy = playerY - s.blueY;
+    s.facing = Math.abs(pdx) > Math.abs(pdy) ? (pdx < 0 ? 'left' : 'right') : pdy < 0 ? 'up' : 'down';
+    return s;
+  }
+
+  s.waitingForPlayer = false;
+  if (distToGoal > 6) {
+    const speed = 44;
+    const step = Math.min(distToGoal, speed * dt);
+    s.blueX += (dx / distToGoal) * step;
+    s.blueY += (dy / distToGoal) * step;
+    s.phase += dt * 9;
+    s.facing = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'up' : 'down';
+    if (s.blueX >= 250 && s.chatterStage < 1) s.chatterStage = 1;
+    if (s.blueX >= 312 && s.chatterStage < 2) s.chatterStage = 2;
+  } else {
+    s.phase = 0;
+    s.facing = 'left';
+  }
+  return s;
+}
 
 /** Determine Toriel friendship story variant honestly from save state. */
 export function getBlueTorielStoryVariant(flags: StoryFlags): 'alive' | 'dead' {
@@ -315,16 +430,22 @@ export function evaluateArtCanvas(state: ArtCanvasState): 'harmony' | 'bold' | '
 }
 
 // =========================================================================
-// MINIGAME 3: DATE TERRACE — 3 PLAYABLE MINIGAMES
+// MINIGAME 3: DATE TERRACE — 3 DISTINCT PLAYABLE MINIGAMES
 // =========================================================================
 
-/** 3A: Tea & Aim (hit moving cups with a steady cursor). */
+/** 3A: Tea & Aim (2D bouncing teacup target with wind drift & saucer reticle). */
 export interface DateTeaState {
   targetX: number; // 0..1
-  targetDir: number;
+  targetY: number; // 0..1
+  targetDirX: number;
+  targetDirY: number;
   cursorX: number; // 0..1
+  cursorY: number; // 0..1
   shotsLeft: number;
   hits: number;
+  streak: number;
+  lastHit: boolean | null;
+  lastHitTimer: number;
   timer: number;
   feedback: string;
   done: boolean;
@@ -332,46 +453,84 @@ export interface DateTeaState {
 
 export function createDateTeaState(): DateTeaState {
   return {
-    targetX: 0.25,
-    targetDir: 1,
+    targetX: 0.28,
+    targetY: 0.45,
+    targetDirX: 1,
+    targetDirY: 0.65,
     cursorX: 0.5,
+    cursorY: 0.5,
     shotsLeft: 5,
     hits: 0,
+    streak: 0,
+    lastHit: null,
+    lastHitTimer: 0,
     timer: 0,
-    feedback: 'Mire no bule e aperte Z/Enter ou clique!',
+    feedback: 'Mire na xícara voadora! [Setas/Toque + Z]',
     done: false,
   };
 }
 
 export function stepDateTea(state: DateTeaState, dt: number): DateTeaState {
   if (state.done) return state;
-  let targetX = state.targetX + state.targetDir * dt * 0.62;
-  let targetDir = state.targetDir;
-  if (targetX > 0.88) { targetX = 0.88; targetDir = -1; }
-  if (targetX < 0.12) { targetX = 0.12; targetDir = 1; }
-  return { ...state, targetX, targetDir, timer: state.timer + dt };
+  const speed = 0.54 + Math.min(0.28, state.hits * 0.06);
+  let targetX = state.targetX + state.targetDirX * dt * speed;
+  let targetY = state.targetY + state.targetDirY * dt * (speed * 0.55);
+  let targetDirX = state.targetDirX;
+  let targetDirY = state.targetDirY;
+  if (targetX > 0.88) { targetX = 0.88; targetDirX = -1; }
+  if (targetX < 0.12) { targetX = 0.12; targetDirX = 1; }
+  if (targetY > 0.82) { targetY = 0.82; targetDirY = -Math.abs(targetDirY); }
+  if (targetY < 0.18) { targetY = 0.18; targetDirY = Math.abs(targetDirY); }
+  return {
+    ...state,
+    targetX,
+    targetY,
+    targetDirX,
+    targetDirY,
+    lastHitTimer: Math.max(0, state.lastHitTimer - dt),
+    timer: state.timer + dt,
+  };
 }
 
 export function shootDateTea(state: DateTeaState): DateTeaState {
   if (state.done) return state;
-  const dist = Math.abs(state.cursorX - state.targetX);
-  const hit = dist <= 0.12;
+  const dist = Math.hypot(state.cursorX - state.targetX, (state.cursorY - state.targetY) * 0.85);
+  const hit = dist <= 0.16;
+  const streak = hit ? state.streak + 1 : 0;
   const hits = state.hits + (hit ? 1 : 0);
   const shotsLeft = state.shotsLeft - 1;
+  const feedback = hit
+    ? streak >= 3
+      ? 'SEQUÊNCIA ÉPICA! Undyne gritou "NGAHHH!"'
+      : 'Na mosca! Blue ergueu o polegar!'
+    : 'Respingou chá no terraço! Tenta de novo!';
   return {
     ...state,
     hits,
+    streak,
     shotsLeft,
+    lastHit: hit,
+    lastHitTimer: 0.45,
     done: shotsLeft <= 0,
-    feedback: hit ? 'Na mosca! Undyne vibrou!' : 'Quase! A espuma respingou!',
+    feedback,
   };
 }
 
-/** 3B: Zack's Spaghetti (multi-step ingredient + heat + glitter). */
+/** 3B: Zack's Spaghetti (3 distinct stages: 0=pick ingredient, 1=heat gauge, 2=stir rhythm!). */
+export const DATE_PASTA_INGREDIENTS = [
+  { id: 'sauce', label: 'Molho Caseiro', bonus: 35, reaction: 'Clássico! O cheiro ficou ótimo!' },
+  { id: 'pepper', label: 'Pimenta Vulcão', bonus: 30, reaction: 'Undyne APROVOU o fogo!' },
+  { id: 'glitter', label: 'Glitter do Zack', bonus: 25, reaction: 'Blue: "...por quê?" Undyne: "BRILHA!"' },
+] as const;
+
 export interface DatePastaState {
-  step: number; // 0..2: 0=molho, 1=fogo, 2=toque final
+  step: number; // 0=ingredient picker, 1=heat gauge, 2=stir pot rhythm
+  ingredientIdx: number; // 0..2
+  chosenIngredient: string;
   heatX: number; // 0..1 oscillating gauge
   heatDir: number;
+  stirProgress: number; // 0..100
+  stirTimeLeft: number; // seconds
   score: number;
   feedback: string;
   done: boolean;
@@ -380,50 +539,98 @@ export interface DatePastaState {
 export function createDatePastaState(): DatePastaState {
   return {
     step: 0,
+    ingredientIdx: 0,
+    chosenIngredient: '',
     heatX: 0.1,
     heatDir: 1,
+    stirProgress: 0,
+    stirTimeLeft: 4.5,
     score: 0,
-    feedback: 'Passo 1/3: Acerte o centro para dosar o molho!',
+    feedback: 'Passo 1/3: Escolha o ingrediente secreto!',
     done: false,
   };
 }
 
 export function stepDatePasta(state: DatePastaState, dt: number): DatePastaState {
   if (state.done) return state;
-  const speed = 0.72 + state.step * 0.16;
-  let heatX = state.heatX + state.heatDir * dt * speed;
-  let heatDir = state.heatDir;
-  if (heatX > 0.96) { heatX = 0.96; heatDir = -1; }
-  if (heatX < 0.04) { heatX = 0.04; heatDir = 1; }
-  return { ...state, heatX, heatDir };
+  if (state.step === 1) {
+    let heatX = state.heatX + state.heatDir * dt * 0.92;
+    let heatDir = state.heatDir;
+    if (heatX > 0.96) { heatX = 0.96; heatDir = -1; }
+    if (heatX < 0.04) { heatX = 0.04; heatDir = 1; }
+    return { ...state, heatX, heatDir };
+  }
+  if (state.step === 2) {
+    const stirTimeLeft = Math.max(0, state.stirTimeLeft - dt);
+    const stirProgress = Math.max(0, state.stirProgress - dt * 10);
+    if (stirTimeLeft <= 0) {
+      const stirBonus = stirProgress >= 75 ? 40 : stirProgress >= 45 ? 25 : 10;
+      return {
+        ...state,
+        stirTimeLeft: 0,
+        stirProgress,
+        score: state.score + stirBonus,
+        done: true,
+        feedback: stirProgress >= 75 ? 'Al dente impecável! Zack ia chorar de orgulho!' : 'Um pouco empelotado, mas comestível!',
+      };
+    }
+    return { ...state, stirTimeLeft, stirProgress };
+  }
+  return state;
 }
 
 export function triggerDatePasta(state: DatePastaState): DatePastaState {
   if (state.done) return state;
-  const dist = Math.abs(state.heatX - 0.5);
-  const gain = dist <= 0.13 ? 40 : dist <= 0.25 ? 25 : 10;
-  const nextStep = state.step + 1;
-  const labels = [
-    'Passo 2/3: Regule o fogo da panela!',
-    'Passo 3/3: Pitada de glitter comestível (ou não)!',
-    'Prato pronto!',
-  ];
-  const msg = dist <= 0.13 ? 'No ponto!' : dist <= 0.25 ? 'Ficou bom!' : 'Um pouco... chamuscado!';
+  if (state.step === 0) {
+    const ing = DATE_PASTA_INGREDIENTS[state.ingredientIdx] ?? DATE_PASTA_INGREDIENTS[0];
+    return {
+      ...state,
+      step: 1,
+      chosenIngredient: ing.id,
+      score: state.score + ing.bonus,
+      feedback: `${ing.reaction} Passo 2/3: Fogo no verde!`,
+    };
+  }
+  if (state.step === 1) {
+    const dist = Math.abs(state.heatX - 0.5);
+    const gain = dist <= 0.14 ? 40 : dist <= 0.27 ? 25 : 12;
+    const msg = dist <= 0.14 ? 'Temperatura PERFEITA!' : dist <= 0.27 ? 'Quase no ponto!' : 'Fumaça azul!';
+    return {
+      ...state,
+      step: 2,
+      score: state.score + gain,
+      stirProgress: 20,
+      stirTimeLeft: 4.5,
+      feedback: `${msg} Passo 3/3: Aperte [Z/Clique] pra mexer!`,
+    };
+  }
+  // Step 2: Stir the boiling pot!
+  const nextStir = Math.min(100, state.stirProgress + 18);
+  if (nextStir >= 100) {
+    return {
+      ...state,
+      stirProgress: 100,
+      score: state.score + 40,
+      done: true,
+      feedback: 'Espaguete lendário pronto antes de explodir!',
+    };
+  }
   return {
     ...state,
-    step: nextStep,
-    score: state.score + gain,
-    done: nextStep >= 3,
-    feedback: `${msg} ${labels[Math.min(nextStep, 2)]}`,
+    stirProgress: nextStir,
+    feedback: nextStir >= 65 ? 'Quase lá! Continua mexendo!' : 'Mexe rápido antes que grude!',
   };
 }
 
-/** 3C: Mettaton Surprise Show-Crash (hit timing beats while Blue cuts cable). */
+/** 3C: Mettaton Surprise Show-Crash (dodge sweeping camera spotlight while Blue cuts the cable). */
 export interface DateMettatonState {
-  wave: number; // 0..3
+  friskX: number; // 0..1 position hiding behind terrace props
+  spotX: number; // 0..1 sweeping spotlight center
+  spotDir: number;
+  spotW: number; // half-width
   cableProgress: number; // 0..100
-  barX: number; // 0..1
-  barDir: number;
+  caughtFlash: number; // seconds
+  timeLeft: number; // max duration safety
   score: number;
   feedback: string;
   done: boolean;
@@ -431,43 +638,63 @@ export interface DateMettatonState {
 
 export function createDateMettatonState(): DateMettatonState {
   return {
-    wave: 0,
+    friskX: 0.22,
+    spotX: 0.72,
+    spotDir: -1,
+    spotW: 0.13,
     cableProgress: 0,
-    barX: 0.15,
-    barDir: 1,
+    caughtFlash: 0,
+    timeLeft: 12,
     score: 0,
-    feedback: 'Pose na hora certa para distrair as câmeras!',
+    feedback: 'Desvie do holofote [←/→] e corte o cabo [Z/Clique]!',
     done: false,
   };
 }
 
 export function stepDateMettaton(state: DateMettatonState, dt: number): DateMettatonState {
   if (state.done) return state;
-  let barX = state.barX + state.barDir * dt * (0.85 + state.wave * 0.12);
-  let barDir = state.barDir;
-  if (barX > 0.94) { barX = 0.94; barDir = -1; }
-  if (barX < 0.06) { barX = 0.06; barDir = 1; }
-  return { ...state, barX, barDir };
+  let spotX = state.spotX + state.spotDir * dt * 0.62;
+  let spotDir = state.spotDir;
+  if (spotX > 0.86) { spotX = 0.86; spotDir = -1; }
+  if (spotX < 0.14) { spotX = 0.14; spotDir = 1; }
+  const timeLeft = Math.max(0, state.timeLeft - dt);
+  const caughtFlash = Math.max(0, state.caughtFlash - dt);
+  if (timeLeft <= 0) {
+    return {
+      ...state,
+      spotX,
+      spotDir,
+      timeLeft: 0,
+      caughtFlash,
+      done: true,
+      feedback: 'Blue puxou o cabo na marra! As luzes piscaram!',
+    };
+  }
+  return { ...state, spotX, spotDir, timeLeft, caughtFlash };
 }
 
 export function triggerDateMettaton(state: DateMettatonState): DateMettatonState {
   if (state.done) return state;
-  const dist = Math.abs(state.barX - 0.5);
-  const hit = dist <= 0.18;
-  const cableProgress = Math.min(100, state.cableProgress + (hit ? 30 : 20));
-  const wave = state.wave + 1;
-  const done = wave >= 4 || cableProgress >= 100;
+  const inSpotlight = Math.abs(state.friskX - state.spotX) <= state.spotW;
+  if (inSpotlight) {
+    return {
+      ...state,
+      caughtFlash: 0.35,
+      score: Math.max(0, state.score - 5),
+      cableProgress: Math.min(100, state.cableProgress + 8),
+      feedback: 'No foco da câmera! Mova para longe da luz rosa!',
+    };
+  }
+  const cableProgress = Math.min(100, state.cableProgress + 22);
+  const done = cableProgress >= 100;
   return {
     ...state,
-    wave,
     cableProgress,
-    score: state.score + (hit ? 35 : 15),
+    score: state.score + 26,
     done,
     feedback: done
-      ? 'Blue cortou o cabo! As luzes apagaram!'
-      : hit
-        ? 'Pose épica! Blue ganhou tempo no cabo!'
-        : 'Mettaton piscou, mas Blue continua cortando!',
+      ? 'CLICK! Blue cortou o cabo! Silêncio abençoado!'
+      : 'Fora do foco! Blue ganhou mais um pedaço do cabo!',
   };
 }
 
