@@ -155,6 +155,7 @@ export type RoomId =
   | 'new_home_library'
   | 'new_home_basement_coffins'
   | 'judgement_hall'
+  | 'new_home_the_end'
   | 'throne_room'
   | 'barrier_room'
   | 'surface_overlook';
@@ -700,6 +701,11 @@ export interface StoryFlags {
   genocideCharaChoice: 'none' | 'erase' | 'refuse';
   act5Route: 'none' | 'true_pacifist' | 'neutral' | 'genocide';
   act5Completed: boolean;
+  // V3.7 True Pacifist ending expansion flags
+  theEndEntered: boolean;
+  nhStoryMask: number;
+  blueTorielMet: boolean;
+  asrielLostSoulsMask: number;
   droppedItemsJson: string;
   [key: string]: boolean | number | string;
 }

@@ -961,6 +961,10 @@ export function createInitialFlags(): StoryFlags {
     genocideCharaChoice: 'none',
     act5Route: 'none',
     act5Completed: false,
+    theEndEntered: false,
+    nhStoryMask: 0,
+    blueTorielMet: false,
+    asrielLostSoulsMask: 0,
     droppedItemsJson: '[]',
   };
 }

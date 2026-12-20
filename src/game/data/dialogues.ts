@@ -9,6 +9,7 @@ import { getWaterfallEventDialogue } from './waterfallDialogues';
 import { getHotlandEventDialogue } from './hotlandDialogues';
 import { getHotlandV35EventDialogue } from './hotlandV35Dialogues';
 import { getNewHomeEventDialogue } from './newHomeDialogues';
+import { getPacifistEndingEventDialogue } from './pacifistEndingDialogues';
 import { getVilaFdsEventDialogue } from './vilaFdsDialogues';
 import {
   countSparedVilaResidents,
@@ -59,6 +60,9 @@ export function getEventDialogue(eventId: string, flags: StoryFlags): DialogueLi
 }
 
 function baseEventDialogue(eventId: string, flags: StoryFlags): DialogueLine[] {
+  const pacifistEnding = getPacifistEndingEventDialogue(eventId, flags);
+  if (pacifistEnding) return pacifistEnding;
+
   const newHome = getNewHomeEventDialogue(eventId, flags);
   if (newHome) return newHome;
 

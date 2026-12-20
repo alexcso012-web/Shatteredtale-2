@@ -104,7 +104,7 @@ test('Refinement: Zack white-only turn emits no blue/orange bullets and genocide
   );
 });
 
-test('Refinement: all 143 rooms have zero solid object overlaps and zero indoor generic signs', () => {
+test('Refinement: all 144 rooms have zero solid object overlaps and zero indoor generic signs', () => {
   const f = createInitialFlags();
   const rooms = {
     ...buildRuinsRooms(f),
@@ -113,7 +113,7 @@ test('Refinement: all 143 rooms have zero solid object overlaps and zero indoor 
     ...buildHotlandRooms(f),
     ...buildNewHomeRooms(f),
   };
-  assert.equal(Object.keys(rooms).length, 143);
+  assert.equal(Object.keys(rooms).length, 144);
   const indoors = new Set([
     'snowdin_shop',
     'snowdin_inn',

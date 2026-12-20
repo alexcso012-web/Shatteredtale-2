@@ -4420,16 +4420,29 @@ export function drawBattleSprite(
       }
 
       if (mood === 'angel') {
-        // PHASE 2 & 3: ANGEL OF DEATH — Massive geometric prismatic wings + floating gauntlets + glowing core!
-        const wingBeat = Math.round(Math.sin(time * 4.5) * 4);
-        for (let w = 0; w < 5; w++) {
-          const wh = (hue + w * 52) % 360;
-          ctx.fillStyle = `hsla(${wh}, 95%, 64%, ${0.78 - w * 0.1})`;
+        // PHASE 2 & 3: ANGEL OF DEATH — Massive geometric prismatic wings + radiant halo + floating gauntlets + glowing core!
+        const wingBeat = Math.round(Math.sin(time * 4.5) * 5);
+        // Layered prismatic cosmic aura behind Angel
+        for (let r = 0; r < 3; r++) {
+          ctx.fillStyle = `hsla(${(hue + r * 65) % 360}, 95%, 65%, ${0.13 - r * 0.03})`;
+          ctx.beginPath();
+          ctx.arc(x, ay - 6, 54 + r * 14 + Math.sin(time * 4 + r) * 4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // Rotating prismatic halo ring
+        ctx.strokeStyle = `hsla(${(hue + 90) % 360}, 100%, 78%, 0.65)`;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.ellipse(x, ay - 40, 26, 7, Math.sin(time * 2) * 0.08, 0, Math.PI * 2);
+        ctx.stroke();
+        for (let w = 0; w < 6; w++) {
+          const wh = (hue + w * 46) % 360;
+          ctx.fillStyle = `hsla(${wh}, 95%, 64%, ${0.82 - w * 0.1})`;
           // Left wing blade
           ctx.beginPath();
           ctx.moveTo(x - 16, ay - 10);
-          ctx.lineTo(x - 98 + w * 14, ay - 52 + w * 12 + wingBeat);
-          ctx.lineTo(x - 74 + w * 12, ay - 18 + w * 14 + wingBeat);
+          ctx.lineTo(x - 108 + w * 14, ay - 56 + w * 12 + wingBeat);
+          ctx.lineTo(x - 78 + w * 12, ay - 16 + w * 14 + wingBeat);
           ctx.closePath();
           ctx.fill();
           // Right wing blade
@@ -4479,10 +4492,30 @@ export function drawBattleSprite(
         break;
       }
 
-      // PHASE 1: GOD OF HYPERDEATH — Tall regal robe, curved horns, cheek marks, locket & Delta Rune!
-      ctx.fillStyle = `hsla(${hue}, 85%, 65%, 0.18)`;
+      // PHASE 1: GOD OF HYPERDEATH — Tall regal robe, curved horns, cosmic aura, halo, cheek marks, locket & Delta Rune!
+      ctx.fillStyle = `hsla(${hue}, 85%, 65%, 0.2)`;
       ctx.beginPath();
-      ctx.arc(x, ay - 4, 42 + Math.sin(time * 4) * 3, 0, Math.PI * 2);
+      ctx.arc(x, ay - 4, 46 + Math.sin(time * 4) * 3.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = `hsla(${(hue + 140) % 360}, 95%, 78%, 0.45)`;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.ellipse(x, ay - 38, 22 + Math.sin(time * 3) * 1.5, 5.5, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      // Subtle translucent back wings hinting at Phase 2
+      const p1Wing = Math.round(Math.sin(time * 3.5) * 2);
+      ctx.fillStyle = `hsla(${(hue + 60) % 360}, 85%, 68%, 0.18)`;
+      ctx.beginPath();
+      ctx.moveTo(x - 16, ay - 6);
+      ctx.lineTo(x - 56, ay - 28 + p1Wing);
+      ctx.lineTo(x - 42, ay + 6 + p1Wing);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(x + 16, ay - 6);
+      ctx.lineTo(x + 56, ay - 28 + p1Wing);
+      ctx.lineTo(x + 42, ay + 6 + p1Wing);
+      ctx.closePath();
       ctx.fill();
 
       // Long swept goat ears behind head
@@ -4939,5 +4972,291 @@ export function drawAsrielKid(
     }
   }
 }
+
+/**
+ * Animated Pacifist Asgore sprite with breathing, shoulder lift, head tilt,
+ * posture changes, animated trident raise/lower, eye glow & colored telegraphs.
+ */
+export function drawAsgorePacifist(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  time: number,
+  hurtTimer: number,
+  pose: 'hesitant' | 'calm' | 'fierce' | 'wall' | 'knockback',
+  telegraphKind: 'none' | 'cyan_sweep' | 'orange_sweep' | 'fire_hand' | 'flame_wall',
+  telegraphTimer: number
+): void {
+  const breathe = Math.sin(time * 2.2) * 1.4;
+  const shoulderLift = Math.round(breathe + (pose === 'wall' ? -3 : pose === 'fierce' ? -1.5 : 0));
+  const headTilt = pose === 'hesitant' ? Math.round(Math.sin(time * 1.6) * 1.2) : pose === 'knockback' ? -4 : 0;
+  const swayX = pose === 'knockback' ? -10 : Math.round(Math.sin(time * 1.8) * 1.2);
+  const flash = hurtTimer > 0 && Math.floor(hurtTimer * 22) % 2 === 0;
+  const ax = Math.round(x + swayX);
+  const ay = Math.round(y);
+
+  // Colored telegraph aura behind Asgore
+  if (telegraphKind !== 'none' && telegraphTimer > 0) {
+    const pulse = 0.55 + Math.sin(time * 18) * 0.25;
+    const auraColor =
+      telegraphKind === 'cyan_sweep'
+        ? `rgba(56, 182, 255, ${0.32 * pulse})`
+        : telegraphKind === 'orange_sweep'
+          ? `rgba(255, 150, 50, ${0.34 * pulse})`
+          : telegraphKind === 'flame_wall'
+            ? `rgba(255, 72, 42, ${0.42 * pulse})`
+            : `rgba(255, 204, 77, ${0.28 * pulse})`;
+    ctx.fillStyle = auraColor;
+    ctx.beginPath();
+    ctx.arc(ax, ay - 6, telegraphKind === 'flame_wall' ? 52 : 42, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Flowing royal cloak with layered shading
+  const capeSway = Math.round(Math.sin(time * 3.1) * 2.2);
+  px(ctx, ax - 30 - (pose === 'wall' ? 4 : 0), ay - 14 + shoulderLift, 60 + (pose === 'wall' ? 8 : 0), 46, flash ? '#ffffff' : '#4a1b61');
+  px(ctx, ax - 26 + capeSway * 0.4, ay - 10 + shoulderLift, 52, 40, flash ? '#ffffff' : '#5e257a');
+  px(ctx, ax - 24, ay - 14 + shoulderLift, 48, 4, '#ffe44d'); // Gold shoulder trim
+
+  // Armored breastplate & pauldrons
+  px(ctx, ax - 22, ay - 12 + shoulderLift, 11, 10, '#c2cbde');
+  px(ctx, ax + 11, ay - 12 + shoulderLift, 11, 10, '#c2cbde');
+  px(ctx, ax - 14, ay - 8 + shoulderLift, 28, 26, '#8f9bb8');
+  px(ctx, ax - 10, ay - 5 + shoulderLift, 20, 12, '#b0bcd4');
+  // Delta Rune on chest armor
+  px(ctx, ax - 7, ay - 1 + shoulderLift, 14, 2, '#ffe44d');
+  px(ctx, ax - 4, ay + 2 + shoulderLift, 8, 2, '#ffe44d');
+  px(ctx, ax - 2, ay + 5 + shoulderLift, 4, 2, '#ffe44d');
+
+  // Head, mane, horns & crown (slightly tilted in hesitant pose)
+  const hx = ax + headTilt;
+  const hy = ay + shoulderLift;
+  px(ctx, hx - 20, hy - 28, 40, 22, '#f2ca5e'); // Golden mane
+  px(ctx, hx - 16, hy - 37, 32, 8, '#ffe44d'); // Crown
+  px(ctx, hx - 16, hy - 41, 4, 4, '#ffe44d');
+  px(ctx, hx - 2, hy - 42, 4, 5, '#ffe44d');
+  px(ctx, hx + 12, hy - 41, 4, 4, '#ffe44d');
+  px(ctx, hx - 24, hy - 33, 8, 12, '#f5e8d3'); // Horns
+  px(ctx, hx + 16, hy - 33, 8, 12, '#f5e8d3');
+  px(ctx, hx - 12, hy - 24, 24, 17, '#fff8ed'); // Face
+  px(ctx, hx - 10, hy - 11, 20, 6, '#e3be5d'); // Golden beard
+  // Eyes with soft telegraph glow
+  const eyeColor =
+    telegraphKind === 'cyan_sweep'
+      ? '#38d8ff'
+      : telegraphKind === 'orange_sweep'
+        ? '#ff9632'
+        : telegraphKind === 'flame_wall'
+          ? '#ff4d2e'
+          : pose === 'hesitant'
+            ? '#332238'
+            : '#22142b';
+  px(ctx, hx - 7, hy - 18, 4, pose === 'hesitant' ? 2 : 3, eyeColor);
+  px(ctx, hx + 3, hy - 18, 4, pose === 'hesitant' ? 2 : 3, eyeColor);
+  if (telegraphKind !== 'none' && telegraphTimer > 0) {
+    px(ctx, hx - 6, hy - 18, 2, 2, '#ffffff');
+    px(ctx, hx + 4, hy - 18, 2, 2, '#ffffff');
+  }
+
+  // Animated Crimson/Telegraphed Trident
+  const tridentRaise =
+    pose === 'wall'
+      ? -12
+      : pose === 'fierce'
+        ? -6
+        : pose === 'knockback'
+          ? 12
+          : Math.round(Math.sin(time * 2.2) * 2.5);
+  const tridentColor =
+    telegraphKind === 'cyan_sweep'
+      ? '#38d8ff'
+      : telegraphKind === 'orange_sweep'
+        ? '#ff9632'
+        : telegraphKind === 'flame_wall'
+          ? '#ffe44d'
+          : '#ff2a3c';
+  const tx = ax + 29 + (pose === 'knockback' ? 8 : 0);
+  const ty = ay - 38 + tridentRaise;
+  px(ctx, tx, ty, 4, 70, tridentColor);
+  px(ctx, tx - 6, ty - 4, 16, 4, tridentColor);
+  px(ctx, tx - 6, ty - 12, 3, 8, tridentColor);
+  px(ctx, tx + 1, ty - 14, 3, 10, tridentColor);
+  px(ctx, tx + 7, ty - 12, 3, 8, tridentColor);
+  if (telegraphKind === 'flame_wall' && telegraphTimer > 0) {
+    px(ctx, tx - 9, ty - 15, 22, 16, 'rgba(255, 196, 68, 0.35)');
+  }
+}
+
+/**
+ * Shared breathtaking sunset backdrop used in both surface_overlook and surface_sunset.
+ * Guarantees a HUGE, unmistakable glowing sun disc clearly visible ABOVE the horizon line!
+ */
+export function drawSurfaceBackdrop(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  sunX: number,
+  sunY: number,
+  sunRadius: number,
+  time: number,
+  showRays = true
+): void {
+  // Rich purple -> magenta -> crimson -> amber -> gold sky gradient
+  const skyGrad = ctx.createLinearGradient(0, 0, 0, h * 0.72);
+  skyGrad.addColorStop(0, '#2a1240');
+  skyGrad.addColorStop(0.22, '#632059');
+  skyGrad.addColorStop(0.45, '#b83254');
+  skyGrad.addColorStop(0.68, '#ee6a33');
+  skyGrad.addColorStop(0.88, '#ffb247');
+  skyGrad.addColorStop(1, '#ffe98a');
+  ctx.fillStyle = skyGrad;
+  ctx.fillRect(0, 0, w, h);
+
+  // Subtle fading twilight stars near the upper zenith
+  for (let i = 0; i < 16; i++) {
+    const sx = (i * 53 + 17) % w;
+    const sy = (i * 23 + 5) % Math.max(18, Math.floor(h * 0.28));
+    const tw = 0.28 + 0.4 * (0.5 + 0.5 * Math.sin(time * 2.1 + i * 1.9));
+    ctx.fillStyle = `rgba(255, 248, 220, ${tw})`;
+    px(ctx, sx, sy, 1, 1, `rgba(255, 248, 220, ${tw})`);
+  }
+
+  // Radiant light rays fanning behind & around the giant sun disc
+  if (showRays) {
+    ctx.save();
+    ctx.translate(sunX, sunY);
+    for (let i = 0; i < 12; i++) {
+      const ang = (i / 12) * Math.PI * 2 + time * 0.04;
+      const spread = 0.09 + (i % 2) * 0.04;
+      ctx.fillStyle = `rgba(255, 232, 136, ${0.07 + (i % 3) * 0.025})`;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(Math.cos(ang - spread) * w, Math.sin(ang - spread) * w);
+      ctx.lineTo(Math.cos(ang + spread) * w, Math.sin(ang + spread) * w);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // Wide atmospheric halo around the sun
+  const halo = ctx.createRadialGradient(sunX, sunY, sunRadius * 0.6, sunX, sunY, sunRadius * 3.1);
+  halo.addColorStop(0, 'rgba(255, 250, 200, 0.72)');
+  halo.addColorStop(0.35, 'rgba(255, 198, 92, 0.36)');
+  halo.addColorStop(1, 'rgba(255, 120, 48, 0)');
+  ctx.fillStyle = halo;
+  ctx.beginPath();
+  ctx.arc(sunX, sunY, sunRadius * 3.1, 0, Math.PI * 2);
+  ctx.fill();
+
+  // HUGE unmistakable sun disc (drawn cleanly BEFORE distant horizon hills, never hidden behind a tall peak!)
+  const disc = ctx.createRadialGradient(sunX, sunY - sunRadius * 0.15, 2, sunX, sunY, sunRadius);
+  disc.addColorStop(0, '#fffef0');
+  disc.addColorStop(0.55, '#ffe76b');
+  disc.addColorStop(1, '#ff9830');
+  ctx.fillStyle = disc;
+  ctx.beginPath();
+  ctx.arc(sunX, sunY, sunRadius, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Warm drifting sunset clouds positioned beside the sun (leaving center disc unobstructed!)
+  const cloudDrift = (time * 3.2) % (w + 120);
+  const drawCloud = (cx: number, cy: number, cw: number, ch: number, alpha: number) => {
+    const x = ((cx + cloudDrift) % (w + 120)) - 60;
+    ctx.fillStyle = `rgba(255, 210, 148, ${alpha})`;
+    ctx.fillRect(Math.round(x), Math.round(cy), cw, ch);
+    ctx.fillRect(Math.round(x + 8), Math.round(cy - 3), Math.max(8, cw - 16), 3);
+    ctx.fillStyle = `rgba(255, 245, 204, ${alpha * 0.65})`;
+    ctx.fillRect(Math.round(x + 4), Math.round(cy + ch - 1), Math.max(8, cw - 8), 1);
+  };
+  drawCloud(22, Math.max(18, sunY - 24), 48, 5, 0.34);
+  drawCloud(238, Math.max(24, sunY - 12), 54, 6, 0.3);
+  drawCloud(112, Math.max(14, sunY - 34), 38, 4, 0.25);
+
+  // Horizon floor base ALWAYS below the sun disc center so the sun dominates the sky
+  const ridgeBase = Math.max(sunY + sunRadius * 0.72, h * 0.44);
+  // Distant misty mountain range (low silhouettes framing the sun)
+  ctx.fillStyle = '#5c244b';
+  ctx.beginPath();
+  ctx.moveTo(0, ridgeBase + 22);
+  ctx.lineTo(0, ridgeBase + 4);
+  ctx.lineTo(44, ridgeBase - 8);
+  ctx.lineTo(94, ridgeBase + 6);
+  ctx.lineTo(132, ridgeBase + 10);
+  ctx.lineTo(192, ridgeBase + 10);
+  ctx.lineTo(238, ridgeBase - 5);
+  ctx.lineTo(286, ridgeBase - 11);
+  ctx.lineTo(w, ridgeBase + 3);
+  ctx.lineTo(w, ridgeBase + 28);
+  ctx.closePath();
+  ctx.fill();
+
+  // Golden rim glow hugging the horizon seam
+  ctx.fillStyle = 'rgba(255, 208, 102, 0.24)';
+  ctx.fillRect(0, Math.round(ridgeBase + 5), w, 6);
+}
+
+/**
+ * Genuine pixel-art human sprites with varied skin tones, hair, clothing,
+ * proportions & simple walk/wave animations (used on surface_overlook & Credits).
+ */
+export function drawHumanNpc(
+  ctx: CanvasRenderingContext2D,
+  variant: 0 | 1 | 2 | 3 | 4 | 5,
+  x: number,
+  y: number,
+  time: number,
+  walking = false,
+  waving = false
+): void {
+  const configs = [
+    { skin: '#f1c29b', hair: '#4a2b1c', shirt: '#3a7bd5', pants: '#2c3e50', tall: false, longHair: false },
+    { skin: '#c68652', hair: '#1d1821', shirt: '#d9534f', pants: '#2f3640', tall: true, longHair: true },
+    { skin: '#8d5524', hair: '#171219', shirt: '#f0ad4e', pants: '#34495e', tall: false, longHair: false },
+    { skin: '#ffdbac', hair: '#b86e30', shirt: '#5cb85c', pants: '#3c4858', tall: true, longHair: false },
+    { skin: '#e0ac69', hair: '#2e1d36', shirt: '#9b59b6', pants: '#2d3436', tall: false, longHair: true },
+    { skin: '#f5cfa0', hair: '#753820', shirt: '#1abc9c', pants: '#2b3a4a', tall: true, longHair: true },
+  ];
+  const cfg = configs[variant % configs.length];
+  const bx = Math.round(x);
+  const by = Math.round(y);
+  const bob = walking ? Math.round(Math.abs(Math.sin(time * 7 + variant)) * -1.4) : 0;
+  const step = walking ? Math.round(Math.sin(time * 7 + variant) * 1.5) : 0;
+  const waveLift = waving ? Math.round(Math.sin(time * 8 + variant) * 2) : 0;
+  const torsoH = cfg.tall ? 8 : 6;
+  const headY = by + (cfg.tall ? 1 : 3) + bob;
+
+  // Ground shadow
+  ctx.fillStyle = 'rgba(0,0,0,0.28)';
+  fillEllipseSafe(ctx, bx + 6, by + 20, 4.5, 1.8);
+
+  // Legs
+  px(ctx, bx + 3, by + 15 + step, 2, 5, cfg.pants);
+  px(ctx, bx + 7, by + 15 - step, 2, 5, cfg.pants);
+  // Shoes
+  px(ctx, bx + 3, by + 19 + step, 2, 1, '#1b141a');
+  px(ctx, bx + 7, by + 19 - step, 2, 1, '#1b141a');
+  // Torso
+  px(ctx, bx + 2, headY + 7, 8, torsoH, cfg.shirt);
+  // Arms
+  px(ctx, bx, headY + 7, 2, 5, cfg.shirt);
+  if (waving) {
+    px(ctx, bx + 10, headY + 2 + waveLift, 2, 5, cfg.shirt);
+    px(ctx, bx + 10, headY + 1 + waveLift, 2, 2, cfg.skin);
+  } else {
+    px(ctx, bx + 10, headY + 7, 2, 5, cfg.shirt);
+  }
+  // Head & hair
+  px(ctx, bx + 2, headY, 8, 7, cfg.skin);
+  px(ctx, bx + 1, headY - 1, 10, 3, cfg.hair);
+  if (cfg.longHair) {
+    px(ctx, bx + 1, headY + 2, 2, 5, cfg.hair);
+    px(ctx, bx + 9, headY + 2, 2, 5, cfg.hair);
+  }
+  // Eyes
+  px(ctx, bx + 4, headY + 3, 1, 2, '#1f1621');
+  px(ctx, bx + 7, headY + 3, 1, 2, '#1f1621');
+}
+
 
 

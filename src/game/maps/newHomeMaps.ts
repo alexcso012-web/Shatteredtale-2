@@ -111,6 +111,15 @@ export function buildNewHomeRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
     paintRect(judgeGrid, px, 12, 1, 2, 45);
   }
 
+  // 7b. new_home_the_end (28x14) — "The End": corredor dourado amplo, quase vazio, SEM flores douradas (exclusivo True Pacifist)
+  const theEndGrid = makeGrid(28, 14, 44, 45);
+  paintRect(theEndGrid, 0, 5, 2, 4, 44); // West back to Judgement Hall
+  paintRect(theEndGrid, 26, 5, 2, 4, 44); // East to Throne Room
+  for (let px = 6; px <= 22; px += 8) {
+    paintRect(theEndGrid, px, 1, 1, 1, 45);
+    paintRect(theEndGrid, px, 12, 1, 1, 45);
+  }
+
   // 8. throne_room (26x20)
   const throneGrid = makeGrid(26, 20, 46, 40);
   paintRect(throneGrid, 0, 8, 2, 4, 46); // West back to Judgement Hall
@@ -227,16 +236,78 @@ export function buildNewHomeRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
   }
 
   if (flags.postGameUnlocked) {
-    newHomeEntryObjects.push({
-      id: 'new_home_postgame_npc',
-      x: 244,
-      y: 118,
-      w: 18,
-      h: 20,
-      solid: true,
-      sprite: 'town_bunny',
-      onInteractId: 'talk_new_home_postgame_citizen',
-    });
+    newHomeEntryObjects.push(
+      {
+        id: 'new_home_postgame_npc',
+        x: 244,
+        y: 118,
+        w: 18,
+        h: 20,
+        solid: true,
+        sprite: 'town_bunny',
+        onInteractId: 'talk_new_home_postgame_citizen',
+      },
+      {
+        id: 'postgame_gerson_nh',
+        x: 82,
+        y: 164,
+        w: 18,
+        h: 20,
+        solid: true,
+        sprite: 'gerson_npc',
+        onInteractId: 'talk_postgame_gerson',
+      },
+      {
+        id: 'postgame_mk_nh',
+        x: 152,
+        y: 174,
+        w: 16,
+        h: 18,
+        solid: true,
+        sprite: 'kid_monster_npc',
+        onInteractId: 'talk_postgame_monster_kid',
+      },
+      {
+        id: 'postgame_rg01_nh',
+        x: 312,
+        y: 78,
+        w: 18,
+        h: 22,
+        solid: true,
+        sprite: 'rg_guard_npc',
+        onInteractId: 'talk_postgame_rg_duo',
+      },
+      {
+        id: 'postgame_rg02_nh',
+        x: 336,
+        y: 78,
+        w: 18,
+        h: 22,
+        solid: true,
+        sprite: 'rg_guard_npc',
+        onInteractId: 'talk_postgame_rg_duo',
+      },
+      {
+        id: 'postgame_nicecream_nh',
+        x: 208,
+        y: 176,
+        w: 18,
+        h: 20,
+        solid: true,
+        sprite: 'nicecream_npc',
+        onInteractId: 'talk_postgame_nicecream',
+      },
+      {
+        id: 'postgame_temmie_nh',
+        x: 296,
+        y: 176,
+        w: 16,
+        h: 18,
+        solid: true,
+        sprite: 'temmie_npc',
+        onInteractId: 'talk_postgame_temmie',
+      }
+    );
   }
 
   const newHomeHouseObjects: RoomObject[] = [
@@ -336,6 +407,61 @@ export function buildNewHomeRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
     });
   }
 
+  if (flags.postGameUnlocked) {
+    newHomeHouseObjects.push(
+      {
+        id: 'postgame_grillby_nh',
+        x: 262,
+        y: 116,
+        w: 18,
+        h: 22,
+        solid: true,
+        sprite: 'grillby_npc',
+        onInteractId: 'talk_postgame_grillby',
+      },
+      {
+        id: 'postgame_muffet_nh',
+        x: 310,
+        y: 116,
+        w: 18,
+        h: 22,
+        solid: true,
+        sprite: 'muffet_npc',
+        onInteractId: 'talk_postgame_muffet',
+      },
+      {
+        id: 'postgame_napsta_nh',
+        x: 112,
+        y: 214,
+        w: 16,
+        h: 20,
+        solid: true,
+        sprite: 'napstablook',
+        onInteractId: 'talk_postgame_napstablook',
+      },
+      {
+        id: 'postgame_mad_dummy_nh',
+        x: 286,
+        y: 214,
+        w: 18,
+        h: 22,
+        solid: true,
+        sprite: 'mad_dummy_npc',
+        onInteractId: 'talk_postgame_mad_dummy',
+      },
+      {
+        id: 'postgame_burgerpants_nh',
+        x: 332,
+        y: 214,
+        w: 18,
+        h: 20,
+        solid: true,
+        sprite: 'burgerpants_npc',
+        onInteractId: 'talk_postgame_burgerpants',
+      }
+    );
+  }
+
   const throneObjects: RoomObject[] = [
     {
       id: 'save_throne_room_obj',
@@ -433,6 +559,66 @@ export function buildNewHomeRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
         solid: true,
         sprite: 'alphys_npc',
         onInteractId: 'talk_postgame_alphys',
+      },
+      {
+        id: 'postgame_mettaton_throne',
+        x: 326,
+        y: 112,
+        w: 18,
+        h: 26,
+        solid: true,
+        sprite: 'mettaton_ex_npc',
+        onInteractId: 'talk_postgame_mettaton',
+      },
+      {
+        id: 'postgame_bratty_throne',
+        x: 110,
+        y: 214,
+        w: 18,
+        h: 22,
+        solid: true,
+        sprite: 'bratty_npc',
+        onInteractId: 'talk_postgame_bratty_catty',
+      },
+      {
+        id: 'postgame_catty_throne',
+        x: 136,
+        y: 214,
+        w: 18,
+        h: 22,
+        solid: true,
+        sprite: 'catty_npc',
+        onInteractId: 'talk_postgame_bratty_catty',
+      },
+      {
+        id: 'postgame_doggo_throne',
+        x: 286,
+        y: 214,
+        w: 18,
+        h: 20,
+        solid: true,
+        sprite: 'doggo_npc',
+        onInteractId: 'talk_postgame_dogs',
+      },
+      {
+        id: 'postgame_dogs_couple_throne',
+        x: 316,
+        y: 214,
+        w: 22,
+        h: 20,
+        solid: true,
+        sprite: 'dogs_couple_npc',
+        onInteractId: 'talk_postgame_dogs',
+      },
+      {
+        id: 'postgame_greater_dog_throne',
+        x: 350,
+        y: 210,
+        w: 22,
+        h: 24,
+        solid: true,
+        sprite: 'greater_dog_npc',
+        onInteractId: 'talk_postgame_dogs',
       }
     );
   }
@@ -1044,6 +1230,26 @@ export function buildNewHomeRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
           onceFlag: 'newHomeEntered',
           eventId: 'new_home_arrival',
         },
+        ...(route === 'true_pacifist' && !flags.postGameUnlocked
+          ? [
+              {
+                id: 'nh_story_1_trigger',
+                x: 158,
+                y: 88,
+                w: 36,
+                h: 88,
+                eventId: 'nh_story_1',
+              },
+              {
+                id: 'nh_story_2_trigger',
+                x: 284,
+                y: 88,
+                w: 36,
+                h: 88,
+                eventId: 'nh_story_2',
+              },
+            ]
+          : []),
       ],
     },
 
@@ -1171,7 +1377,27 @@ export function buildNewHomeRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
         },
       ],
       objects: newHomeHouseObjects,
-      triggers: [],
+      triggers:
+        route === 'true_pacifist' && !flags.postGameUnlocked
+          ? [
+              {
+                id: 'nh_story_3_trigger',
+                x: 144,
+                y: 112,
+                w: 42,
+                h: 56,
+                eventId: 'nh_story_3',
+              },
+              {
+                id: 'nh_story_4_trigger',
+                x: 220,
+                y: 184,
+                w: 42,
+                h: 64,
+                eventId: 'nh_story_4',
+              },
+            ]
+          : [],
     },
 
     new_home_library: {
@@ -1360,7 +1586,27 @@ export function buildNewHomeRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
           onInteractId: 'inspect_coffin_chara',
         },
       ],
-      triggers: [],
+      triggers:
+        route === 'true_pacifist' && !flags.postGameUnlocked
+          ? [
+              {
+                id: 'nh_story_5_trigger',
+                x: 144,
+                y: 96,
+                w: 38,
+                h: 72,
+                eventId: 'nh_story_5',
+              },
+              {
+                id: 'nh_story_6_trigger',
+                x: 294,
+                y: 96,
+                w: 38,
+                h: 72,
+                eventId: 'nh_story_6',
+              },
+            ]
+          : [],
     },
 
     judgement_hall: {
@@ -1386,9 +1632,9 @@ export function buildNewHomeRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
           y: 96,
           w: 18,
           h: 64,
-          targetRoom: 'throne_room',
+          targetRoom: route === 'true_pacifist' ? 'new_home_the_end' : 'throne_room',
           spawnX: 28,
-          spawnY: 144,
+          spawnY: route === 'true_pacifist' ? 104 : 144,
           spawnFacing: 'right',
           requiredFlag: 'judgementDone',
           lockedMessage: 'O peso de cada escolha ainda aguarda no centro deste corredor.',
@@ -1425,6 +1671,60 @@ export function buildNewHomeRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
       ],
     },
 
+    new_home_the_end: {
+      id: 'new_home_the_end',
+      name: 'The End',
+      width: 28,
+      height: 14,
+      tiles: theEndGrid,
+      music: 'his_theme',
+      doors: [
+        {
+          x: 0,
+          y: 80,
+          w: 18,
+          h: 64,
+          targetRoom: 'judgement_hall',
+          spawnX: 462,
+          spawnY: 112,
+          spawnFacing: 'left',
+        },
+        {
+          x: 430,
+          y: 80,
+          w: 18,
+          h: 64,
+          targetRoom: 'throne_room',
+          spawnX: 28,
+          spawnY: 144,
+          spawnFacing: 'right',
+        },
+      ],
+      objects: [
+        {
+          id: 'save_the_end_obj',
+          x: 216,
+          y: 104,
+          w: 16,
+          h: 16,
+          solid: true,
+          sprite: 'save_star',
+          onInteractId: 'save_the_end',
+        },
+      ],
+      triggers: [
+        {
+          id: 'the_end_arrival_trigger',
+          x: 56,
+          y: 64,
+          w: 44,
+          h: 96,
+          onceFlag: 'theEndEntered',
+          eventId: 'the_end_arrival',
+        },
+      ],
+    },
+
     throne_room: {
       id: 'throne_room',
       name: 'Sala do Trono — Jardim Dourado',
@@ -1438,9 +1738,9 @@ export function buildNewHomeRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
           y: 128,
           w: 18,
           h: 64,
-          targetRoom: 'judgement_hall',
-          spawnX: 462,
-          spawnY: 112,
+          targetRoom: route === 'true_pacifist' ? 'new_home_the_end' : 'judgement_hall',
+          spawnX: route === 'true_pacifist' ? 404 : 462,
+          spawnY: route === 'true_pacifist' ? 104 : 112,
           spawnFacing: 'left',
         },
         {

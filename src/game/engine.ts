@@ -226,21 +226,40 @@ import {
 } from './rules';
 import {
   drawAmbientParticles,
+  drawAsgorePacifist,
   drawAsrielKid,
   drawBattleSlashEffect,
   drawBattleSprite,
   drawBlueWalking,
   drawFlowey,
   drawFrisk,
+  drawHumanNpc,
   drawInteractionHint,
   drawKidMonster,
   drawPortrait,
   drawRoomObject,
   drawSoul,
+  drawSurfaceBackdrop,
   drawTile,
   drawToriel,
   drawWallShadowsAndDoors,
 } from './sprites';
+import {
+  AsgoreTelegraphKind,
+  getAsrielChildFarewellLines,
+  getCreditsCards,
+  getLostSoulIdForAct,
+  getNewHomeStoryEncounter,
+  getReunionAwakeningBeats,
+  getSunsetDialogueLines,
+  isTruePacifistEnding,
+  LOST_SOUL_GROUPS,
+  LostSoulGroupId,
+  NewHomeStoryEncounterDef,
+  spawnAsgorePacifistBullets,
+  spawnAsrielExpandedBullets,
+  spawnLostSoulBullets,
+} from './pacifistEnding';
 import {
   BattleBullet,
   DialogueLine,
@@ -459,14 +478,28 @@ interface BattleState {
   asrielDreamUsed: boolean;
   provoked: boolean;
   asgoreTalkCount: number;
+  asgoreTelegraphKind?: AsgoreTelegraphKind;
+  asgoreTelegraphLabel?: string;
+  asgorePose?: 'hesitant' | 'calm' | 'fierce' | 'wall' | 'knockback';
+  asgoreFlameWallTimer?: number;
+  asrielTransformTimer?: number;
+  asrielFinalSeqStep?: number;
+  asrielHyperBeamTimer?: number;
+  asrielAttackLabel?: string;
+  activeLostSoul?: LostSoulGroupId | null;
+  lostSoulProgress?: number;
+  lostSoulStep?: number;
+  lostSoulPostMsg?: 'menu' | 'dodge' | 'finish' | null;
   activeGravityPull: { gx: number; gy: number } | null;
   rewardApplied?: boolean;
   onWinAction?: string;
 }
 
 type CutsceneKind =
+  | 'toriel_intervention'
   | 'asriel_reunion_barrier'
   | 'asriel_hug'
+  | 'reunion_awakening'
   | 'surface_sunset'
   | 'credits'
   | 'neutral_epilogue'
@@ -582,6 +615,8 @@ export class ShatteredtaleEngine {
 
   // Act 5 Cutscene / Credits state
   private cutscene: CutsceneState | null = null;
+  // True Pacifist-only New Home non-combat narrative battle-format encounter
+  private storyEncounter: { def: NewHomeStoryEncounterDef; beatIdx: number } | null = null;
 
   // Transitions & feedback
   private fadeAlpha = 0;
@@ -1617,7 +1652,8 @@ export class ShatteredtaleEngine {
 
     if (this.mode === 'intro' || this.mode === 'cutscene') {
       if (this.mode === 'cutscene' && this.cutscene) {
-        if (this.cutscene.kind === 'surface_sunset' && this.cutscene.step === 13) {
+        const sunsetChoiceStep = getSunsetDialogueLines(this.flags).length;
+        if (this.cutscene.kind === 'surface_sunset' && this.cutscene.step === sunsetChoiceStep) {
           if (ly >= 156 && ly <= 184) {
             this.cutscene.choiceIdx = 0;
           } else if (ly >= 186 && ly <= 214) {
@@ -1632,6 +1668,10 @@ export class ShatteredtaleEngine {
     }
 
     if (this.mode === 'overworld') {
+      if (this.storyEncounter) {
+        this.justPressed.add('confirm');
+        return;
+      }
       if (this.hlArtCanvas) {
         const gx0 = 76;
         const gy0 = 56;
@@ -2172,6 +2212,18 @@ export class ShatteredtaleEngine {
   }
 
   private updateOverworld(dt: number): void {
+    if (this.storyEncounter) {
+      if (this.consumePress('confirm') || this.consumePress('cancel')) {
+        audio.playConfirm();
+        this.storyEncounter.beatIdx += 1;
+        if (this.storyEncounter.beatIdx >= this.storyEncounter.def.beats.length) {
+          this.flags.nhStoryMask = (this.flags.nhStoryMask ?? 0) | this.storyEncounter.def.bit;
+          this.storyEncounter = null;
+          this.emitSnapshot();
+        }
+      }
+      return;
+    }
     if (this.consumePress('menu')) {
       this.mode = 'menu';
       this.menu = {
@@ -3225,6 +3277,21 @@ export class ShatteredtaleEngine {
 
   // Dialogue system
   private startEventDialogue(eventId: string): void {
+    if (eventId.startsWith('nh_story_')) {
+      const enc = getNewHomeStoryEncounter(eventId);
+      if (enc && isTruePacifistEnding(this.flags) && !this.flags.postGameUnlocked) {
+        if (((this.flags.nhStoryMask ?? 0) & enc.bit) === 0) {
+          this.storyEncounter = { def: enc, beatIdx: 0 };
+          audio.playConfirm();
+        }
+      }
+      return;
+    }
+    if (eventId === 'true_pacifist_toriel_interrupt' && isTruePacifistEnding(this.flags)) {
+      this.battle = null;
+      this.startCutscene('toriel_intervention', 'true_pacifist');
+      return;
+    }
     const directSnowdinV32 = new Set([
       'zp_wind_turn_a',
       'zp_wind_turn_b',
@@ -6777,6 +6844,10 @@ export class ShatteredtaleEngine {
   private getVisibleBattleActs(b: BattleState): { id: string; name: string }[] {
     const def = ENEMIES[b.enemyId];
     if (b.enemyId !== 'asriel_boss') return def.acts;
+    if (b.activeLostSoul) {
+      const grp = LOST_SOUL_GROUPS[b.activeLostSoul];
+      return grp.acts.map((a) => ({ id: a.id, name: a.label }));
+    }
     if (b.asrielPhase <= 2) {
       return def.acts.filter((a) => a.id === 'hope' || a.id === 'dream');
     }
@@ -6964,12 +7035,24 @@ export class ShatteredtaleEngine {
       mercyDestroyed: enemyId === 'asgore_boss',
       omegaHelpUsed: 0,
       asrielPhase: 1,
-      asrielSavedMask: 0,
+      asrielSavedMask: enemyId === 'asriel_boss' ? (this.flags.asrielLostSoulsMask ?? 0) : 0,
       refusedDeathCount: 0,
       asrielHopeStacks: 0,
       asrielDreamUsed: false,
       provoked: false,
       asgoreTalkCount: 0,
+      asgoreTelegraphKind: 'none',
+      asgoreTelegraphLabel: '',
+      asgorePose: 'hesitant',
+      asgoreFlameWallTimer: 0,
+      asrielTransformTimer: 0,
+      asrielFinalSeqStep: 0,
+      asrielHyperBeamTimer: 0,
+      asrielAttackLabel: '',
+      activeLostSoul: null,
+      lostSoulProgress: 0,
+      lostSoulStep: 0,
+      lostSoulPostMsg: null,
       activeGravityPull: null,
       onWinAction,
     };
@@ -7118,6 +7201,35 @@ export class ShatteredtaleEngine {
 
     if (b.hurtTimer > 0) b.hurtTimer = Math.max(0, b.hurtTimer - dt);
     if (b.invulnTimer > 0) b.invulnTimer = Math.max(0, b.invulnTimer - dt);
+    if (b.asgoreFlameWallTimer && b.asgoreFlameWallTimer > 0) {
+      b.asgoreFlameWallTimer = Math.max(0, b.asgoreFlameWallTimer - dt);
+    }
+    if (b.asrielTransformTimer && b.asrielTransformTimer > 0) {
+      b.asrielTransformTimer = Math.max(0, b.asrielTransformTimer - dt);
+    }
+    if (b.asrielHyperBeamTimer && b.asrielHyperBeamTimer > 0) {
+      b.asrielHyperBeamTimer = Math.max(0, b.asrielHyperBeamTimer - dt);
+      // Cinematic final beam: safely lowers HP down to 1 with "MAS ELA RECUSOU" — NO Game Over possible!
+      if (this.stats.hp > 1 && Math.floor((b.asrielHyperBeamTimer + dt) * 6) !== Math.floor(b.asrielHyperBeamTimer * 6)) {
+        this.stats.hp = Math.max(1, this.stats.hp - 3);
+        this.battleSparkleTimer = 0.25;
+        this.emitSnapshot();
+      }
+      if (b.asrielHyperBeamTimer <= 0) {
+        this.stats.hp = 1;
+        b.asrielFinalSeqStep = 4;
+        b.mood = 'saved';
+        b.refusedDeathCount += 1;
+        b.bullets = [];
+        b.flavorText = '* MAS ELA RECUSOU. Mesmo diante de todo o poder dele, o coração de Asriel está vacilando. SALVE Asriel Dreemurr!';
+        b.subPhase = 'menu';
+        this.battleSparkleTimer = 0.85;
+        audio.playSave();
+        this.justPressed.clear();
+        this.emitSnapshot();
+      }
+      return;
+    }
     if (b.exMode) {
       const ticked = tickDisplayedRatings(
         b.exRatings,
@@ -7565,7 +7677,33 @@ export class ShatteredtaleEngine {
 
       case 'message': {
         if (this.consumePress('confirm') || this.consumePress('cancel')) {
-          this.beginEnemyTurn();
+          if (b.lostSoulPostMsg === 'menu') {
+            b.lostSoulPostMsg = null;
+            b.subPhase = 'menu';
+            this.justPressed.clear();
+            this.emitSnapshot();
+          } else if (b.lostSoulPostMsg === 'finish') {
+            b.lostSoulPostMsg = null;
+            b.activeLostSoul = null;
+            b.lostSoulProgress = 0;
+            b.lostSoulStep = 0;
+            if ((b.asrielSavedMask & 15) === 15 && b.asrielPhase < 4) {
+              b.asrielPhase = 4;
+              b.asrielFinalSeqStep = 0;
+              b.mood = 'angel';
+              b.flavorText = '* Todos os seus amigos voltaram à luz! Asriel prepara seu golpe final desesperado...';
+              this.startDodgePhase();
+            } else {
+              b.subPhase = 'menu';
+              this.justPressed.clear();
+              this.emitSnapshot();
+            }
+          } else if (b.lostSoulPostMsg === 'dodge') {
+            b.lostSoulPostMsg = null;
+            this.startDodgePhase();
+          } else {
+            this.beginEnemyTurn();
+          }
         }
         break;
       }
@@ -8139,21 +8277,40 @@ export class ShatteredtaleEngine {
             break;
           }
           if (b.enemyId === 'asriel_boss') {
-            if (b.asrielPhase === 1 && b.turnNumber >= 5) {
+            if (b.activeLostSoul) {
+              const grp = LOST_SOUL_GROUPS[b.activeLostSoul];
+              b.lostSoulStep = (b.lostSoulStep ?? 0) + 1;
+              b.flavorText = `* ALMA PERDIDA: ${grp.name} (${b.lostSoulProgress ?? 0}/${grp.acts.length}) — Escolha um ato para despertar suas memórias!`;
+              b.activeGravityPull = null;
+              b.soulMode = 'red';
+              b.subPhase = 'menu';
+              this.justPressed.clear();
+              this.navHoldDir = null;
+              this.navHoldTimer = 0;
+              break;
+            }
+            if (b.asrielPhase === 1 && b.turnNumber >= 4) {
               b.asrielPhase = 2;
+              b.asrielTransformTimer = 1.6;
               b.mood = 'angel';
               audio.pushSceneTrack('asriel_phase2', 'battle');
-              b.flavorText = '* O ar se rasga! Asriel Dreemurr assume sua Forma Final — o Anjo da Morte!';
-            } else if (b.asrielPhase === 2 && b.turnNumber >= 8) {
+              audio.playSave();
+              b.flavorText = '* O cosmos se desfaz em asas prismáticas! Asriel Dreemurr assume sua Forma Final — o ANJO DA MORTE!';
+            } else if (b.asrielPhase === 2 && b.turnNumber >= 7) {
               b.asrielPhase = 3;
               b.mood = 'angel';
-              b.flavorText = '* O botão AGIR brilha em ouro: agora ele é SALVAR! Alcance as almas perdidas dentro de Asriel!';
+              b.flavorText = '* O botão AGIR brilha em ouro: agora ele é SALVAR! Alcance as 4 ALMAS PERDIDAS dentro de Asriel!';
+            } else if (b.asrielPhase === 4 && (b.asrielFinalSeqStep ?? 0) < 3) {
+              b.asrielFinalSeqStep = (b.asrielFinalSeqStep ?? 0) + 1;
+              this.startDodgePhase();
+              break;
             } else if ((b.asrielSavedMask & 15) === 15 && b.asrielPhase < 4) {
               b.asrielPhase = 4;
-              b.mood = 'saved';
-              b.flavorText = '* Todos os amigos responderam! Agora só resta SALVAR Asriel Dreemurr.';
+              b.asrielFinalSeqStep = 0;
+              b.mood = 'angel';
+              b.flavorText = '* Todos os amigos responderam! Asriel reúne o último vestígio de energia...';
             } else {
-              b.mood = b.asrielPhase === 1 ? 'god' : b.asrielPhase >= 4 ? 'saved' : 'angel';
+              b.mood = b.asrielPhase === 1 ? 'god' : b.asrielPhase >= 4 && (b.asrielFinalSeqStep ?? 0) >= 4 ? 'saved' : 'angel';
               const flavors = def.flavorTexts;
               b.flavorText = flavors[b.turnNumber % flavors.length] ?? b.flavorText;
             }
@@ -9308,6 +9465,44 @@ export class ShatteredtaleEngine {
         break;
       }
       case 'asriel_boss': {
+        if (b.activeLostSoul) {
+          const grp = LOST_SOUL_GROUPS[b.activeLostSoul];
+          const chosen = grp.acts.find((a) => a.id === actId) ?? grp.acts[0];
+          b.lostSoulProgress = (b.lostSoulProgress ?? 0) + chosen.progress;
+          if (b.lostSoulProgress >= grp.acts.length) {
+            b.asrielSavedMask |= grp.bit;
+            this.flags.asrielLostSoulsMask = (this.flags.asrielLostSoulsMask ?? 0) | grp.bit;
+            this.stats.hp = Math.min(this.stats.maxHp, this.stats.hp + 8);
+            this.battleSparkleTimer = 0.75;
+            audio.playSave();
+            b.messageText = `${chosen.reply} ${grp.rescuedLines.join(' ')} (+8 HP!)`;
+            b.lostSoulPostMsg = 'finish';
+          } else {
+            audio.playConfirm();
+            b.messageText = `${chosen.reply} (${b.lostSoulProgress}/${grp.acts.length} memórias despertas!)`;
+            b.lostSoulPostMsg = 'dodge';
+          }
+          this.emitSnapshot();
+          break;
+        }
+        const lostSoulId = getLostSoulIdForAct(actId);
+        if (lostSoulId) {
+          const grp = LOST_SOUL_GROUPS[lostSoulId];
+          if ((b.asrielSavedMask & grp.bit) !== 0) {
+            b.messageText = `* ${grp.name} já recuperaram suas memórias e estão torcendo por você!`;
+            b.lostSoulPostMsg = 'menu';
+          } else {
+            b.activeLostSoul = lostSoulId;
+            b.lostSoulProgress = 0;
+            b.lostSoulStep = 0;
+            b.flavorText = `* ALMA PERDIDA: ${grp.name} — Use SALVAR para despertar suas lembranças!`;
+            b.messageText = grp.introLines.join(' ');
+            b.lostSoulPostMsg = 'menu';
+            audio.playEncounterAlert();
+          }
+          this.emitSnapshot();
+          break;
+        }
         if (actId === 'hope') {
           b.asrielHopeStacks = Math.min(4, b.asrielHopeStacks + 1);
           b.messageText = `* Você respira fundo e acredita no bem que ainda resta neste mundo! (Dano recebido reduzido!)`;
@@ -9323,24 +9518,9 @@ export class ShatteredtaleEngine {
           this.battleSparkleTimer = 0.55;
           audio.playHeal();
           this.emitSnapshot();
-        } else if (actId === 'save_toriel_asgore') {
-          b.asrielSavedMask |= 1;
-          b.messageText = '* Você chama Toriel e Asgore! Chamas gentis lembram o calor de um lar antigo...';
-          audio.playSave();
-        } else if (actId === 'save_undyne') {
-          b.asrielSavedMask |= 2;
-          b.messageText = '* Você grita por Undyne! O som de uma lança e uma gargalhada feroz rompem o vazio!';
-          audio.playSave();
-        } else if (actId === 'save_alphys') {
-          b.asrielSavedMask |= 4;
-          b.messageText = '* Você lembra Alphys que ela não está sozinha! Os medos dela recuam diante da amizade.';
-          audio.playSave();
-        } else if (actId === 'save_blue_zack') {
-          b.asrielSavedMask |= 8;
-          b.messageText = '* Você segura o capuz do Blue e o cachecol do Zack! Os dois irmãos puxam sua ALMA de volta à luz!';
-          audio.playSave();
         } else if (actId === 'save_asriel') {
           b.asrielSavedMask |= 16;
+          this.flags.asrielLostSoulsMask = (this.flags.asrielLostSoulsMask ?? 0) | 16;
           b.spareable = true;
           b.mood = 'saved';
           b.enemyHp = 1;
@@ -9352,10 +9532,6 @@ export class ShatteredtaleEngine {
           b.onWinAction = 'asriel_boss_complete';
           this.emitSnapshot();
           return;
-        }
-        if ((b.asrielSavedMask & 15) === 15 && b.asrielPhase < 4) {
-          b.asrielPhase = 4;
-          b.messageText += ' ...Todas as vozes se unem! Falta apenas SALVAR Asriel!';
         }
         break;
       }
@@ -9602,6 +9778,60 @@ export class ShatteredtaleEngine {
     if (b.enemyId === 'mettaton_neo') {
       b.bullets = [];
       b.dodgeTimer = 0.85;
+      return;
+    }
+    if (b.enemyId === 'asgore_boss' && isTruePacifistEnding(this.flags)) {
+      const box = { x: 102, y: 104, w: 116, h: 84 };
+      const pat = spawnAsgorePacifistBullets(
+        box,
+        b.turnNumber,
+        b.asgoreTalkCount,
+        b.enemyHp / Math.max(1, b.enemyMaxHp),
+        b.soulX,
+        b.soulY
+      );
+      b.bullets = pat.bullets;
+      b.asgoreTelegraphKind = pat.telegraphKind;
+      b.asgoreTelegraphLabel = pat.telegraphLabel;
+      b.asgorePose = pat.pose;
+      b.asgoreFlameWallTimer = pat.isFlameWall ? 3.8 : 0;
+      b.dodgeTimer = pat.isFlameWall ? 4.4 : 3.9;
+      if (pat.isFlameWall) {
+        audio.playEncounterAlert();
+      }
+      return;
+    }
+    if (b.enemyId === 'asriel_boss') {
+      const box = { x: 102, y: 104, w: 116, h: 84 };
+      if (b.activeLostSoul) {
+        const grp = LOST_SOUL_GROUPS[b.activeLostSoul];
+        b.bullets = spawnLostSoulBullets(b.activeLostSoul, box, b.lostSoulStep ?? 0);
+        b.asrielAttackLabel = `ALMA PERDIDA: ${grp.name}`;
+        b.dodgeTimer = 3.7;
+        b.soulMode = grp.soulMode === 'blue' ? 'blue' : 'red';
+        if (b.soulMode === 'blue') {
+          b.soulY = box.y + box.h - 6;
+          b.soulGrounded = true;
+          b.soulVy = 0;
+        }
+        return;
+      }
+      const exp = spawnAsrielExpandedBullets(
+        b.asrielPhase,
+        box,
+        b.turnNumber,
+        b.asrielFinalSeqStep ?? 0
+      );
+      b.asrielAttackLabel = exp.label;
+      if (exp.finalSubMode === 'hyper_beam') {
+        b.bullets = [];
+        b.asrielHyperBeamTimer = 4.6;
+        b.dodgeTimer = 4.6;
+        audio.playEncounterAlert();
+        return;
+      }
+      b.bullets = exp.bullets;
+      b.dodgeTimer = b.asrielPhase === 4 ? 3.5 : 3.95;
       return;
     }
     const isSignatureBossOrElite = SIGNATURE_BOSS_AND_ELITE_IDS.has(b.enemyId);
@@ -10096,12 +10326,32 @@ export class ShatteredtaleEngine {
     }
     c.timer += dt;
 
-    if (c.kind === 'asriel_reunion_barrier') {
+    if (c.kind === 'toriel_intervention') {
+      const totalSteps = 10;
       if (this.consumePress('confirm') || this.consumePress('cancel')) {
         audio.playConfirm();
         c.step += 1;
         c.timer = 0;
-        if (c.step >= 2) {
+        if (c.step === 1) audio.playEncounterAlert();
+        if (c.step === 7) audio.playCancel();
+        if (c.step >= totalSteps) {
+          this.cutscene = null;
+          this.flags.asrielCheckpoint = true;
+          this.stats.hp = this.stats.maxHp;
+          this.saveNow();
+          this.startBattle('asriel_boss', 'asriel_boss_complete');
+        }
+      }
+      return;
+    }
+
+    if (c.kind === 'asriel_reunion_barrier') {
+      const farewellLen = getAsrielChildFarewellLines().length;
+      if (this.consumePress('confirm') || this.consumePress('cancel')) {
+        audio.playConfirm();
+        c.step += 1;
+        c.timer = 0;
+        if (c.step >= 1 + farewellLen) {
           this.startCutscene('asriel_hug', 'true_pacifist');
         }
       }
@@ -10119,9 +10369,23 @@ export class ShatteredtaleEngine {
         c.step += 1;
         c.timer = 0;
         if (c.step >= 3) {
-          this.cutscene = null;
           this.flags.asrielSaved = true;
           this.flags.barrierBroken = true;
+          this.startCutscene('reunion_awakening', 'true_pacifist');
+        }
+      }
+      return;
+    }
+
+    if (c.kind === 'reunion_awakening') {
+      const beats = getReunionAwakeningBeats(this.flags);
+      if (this.consumePress('confirm') || this.consumePress('cancel')) {
+        audio.playConfirm();
+        c.step += 1;
+        c.timer = 0;
+        if (c.step >= beats.length) {
+          this.cutscene = null;
+          this.flags.blueTorielMet = true;
           this.flags.postGameUnlocked = true;
           this.rooms = buildAllRooms(this.flags);
           this.roomId = 'throne_room';
@@ -10133,11 +10397,11 @@ export class ShatteredtaleEngine {
           this.saveNow();
           this.startDialogue([
             {
-              text: '* ...A Barreira não existe mais. Você acorda na Sala do Trono entre flores douradas.',
+              text: '* ...A Barreira não existe mais. Todos estão vivos e esperando rumo à saída ao norte.',
               voice: 'narrator',
             },
             {
-              text: '* Todos estão vivos e esperando rumo à saída ao norte — mas você pode caminhar pelo Subsolo inteiro para se despedir de quem quiser antes de subir ao pôr do sol.',
+              text: '* Você pode conversar com todos aqui em New Home ou revisitar o Subsolo inteiro para se despedir antes de subir ao pôr do sol!',
               voice: 'narrator',
             },
           ]);
@@ -10147,7 +10411,7 @@ export class ShatteredtaleEngine {
     }
 
     if (c.kind === 'surface_sunset') {
-      const choiceStep = 13;
+      const choiceStep = getSunsetDialogueLines(this.flags).length;
       if (c.step === choiceStep) {
         if (this.consumePress('up') || this.consumePress('left')) {
           c.choiceIdx = 0;
@@ -10171,9 +10435,10 @@ export class ShatteredtaleEngine {
     }
 
     if (c.kind === 'credits') {
+      const cards = getCreditsCards(this.flags);
       c.scrollY += dt * 16;
       if (c.timer > 6.5 || (c.timer > 0.8 && (this.consumePress('confirm') || this.consumePress('cancel')))) {
-        if (c.step < 10) {
+        if (c.step < cards.length - 1) {
           c.step += 1;
           c.timer = 0;
           audio.playConfirm();
@@ -10242,25 +10507,146 @@ export class ShatteredtaleEngine {
       ctx.fillStyle = '#08060c';
       ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
 
+    if (c.kind === 'toriel_intervention') {
+      const dated = Boolean(this.flags.blueUndyneDateDone);
+      const t = this.totalTime;
+      const flash = c.step === 1 && c.timer < 0.35;
+      // Throne Room barrier backdrop
+      ctx.fillStyle = flash ? '#fff2cc' : c.step >= 7 ? '#16091e' : '#24172b';
+      ctx.fillRect(0, 0, LOGICAL_WIDTH, 146);
+      ctx.fillStyle = '#3a243d';
+      ctx.fillRect(0, 108, LOGICAL_WIDTH, 38);
+      for (let fx = 12; fx < 312; fx += 20) {
+        ctx.fillStyle = '#e8c448';
+        ctx.fillRect(fx, 114 + (fx % 3) * 4, 3, 2);
+      }
+      // Animated characters entering sequentially!
+      const enter = Math.min(1, c.timer * 2.2);
+      // Asgore (knocked back on step 1+)
+      const asgX = c.step === 0 ? 186 : c.step >= 1 ? 222 + Math.round(Math.sin(t * 2) * 1) : 186;
+      drawAsgorePacifist(ctx, asgX, 82, t, c.step === 1 && c.timer < 0.5 ? 0.4 : 0, c.step === 0 ? 'fierce' : c.step === 1 ? 'knockback' : 'hesitant', 'none', 0);
+      // Fireball knocking trident back on step 1
+      if (c.step === 1 && c.timer < 0.9) {
+        const p = Math.min(1, c.timer / 0.65);
+        const fbx = Math.round(52 + p * 176);
+        ctx.fillStyle = 'rgba(255, 160, 48, 0.55)';
+        ctx.beginPath();
+        ctx.arc(fbx, 82, 16, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fff5bd';
+        ctx.beginPath();
+        ctx.arc(fbx, 82, 8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Frisk standing brave in the center
+      drawFrisk(ctx, 144, 92, c.step >= 7 ? 'up' : 'right', 0);
+      // Toriel enters on step 2+
+      if (c.step >= 2) {
+        const torX = Math.round(c.step === 2 ? 40 + enter * 68 : 108);
+        drawToriel(ctx, torX, 82, 'right', c.step === 2 && enter < 1 ? t * 6 : 0);
+      }
+      // Friends arrive sequentially (Undyne, Alphys, Zack, Blue)
+      if (c.step >= 3) {
+        drawRoomObject(ctx, { id: 'ti_u', x: Math.round(c.step === 3 ? 12 + enter * 56 : 68), y: 86, w: 18, h: 24, solid: false, sprite: 'undyne_npc', onInteractId: '' }, t);
+      }
+      if (c.step >= 4) {
+        drawRoomObject(ctx, { id: 'ti_a', x: Math.round(c.step === 4 ? 8 + enter * 34 : 42), y: 90, w: 18, h: 20, solid: false, sprite: 'alphys_npc', onInteractId: '' }, t);
+      }
+      if (c.step >= 5) {
+        drawRoomObject(ctx, { id: 'ti_z', x: 256, y: 88, w: 16, h: 22, solid: false, sprite: 'zack_npc', onInteractId: '' }, t);
+      }
+      if (c.step >= 6) {
+        const blX = dated ? 88 : 278;
+        drawRoomObject(ctx, { id: 'ti_b', x: blX, y: 92, w: 16, h: 20, solid: false, sprite: 'blue_npc', onInteractId: '' }, t);
+      }
+      // Flowey vines trapping everyone on step 7-8
+      if (c.step >= 7 && c.step <= 8) {
+        ctx.strokeStyle = '#36b54f';
+        ctx.lineWidth = 3;
+        [48, 74, 114, 224, 260, 282].forEach((vx) => {
+          ctx.beginPath();
+          ctx.moveTo(vx, 128);
+          ctx.lineTo(vx + Math.sin(t * 6 + vx) * 4, 86);
+          ctx.stroke();
+        });
+        drawFlowey(ctx, 152, 42, t, 'wicked');
+      }
+      if (c.step === 8) {
+        // Magic shields from all friends blocking Flowey!
+        ctx.fillStyle = 'rgba(255, 232, 102, 0.35)';
+        ctx.beginPath();
+        ctx.arc(152, 96, 26 + Math.sin(t * 10) * 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      if (c.step >= 9) {
+        // Brilliant rainbow transformation flash revealing Asriel!
+        ctx.fillStyle = `hsla(${(t * 160) % 360}, 90%, 72%, 0.38)`;
+        ctx.fillRect(0, 0, LOGICAL_WIDTH, 146);
+        drawBattleSprite(ctx, 'asriel_boss', 160, 62, t, 0, false, 'god');
+      }
+      const script = [
+        '* Asgore ergue o tridente mais uma vez... com o coração pesado e os olhos marejados.',
+        '* *WHOOSH!* Uma labareda dourada atravessa o salão e empurra o tridente de Asgore para longe!',
+        '* Toriel: "CHEGA! Nenhuma criança vai morrer para pagar pelos nossos erros, Asgore! Eu não vou permitir isso outra vez!"',
+        '* Undyne: "Achou mesmo que eu ia perder essa festa?! Nós corremos o Subsolo inteiro atrás de você!"',
+        '* Alphys: "E-eu contei toda a verdade às famílias... e trouxe todo mundo que você ajudou!"',
+        '* Zack: "POSITIVO! E eu trouxe minha prancheta de paz oficial — caso alguém queira espaguete antes da reunião!"',
+        dated
+          ? '* Blue Natsuki: "...heh. parece que até no fim do mundo a gente acaba lado a lado, né capitã?" Undyne fica vermelha e ri!'
+          : '* Blue Natsuki: "parece que todo mundo chegou inteiro mesmo. ...muito bem, alphys. você conseguiu."',
+        '* Flowey: "*HAHAHA!* Obrigado por reunirem TODAS AS ALMAS DO SUBSOLO no mesmo lugar!" — Vinhas negras prendem os amigos!',
+        '* Toriel, Blue, Zack, Undyne, Alphys e Asgore erguem sua magia juntos: "NÓS ACREDITAMOS EM VOCÊ, FRISK!!"',
+        '* A luz explode em infinitas cores... As seis almas e todos os corações se unem diante do príncipe perdido: ASRIEL DREEMURR!',
+      ];
+      ctx.fillStyle = '#08060c';
+      ctx.fillRect(14, 146, 292, 82);
+      ctx.strokeStyle = c.step >= 7 ? '#ff66b2' : '#ffe44d';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(14, 146, 292, 82);
+      this.drawWrappedText(ctx, script[Math.min(c.step, script.length - 1)], 24, 162, 272, 12, '#ffffff', 8.5);
+      ctx.fillStyle = '#ffe44d';
+      ctx.font = '8px monospace';
+      ctx.fillText('[Z / Clique] Continuar ▼', 174, 218);
+      return;
+    }
+
     if (c.kind === 'asriel_reunion_barrier') {
+      const farewell = getAsrielChildFarewellLines();
       const pulse = Math.sin(this.totalTime * 4) * 8;
       if (c.step === 0) {
+        // Grand Barrier shatter with 7 human souls + monster hearts converging!
         ctx.fillStyle = '#18102a';
         ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
         const soulCols = ['#5cf2ff', '#ff9632', '#38b6ff', '#c84bff', '#44e064', '#ffe44d', '#ff2233'];
         soulCols.forEach((col, i) => {
-          const ang = this.totalTime * 1.6 + (i / soulCols.length) * Math.PI * 2;
-          drawSoul(ctx, 160 + Math.cos(ang) * (54 + pulse * 0.4), 76 + Math.sin(ang) * 26, col);
+          const ang = this.totalTime * 1.8 + (i / soulCols.length) * Math.PI * 2;
+          drawSoul(ctx, 160 + Math.cos(ang) * (58 + pulse * 0.5), 72 + Math.sin(ang) * 28, col);
         });
+        for (let m = 0; m < 16; m++) {
+          const ang = -this.totalTime * 1.3 + (m / 16) * Math.PI * 2;
+          const r = 34 + (m % 3) * 14;
+          drawSoul(ctx, 160 + Math.cos(ang) * r, 72 + Math.sin(ang) * (r * 0.45), '#ffffff');
+        }
         ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 2;
+        ctx.lineWidth = 2.5;
         ctx.beginPath();
-        ctx.moveTo(160, 12);
-        ctx.lineTo(148, 74);
-        ctx.lineTo(168, 124);
+        ctx.moveTo(160, 6);
+        ctx.lineTo(146, 70);
+        ctx.lineTo(170, 126);
         ctx.stroke();
       } else {
+        const idx = Math.min(farewell.length - 1, c.step - 1);
+        const line = farewell[idx];
+        ctx.fillStyle = '#141022';
+        ctx.fillRect(0, 0, LOGICAL_WIDTH, 146);
+        ctx.fillStyle = 'rgba(255, 228, 77, 0.14)';
+        ctx.beginPath();
+        ctx.arc(160, 64, 48 + Math.sin(this.totalTime * 2) * 4, 0, Math.PI * 2);
+        ctx.fill();
         drawPortrait(ctx, 'asriel_kid', 132, 34, 56);
+        ctx.fillStyle = '#ffe44d';
+        ctx.font = 'bold 7px monospace';
+        ctx.fillText(line.speaker, 124, 118);
       }
       ctx.fillStyle = '#08060c';
       ctx.fillRect(14, 146, 292, 82);
@@ -10269,9 +10655,9 @@ export class ShatteredtaleEngine {
       ctx.strokeRect(14, 146, 292, 82);
       const txt =
         c.step === 0
-          ? '* Sete almas humanas e todos os corações do Subsolo brilham juntos. A Barreira milenar estilhaça em luz pura!'
-          : '* "...Frisk... Eu devolvi todas as almas... Eu nem merecia olhar para você depois de tudo..."';
-      this.drawWrappedText(ctx, txt, 24, 166, 272, 13, '#ffffff', 9);
+          ? '* Sete almas humanas e todos os corações do Subsolo convergem em um único clarão. A Barreira milenar estilhaça em luz pura!'
+          : farewell[Math.min(farewell.length - 1, c.step - 1)].text;
+      this.drawWrappedText(ctx, txt, 24, 162, 272, 12, '#ffffff', 8.5);
       ctx.fillStyle = '#ffe44d';
       ctx.font = '8px monospace';
       ctx.fillText('[Z / Clique] Continuar ▼', 174, 218);
@@ -10334,99 +10720,113 @@ export class ShatteredtaleEngine {
       return;
     }
 
+    if (c.kind === 'reunion_awakening') {
+      const beats = getReunionAwakeningBeats(this.flags);
+      const beat = beats[Math.min(beats.length - 1, c.step)];
+      const t = this.totalTime;
+      // Warm sunlit throne room awakening backdrop
+      const bg = ctx.createLinearGradient(0, 0, 0, 146);
+      bg.addColorStop(0, '#2a1c38');
+      bg.addColorStop(1, '#4c324a');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, LOGICAL_WIDTH, 146);
+      // Warm sunbeams coming from the broken barrier!
+      ctx.fillStyle = 'rgba(255, 224, 118, 0.16)';
+      ctx.beginPath();
+      ctx.moveTo(118, 0);
+      ctx.lineTo(202, 0);
+      ctx.lineTo(258, 146);
+      ctx.lineTo(62, 146);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#385730';
+      ctx.fillRect(0, 112, LOGICAL_WIDTH, 34);
+      for (let fx = 10; fx < 310; fx += 18) {
+        ctx.fillStyle = fx % 36 === 10 ? '#ffe875' : '#ffcf4d';
+        ctx.fillRect(fx, 118 + (fx % 3) * 4, 2, 2);
+      }
+      // Characters animate into focus for the maternal Blue & Toriel meeting!
+      const isBT = beat.focus === 'blue_toriel';
+      const bob = Math.round(Math.sin(t * 3.5) * 1);
+      const torX = isBT ? 128 : 108;
+      const blueX = isBT ? (beat.gesture === 'hug' ? 148 : 162) : 206;
+      const asgX = 82;
+      drawRoomObject(ctx, { id: 'ra_al', x: 36, y: 94, w: 18, h: 20, solid: false, sprite: 'alphys_npc', onInteractId: '' }, t);
+      drawRoomObject(ctx, { id: 'ra_as', x: asgX, y: 84 + (beat.focus === 'toriel_asgore' ? -bob : 0), w: 22, h: 28, solid: false, sprite: 'asgore_npc', onInteractId: '' }, t);
+      drawToriel(ctx, torX, 86, 'right', isBT && beat.gesture === 'approach' ? t * 4 : 0);
+      if (isBT && beat.gesture === 'hug') {
+        drawSoul(ctx, 145, 76 - Math.round((t * 8) % 10), '#ffe44d');
+      }
+      drawFrisk(ctx, isBT ? 98 : 146, 98, isBT ? 'right' : 'down', 0);
+      drawRoomObject(ctx, { id: 'ra_bl', x: blueX, y: 94 + (isBT ? bob : 0), w: 16, h: 20, solid: false, sprite: 'blue_npc', onInteractId: '' }, t);
+      drawRoomObject(ctx, { id: 'ra_za', x: 238, y: 92 + (beat.focus === 'zack_frisk' ? -Math.abs(bob) * 2 : 0), w: 16, h: 22, solid: false, sprite: 'zack_npc', onInteractId: '' }, t);
+      drawRoomObject(ctx, { id: 'ra_un', x: beat.focus === 'blue_undyne' ? 186 : 268, y: 88, w: 18, h: 24, solid: false, sprite: 'undyne_npc', onInteractId: '' }, t);
+      // Small heart/sparkle accents when Asgore smiles warmly at Toriel & Blue
+      if (beat.focus === 'blue_toriel') {
+        ctx.fillStyle = '#ffe44d';
+        ctx.font = 'bold 7px monospace';
+        ctx.fillText('♥', torX + 18, 76 + bob);
+      }
+      ctx.fillStyle = '#08060c';
+      ctx.fillRect(14, 146, 292, 82);
+      ctx.strokeStyle = isBT ? '#ffe44d' : '#ffbc42';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(14, 146, 292, 82);
+      this.drawWrappedText(ctx, beat.text, 24, 162, 272, 12, '#ffffff', 8.5);
+      ctx.fillStyle = '#ffe44d';
+      ctx.font = '8px monospace';
+      ctx.fillText('[Z / Clique] Continuar ▼', 174, 218);
+      return;
+    }
+
     if (c.kind === 'surface_sunset') {
-      // Layered golden-hour sunset sky gradient
-      const skyGrad = ctx.createLinearGradient(0, 0, 0, 128);
-      skyGrad.addColorStop(0, '#1f163b');
-      skyGrad.addColorStop(0.28, '#5a2a5c');
-      skyGrad.addColorStop(0.55, '#bd4c52');
-      skyGrad.addColorStop(0.78, '#eb863f');
-      skyGrad.addColorStop(1, '#ffd066');
-      ctx.fillStyle = skyGrad;
-      ctx.fillRect(0, 0, LOGICAL_WIDTH, 146);
+      const t = this.totalTime;
+      // UNBLOCKED HUGE glowing sun disc clearly visible above the horizon!
+      drawSurfaceBackdrop(ctx, LOGICAL_WIDTH, 146, 160, 56, 28, t, true);
 
-      // Faint twilight stars high in the zenith
-      for (let s = 0; s < 14; s++) {
-        const sx = (s * 47 + 19) % LOGICAL_WIDTH;
-        const sy = (s * 17 + 7) % 34;
-        const a = 0.25 + 0.35 * Math.abs(Math.sin(this.totalTime * 1.4 + s));
-        ctx.fillStyle = `rgba(255, 244, 214, ${a.toFixed(2)})`;
-        ctx.fillRect(sx, sy, 1, 1);
-      }
-
-      // Radiant sun halo & disc on the horizon
-      const sunX = 236;
-      const sunY = 74;
-      const halo = ctx.createRadialGradient(sunX, sunY, 10, sunX, sunY, 72);
-      halo.addColorStop(0, 'rgba(255, 246, 186, 0.92)');
-      halo.addColorStop(0.32, 'rgba(255, 196, 102, 0.48)');
-      halo.addColorStop(0.7, 'rgba(235, 108, 66, 0.16)');
-      halo.addColorStop(1, 'rgba(235, 108, 66, 0)');
-      ctx.fillStyle = halo;
-      ctx.fillRect(0, 0, LOGICAL_WIDTH, 146);
-      ctx.fillStyle = '#fff3b8';
-      ctx.beginPath();
-      ctx.arc(sunX, sunY, 20, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Drifting backlit sunset clouds
-      const cDrift = (this.totalTime * 4) % (LOGICAL_WIDTH + 80);
-      for (let ci = 0; ci < 4; ci++) {
-        const cx = ((ci * 96 + cDrift) % (LOGICAL_WIDTH + 80)) - 40;
-        const cy = 26 + (ci % 2) * 18;
-        ctx.fillStyle = 'rgba(255, 174, 107, 0.38)';
-        ctx.fillRect(Math.round(cx), cy, 42, 6);
-        ctx.fillStyle = 'rgba(255, 224, 158, 0.46)';
-        ctx.fillRect(Math.round(cx + 6), cy - 3, 26, 4);
-      }
-
-      // Multi-depth distant mountain silhouettes
-      ctx.fillStyle = '#47284a';
-      ctx.beginPath();
-      ctx.moveTo(0, 106);
-      ctx.lineTo(38, 68); ctx.lineTo(84, 96);
-      ctx.lineTo(132, 58); ctx.lineTo(188, 92);
-      ctx.lineTo(256, 72); ctx.lineTo(320, 98);
-      ctx.lineTo(320, 146); ctx.lineTo(0, 146);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.fillStyle = '#2d1c33';
-      ctx.beginPath();
-      ctx.moveTo(0, 114);
-      ctx.lineTo(58, 86); ctx.lineTo(112, 106);
-      ctx.lineTo(174, 82); ctx.lineTo(234, 104);
-      ctx.lineTo(294, 88); ctx.lineTo(320, 102);
-      ctx.lineTo(320, 146); ctx.lineTo(0, 146);
-      ctx.closePath();
-      ctx.fill();
-
-      // Sunlit grassy cliff meadow foreground + swaying wildflowers
-      ctx.fillStyle = '#2e4d26';
-      ctx.fillRect(0, 104, LOGICAL_WIDTH, 42);
-      ctx.fillStyle = '#4b7d39';
-      ctx.fillRect(0, 104, LOGICAL_WIDTH, 7);
-      ctx.fillStyle = '#99cc5c';
-      ctx.fillRect(0, 104, LOGICAL_WIDTH, 2);
-      for (let fx = 8; fx < LOGICAL_WIDTH - 8; fx += 18) {
-        const sway = Math.sin(this.totalTime * 2.4 + fx * 0.1) > 0.2 ? 1 : 0;
-        ctx.fillStyle = fx % 36 === 8 ? '#ffe875' : '#ffb3cc';
-        ctx.fillRect(fx + sway, 116 + (fx % 5) * 3, 2, 2);
+      // Sunlit grassy cliff meadow foreground + swaying wildflowers + drifting light motes
+      ctx.fillStyle = '#2c4f24';
+      ctx.fillRect(0, 106, LOGICAL_WIDTH, 40);
+      ctx.fillStyle = '#4e8538';
+      ctx.fillRect(0, 106, LOGICAL_WIDTH, 7);
+      ctx.fillStyle = '#b4e86c';
+      ctx.fillRect(0, 106, LOGICAL_WIDTH, 2);
+      for (let fx = 8; fx < LOGICAL_WIDTH - 8; fx += 16) {
+        const sway = Math.round(Math.sin(t * 2.5 + fx * 0.14));
+        ctx.fillStyle = fx % 32 === 8 ? '#ffe875' : '#ffb8d4';
+        ctx.fillRect(fx + sway, 118 + (fx % 5) * 3, 2, 2);
         ctx.fillStyle = '#6db34a';
-        ctx.fillRect(fx, 118 + (fx % 5) * 3, 1, 3);
+        ctx.fillRect(fx, 120 + (fx % 5) * 3, 1, 3);
+      }
+      // Glowing floating golden dust particles
+      for (let p = 0; p < 14; p++) {
+        const pxX = (p * 29 + t * 8) % LOGICAL_WIDTH;
+        const pxY = 24 + ((p * 19 + Math.sin(t + p) * 10) % 92);
+        ctx.fillStyle = 'rgba(255, 240, 160, 0.55)';
+        ctx.fillRect(Math.round(pxX), Math.round(pxY), 2, 2);
       }
 
-      // Friends standing together on the mountain cliff
-      drawRoomObject(ctx, { id: 's_alphys', x: 64, y: 88, w: 18, h: 20, solid: false, sprite: 'alphys_npc', onInteractId: '' }, this.totalTime);
-      drawRoomObject(ctx, { id: 's_asgore', x: 92, y: 80, w: 22, h: 28, solid: false, sprite: 'asgore_npc', onInteractId: '' }, this.totalTime);
-      drawToriel(ctx, 118, 80, 'right', 0);
-      drawFrisk(ctx, 148, 92, 'right', 0);
-      drawRoomObject(ctx, { id: 's_blue', x: 184, y: 90, w: 16, h: 20, solid: false, sprite: 'blue_npc', onInteractId: '' }, this.totalTime);
-      drawRoomObject(ctx, { id: 's_zack', x: 212, y: 88, w: 16, h: 22, solid: false, sprite: 'zack_npc', onInteractId: '' }, this.totalTime);
-      drawRoomObject(ctx, { id: 's_undyne', x: 242, y: 86, w: 18, h: 24, solid: false, sprite: 'undyne_npc', onInteractId: '' }, this.totalTime);
+      const sunsetLines = getSunsetDialogueLines(this.flags);
+      const activeFocus = c.step < sunsetLines.length ? sunsetLines[c.step].focus : 'toriel';
+      const animBob = (who: string) => (activeFocus === who ? Math.round(Math.sin(t * 6) * 1.4) : Math.round(Math.sin(t * 2.2 + who.length) * 0.6));
+      // Ground shadows beneath cliff characters
+      ctx.fillStyle = 'rgba(24, 16, 20, 0.34)';
+      [68, 100, 126, 154, 190, 218, 248].forEach((sx) => {
+        ctx.beginPath();
+        ctx.ellipse(sx, 111, 8, 2.2, 0, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      // Animated friends standing together on the mountain cliff
+      drawRoomObject(ctx, { id: 's_alphys', x: 60, y: 89 + animBob('alphys'), w: 18, h: 20, solid: false, sprite: 'alphys_npc', onInteractId: '' }, t);
+      drawRoomObject(ctx, { id: 's_asgore', x: 89, y: 81 + animBob('asgore'), w: 22, h: 28, solid: false, sprite: 'asgore_npc', onInteractId: '' }, t);
+      drawToriel(ctx, 116, 82 + animBob('toriel'), 'right', activeFocus === 'toriel' ? t * 2 : 0);
+      drawFrisk(ctx, 146, 93, 'right', 0);
+      drawRoomObject(ctx, { id: 's_blue', x: 182, y: 90 + animBob('blue'), w: 16, h: 20, solid: false, sprite: 'blue_npc', onInteractId: '' }, t);
+      drawRoomObject(ctx, { id: 's_zack', x: 210, y: 88 + animBob('zack'), w: 16, h: 22, solid: false, sprite: 'zack_npc', onInteractId: '' }, t);
+      drawRoomObject(ctx, { id: 's_undyne', x: 240, y: 86 + animBob('undyne'), w: 18, h: 24, solid: false, sprite: 'undyne_npc', onInteractId: '' }, t);
 
       // Soft warm golden-hour rim light glaze uniting the scene
-      ctx.fillStyle = 'rgba(255, 198, 102, 0.12)';
+      ctx.fillStyle = 'rgba(255, 198, 102, 0.11)';
       ctx.fillRect(0, 0, LOGICAL_WIDTH, 146);
 
       ctx.fillStyle = '#08060c';
@@ -10434,22 +10834,6 @@ export class ShatteredtaleEngine {
       ctx.strokeStyle = '#ffbc42';
       ctx.lineWidth = 2;
       ctx.strokeRect(14, 146, 292, 84);
-
-      const sunsetLines = [
-        { speaker: '', text: '* O pôr do sol dourado aquece o rosto de todos os monstros livres pela primeira vez.' },
-        { speaker: 'Zack', text: '* Zack: "EI, PESSOAL! Aquele globo laranja gigante no céu é o SOL mesmo?! Ele não precisa nem de relé de energia!"' },
-        { speaker: 'Blue Natsuki', text: '* Blue Natsuki: "pois é, zack. e olha o lado bom: lá em cima não tem mais turno extra pra você vigiar."' },
-        { speaker: 'Zack', text: '* Zack: "Espera... isso significa que eu finalmente posso dirigir um conversível vermelho?!"' },
-        { speaker: 'Blue Natsuki', text: '* Blue Natsuki: "só se você me deixar cochilar no banco do passageiro."' },
-        { speaker: 'Undyne', text: '* Undyne: "Heh. Agora só falta eu achar o mar mais fundo desse planeta... e você vem comigo ver as ondas, Blue!"' },
-        { speaker: 'Blue Natsuki', text: '* Blue Natsuki: "se você não me arremessar na água dessa vez, eu topo."' },
-        { speaker: 'Alphys', text: '* Alphys: "E-eu ainda tenho medo de errar com tanta gente olhando... mas ver todo mundo sorrindo aqui faz valer a pena."' },
-        { speaker: 'Undyne', text: '* Undyne: "Ei! Quem salvou todo mundo junto comigo foi você, doutora! Pode levantar esse queixo!"' },
-        { speaker: 'Asgore', text: '* Asgore: "Depois de tanto inverno dentro da montanha, é um alívio ouvir risadas sob o céu aberto."' },
-        { speaker: 'Toriel', text: '* Toriel: "Imagino até Grillby e Muffet discutindo sobre quem vai abrir o primeiro café na cidade... e o Kid Monster contando sobre a nossa aventura."' },
-        { speaker: 'Alphys', text: '* Alphys: "Até o Gerson disse que ia escrever a continuação da história... e a Temmie já tá planejando vender flocos pros turistas!"' },
-        { speaker: 'Toriel', text: '* Toriel: "Cada um de vocês salvou o outro hoje. Agora temos uma vida inteira pela frente, criança."' },
-      ];
 
       if (c.step < sunsetLines.length) {
         const entry = sunsetLines[c.step];
@@ -10472,38 +10856,91 @@ export class ShatteredtaleEngine {
     }
 
     if (c.kind === 'credits') {
-      const idx = Math.min(10, Math.floor(c.step));
+      const cards = getCreditsCards(this.flags);
+      const idx = Math.min(cards.length - 1, Math.floor(c.step));
+      const card = cards[idx];
       const t = this.totalTime;
       const bob = Math.round(Math.sin(t * 6) * 2);
-      // 11 animated surface scenes featuring monsters interacting with humans!
+      // 14 animated surface scenes featuring monsters & REAL pixel-art humans interacting!
       if (idx === 0) {
-        // Coastal highway drive: Zack & Blue in a red convertible + waving humans
+        // Coastal highway drive: Zack & Blue in red convertible + waving humans
         ctx.fillStyle = '#4f9be6'; ctx.fillRect(0, 0, 320, 74);
         ctx.fillStyle = '#2570ba'; ctx.fillRect(0, 74, 320, 26);
         ctx.fillStyle = '#d9c58e'; ctx.fillRect(0, 100, 320, 22);
         ctx.fillStyle = '#33363f'; ctx.fillRect(0, 122, 320, 24);
         const cx = ((t * 58) % 360) - 40;
-        // Draw Frisk on the sidewalk BEFORE the car so the convertible drives in front of Frisk cleanly
+        drawHumanNpc(ctx, 0, 232, 92, t, false, true);
+        drawHumanNpc(ctx, 1, 276, 90, t, false, true);
         drawFrisk(ctx, 256, 94, 'down', t * 3);
         ctx.fillStyle = '#d92b48'; ctx.fillRect(cx, 112, 48, 16);
         ctx.fillStyle = '#ff6b84'; ctx.fillRect(cx + 2, 113, 44, 3);
         ctx.fillStyle = '#181818'; ctx.fillRect(cx + 6, 125, 10, 8); ctx.fillRect(cx + 32, 125, 10, 8);
-        ctx.fillStyle = '#70788c'; ctx.fillRect(cx + 8, 127, 6, 4); ctx.fillRect(cx + 34, 127, 6, 4);
         drawRoomObject(ctx, { id: 'c_zack', x: cx + 22, y: 96, w: 16, h: 20, solid: false, sprite: 'zack_npc', onInteractId: '' }, t);
         drawRoomObject(ctx, { id: 'c_blue', x: cx + 6, y: 98, w: 16, h: 18, solid: false, sprite: 'blue_npc', onInteractId: '' }, t);
       } else if (idx === 1) {
-        // Sunlit beach: Undyne, Alphys & Blue with human kids
+        // Beach: Undyne, Alphys & Blue with playing humans
         ctx.fillStyle = '#6ec8ff'; ctx.fillRect(0, 0, 320, 68);
         ctx.fillStyle = '#ffe97d'; ctx.beginPath(); ctx.arc(260, 28, 18, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = '#1e7bd6'; ctx.fillRect(0, 68, 320, 34);
         ctx.fillStyle = '#bfe9ff'; ctx.fillRect(0, 98 + Math.round(Math.sin(t * 3) * 4), 320, 5);
         ctx.fillStyle = '#f2dca0'; ctx.fillRect(0, 102, 320, 46);
-        drawRoomObject(ctx, { id: 'c_u', x: 108, y: 94 + bob, w: 18, h: 24, solid: false, sprite: 'undyne_npc', onInteractId: '' }, t);
-        drawRoomObject(ctx, { id: 'c_b', x: 138, y: 100, w: 16, h: 20, solid: false, sprite: 'blue_npc', onInteractId: '' }, t);
-        drawRoomObject(ctx, { id: 'c_a', x: 166, y: 100, w: 18, h: 20, solid: false, sprite: 'alphys_npc', onInteractId: '' }, t);
-        drawFrisk(ctx, 210, 104, 'left', t * 4);
+        drawRoomObject(ctx, { id: 'c_u', x: 96, y: 94 + bob, w: 18, h: 24, solid: false, sprite: 'undyne_npc', onInteractId: '' }, t);
+        drawRoomObject(ctx, { id: 'c_b', x: 126, y: 100, w: 16, h: 20, solid: false, sprite: 'blue_npc', onInteractId: '' }, t);
+        drawRoomObject(ctx, { id: 'c_a', x: 156, y: 100, w: 18, h: 20, solid: false, sprite: 'alphys_npc', onInteractId: '' }, t);
+        drawHumanNpc(ctx, 2, 200, 100, t, true, false);
+        drawHumanNpc(ctx, 4, 240, 98, t, false, true);
       } else if (idx === 2) {
-        // Grillby & Muffet street rivalry with laughing human customers
+        // Toriel & Asgore schoolhouse with human + monster students
+        ctx.fillStyle = '#89d4ff'; ctx.fillRect(0, 0, 320, 92);
+        ctx.fillStyle = '#4f9e4c'; ctx.fillRect(0, 92, 320, 56);
+        ctx.fillStyle = '#b85c4b'; ctx.fillRect(102, 48, 116, 52);
+        ctx.fillStyle = '#5c2d2e'; ctx.fillRect(92, 38, 136, 14);
+        drawToriel(ctx, 132, 82, 'down', 0);
+        drawRoomObject(ctx, { id: 'c_asg', x: 206, y: 82, w: 22, h: 28, solid: false, sprite: 'asgore_npc', onInteractId: '' }, t);
+        if (this.flags.torielStayChoice === 'stay') drawFrisk(ctx, 158, 92, 'down', 0);
+        drawHumanNpc(ctx, 0, 88, 100, t, false, true);
+        drawHumanNpc(ctx, 5, 242, 98, t, true, false);
+      } else if (idx === 3) {
+        // Gerson reading stories to curious human children in a park
+        ctx.fillStyle = '#7ec8ff'; ctx.fillRect(0, 0, 320, 86);
+        ctx.fillStyle = '#3f8a48'; ctx.fillRect(0, 86, 320, 62);
+        drawRoomObject(ctx, { id: 'c_ge', x: 148, y: 84, w: 20, h: 24, solid: false, sprite: 'gerson_npc', onInteractId: '' }, t);
+        drawHumanNpc(ctx, 1, 98, 96, t, false, true);
+        drawHumanNpc(ctx, 3, 206, 94, t, false, false);
+      } else if (idx === 4) {
+        // Monster Kid playing soccer with human kids!
+        ctx.fillStyle = '#7ec8ff'; ctx.fillRect(0, 0, 320, 82);
+        ctx.fillStyle = '#4ea64e'; ctx.fillRect(0, 82, 320, 66);
+        const ballX = Math.round(140 + Math.sin(t * 4) * 42);
+        drawRoomObject(ctx, { id: 'c_mk', x: 108, y: 92 + bob, w: 18, h: 20, solid: false, sprite: 'kid_monster_npc', onInteractId: '' }, t);
+        drawHumanNpc(ctx, 2, 202, 92, t, true, false);
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(ballX, 114, 4, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (idx === 5) {
+        // RG 01 & RG 02 guiding a crosswalk with humans
+        ctx.fillStyle = '#78b8e8'; ctx.fillRect(0, 0, 320, 82);
+        ctx.fillStyle = '#3c4048'; ctx.fillRect(0, 82, 320, 66);
+        for (let sx = 100; sx < 220; sx += 24) {
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(sx, 86, 12, 54);
+        }
+        drawRoomObject(ctx, { id: 'c_rg1', x: 64, y: 84, w: 18, h: 22, solid: false, sprite: 'rg_guard_npc', onInteractId: '' }, t);
+        drawRoomObject(ctx, { id: 'c_rg2', x: 234, y: 84, w: 18, h: 22, solid: false, sprite: 'rg_guard_npc', onInteractId: '' }, t);
+        drawHumanNpc(ctx, 4, Math.round(112 + Math.sin(t * 2) * 32), 96, t, true, false);
+      } else if (idx === 6) {
+        // Mettaton EX world tour concert + waving human crowd
+        ctx.fillStyle = '#1b0d2c'; ctx.fillRect(0, 0, 320, 146);
+        const beam = Math.sin(t * 3) * 28;
+        ctx.fillStyle = 'rgba(255, 102, 178, 0.28)';
+        ctx.beginPath(); ctx.moveTo(80, 0); ctx.lineTo(130 + beam, 140); ctx.lineTo(190 + beam, 140); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#33204d'; ctx.fillRect(28, 106, 264, 34);
+        drawBattleSprite(ctx, 'mettaton_boss', 160, 70, t, 0, true, 'normal');
+        drawHumanNpc(ctx, 1, 56, 114 + bob, t, false, true);
+        drawHumanNpc(ctx, 3, 248, 114 - bob, t, false, true);
+      } else if (idx === 7) {
+        // Grillby & Muffet street cafes with human customers
         ctx.fillStyle = '#6fb2e8'; ctx.fillRect(0, 0, 320, 72);
         ctx.fillStyle = '#c8c4d4'; ctx.fillRect(0, 72, 320, 36);
         ctx.fillStyle = '#474354'; ctx.fillRect(0, 108, 320, 40);
@@ -10515,12 +10952,20 @@ export class ShatteredtaleEngine {
         ctx.fillStyle = '#ffffff'; ctx.fillText('MUFFET TEA', 228, 56);
         drawRoomObject(ctx, { id: 'c_gr', x: 60, y: 78 + bob, w: 18, h: 24, solid: false, sprite: 'grillby_npc', onInteractId: '' }, t);
         drawRoomObject(ctx, { id: 'c_mf', x: 244, y: 78 - bob, w: 18, h: 24, solid: false, sprite: 'muffet_npc', onInteractId: '' }, t);
-        drawFrisk(ctx, 134, 96 - Math.abs(bob), 'left', t * 4);
-        drawRoomObject(ctx, { id: 'c_hu1', x: 158, y: 94, w: 16, h: 20, solid: false, sprite: 'town_kid', onInteractId: '' }, t);
-        drawRoomObject(ctx, { id: 'c_hu2', x: 180, y: 94 + bob, w: 16, h: 20, solid: false, sprite: 'town_bunny', onInteractId: '' }, t);
-        ctx.fillStyle = '#ffe44d'; ctx.font = 'bold 8px monospace'; ctx.fillText('!', 102, 72 + bob); ctx.fillText('!', 212, 72 - bob);
-      } else if (idx === 3) {
-        // Dog Park: Dogamy, Dogaressa, Lesser Dog (stretching neck!) & Greater Dog with humans petting
+        drawHumanNpc(ctx, 0, 138, 92, t, true, false);
+        drawHumanNpc(ctx, 4, 174, 92, t, false, true);
+      } else if (idx === 8) {
+        // Napstablook & Shyren festival + dancing humans
+        ctx.fillStyle = '#1a1238'; ctx.fillRect(0, 0, 320, 88);
+        ctx.fillStyle = '#2d4a3a'; ctx.fillRect(0, 88, 320, 60);
+        ctx.fillStyle = '#4c3880'; ctx.fillRect(40, 48, 240, 50);
+        drawBattleSprite(ctx, 'napstablook', 112, 52, t, 0, true, 'normal');
+        drawBattleSprite(ctx, 'shyren', 206, 52, t, 0, true, 'normal');
+        ctx.fillStyle = '#5ee6ff'; ctx.font = 'bold 10px monospace'; ctx.fillText('♪', 82, 42 + bob); ctx.fillText('♫', 236, 40 - bob);
+        drawHumanNpc(ctx, 5, 118, 104 - Math.abs(bob), t, true, true);
+        drawHumanNpc(ctx, 2, 188, 104 - Math.abs(bob), t, true, true);
+      } else if (idx === 9) {
+        // Dog Family Park with stretching Lesser Dog & human petters
         ctx.fillStyle = '#87d2ff'; ctx.fillRect(0, 0, 320, 74);
         ctx.fillStyle = '#4e9f50'; ctx.fillRect(0, 74, 320, 74);
         const neck = 16 + Math.round(Math.abs(Math.sin(t * 2)) * 28);
@@ -10528,28 +10973,10 @@ export class ShatteredtaleEngine {
         drawRoomObject(ctx, { id: 'c_d1', x: 64, y: 94, w: 22, h: 22, solid: false, sprite: 'dogs_couple_npc', onInteractId: '' }, t);
         drawRoomObject(ctx, { id: 'c_ld', x: 152, y: 80 - neck, w: 18, h: 18, solid: false, sprite: 'lesser_dog_npc', onInteractId: '' }, t);
         drawRoomObject(ctx, { id: 'c_gd', x: 222, y: 88 + bob, w: 24, h: 24, solid: false, sprite: 'greater_dog_npc', onInteractId: '' }, t);
-        drawFrisk(ctx, 130, 98, 'right', t * 3);
-        ctx.fillStyle = '#ffe44d'; ctx.font = '7px monospace'; ctx.fillText('♥ +CAFUNÉ', 142, 60 - Math.round(neck / 2));
-      } else if (idx === 4) {
-        // Comedy club stage: Snowdrake, Chilldrake & Ice Cap + laughing human audience
-        ctx.fillStyle = '#1e1028'; ctx.fillRect(0, 0, 320, 146);
-        ctx.fillStyle = '#4a263f'; ctx.fillRect(28, 86, 264, 24);
-        ctx.fillStyle = 'rgba(255,236,128,0.22)'; ctx.beginPath(); ctx.moveTo(160, 0); ctx.lineTo(100, 100); ctx.lineTo(220, 100); ctx.closePath(); ctx.fill();
-        drawBattleSprite(ctx, 'snowdrake', 120, 56, t, 0, true, 'normal');
-        drawBattleSprite(ctx, 'icecap', 200, 56, t, 0, true, 'normal');
-        drawFrisk(ctx, 90, 114, 'up', 0);
-        drawRoomObject(ctx, { id: 'c_aud', x: 210, y: 112 + bob, w: 16, h: 18, solid: false, sprite: 'town_kid', onInteractId: '' }, t);
-      } else if (idx === 5) {
-        // Outdoor music festival: Napstablook, Shyren & Aaron with dancing humans
-        ctx.fillStyle = '#1a1238'; ctx.fillRect(0, 0, 320, 88);
-        ctx.fillStyle = '#2d4a3a'; ctx.fillRect(0, 88, 320, 60);
-        ctx.fillStyle = '#4c3880'; ctx.fillRect(40, 48, 240, 50);
-        drawBattleSprite(ctx, 'napstablook', 112, 52, t, 0, true, 'normal');
-        drawBattleSprite(ctx, 'shyren', 206, 52, t, 0, true, 'normal');
-        ctx.fillStyle = '#5ee6ff'; ctx.font = 'bold 10px monospace'; ctx.fillText('♪', 82, 42 + bob); ctx.fillText('♫', 236, 40 - bob);
-        drawFrisk(ctx, 152, 108 - Math.abs(bob), 'up', t * 5);
-      } else if (idx === 6) {
-        // Surface street market: Temmie, Nice Cream Guy & Burgerpants
+        drawHumanNpc(ctx, 1, 128, 96, t, false, true);
+        drawHumanNpc(ctx, 3, 256, 94, t, false, true);
+      } else if (idx === 10) {
+        // Weekend market: Temmie, Nice Cream Guy & Burgerpants
         ctx.fillStyle = '#7ec8ff'; ctx.fillRect(0, 0, 320, 74);
         ctx.fillStyle = '#d8cbb8'; ctx.fillRect(0, 74, 320, 74);
         ctx.fillStyle = '#ff99cc'; ctx.fillRect(36, 62, 68, 42);
@@ -10558,9 +10985,10 @@ export class ShatteredtaleEngine {
         drawRoomObject(ctx, { id: 'c_tm', x: 60, y: 78 + bob, w: 18, h: 18, solid: false, sprite: 'temmie_npc', onInteractId: '' }, t);
         drawRoomObject(ctx, { id: 'c_nc', x: 150, y: 74, w: 18, h: 22, solid: false, sprite: 'nicecream_npc', onInteractId: '' }, t);
         drawRoomObject(ctx, { id: 'c_bp', x: 240, y: 76, w: 18, h: 20, solid: false, sprite: 'burgerpants_npc', onInteractId: '' }, t);
-        drawFrisk(ctx, 108, 108, 'left', t * 2);
-      } else if (idx === 7) {
-        // Mall boutique: Bratty, Catty & Mad Dummy with human shoppers
+        drawHumanNpc(ctx, 0, 108, 104, t, true, false);
+        drawHumanNpc(ctx, 4, 204, 102, t, false, true);
+      } else if (idx === 11) {
+        // Mall boutique: Bratty, Catty & Mad Dummy
         ctx.fillStyle = '#f2c8e8'; ctx.fillRect(0, 0, 320, 82);
         ctx.fillStyle = '#8b688a'; ctx.fillRect(0, 82, 320, 66);
         ctx.fillStyle = '#ff52b8'; ctx.fillRect(92, 42, 136, 12);
@@ -10568,30 +10996,19 @@ export class ShatteredtaleEngine {
         drawRoomObject(ctx, { id: 'c_br', x: 112, y: 74 + bob, w: 18, h: 22, solid: false, sprite: 'bratty_npc', onInteractId: '' }, t);
         drawRoomObject(ctx, { id: 'c_ct', x: 148, y: 74 - bob, w: 18, h: 22, solid: false, sprite: 'catty_npc', onInteractId: '' }, t);
         drawRoomObject(ctx, { id: 'c_md', x: 208, y: 74, w: 18, h: 22, solid: false, sprite: 'mad_dummy_npc', onInteractId: '' }, t);
-        drawFrisk(ctx, 72, 100, 'right', t * 3);
-      } else if (idx === 8) {
-        // Mettaton EX world tour concert under pulsing spotlights
-        ctx.fillStyle = '#1b0d2c'; ctx.fillRect(0, 0, 320, 146);
-        const beam = Math.sin(t * 3) * 28;
-        ctx.fillStyle = 'rgba(255, 102, 178, 0.25)';
-        ctx.beginPath(); ctx.moveTo(80, 0); ctx.lineTo(130 + beam, 140); ctx.lineTo(190 + beam, 140); ctx.closePath(); ctx.fill();
-        ctx.fillStyle = '#33204d'; ctx.fillRect(28, 106, 264, 34);
-        drawBattleSprite(ctx, 'mettaton_boss', 160, 72, t, 0, true, 'normal');
-      } else if (idx === 9) {
-        // Toriel's schoolhouse & Asgore's garden with kids
-        ctx.fillStyle = '#89d4ff'; ctx.fillRect(0, 0, 320, 92);
-        ctx.fillStyle = '#4f9e4c'; ctx.fillRect(0, 92, 320, 56);
-        ctx.fillStyle = '#b85c4b'; ctx.fillRect(102, 48, 116, 52);
-        ctx.fillStyle = '#5c2d2e'; ctx.fillRect(92, 38, 136, 14);
-        drawToriel(ctx, 132, 82, 'down', 0);
-        drawRoomObject(ctx, { id: 'c_asg', x: 206, y: 82, w: 22, h: 28, solid: false, sprite: 'asgore_npc', onInteractId: '' }, t);
-        if (this.flags.torielStayChoice === 'stay') drawFrisk(ctx, 158, 92, 'down', 0);
-        drawRoomObject(ctx, { id: 'c_sk', x: 96, y: 102 + bob, w: 16, h: 18, solid: false, sprite: 'town_kid', onInteractId: '' }, t);
+        drawHumanNpc(ctx, 5, 68, 96, t, false, true);
+      } else if (idx === 12) {
+        // Comedy club: Snowdrake & Ice Cap with human crowd
+        ctx.fillStyle = '#1e1028'; ctx.fillRect(0, 0, 320, 146);
+        ctx.fillStyle = '#4a263f'; ctx.fillRect(28, 86, 264, 24);
+        ctx.fillStyle = 'rgba(255,236,128,0.22)'; ctx.beginPath(); ctx.moveTo(160, 0); ctx.lineTo(100, 100); ctx.lineTo(220, 100); ctx.closePath(); ctx.fill();
+        drawBattleSprite(ctx, 'snowdrake', 120, 56, t, 0, true, 'normal');
+        drawBattleSprite(ctx, 'icecap', 200, 56, t, 0, true, 'normal');
+        drawHumanNpc(ctx, 2, 92, 112 + bob, t, false, true);
+        drawHumanNpc(ctx, 0, 214, 112 - bob, t, false, true);
       } else {
-        // Final hilltop group photo
-        ctx.fillStyle = '#2d1b4e'; ctx.fillRect(0, 0, 320, 32);
-        ctx.fillStyle = '#eb7a3c'; ctx.fillRect(0, 32, 320, 36);
-        ctx.fillStyle = '#ffbc42'; ctx.fillRect(0, 68, 320, 30);
+        // Final hilltop group photo under the giant sunset!
+        drawSurfaceBackdrop(ctx, 320, 146, 160, 54, 24, t, true);
         ctx.fillStyle = '#2c5930'; ctx.fillRect(0, 98, 320, 48);
         ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4; ctx.strokeRect(24, 16, 272, 118);
         drawRoomObject(ctx, { id: 'p_al', x: 64, y: 92, w: 18, h: 20, solid: false, sprite: 'alphys_npc', onInteractId: '' }, t);
@@ -10603,46 +11020,18 @@ export class ShatteredtaleEngine {
         drawRoomObject(ctx, { id: 'p_un', x: 236, y: 88, w: 18, h: 24, solid: false, sprite: 'undyne_npc', onInteractId: '' }, t);
       }
 
-      // Speech bubbles showing monsters & humans interacting across every credits scene
-      const bubbles: Array<[number, number, string]> = [
-        [204, 72, 'NYEH! OI PRAIA!'],
-        [86, 62, 'BLUE! SEGURA A PRANCHA!'],
-        [104, 24, 'HAHA! JUNTEM OS DOIS!'],
-        [52, 68, 'QUE FOFO! +CAFUNÉ!'],
-        [124, 120, 'HAHAHA! MAIS UMA!'],
-        [118, 22, 'ENCORE! TOCA OUTRA!'],
-        [44, 42, 'hOI! QUER FLOCO?'],
-        [106, 20, 'ARRASOU, MIGAS!'],
-        [194, 42, 'EU TE AMO, METTATON!'],
-        [72, 22, 'PROFESSORA TORIEL!!'],
-        [126, 30, 'DIGAM XIS!!'],
-      ];
-      const [bx, by, btxt] = bubbles[idx];
+      // Speech bubble
       ctx.font = 'bold 7px monospace';
-      const bw = Math.max(58, btxt.length * 4.7 + 12);
-      const bdx = Math.max(8, Math.min(312 - bw, bx));
+      const bw = Math.max(58, card.bubble.length * 4.7 + 12);
+      const bdx = Math.max(8, Math.min(312 - bw, card.bubbleX));
       ctx.fillStyle = '#ffffff';
-      ctx.fillRect(bdx, by, bw, 15);
+      ctx.fillRect(bdx, card.bubbleY, bw, 15);
       ctx.strokeStyle = '#0d0812';
       ctx.lineWidth = 1;
-      ctx.strokeRect(bdx, by, bw, 15);
+      ctx.strokeRect(bdx, card.bubbleY, bw, 15);
       ctx.fillStyle = '#0d0812';
-      ctx.fillText(btxt, bdx + 6, by + 10);
+      ctx.fillText(card.bubble, bdx + 6, card.bubbleY + 10);
 
-      const cards = [
-        { title: 'ZACK & BLUE — ESTRADA ABERTA', body: 'Zack finalmente realizou o sonho de dirigir um conversível vermelho pela costa — enquanto humanos acenam da calçada e Blue cochila ao lado.' },
-        { title: 'UNDYNE, ALPHYS & BLUE — PRAIA DO SOL', body: this.flags.blueUndyneDateDone ? 'Depois daquele encontro em Hotland, os três vivem marcando tardes na praia enquanto Undyne impressiona as crianças humanas.' : 'Undyne enfim mostrou o oceano de verdade para Alphys e Blue — ninguém quis voltar antes do anoitecer.' },
-        { title: 'GRILLBY & MUFFET — DUELO NA RUA', body: 'Grillby e Muffet discutiam para ver quem conquistava mais clientes humanos... até todos rirem e gritarem para abrirem um café juntos!' },
-        { title: 'GUARDA CANINA — PARQUE DA SUPERFÍCIE', body: 'Dogamy, Dogaressa e Greater Dog viraram estrelas do parque local — e o pescoço de Lesser Dog cresceu até as nuvens de tanto cafuné humano!' },
-        { title: 'SNOWDRAKE & ICE CAP — NOITE DE COMÉDIA', body: 'Pela primeira vez, as piadas frias de Snowdrake arrancaram gargalhadas reais de uma plateia cheia de humanos e monstros.' },
-        { title: 'NAPSTABLOOK & SHYREN — FESTIVAL AO AR LIVRE', body: 'O coral de Shyren com as batidas de Napstablook transformou a praça da cidade em um festival inteiro dançando sob as estrelas.' },
-        { title: 'TEMMIE, NICE CREAM & BURGERPANTS — FEIRA', body: 'Flocos Temmie, sorvetes com elogio e hambúrgueres de última hora viraram sensação entre os turistas humanos.' },
-        { title: 'BRATTY, CATTY & MAD DUMMY — SHOPPING', body: 'A lojinha mais caótica da superfície abriu finalmente — com fila de adolescentes humanos querendo o estilo das duas.' },
-        { title: 'METTATON & CIA — TURNÊ NA SUPERFÍCIE', body: 'O show de Mettaton ganhou palcos ao ar livre, luzes de verdade e plateias lotadas de monstros e humanos aplaudindo juntos.' },
-        { title: 'TORIEL & ASGORE — NOVA ESCOLA', body: this.flags.torielStayChoice === 'stay' ? 'Abriram uma escola com jardim florido, cheiro de torta e crianças humanas e monstros aprendendo juntas.' : 'Recomeçaram na superfície celebrando cada passo da paz conquistada juntos.' },
-        { title: 'SHATTEREDTALE — FIM VERDADEIRO', body: 'Obrigado por caminhar com cada um deles pelas Ruínas, Snowdin, Waterfall, Hotland, True Lab e New Home!' },
-      ];
-      const card = cards[idx];
       ctx.fillStyle = '#08060c';
       ctx.fillRect(14, 146, 292, 82);
       ctx.strokeStyle = '#ffe44d';
@@ -11241,50 +11630,9 @@ export class ShatteredtaleEngine {
     ctx.save();
     ctx.translate(-camX, -camY);
 
-    // Panoramic golden-hour sunset backdrop behind Surface Overlook cliff rim
+    // Panoramic golden-hour sunset backdrop behind Surface Overlook cliff rim (huge visible sun!)
     if (this.roomId === 'surface_overlook') {
-      const skyGrad = ctx.createLinearGradient(0, 0, 0, 82);
-      skyGrad.addColorStop(0, '#22173d');
-      skyGrad.addColorStop(0.32, '#692d5c');
-      skyGrad.addColorStop(0.62, '#c9534e');
-      skyGrad.addColorStop(0.85, '#f29344');
-      skyGrad.addColorStop(1, '#ffd46e');
-      ctx.fillStyle = skyGrad;
-      ctx.fillRect(0, 0, mapW, 82);
-      // Radiant sun & halo near horizon
-      const sunX = 192;
-      const sunY = 48;
-      const halo = ctx.createRadialGradient(sunX, sunY, 6, sunX, sunY, 68);
-      halo.addColorStop(0, 'rgba(255, 245, 190, 0.95)');
-      halo.addColorStop(0.35, 'rgba(255, 190, 96, 0.45)');
-      halo.addColorStop(1, 'rgba(255, 120, 64, 0)');
-      ctx.fillStyle = halo;
-      ctx.fillRect(0, 0, mapW, 82);
-      ctx.fillStyle = '#fff3b8';
-      ctx.beginPath();
-      ctx.arc(sunX, sunY, 16, 0, Math.PI * 2);
-      ctx.fill();
-      // Drifting clouds
-      const cd = (this.totalTime * 5) % (mapW + 60);
-      for (let i = 0; i < 4; i++) {
-        const cx = ((i * 110 + cd) % (mapW + 60)) - 30;
-        const cy = 14 + (i % 2) * 14;
-        ctx.fillStyle = 'rgba(255, 200, 130, 0.36)';
-        ctx.fillRect(Math.round(cx), cy, 42, 5);
-        ctx.fillStyle = 'rgba(255, 232, 180, 0.45)';
-        ctx.fillRect(Math.round(cx + 6), cy - 2, 24, 3);
-      }
-      // Layered mountain ridges silhouetted along the horizon
-      ctx.fillStyle = '#47284c';
-      ctx.beginPath();
-      ctx.moveTo(0, 74); ctx.lineTo(54, 42); ctx.lineTo(104, 62);
-      ctx.lineTo(156, 36); ctx.lineTo(228, 60); ctx.lineTo(304, 38); ctx.lineTo(mapW, 64);
-      ctx.lineTo(mapW, 82); ctx.lineTo(0, 82); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#2d1c33';
-      ctx.beginPath();
-      ctx.moveTo(0, 76); ctx.lineTo(74, 52); ctx.lineTo(138, 68);
-      ctx.lineTo(212, 48); ctx.lineTo(278, 66); ctx.lineTo(346, 50); ctx.lineTo(mapW, 70);
-      ctx.lineTo(mapW, 82); ctx.lineTo(0, 82); ctx.closePath(); ctx.fill();
+      drawSurfaceBackdrop(ctx, mapW, 96, 192, 42, 24, this.totalTime, true);
     }
 
     for (let ty = 0; ty < room.height; ty++) {
@@ -12072,14 +12420,42 @@ export class ShatteredtaleEngine {
 
     ctx.restore();
 
-    // Warm golden-hour atmosphere glaze over Surface Overlook
+    // Warm golden-hour atmosphere glaze & human visitors over Surface Overlook
     if (this.roomId === 'surface_overlook') {
+      if (this.flags.postGameUnlocked) {
+        ctx.save();
+        ctx.translate(-camX, -camY);
+        drawHumanNpc(ctx, 0, 56, 114, this.totalTime, false, true);
+        drawHumanNpc(ctx, 1, 316, 110, this.totalTime, false, true);
+        drawHumanNpc(ctx, 3, 272, 152, this.totalTime, true, false);
+        ctx.restore();
+      }
       ctx.save();
       const wash = ctx.createLinearGradient(0, 0, 0, LOGICAL_HEIGHT);
       wash.addColorStop(0, 'rgba(255, 198, 102, 0.14)');
       wash.addColorStop(1, 'rgba(255, 148, 72, 0.06)');
       ctx.fillStyle = wash;
       ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+      ctx.restore();
+    }
+
+    // "The End" quiet soft golden corridor glow (NO golden flowers!)
+    if (this.roomId === 'new_home_the_end') {
+      ctx.save();
+      for (let bi = 0; bi < 3; bi++) {
+        const bx = 56 + bi * 92;
+        const grad = ctx.createLinearGradient(bx, 0, bx + 44, LOGICAL_HEIGHT);
+        grad.addColorStop(0, 'rgba(255, 232, 148, 0.14)');
+        grad.addColorStop(1, 'rgba(255, 200, 92, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(bx, 0);
+        ctx.lineTo(bx + 36, 0);
+        ctx.lineTo(bx + 78, LOGICAL_HEIGHT);
+        ctx.lineTo(bx + 18, LOGICAL_HEIGHT);
+        ctx.closePath();
+        ctx.fill();
+      }
       ctx.restore();
     }
 
@@ -12472,6 +12848,46 @@ export class ShatteredtaleEngine {
       ctx.fillText(tm.callout, 36, 182);
       ctx.fillText('Setas/WASD: mover   [Z] Tocar alvo   [X] Sair', 36, 196);
       ctx.restore();
+    }
+
+    // --- True Pacifist New Home Non-Combat Story Encounter Overlay (Battle format, NO combat!) ---
+    if (this.storyEncounter) {
+      const se = this.storyEncounter;
+      const beat = se.def.beats[Math.min(se.beatIdx, se.def.beats.length - 1)];
+      ctx.save();
+      ctx.fillStyle = '#07050c';
+      ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+      ctx.strokeStyle = 'rgba(255, 214, 128, 0.12)';
+      ctx.lineWidth = 1;
+      for (let gx = 0; gx < LOGICAL_WIDTH; gx += 24) {
+        ctx.beginPath();
+        ctx.moveTo(gx, 0);
+        ctx.lineTo(gx, 134);
+        ctx.stroke();
+      }
+      // Subtle ambient monster sprite(s) without HP bars, damage, or FIGHT/ACT/SPARE buttons
+      if (se.def.secondarySprite) {
+        drawBattleSprite(ctx, se.def.enemySprite, 126, 62, this.totalTime, 0, false, 'normal');
+        drawBattleSprite(ctx, se.def.secondarySprite, 194, 62, this.totalTime, 0, false, 'normal');
+      } else {
+        drawBattleSprite(ctx, se.def.enemySprite, 160, 62, this.totalTime, 0, false, 'normal');
+      }
+      ctx.fillStyle = '#09060e';
+      ctx.fillRect(14, 134, 292, 92);
+      ctx.strokeStyle = '#ffd97d';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(14, 134, 292, 92);
+      if (beat.speaker) {
+        ctx.fillStyle = '#ffe44d';
+        ctx.font = 'bold 8px monospace';
+        ctx.fillText(beat.speaker, 24, 148);
+      }
+      this.drawWrappedText(ctx, beat.text, 24, beat.speaker ? 162 : 154, 272, 12, '#ffffff', 8.5);
+      ctx.fillStyle = '#ffe44d';
+      ctx.font = '8px monospace';
+      ctx.fillText('[Z / Clique] Continuar ▼', 174, 216);
+      ctx.restore();
+      return;
     }
 
     // --- Hotland V3.5 Art Club 6x6 Easel Overlay ---
@@ -13030,14 +13446,64 @@ export class ShatteredtaleEngine {
         ctx.translate(Math.round((Math.random() - 0.5) * 6), Math.round((Math.random() - 0.5) * 6));
       }
 
-    // Subtle battle grid background
-    ctx.strokeStyle = '#1b1126';
-    ctx.lineWidth = 1;
-    for (let x = 0; x < LOGICAL_WIDTH; x += 24) {
-      ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, 120);
-      ctx.stroke();
+    // Cosmic starfield & prismatic aura backdrop for Asriel Boss
+    if (b.enemyId === 'asriel_boss') {
+      const t = this.totalTime;
+      const cg = ctx.createLinearGradient(0, 0, 0, LOGICAL_HEIGHT);
+      cg.addColorStop(0, '#09031a');
+      cg.addColorStop(0.55, b.asrielPhase >= 2 ? '#1e0b38' : '#120826');
+      cg.addColorStop(1, '#080312');
+      ctx.fillStyle = cg;
+      ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+      for (let s = 0; s < 32; s++) {
+        const sx = (s * 43 + t * (10 + (s % 5) * 6)) % LOGICAL_WIDTH;
+        const sy = (s * 29 + Math.sin(t * 2 + s) * 4) % 130;
+        const hue = (t * 90 + s * 22) % 360;
+        ctx.fillStyle = `hsla(${hue}, 95%, 78%, 0.72)`;
+        ctx.fillRect(Math.round(sx), Math.round(sy), s % 4 === 0 ? 2 : 1, s % 4 === 0 ? 2 : 1);
+      }
+      // Dramatic Phase 1 -> 2 transformation flash
+      if (b.asrielTransformTimer && b.asrielTransformTimer > 0) {
+        const a = Math.min(0.85, b.asrielTransformTimer / 1.6);
+        ctx.fillStyle = `hsla(${(t * 280) % 360}, 100%, 82%, ${a * 0.55})`;
+        ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+      }
+      // Full-screen cinematic HYPER BEAM sequence (HUD tucked away, NO Game Over!)
+      if (b.asrielHyperBeamTimer && b.asrielHyperBeamTimer > 0) {
+        const prog = 1 - b.asrielHyperBeamTimer / 4.6;
+        const beamH = Math.round(28 + Math.sin(t * 28) * 14 + prog * 48);
+        drawBattleSprite(ctx, 'asriel_boss', 160, 50, t, 0, false, 'angel');
+        const bgBeam = ctx.createLinearGradient(0, 120 - beamH, 0, 120 + beamH);
+        bgBeam.addColorStop(0, 'rgba(255, 102, 204, 0)');
+        bgBeam.addColorStop(0.25, `hsla(${(t * 260) % 360}, 100%, 66%, 0.85)`);
+        bgBeam.addColorStop(0.5, '#ffffff');
+        bgBeam.addColorStop(0.75, `hsla(${(t * 260 + 140) % 360}, 100%, 66%, 0.85)`);
+        bgBeam.addColorStop(1, 'rgba(92, 242, 255, 0)');
+        ctx.fillStyle = bgBeam;
+        ctx.fillRect(0, 128 - beamH, LOGICAL_WIDTH, beamH * 2);
+        // Frisk's determined soul shining right inside the storm
+        drawSoul(ctx, 160 + Math.round(Math.sin(t * 40) * 1.5), 146, '#ff2233');
+        ctx.fillStyle = '#08040f';
+        ctx.fillRect(36, 194, 248, 30);
+        ctx.strokeStyle = '#ffe44d';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(36, 194, 248, 30);
+        ctx.fillStyle = '#ffe44d';
+        ctx.font = 'bold 9px monospace';
+        ctx.fillText(prog < 0.6 ? '* SEGURE FIRME!!' : '* MAS ELA RECUSOU!!', 98, 213);
+        if (isBlueShake) ctx.restore();
+        return;
+      }
+    } else {
+      // Subtle battle grid background
+      ctx.strokeStyle = '#1b1126';
+      ctx.lineWidth = 1;
+      for (let x = 0; x < LOGICAL_WIDTH; x += 24) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, 120);
+        ctx.stroke();
+      }
     }
 
     // Enemy sprite (or Mettaton Box presenter during live TV shows)
@@ -13103,7 +13569,51 @@ export class ShatteredtaleEngine {
           : b.mood === 'normal' && routeTone(this.flags) === 'genocide'
           ? 'angry'
           : b.mood;
-      drawBattleSprite(ctx, b.enemyId, spriteX, 50, this.totalTime, spriteHurt, b.spareable, resolvedMood);
+      if (b.enemyId === 'asgore_boss' && isTruePacifistEnding(this.flags)) {
+        // Animated Pacifist Asgore sprite + colored telegraphs & Muralha de Chamas aura!
+        if (b.asgoreFlameWallTimer && b.asgoreFlameWallTimer > 0) {
+          const wg = ctx.createLinearGradient(0, 0, LOGICAL_WIDTH, 0);
+          wg.addColorStop(0, 'rgba(255, 76, 36, 0.28)');
+          wg.addColorStop(0.5, 'rgba(255, 76, 36, 0)');
+          wg.addColorStop(1, 'rgba(255, 76, 36, 0.28)');
+          ctx.fillStyle = wg;
+          ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+        }
+        drawAsgorePacifist(
+          ctx,
+          spriteX,
+          50,
+          this.totalTime,
+          spriteHurt,
+          b.asgorePose ?? 'hesitant',
+          b.asgoreTelegraphKind ?? 'none',
+          b.subPhase === 'dodge' ? b.dodgeTimer : 0
+        );
+        if (b.subPhase === 'dodge' && b.asgoreTelegraphLabel) {
+          ctx.fillStyle =
+            b.asgoreTelegraphKind === 'cyan_sweep'
+              ? '#38d8ff'
+              : b.asgoreTelegraphKind === 'orange_sweep'
+                ? '#ff9632'
+                : b.asgoreTelegraphKind === 'flame_wall'
+                  ? '#ff6038'
+                  : '#ffe44d';
+          ctx.font = 'bold 7px monospace';
+          ctx.fillText(b.asgoreTelegraphLabel, 102, 98);
+        }
+      } else {
+        drawBattleSprite(ctx, b.enemyId, spriteX, 50, this.totalTime, spriteHurt, b.spareable, resolvedMood);
+      }
+      if (b.enemyId === 'asriel_boss' && b.activeLostSoul) {
+        const grp = LOST_SOUL_GROUPS[b.activeLostSoul];
+        ctx.fillStyle = grp.themeColor;
+        ctx.font = 'bold 7px monospace';
+        ctx.fillText(`ALMA: ${grp.name} (${b.lostSoulProgress ?? 0}/${grp.acts.length})`, 84, 98);
+      } else if (b.enemyId === 'asriel_boss' && b.subPhase === 'dodge' && b.asrielAttackLabel) {
+        ctx.fillStyle = '#ffe44d';
+        ctx.font = 'bold 7px monospace';
+        ctx.fillText(b.asrielAttackLabel, 102, 98);
+      }
       // --- V3.4 Shyren musical visual feedback: floating notes, confidence bar & Napstablook duet ---
       if (b.enemyId === 'shyren') {
         const sh = b.shyrenState;
