@@ -840,11 +840,20 @@ export interface UndyingAdaptiveState {
   lastSoulMode: 'red' | 'green';
 }
 
+export function isUndyingRoundLimitReached(state: UndyingAdaptiveState): boolean {
+  const effectiveCap = Math.min(
+    UNDYNE_UNDYING_STATS.maxRounds,
+    Math.max(UNDYNE_UNDYING_STATS.minRounds, state.targetRounds)
+  );
+  return state.round >= effectiveCap;
+}
+
 export function createUndyingAdaptiveState(seed = 0): UndyingAdaptiveState {
-  // Variável entre 15 e 30 rounds conforme a semente/estado
+  // Começa em uma meta intermediária [17..24] para que padrões simples aproximem de 15 e complexos cheguem até 30.
+  const baseMin = 17;
+  const baseMax = 24;
   const targetRounds =
-    UNDYNE_UNDYING_STATS.minRounds +
-    (Math.abs(Math.floor(seed)) % (UNDYNE_UNDYING_STATS.maxRounds - UNDYNE_UNDYING_STATS.minRounds + 1));
+    baseMin + (Math.abs(Math.floor(seed)) % (baseMax - baseMin + 1));
   return {
     round: 0,
     targetRounds,
@@ -861,12 +870,30 @@ export function createUndyingAdaptiveState(seed = 0): UndyingAdaptiveState {
  * - Evita repetição consecutiva excessiva (nunca repete o mesmo padrão 2x seguidas).
  * - Alterna alma verde / vermelha com equilíbrio.
  * - Reserva J ("Última determinação") para momentos de pressão alta ou clímax.
+ * - V4.1: Respeita rigorosamente o limite real entre 15 e 30 rounds.
  */
 export function selectNextUndyingPattern(
   state: UndyingAdaptiveState,
   hpRatio: number,
   rng: () => number = Math.random
-): { pattern: UndyingPatternDef; bullets: BattleBullet[]; intensity: number } {
+): { pattern: UndyingPatternDef; bullets: BattleBullet[]; intensity: number; limitReached: boolean } {
+  // Clampa targetRounds rigorosamente entre [15, 30]
+  state.targetRounds = Math.min(
+    UNDYNE_UNDYING_STATS.maxRounds,
+    Math.max(UNDYNE_UNDYING_STATS.minRounds, state.targetRounds)
+  );
+
+  // Proteção contra qualquer turno fantasma além do limite real
+  if (isUndyingRoundLimitReached(state)) {
+    const p = UNDYING_PATTERN_LIBRARY.J;
+    return {
+      pattern: p,
+      bullets: [],
+      intensity: 1.5,
+      limitReached: true,
+    };
+  }
+
   const progress = Math.min(1, state.round / Math.max(1, state.targetRounds - 1));
   const desperation = Math.max(0, 1 - Math.max(0, Math.min(1, hpRatio)));
   const intensity = 0.75 + progress * 0.55 + desperation * 0.45;
@@ -885,17 +912,18 @@ export function selectNextUndyingPattern(
     state.lastDifficulty = p.difficulty;
     state.lastSoulMode = p.soulMode;
     state.round += 1;
-    return { pattern: p, bullets: p.build(intensity, 0), intensity };
+    return { pattern: p, bullets: p.build(intensity, 0), intensity, limitReached: false };
   }
 
-  // Clímax quando HP está muito baixo ou na reta final dos rounds
+  // Clímax quando HP está muito baixo ou exatamente no último round permitido
   if ((hpRatio <= 0.2 || state.round >= state.targetRounds - 1) && last !== 'J') {
     const p = UNDYING_PATTERN_LIBRARY.J;
     state.history.push(p.id);
     state.lastDifficulty = p.difficulty;
     state.lastSoulMode = p.soulMode;
     state.round += 1;
-    return { pattern: p, bullets: p.build(intensity, state.round), intensity };
+    const hitCap = isUndyingRoundLimitReached(state);
+    return { pattern: p, bullets: p.build(intensity, state.round), intensity, limitReached: hitCap };
   }
 
   const candidates = UNDYING_ALL_PATTERN_IDS.filter((id) => {
@@ -912,21 +940,29 @@ export function selectNextUndyingPattern(
   const chosenId = pool[pickIdx] ?? 'A';
   const pattern = UNDYING_PATTERN_LIBRARY[chosenId];
 
-  // Ajusta dinamicamente o total de rounds em [15, 30] conforme padrões escolhidos
-  if (pattern.difficulty >= 4 && state.targetRounds < UNDYNE_UNDYING_STATS.maxRounds) {
+  const turnSeed = state.round;
+  state.round += 1;
+
+  // V4.1: Padrões mais complexos estendem (até 30); mais simples encurtam (nunca abaixo de 15 nem do round atual).
+  if (pattern.difficulty >= 3 && state.targetRounds < UNDYNE_UNDYING_STATS.maxRounds) {
     state.targetRounds = Math.min(UNDYNE_UNDYING_STATS.maxRounds, state.targetRounds + 1);
+  } else if (pattern.difficulty <= 1 && state.targetRounds > UNDYNE_UNDYING_STATS.minRounds) {
+    state.targetRounds = Math.max(UNDYNE_UNDYING_STATS.minRounds, state.round, state.targetRounds - 1);
   }
+  state.targetRounds = Math.min(
+    UNDYNE_UNDYING_STATS.maxRounds,
+    Math.max(UNDYNE_UNDYING_STATS.minRounds, state.targetRounds)
+  );
 
   state.history.push(pattern.id);
   state.lastDifficulty = pattern.difficulty;
   state.lastSoulMode = pattern.soulMode;
-  const turnSeed = state.round;
-  state.round += 1;
 
   return {
     pattern,
     bullets: pattern.build(intensity, turnSeed),
     intensity,
+    limitReached: isUndyingRoundLimitReached(state),
   };
 }
 

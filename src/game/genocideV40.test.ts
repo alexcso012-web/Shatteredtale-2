@@ -7,6 +7,7 @@ import {
   BLUE_GENOCIDE_ENDING_LINES,
   BURGERPANTS_GENOCIDE_DIALOGUE_LINES,
   createUndyingAdaptiveState,
+  isUndyingRoundLimitReached,
   GENOCIDE_ALLEY_SHOP,
   GENOCIDE_QC_SHOP,
   GERSON_GENOCIDE_DIALOGUE_LINES,
@@ -239,7 +240,8 @@ test('V4.0 Part 5: Undyne Genocide intro, 12 P1 rounds, Undying 23000 HP adaptiv
     return seed / 233280;
   };
   let prev = '';
-  for (let r = 0; r < 24; r++) {
+  for (let r = 0; r < 30; r++) {
+    if (isUndyingRoundLimitReached(state)) break;
     const hpRatio = Math.max(0.05, 1 - r / 24);
     const res = selectNextUndyingPattern(state, hpRatio, rng);
     assert.ok(UNDYING_PATTERN_LIBRARY[res.pattern.id]);
@@ -249,6 +251,7 @@ test('V4.0 Part 5: Undyne Genocide intro, 12 P1 rounds, Undying 23000 HP adaptiv
     seen.add(res.pattern.id);
     prev = res.pattern.id;
   }
+  assert.ok(state.round >= 15 && state.round <= 30, `Undying round count must stay in [15, 30], got ${state.round}`);
   assert.equal(state.history[0], 'G', 'First Undying turn must open with Green Soul pattern G');
   assert.ok(seen.size >= 6, `Adaptive selector should use diverse patterns, got ${seen.size}`);
   assert.ok(state.targetRounds >= 15 && state.targetRounds <= 30);

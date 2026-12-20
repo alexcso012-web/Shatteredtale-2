@@ -161,6 +161,7 @@ import {
   UNDYNE_PHASE1_GENOCIDE_ROUNDS,
   UNDYNE_PHASE1_ROUND_LINES,
   createUndyingAdaptiveState,
+  isUndyingRoundLimitReached,
   selectNextUndyingPattern,
   type ChoreographedDeathLine,
   type UndyingAdaptiveState,
@@ -4829,19 +4830,19 @@ export class ShatteredtaleEngine {
         this.purchaseShopItem('spider_cider', 35);
         break;
       case 'purchase_glamburger':
-        this.purchaseShopItem('glamburger', 60);
+        this.purchaseBurgerpantsItem('glamburger', 60);
         break;
       case 'purchase_starfait':
-        this.purchaseShopItem('starfait', 65);
+        this.purchaseBurgerpantsItem('starfait', 65);
         break;
       case 'purchase_legendary_hero':
-        this.purchaseShopItem('legendary_hero', 90);
+        this.purchaseBurgerpantsItem('legendary_hero', 90);
         break;
       case 'purchase_empty_gun':
-        this.purchaseShopItem('empty_gun', 85);
+        this.purchaseBurgerpantsItem('empty_gun', 85);
         break;
       case 'purchase_cowboy_hat':
-        this.purchaseShopItem('cowboy_hat', 85);
+        this.purchaseBurgerpantsItem('cowboy_hat', 85);
         break;
       case 'rest_resort_inn':
         this.flags.resortInnSlept = true;
@@ -6414,6 +6415,32 @@ export class ShatteredtaleEngine {
     audio.playHeal();
     this.emitSnapshot();
     this.startDialogue([{ text: `* Você comprou ${item?.name ?? itemId}! (Ouro restante: ${this.stats.gold}G)`, voice: 'narrator' }]);
+  }
+
+  private purchaseBurgerpantsItem(itemId: string, normalPrice: number): void {
+    if (routeTone(this.flags) === 'genocide') {
+      const item = ITEMS[itemId];
+      if (this.inventory.length >= 8) {
+        this.startDialogue([
+          {
+            text: '* Seu inventário está cheio. Libere espaço para pegar mais suprimentos (custo 0G e estoque ilimitado).',
+            voice: 'narrator',
+          },
+        ]);
+        return;
+      }
+      this.inventory.push(itemId);
+      audio.playHeal();
+      this.emitSnapshot();
+      this.startDialogue([
+        {
+          text: `* Você pegou ${item?.name ?? itemId} por 0G! (Estoque ilimitado · Ouro atual: ${this.stats.gold}G)`,
+          voice: 'narrator',
+        },
+      ]);
+      return;
+    }
+    this.purchaseShopItem(itemId, normalPrice);
   }
 
   private lootGenocideShopItem(shop: 'qc' | 'alley', itemId: string): void {
@@ -8790,6 +8817,15 @@ export class ShatteredtaleEngine {
             this.navHoldTimer = 0;
             break;
           }
+          if (
+            b.enemyId === 'undyne_boss' &&
+            b.undying &&
+            b.undyingState &&
+            isUndyingRoundLimitReached(b.undyingState)
+          ) {
+            this.concludeUndyingBattle();
+            break;
+          }
           if (b.enemyId === 'asriel_boss') {
             if (b.activeLostSoul) {
               const grp = LOST_SOUL_GROUPS[b.activeLostSoul];
@@ -9412,6 +9448,12 @@ export class ShatteredtaleEngine {
         b.messageText = b.zackV33.isGenocide
           ? `* ZACK - ATK ${zs.atk} DEF ${zs.def}. Determinado a proteger o que restou de Snowdin com ossos brancos, azuis, laranjas e a alma azul.`
           : `* ZACK - ATK ${zs.atk} DEF ${zs.def}. 15 anos, duas semanas na Guarda Real. Criativo com ossos brancos, azuis, laranjas e a alma azul.`;
+      } else if (b.enemyId === 'toriel_boss' && routeTone(this.flags) === 'genocide') {
+        b.messageText = `* TORIEL - HP ${TORIEL_GENOCIDE_STATS.hp} ATK ${TORIEL_GENOCIDE_STATS.atk} DEF ${TORIEL_GENOCIDE_STATS.def}. Mesmo temendo você, ela se recusa a deixá-lo passar.`;
+      } else if (b.enemyId === 'undyne_boss' && b.undying) {
+        b.messageText = `* UNDYNE THE UNDYING - HP 23.000 ATK ${UNDYNE_UNDYING_STATS.atk} DEF ${UNDYNE_UNDYING_STATS.def}. A heroína erguida pela verdadeira determinação.`;
+      } else if (b.enemyId === 'undyne_boss' && routeTone(this.flags) === 'genocide') {
+        b.messageText = `* UNDYNE - HP ${def.maxHp} ATK ${def.atk} DEF ${def.def}. Capitã da Guarda Real. Ela ficou para trás para proteger todos.`;
       } else {
         b.messageText = def.checkText;
       }
@@ -10197,6 +10239,15 @@ export class ShatteredtaleEngine {
       this.navHoldTimer = 0;
       return;
     }
+    if (
+      b.enemyId === 'undyne_boss' &&
+      b.undying &&
+      b.undyingState &&
+      isUndyingRoundLimitReached(b.undyingState)
+    ) {
+      this.concludeUndyingBattle();
+      return;
+    }
     const speech = this.getBossTurnSpeech(b);
     if (speech) {
       b.enemySpeech = speech;
@@ -10205,6 +10256,29 @@ export class ShatteredtaleEngine {
       return;
     }
     this.startDodgePhase();
+  }
+
+  private concludeUndyingBattle(): void {
+    const b = this.battle;
+    if (!b) return;
+    b.bullets = [];
+    b.playerShots = [];
+    b.greenTurn = false;
+    b.soulMode = 'red';
+    b.dodgeTimer = 0;
+    b.enemyHp = 0;
+    b.mood = 'tired';
+    b.genocideSpeechQueue = [];
+    b.subPhase = 'undyne_death_seq';
+    b.genocideSeqLines = UNDYNE_GENOCIDE_DEATH_LINES;
+    b.genocideSeqIndex = 0;
+    b.genocideSeqTimer = 0;
+    this.flags.undyneDeathSeqSeen = true;
+    audio.playMusic('tense');
+    this.justPressed.clear();
+    this.navHoldDir = null;
+    this.navHoldTimer = 0;
+    this.emitSnapshot();
   }
 
   private startDodgePhase(): void {
@@ -10436,11 +10510,19 @@ export class ShatteredtaleEngine {
       return;
     }
 
-    // V4.0 Undyne the Undying: padrões variáveis A–J (15–30 rounds adaptativos)
+    // V4.1 Undyne the Undying: padrões variáveis A–J com limite real [15, 30]
     if (b.enemyId === 'undyne_boss' && b.undying) {
       b.undyingState = b.undyingState ?? createUndyingAdaptiveState(this.flags.killsCount + this.stats.lv);
+      if (isUndyingRoundLimitReached(b.undyingState)) {
+        this.concludeUndyingBattle();
+        return;
+      }
       const hpRatio = b.enemyMaxHp > 0 ? b.enemyHp / b.enemyMaxHp : 1;
       const sel = selectNextUndyingPattern(b.undyingState, hpRatio);
+      if (sel.limitReached && sel.bullets.length === 0) {
+        this.concludeUndyingBattle();
+        return;
+      }
       b.undyingLastPatternId = sel.pattern.id;
       b.bullets = sel.bullets;
       b.greenTurn = sel.pattern.soulMode === 'green';
@@ -12812,24 +12894,7 @@ export class ShatteredtaleEngine {
       ) {
         continue;
       }
-      // Genocida: moradores comuns e lojistas evacuados somem (mantendo Gerson, Burgerpants, Kid Monster e chefes).
-      const isGeno = routeTone(this.flags) === 'genocide';
-      const gone =
-        isGeno &&
-        [
-          'town_bunny',
-          'town_kid',
-          'resort_npc',
-          'snowdin_shop',
-          'bratty_npc',
-          'catty_npc',
-          'hotland_vendor',
-          'snowdin_npc',
-          'waterfall_npc',
-          'hotland_npc',
-        ].includes(obj.sprite as string) &&
-        !['gerson_elder_npc', 'burgerpants_npc', 'kid_monster_npc'].includes(obj.id);
-      if (gone) continue;
+      // V4.1: Evacuação da Genocida é centralizada em isObjectVisible -> isNpcEvacuatedInGenocide (rules.ts).
       drawRoomObject(ctx, obj, this.totalTime);
     }
 
@@ -13244,7 +13309,7 @@ export class ShatteredtaleEngine {
 
     ctx.restore();
 
-    // V4.0 Genocide darkened/abandoned ambience overlay for Vila FDS and evacuated regions
+    // V4.1 Atmosfera de abandono na Genocida — preserva a identidade visual de cada mapa (sem tela preta).
     if (
       routeTone(this.flags) === 'genocide' &&
       (this.roomId === 'vila_fds' ||
@@ -13254,8 +13319,30 @@ export class ShatteredtaleEngine {
         this.roomId.startsWith('mtt_'))
     ) {
       ctx.save();
-      ctx.fillStyle = this.roomId === 'vila_fds' ? 'rgba(6, 4, 14, 0.42)' : 'rgba(10, 6, 16, 0.22)';
+      const tint =
+        this.roomId === 'vila_fds'
+          ? 'rgba(30, 26, 46, 0.14)'
+          : this.roomId.startsWith('snowdin_')
+          ? 'rgba(155, 178, 200, 0.08)'
+          : this.roomId.startsWith('waterfall_')
+          ? 'rgba(20, 48, 72, 0.11)'
+          : 'rgba(64, 34, 24, 0.08)';
+      ctx.fillStyle = tint;
       ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+      if (typeof ctx.createRadialGradient === 'function') {
+        const vig = ctx.createRadialGradient(
+          LOGICAL_WIDTH / 2,
+          LOGICAL_HEIGHT / 2,
+          LOGICAL_WIDTH * 0.28,
+          LOGICAL_WIDTH / 2,
+          LOGICAL_HEIGHT / 2,
+          LOGICAL_WIDTH * 0.68
+        );
+        vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
+        vig.addColorStop(1, this.roomId === 'vila_fds' ? 'rgba(8, 6, 16, 0.34)' : 'rgba(8, 6, 14, 0.22)');
+        ctx.fillStyle = vig;
+        ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+      }
       ctx.restore();
     }
 

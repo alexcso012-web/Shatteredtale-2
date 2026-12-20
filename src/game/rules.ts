@@ -58,11 +58,97 @@ export function checkBulletOverlapSoul(
   return Math.hypot(bullet.x - soulX, bullet.y - soulY) < bullet.radius + 3.8;
 }
 
+// V4.1: Exceções intencionais que permanecem acessíveis na rota Genocida
+export const GENOCIDE_KEPT_NPC_IDS: ReadonlySet<string> = new Set([
+  'gerson_elder_npc', // Gerson (Waterfall)
+  'resort_cashier_npc', // Burgerpants (MTT Resort — loja 0G ilimitada na Genocida)
+  'kid_caverns_npc', // Kid Monster (Waterfall)
+  'temmie_village_shop_npc', // Lojista Temmie (única exceção da Vila Temmie)
+  'shop_counter', // Balcão abandonado da QC (saqueável na Genocida)
+  'alley_sign', // Placa/barraca abandonada de Bratty & Catty (saqueável na Genocida)
+]);
+
+// V4.1: Lista explícita de NPCs evacuados na rota Genocida (cobre Snowdin, Waterfall, Vila Temmie, Hotland, Resort e Vila FDS)
+export const GENOCIDE_EVACUATED_NPC_IDS: ReadonlySet<string> = new Set([
+  // Snowdin
+  'town_bunny_npc',
+  'town_kid_npc',
+  'town_bear_npc',
+  'grillby_npc',
+  'grillbys_villager_patron',
+  'grillbys_bear_patron',
+  'grillbys_pair_a',
+  'grillbys_pair_b',
+  'grillbys_dog_patron',
+  'grillbys_fuku_patron',
+  'grillbys_musician_patron',
+  'innkeeper_npc',
+  'nicecream_entry_npc',
+  'lib_librarian_npc',
+  'river_angler_npc',
+  'snowman_npc',
+  'shopkeeper_npc', // QC evacua; shop_counter continua saqueável
+  // Waterfall
+  'hub_resident_npc',
+  'onionsan_hub_npc',
+  'clam_girl_wish_npc',
+  'napstablook_wf_npc',
+  'napsta_house_npc',
+  'shyren_stage_npc',
+  'shyren_stage_post_npc',
+  'shyren_stage_napsta_guest',
+  'blook_neighbor_npc',
+  'snail_caretaker_npc',
+  // Vila Temmie (somente temmie_village_shop_npc permanece!)
+  'temmie_village_friend_npc',
+  'temmie_artist_npc',
+  'temmie_chef_npc',
+  'temmie_sleepy_npc',
+  'temmie_rival_npc',
+  'temmie_hub_npc',
+  // Hotland & Resort
+  'hot_cat_vendor', // Evacuado por completo (sem sprite, interação ou colisão)
+  'heats_flamesman_npc',
+  'fuku_fire_entry_npc',
+  'rg_helper_recruit',
+  'muffet_spider_baker',
+  'resort_guest_npc',
+  'resort_bellhop',
+  'alley_bratty_npc', // Bratty evacua; alley_sign continua saqueável
+  'alley_catty_npc', // Catty evacua; alley_sign continua saqueável
+  'foundry_worker_npc',
+  'foundry_worker_post',
+  'market_npc_1',
+  'market_npc_2',
+  'musical_fan_npc',
+  'transport_operator',
+  'art_luma',
+  'art_mina',
+  'art_teo',
+  // Vila FDS (proteção dupla para My Lady + moradores)
+  'mylady_npc_main',
+  'fh_resident',
+  'wh_resident',
+  'lh_resident',
+  'mh_resident',
+  'vh_resident',
+]);
+
+export function isNpcEvacuatedInGenocide(obj: RoomObject, flags: StoryFlags): boolean {
+  if (getStoryRouteTone(flags) !== 'genocide') return false;
+  if (GENOCIDE_KEPT_NPC_IDS.has(obj.id)) return false;
+  if (GENOCIDE_EVACUATED_NPC_IDS.has(obj.id)) return true;
+  return false;
+}
+
 export function isObjectVisible(obj: RoomObject, flags: StoryFlags): boolean {
   if (obj.hiddenIfFlag && Boolean(flags[obj.hiddenIfFlag])) {
     return false;
   }
   if (obj.shownIfFlag && !Boolean(flags[obj.shownIfFlag])) {
+    return false;
+  }
+  if (isNpcEvacuatedInGenocide(obj, flags)) {
     return false;
   }
   return true;

@@ -1049,14 +1049,24 @@ export function getHotlandEventDialogue(eventId: string, flags: StoryFlags): Dia
       ];
 
     case 'talk_burgerpants_shop': {
-      const shopChoices = [
-        { label: 'Glamburguer (60G / +27 HP)', triggerAction: 'purchase_glamburger' },
-        { label: 'Starfait (65G / +30 HP)', triggerAction: 'purchase_starfait' },
-        { label: 'Hero Lendário (90G / +40 HP)', triggerAction: 'purchase_legendary_hero' },
-        { label: 'Arma Vazia (+12 ATK · 85G)', triggerAction: 'purchase_empty_gun' },
-        { label: 'Chapéu Cowboy (+12 DEF · 85G)', triggerAction: 'purchase_cowboy_hat' },
-        { label: 'Sair' },
-      ];
+      const shopChoices =
+        routeTone === 'genocide'
+          ? [
+              { label: 'Glamburguer (0G · Ilimitado · +27 HP)', triggerAction: 'purchase_glamburger' },
+              { label: 'Starfait (0G · Ilimitado · +30 HP)', triggerAction: 'purchase_starfait' },
+              { label: 'Hero Lendário (0G · Ilimitado · +40 HP)', triggerAction: 'purchase_legendary_hero' },
+              { label: 'Arma Vazia (+12 ATK · 0G · Ilimitado)', triggerAction: 'purchase_empty_gun' },
+              { label: 'Chapéu Cowboy (+12 DEF · 0G · Ilimitado)', triggerAction: 'purchase_cowboy_hat' },
+              { label: 'Sair' },
+            ]
+          : [
+              { label: 'Glamburguer (60G / +27 HP)', triggerAction: 'purchase_glamburger' },
+              { label: 'Starfait (65G / +30 HP)', triggerAction: 'purchase_starfait' },
+              { label: 'Hero Lendário (90G / +40 HP)', triggerAction: 'purchase_legendary_hero' },
+              { label: 'Arma Vazia (+12 ATK · 85G)', triggerAction: 'purchase_empty_gun' },
+              { label: 'Chapéu Cowboy (+12 DEF · 85G)', triggerAction: 'purchase_cowboy_hat' },
+              { label: 'Sair' },
+            ];
       if (routeTone === 'genocide') {
         const introLines: DialogueLine[] = BURGERPANTS_GENOCIDE_DIALOGUE_LINES.slice(0, -1).map((t) => ({
           text: `* ${t}`,
