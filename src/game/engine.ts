@@ -2,6 +2,13 @@ import { checkExSpareThreshold, exAct, exResolveEndOfDodge, tickDisplayedRatings
 import { getCharaComment } from './charaReactions';
 import { hotlandAct, hotlandPatterns, muffetTelegram } from './hotlandRules';
 import { waterfallAct, pelletHeal, undyingPatterns, waterfallPatterns, greenArrows } from './waterfallRules';
+import {
+  computeUndyneHouseBondDelta,
+  isUndyneHouseUnlocked,
+  resolveSnailRace,
+  shouldFilterShyrenFromRandomPool,
+  toggleMazeMushroom,
+} from './waterfallV34';
 import { drawFighterPortrait } from './fighters';
 import { zackBattle, toughen } from './difficulty';
 import { snowdinAct, trackSoul, patienceSpare } from './snowdinRules';
@@ -2097,7 +2104,11 @@ export class ShatteredtaleEngine {
         this.encounterSteps += dt * 60;
         if (this.encounterSteps > 140 && Math.random() < room.encounterRate) {
           this.encounterSteps = 0;
-          const pool = room.encounterPool;
+          const rawPool = room.encounterPool;
+          const pool = shouldFilterShyrenFromRandomPool(this.flags)
+            ? rawPool.filter((id) => id !== 'shyren')
+            : rawPool;
+          if (pool.length === 0) return;
           const chosen = pool[Math.floor(Math.random() * pool.length)] as EnemyId;
           this.triggerEncounterWithFlash(chosen);
           return;
@@ -4426,6 +4437,186 @@ export class ShatteredtaleEngine {
         audio.playPuzzleClick();
         break;
       }
+      // --- V3.4 WATERFALL EXPANSION ACTIONS ---
+      case 'wf_shyren_harmonize':
+        this.flags.wfShyrenSpecialDone = true;
+        this.flags.wfShyrenOutcome = 'harmonized';
+        this.flags.wfShyrenConfidence = 100;
+        this.flags.waterfallSparesCount += 1;
+        this.flags.sparesCount += 1;
+        recordFate(this.flags, 'shyren', 'spared');
+        if (this.inventory.length < 8) this.inventory.push('shyren_ticket');
+        audio.playSpare();
+        this.rooms = buildAllRooms(this.flags);
+        this.emitSnapshot();
+        break;
+      case 'wf_shyren_spare_calm':
+        this.flags.wfShyrenSpecialDone = true;
+        this.flags.wfShyrenOutcome = 'spared';
+        this.flags.wfShyrenConfidence = 80;
+        this.flags.waterfallSparesCount += 1;
+        this.flags.sparesCount += 1;
+        recordFate(this.flags, 'shyren', 'spared');
+        audio.playSpare();
+        this.rooms = buildAllRooms(this.flags);
+        this.emitSnapshot();
+        break;
+      case 'wf_shyren_genocide_flee':
+        this.flags.wfShyrenSpecialDone = true;
+        this.flags.wfShyrenOutcome = 'fled';
+        this.rooms = buildAllRooms(this.flags);
+        break;
+      case 'wf_shyren_start_battle':
+        this.startBattle('shyren', 'wf_shyren_special_battle_complete');
+        break;
+      case 'wf_river_lane_0':
+      case 'wf_river_lane_1':
+      case 'wf_river_lane_2': {
+        const lane = Number(action.slice(-1));
+        this.flags.wfRiverVisited = true;
+        this.flags.wfRiverCrossed = true;
+        this.flags.wfRiverBoatLane = lane;
+        if (lane === 2) {
+          this.flags.wfRiverSecretFound = true;
+        }
+        audio.playPuzzleClick();
+        this.rooms = buildAllRooms(this.flags);
+        break;
+      }
+      case 'wf_river_claim_pearl':
+        if (!this.flags.wfRiverPearlTaken) {
+          this.flags.wfRiverPearlTaken = true;
+          if (this.inventory.length < 8) this.inventory.push('river_pearl');
+          this.stats.gold += 20;
+          audio.playHeal();
+          this.rooms = buildAllRooms(this.flags);
+          this.emitSnapshot();
+        }
+        break;
+      case 'wf_maze_flip_0':
+      case 'wf_maze_flip_1':
+      case 'wf_maze_flip_2':
+      case 'wf_maze_flip_3':
+      case 'wf_maze_flip_4':
+      case 'wf_maze_flip_5': {
+        const idx = Number(action.slice(-1));
+        this.flags.wfMazeVisited = true;
+        const nextMaze = toggleMazeMushroom(Number(this.flags.wfMazeLitMask ?? 0), idx);
+        this.flags.wfMazeLitMask = nextMaze.mask;
+        if (nextMaze.pathRevealed && !this.flags.wfMazeSolved) {
+          this.flags.wfMazeSolved = true;
+          this.flags.wfTemmieShortcutFound = true;
+          audio.playSpare();
+          this.dialogueQueue.push({
+            text: '* Os cogumelos-lanterna ressoam juntos! Uma trilha brilhante se abriu ao norte rumo à Vila da Temmie!',
+            voice: 'narrator',
+          });
+        } else {
+          audio.playPuzzleClick();
+        }
+        this.rooms = buildAllRooms(this.flags);
+        break;
+      }
+      case 'wf_secret_claim_tea':
+        this.flags.wfSecretChamberFound = true;
+        if (!this.flags.wfSecretTeaTaken) {
+          this.flags.wfSecretTeaTaken = true;
+          if (this.inventory.length < 8) this.inventory.push('echo_tea');
+          audio.playHeal();
+          this.rooms = buildAllRooms(this.flags);
+          this.emitSnapshot();
+        }
+        break;
+      case 'wf_read_insc_0':
+      case 'wf_read_insc_1':
+      case 'wf_read_insc_2':
+      case 'wf_read_insc_3':
+      case 'wf_read_insc_4':
+      case 'wf_read_insc_5': {
+        const bit = Number(action.slice(-1));
+        this.flags.wfInscriptionsReadMask = Number(this.flags.wfInscriptionsReadMask ?? 0) | (1 << bit);
+        break;
+      }
+      case 'wf_chase_mark_hide':
+        this.flags.wfChaseHidesUsed = Number(this.flags.wfChaseHidesUsed ?? 0) + 1;
+        break;
+      case 'wf_chase_mark_rock':
+        this.flags.wfChaseRockDodged = true;
+        break;
+      case 'wf_chase_complete':
+        this.flags.wfChaseRavineDone = true;
+        if (routeTone(this.flags) === 'pacifist' && this.flags.blueWaterfallTalked) {
+          this.flags.wfChaseBlueMomentSeen = true;
+        }
+        this.rooms = buildAllRooms(this.flags);
+        break;
+      case 'wf_snail_race_cheer':
+      case 'wf_snail_race_steady':
+      case 'wf_snail_race_sprint': {
+        const choice = action.endsWith('cheer') ? 'cheer' : action.endsWith('steady') ? 'steady' : 'sprint';
+        this.flags.wfSnailFarmVisited = true;
+        const result = resolveSnailRace(choice, Number(this.flags.wfSnailRaceWins ?? 0));
+        this.stats.gold += result.goldReward;
+        if (result.won) {
+          this.flags.wfSnailRaceWins = Number(this.flags.wfSnailRaceWins ?? 0) + 1;
+          if (!this.flags.wfSnailPrizeTaken && this.inventory.length < 8) {
+            this.flags.wfSnailPrizeTaken = true;
+            this.inventory.push('snail_pie_bit');
+          }
+          audio.playSpare();
+        } else {
+          audio.playPuzzleClick();
+        }
+        this.emitSnapshot();
+        break;
+      }
+      case 'wf_read_echo_0':
+      case 'wf_read_echo_1':
+      case 'wf_read_echo_2':
+      case 'wf_read_echo_3':
+      case 'wf_read_echo_4': {
+        const bit = Number(action.slice(-1));
+        this.flags.wfEchoMemoriesReadMask = Number(this.flags.wfEchoMemoriesReadMask ?? 0) | (1 << bit);
+        break;
+      }
+      case 'wf_enter_undyne_house':
+        if (isUndyneHouseUnlocked(this.flags)) {
+          this.flags.wfUndyneHouseUnlocked = true;
+          this.roomId = 'waterfall_undyne_house';
+          this.playerX = 216;
+          this.playerY = 224;
+          this.facing = 'up';
+          this.rooms = buildAllRooms(this.flags);
+          audio.playMusic('undyne_house');
+          if (!this.flags.wfUndyneHouseVisited) {
+            this.startEventDialogue('wf_undyne_house_first_visit');
+          }
+        }
+        break;
+      case 'wf_uh_choice_chaos':
+      case 'wf_uh_choice_feast':
+      case 'wf_uh_choice_blue': {
+        const outcome = action.endsWith('chaos')
+          ? 'chaos_fun'
+          : action.endsWith('feast')
+          ? 'surprising_feast'
+          : 'blue_saved_dinner';
+        this.flags.wfUndyneHouseVisited = true;
+        this.flags.wfUndyneHouseActivityDone = true;
+        this.flags.wfUndyneHouseOutcome = outcome;
+        const delta = computeUndyneHouseBondDelta(this.flags, outcome);
+        if (delta > 0) {
+          this.flags.blueUndyneBond += delta;
+          this.flags.wfUndyneHouseBondGranted = true;
+        }
+        audio.playSpare();
+        this.rooms = buildAllRooms(this.flags);
+        this.emitSnapshot();
+        break;
+      }
+      case 'wf_uh_mark_bedroom':
+        this.flags.wfUndyneHouseBedroomSeen = true;
+        break;
     }
   }
 
@@ -6932,8 +7123,17 @@ export class ShatteredtaleEngine {
             return;
           } else if (action === 'mad_dummy_complete') {
             this.flags.madDummyDone = true;
+          } else if (action === 'wf_shyren_special_battle_complete') {
+            this.flags.wfShyrenSpecialDone = true;
+            if (this.flags.wfShyrenOutcome === 'none') {
+              this.flags.wfShyrenOutcome = 'spared';
+            }
+            this.rooms = buildAllRooms(this.flags);
           } else if (action === 'undyne_boss_complete') {
             this.flags.undyneBossDone = true;
+            if (isUndyneHouseUnlocked(this.flags)) {
+              this.flags.wfUndyneHouseUnlocked = true;
+            }
             this.rooms = buildAllRooms(this.flags);
             this.showPostUndyneDialogue();
             return;

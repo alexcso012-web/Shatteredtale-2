@@ -1214,6 +1214,8 @@ export const ROOM_MUSIC_OVERRIDES: Partial<Record<string, Exclude<MusicTrack, 'n
   snowdin_inn: 'snowdin_inn',
   snowdin_brothers_house: 'brothers_house',
   snowdin_undyne_house: 'undyne_house',
+  waterfall_undyne_house: 'undyne_house',
+  waterfall_chase_ravine: 'undyne_chase',
   waterfall_temmie_village: 'temmie_village',
   mtt_resort_lobby: 'mtt_resort',
   mtt_resort_alley: 'mtt_resort',

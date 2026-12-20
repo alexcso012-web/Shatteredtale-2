@@ -1,0 +1,243 @@
+================================================================================
+SHATTEREDTALE V3.4 — RELATÓRIO DA EXPANSÃO COMPLETA DE WATERFALL
+================================================================================
+Data: 2026-12-19
+Fonte de verdade utilizada: repositório atual (src/, já contendo V3.1 Ruínas,
+  V3.2 Snowdin e V3.3 Batalhas de Zack). Observação honesta: o arquivo
+  "Shatteredtale V2.3 Test 200 (6).html" não estava presente no diretório de
+  trabalho; toda a auditoria e implementação partiram diretamente do código-
+  fonte real em src/ preservando integralmente tudo o que já funcionava.
+
+Arquivos de saída entregues:
+  - Shatteredtale V3.4.html (compilação standalone single-file)
+  - Shatteredtale V3.4.zip  (pacote executável completo do projeto)
+  - Relatorio V3.4.txt     (este relatório)
+
+--------------------------------------------------------------------------------
+1. RESUMO DAS EXPANSÕES IMPLEMENTADAS
+--------------------------------------------------------------------------------
+Foram implementadas as 11 expansões solicitadas para Waterfall:
+  1. Encontro especial de Shyren com mecânica musical de confiança, harmonia
+     e participação de Napstablook + referências a Mettaton, além de filtro para
+     impedir repetição como encontro aleatório após concluído.
+  2. Travessia pelo rio subterrâneo com escolha de três canais, correnteza e
+     desvio opcional com descoberta.
+  3. Labirinto dos cogumelos luminosos com lanternas bioluminescentes interativas
+     que revelam um atalho opcional para a Vila da Temmie (sem bloquear o
+     acesso clássico pelas cavernas).
+  4. Câmara secreta atrás da cachoeira principal, opcional, com ambientação
+     própria, comentário de Chara e recompensa distinta do Tutu Empoeirado.
+  5. Arquivo das inscrições antigas distribuído em 6 fragmentos pela região,
+     abordando a guerra, o Símbolo Delta, a história dos monstros, a barreira,
+     a vida antes do confinamento e o impacto histórico.
+  6. Desfiladeiro da perseguição expandido de Undyne integrado entre a Câmara
+     dos Cristais e a Ponte do Silêncio, com juncos de esconderijo, rochas,
+     reações de Kid Monster e momento sutil de Blue & Undyne na Pacifista.
+  7. Desenvolvimento contínuo de Kid Monster em diálogos e consequências de
+     rota, preservando e integrando o evento do precipício existente.
+  8. Blook Acres e Fazenda de Caracóis com área residencial comunitária,
+     correio fantasmagórico, vizinhos, minijogo de corrida de caracóis com
+     recompensa proporcional e evacuação coerente na Genocida.
+  9. Sistema de memórias condicionais das Flores Ecoantes distribuídas pela
+     região (5 memórias interligadas, respeitando cronologia e privacidade dos
+     personagens).
+ 10. Consequências ambientais e de diálogo persistentes nas três rotas
+     (Pacifista, Neutra real baseada em registros individuais e Genocida).
+ 11. Relocalização da Casa de Undyne de Snowdin para Blook Acres (Waterfall),
+     transformando a sala antiga de Snowdin exclusivamente no Posto de Treino
+     da Guarda Real (sem residência duplicada), com primeira visita única
+     acompanhada por Blue e Zack e desafio culinário/doméstico interativo.
+
+--------------------------------------------------------------------------------
+2. NOVAS SALAS ADICIONADAS (8 SALAS — TOTAL DO JOGO: 123 SALAS)
+--------------------------------------------------------------------------------
+  - waterfall_shyren_stage     (Palco do Eco — Shyren)
+  - waterfall_river_crossing   (Travessia do Rio Subterrâneo)
+  - waterfall_mushroom_maze    (Labirinto dos Cogumelos Luminosos)
+  - waterfall_secret_chamber   (Câmara Atrás da Cachoeira)
+  - waterfall_chase_ravine     (Desfiladeiro da Perseguição — Undyne)
+  - waterfall_blook_acres      (Blook Acres — Alameda Residencial)
+  - waterfall_snail_farm       (Fazenda de Caracóis)
+  - waterfall_undyne_house     (Casa de Undyne — Blook Acres)
+
+--------------------------------------------------------------------------------
+3. SALAS MODIFICADAS
+--------------------------------------------------------------------------------
+  - waterfall_entry            (acesso discreto à câmara atrás da cachoeira)
+  - waterfall_caverns          (conexão ao labirinto + placa de inscrição)
+  - waterfall_temmie_village   (retorno do atalho opcional do labirinto)
+  - waterfall_bridge_seeds     (doca para travessia do rio + placa de inscrição)
+  - waterfall_echo_grotto      (acesso ao Palco do Eco da Shyren)
+  - waterfall_crystal_puzzle   (saída leste integrada ao Desfiladeiro da Perseguição)
+  - waterfall_quiet_bridge     (entrada oeste vinda do desfiladeiro + placa)
+  - waterfall_undyne_peak      (placa final do arquivo das inscrições)
+  - waterfall_garbage_shore    (passagem sul-leste para Blook Acres)
+  - waterfall_napsta_house     (saída sul conectada a Blook Acres)
+  - snowdin_undyne_house       (convertida para "Posto de Treino da Guarda — Snowdin",
+                                sem objetos domésticos duplicados e com quadro
+                                avisando que a residência fica em Blook Acres)
+
+--------------------------------------------------------------------------------
+4. NOVOS PERSONAGENS, INTERAÇÕES E EVENTOS
+--------------------------------------------------------------------------------
+  - Shyren no Palco do Eco (encontro especial + versão pós-recital + participação
+    de Napstablook quando harmonizado).
+  - Barqueiro / balsa da travessia do rio (3 canais com feedback distinto).
+  - Vizinho de Blook Acres e Criador da Fazenda de Caracóis.
+  - Blue e Zack escoltando Frisk em Blook Acres e participando ativamente da
+    primeira visita e do desafio de cozinha dentro da Casa de Undyne.
+  - Quadro informativo no Posto de Treino de Snowdin.
+
+--------------------------------------------------------------------------------
+5. MECÂNICAS IMPLEMENTADAS
+--------------------------------------------------------------------------------
+  - Confiança e harmonia musical no encontro especial de Shyren (createShyrenSpecialState
+    / applyShyrenSpecialAct) + deduplicação do encontro aleatório.
+  - Navegação por 3 canais na balsa do rio subterrâneo.
+  - Pulso de lanternas bioluminescentes por máscara de bits no labirinto.
+  - Corrida de caracóis interativa com 3 abordagens e recompensa de ouro + item.
+  - Rastreamento por máscara de bits das 6 inscrições antigas e 5 memórias ecoantes.
+  - Bloqueio estrito da Casa de Undyne com base nas condições reais de amizade e rota.
+
+--------------------------------------------------------------------------------
+6. NOVOS PUZZLES (SEM REVELAR SOLUÇÕES)
+--------------------------------------------------------------------------------
+  - Labirinto dos cogumelos luminosos (ativação baseada em pistas ambientais
+    para abrir o atalho opcional à Vila da Temmie).
+  - Descoberta opcional da câmara escondida atrás da cachoeira principal.
+  - Escolha de rota e observação de correnteza na travessia pelo rio.
+  (Observação: seguindo a regra do relatório, as soluções exatas dos segredos e
+  puzzles opcionais não são divulgadas neste documento.)
+
+--------------------------------------------------------------------------------
+7. NOVOS ITENS E RECOMPENSAS (SEM DUPLICAR TUTU EMPOEIRADO)
+--------------------------------------------------------------------------------
+  - river_pearl   (Pérola do Rio, +20 HP)           — descoberta no rio
+  - echo_tea      (Chá do Eco, +28 HP)              — câmara secreta
+  - snail_pie_bit (Mini Torta de Caracol, +26 HP)   — prêmio da fazenda
+  - shyren_ticket (Bilhete do Recital, +18 HP)      — encontro de Shyren
+  (old_tutu permanece preservado em waterfall_garbage_shore.)
+
+--------------------------------------------------------------------------------
+8. ALTERAÇÕES NAS ROTAS
+--------------------------------------------------------------------------------
+  - Pacifista: comunidade viva em Blook Acres, encontro harmonioso de Shyren,
+    momentos sutis de Blue & Undyne na perseguição e desbloqueio total da Casa
+    de Undyne com primeira visita conduzida por Blue e Zack.
+  - Neutra: avalia killsCount, zackOutcome, kidCliffSaved e blueUndyneBond reais;
+    não libera a Casa de Undyne automaticamente em rotas hostis ou se Zack/Undyne
+    tiverem morrido.
+  - Genocida: Blook Acres e Fazenda de Caracóis evacuadas, Shyren reage ao medo
+    (fuga em silêncio ou batalha), Casa de Undyne trancada e inacessível,
+    nenhum evento alegre ou cena de amizade iniciado.
+
+--------------------------------------------------------------------------------
+9. FUNCIONAMENTO DA CASA DE UNDYNE (BLOOK ACRES)
+--------------------------------------------------------------------------------
+  - Multi-zona em grid 28x18: sala principal, cozinha, área de refeições e
+    quarto de Undyne com objetos examináveis e descrições próprias.
+  - Desbloqueada apenas quando isUndyneHouseUnlocked(flags) é verdadeiro
+    (nunca na Genocida nem com Undyne/Zack mortos).
+  - A antiga sala em Snowdin funciona exclusivamente como Posto de Treino da
+    Guarda Real (preservando o treino de Snowdin V3.2 sem duplicar a residência).
+
+--------------------------------------------------------------------------------
+10. EVENTO DE PRIMEIRA VISITA: BLUE, ZACK E UNDYNE
+--------------------------------------------------------------------------------
+  - Blue e Zack aguardam em Blook Acres quando a casa é desbloqueada e conduzem
+    Frisk na primeira visita (wf_undyne_house_invite -> wf_undyne_house_first_visit).
+  - Premissa original com humor de irmãos, familiaridade antiga, participação
+    ativa de Zack e evolução sutil/natural da química entre Blue e Undyne.
+  - Desafio culinário interativo com 3 escolhas que definem o desfecho
+    (chaos_fun, surprising_feast ou blue_saved_dinner).
+  - Persistência de evento único: wfUndyneHouseVisited e
+    wfUndyneHouseActivityDone impedem repetição; blueUndyneBond recebe +1 uma
+    única vez (controlado por wfUndyneHouseBondGranted).
+
+--------------------------------------------------------------------------------
+11. ALTERAÇÕES DE VARIÁVEIS E SALVAMENTO
+--------------------------------------------------------------------------------
+Novas flags em StoryFlags (types.ts e constants.ts), todas compatíveis com
+serialização JSON de salvamento local:
+  wfShyrenSpecialDone, wfShyrenOutcome, wfShyrenConfidence,
+  wfRiverVisited, wfRiverCrossed, wfRiverSecretFound, wfRiverPearlTaken, wfRiverBoatLane,
+  wfMazeVisited, wfMazeLitMask, wfMazeSolved, wfTemmieShortcutFound,
+  wfSecretChamberFound, wfSecretTeaTaken, wfInscriptionsReadMask,
+  wfChaseRavineDone, wfChaseHidesUsed, wfChaseRockDodged, wfChaseBlueMomentSeen,
+  wfBlookAcresVisited, wfSnailFarmVisited, wfSnailRaceWins, wfSnailPrizeTaken,
+  wfEchoMemoriesReadMask,
+  wfUndyneHouseUnlocked, wfUndyneHouseVisited, wfUndyneHouseActivityDone,
+  wfUndyneHouseOutcome, wfUndyneHouseBondGranted, wfUndyneHouseBedroomSeen.
+
+--------------------------------------------------------------------------------
+12. TESTES EXECUTADOS & 13. RESULTADOS (SEPARAÇÃO HONESTA)
+--------------------------------------------------------------------------------
+A. Inspeção estática:
+   - Revisão de tipos, referências a snowdin_undyne_house, portas bidirecionais,
+     spawns, itens, retratos (PortraitId) e hashes SHA-256 dos arquivos
+     protegidos. Nenhum segredo ou chave foi adicionado; metadata.json intacto.
+
+B. Testes automatizados executados nesta sessão:
+   - Suíte completa: `npx tsx --test src/game/*.test.ts src/game/maps/*.test.ts`
+     Resultado: 140/140 testes APROVADOS (0 falhas, 0 ignorados, 12,91 s).
+       * Todos os testes prévios (Ruínas V3.1, Snowdin V3.2, Zack V3.3,
+         combate, fairness de Blue Genocida, mapas e auditorias).
+       * 6 novos testes dedicados em `src/game/waterfallV34.test.ts` cobrindo
+         as 8 novas salas/portas/spawns, Shyren nas 3 rotas + filtro aleatório,
+         rio/labirinto/câmara secreta/itens únicos, fazenda de caracóis e
+         inscrições/memórias, migração e gating da Casa de Undyne + visita de
+         Blue e Zack, reações da Chara e roundtrip de save JSON.
+   - Checagem de tipos (`lint_applet` / `tsc --noEmit`): 0 erros.
+   - Compilação (`compile_applet` / Vite build): sucesso.
+   - Compilação standalone (`node build-standalone.mjs`): `Shatteredtale V3.4.html`
+     gerado com `<title>Shatteredtale V3.4 — Expansão de Waterfall</title>`.
+
+C. Execução real no navegador (browser automation):
+   - NÃO executada diretamente nesta sessão em ambiente headless.
+
+D. Playtest manual por humano:
+   - NÃO realizado nesta sessão.
+
+--------------------------------------------------------------------------------
+14. PROBLEMAS ENCONTRADOS E CORRIGIDOS
+--------------------------------------------------------------------------------
+  1. Retratos inválidos em waterfallV34Dialogues.ts substituídos por PortraitId
+     válidos (blue_smirk, blue_calm, blue_flustered, undyne_confident, zack_proud).
+  2. Spawn de retorno de waterfall_secret_chamber -> waterfall_entry caía em
+     tile sólido de cachoeira (84, 96); movido para área caminhável (120, 112).
+  3. Placa interna no Posto de Treino de Snowdin usava sprite externo 'sign';
+     substituída por 'bulletin_board' (detectado pelo teste de refinamento).
+  4. Contagens fixas de salas nos testes existentes atualizadas para refletir as
+     8 novas salas de Waterfall (115 -> 123 em ruinsMaps.test.ts; 113 -> 121 em
+     refinementFixes.test.ts).
+
+--------------------------------------------------------------------------------
+15. PROBLEMAS NÃO RESOLVIDOS / LIMITAÇÕES CONHECIDAS
+--------------------------------------------------------------------------------
+  - O arquivo-base histórico "Shatteredtale V2.3 Test 200 (6).html" não estava
+    disponível no workspace; a V3.4 foi aplicada sobre a base atual V3.3 em src/.
+  - Validação visual/áudio/touch em navegador real e playtest manual de ritmo e
+    conforto nas novas salas ainda são recomendados.
+
+--------------------------------------------------------------------------------
+16. CONFIRMAÇÃO DE PRESERVAÇÃO DAS DEMAIS REGIÕES E BATALHAS
+--------------------------------------------------------------------------------
+Arquivos protegidos verificados por SHA-256 (100% intactos):
+  - src/game/blueBattle.ts
+      81b6450f1eae66f98dd7cdf493eb6c750cb04fe0827d1a1cb750523ea0b45708
+  - src/game/blueFairness.test.ts
+      8c175e3d2fe34954fac9b400d1c537c17f4601e385605792eae5e0d795829e10
+  - src/game/data/newHomeDialogues.ts
+      5414ca0caf7646c32419832b3e517881db808926e341f14f0e47509660ab270c
+  - src/game/arsenal.ts
+      b7b9e78c5f99767b080ebea3c6978f4cc845887f1168418675012eeb75322811
+  - src/game/difficulty.ts
+      73a1341b8f97c88bb9b36523096569bd5d7a3646c1182bfa98c40522cfaf2376
+
+Também permanecem preservados: Blue Last Breath.html, src/game/zackBattleV33.ts,
+todas as batalhas de Ruínas/Snowdin/Waterfall/Hotland/New Home, o treino de
+Snowdin V3.2, a expansão das Ruínas V3.1 e o arquivo metadata.json.
+
+================================================================================
+Fim do Relatório — Shatteredtale V3.4
+================================================================================

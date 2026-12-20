@@ -1,4 +1,5 @@
 import { RoomDef, RoomId, StoryFlags, TileType } from '../types';
+import { buildWaterfallV34Rooms } from './waterfallV34Maps';
 
 function makeGrid(w: number, h: number, fill: TileType = 21, border: TileType = 22): TileType[][] {
   const grid: TileType[][] = [];
@@ -472,6 +473,16 @@ export function buildWaterfallRooms(flags: StoryFlags): Partial<Record<RoomId, R
           spawnY: 112,
           spawnFacing: 'right',
         },
+        {
+          x: 34,
+          y: 44,
+          w: 50,
+          h: 32,
+          targetRoom: 'waterfall_secret_chamber',
+          spawnX: 152,
+          spawnY: 176,
+          spawnFacing: 'up',
+        },
       ],
       objects: [
         {
@@ -588,6 +599,16 @@ export function buildWaterfallRooms(flags: StoryFlags): Partial<Record<RoomId, R
           spawnY: 36,
           spawnFacing: 'down',
         },
+        {
+          x: 328,
+          y: 238,
+          w: 56,
+          h: 18,
+          targetRoom: 'waterfall_mushroom_maze',
+          spawnX: 28,
+          spawnY: 112,
+          spawnFacing: 'right',
+        },
       ],
       objects: [
         {
@@ -630,6 +651,16 @@ export function buildWaterfallRooms(flags: StoryFlags): Partial<Record<RoomId, R
           solid: true,
           sprite: 'sign',
           onInteractId: 'sign_wf_history',
+        },
+        {
+          id: 'wf_inscription_war_obj',
+          x: 84,
+          y: 76,
+          w: 18,
+          h: 18,
+          solid: true,
+          sprite: 'war_plaque',
+          onInteractId: 'wf_inscription_war',
         },
       ],
       triggers: [
@@ -725,6 +756,16 @@ export function buildWaterfallRooms(flags: StoryFlags): Partial<Record<RoomId, R
           targetRoom: 'waterfall_caverns',
           spawnX: 200,
           spawnY: 32,
+          spawnFacing: 'down',
+        },
+        {
+          x: 260,
+          y: 238,
+          w: 56,
+          h: 18,
+          targetRoom: 'waterfall_mushroom_maze',
+          spawnX: 200,
+          spawnY: 36,
           spawnFacing: 'down',
         },
       ],
@@ -874,6 +915,16 @@ export function buildWaterfallRooms(flags: StoryFlags): Partial<Record<RoomId, R
           requiredFlag: 'seedPuzzleSolved',
           lockedMessage: 'O abismo de água bloqueia a passagem. Plante as 4 sementes-ponte na margem!',
         },
+        {
+          x: 96,
+          y: 0,
+          w: 56,
+          h: 18,
+          targetRoom: 'waterfall_river_crossing',
+          spawnX: 200,
+          spawnY: 206,
+          spawnFacing: 'up',
+        },
       ],
       objects: [
         {
@@ -939,6 +990,16 @@ export function buildWaterfallRooms(flags: StoryFlags): Partial<Record<RoomId, R
           solid: true,
           sprite: 'echo_flower',
           onInteractId: 'echo_seeds_flower',
+        },
+        {
+          id: 'wf_inscription_delta_obj',
+          x: 152,
+          y: 44,
+          w: 18,
+          h: 18,
+          solid: true,
+          sprite: 'war_plaque',
+          onInteractId: 'wf_inscription_delta',
         },
       ],
       triggers: [],
@@ -1447,6 +1508,16 @@ export function buildWaterfallRooms(flags: StoryFlags): Partial<Record<RoomId, R
           spawnY: 100,
           spawnFacing: 'right',
         },
+        {
+          x: 366,
+          y: 168,
+          w: 18,
+          h: 56,
+          targetRoom: 'waterfall_blook_acres',
+          spawnX: 28,
+          spawnY: 148,
+          spawnFacing: 'right',
+        },
       ],
       objects: [
         {
@@ -1542,7 +1613,7 @@ export function buildWaterfallRooms(flags: StoryFlags): Partial<Record<RoomId, R
           y: 96,
           w: 18,
           h: 64,
-          targetRoom: 'waterfall_quiet_bridge',
+          targetRoom: 'waterfall_chase_ravine',
           spawnX: 28,
           spawnY: 112,
           spawnFacing: 'right',
@@ -1609,8 +1680,8 @@ export function buildWaterfallRooms(flags: StoryFlags): Partial<Record<RoomId, R
           y: 96,
           w: 18,
           h: 64,
-          targetRoom: 'waterfall_crystal_puzzle',
-          spawnX: 366,
+          targetRoom: 'waterfall_chase_ravine',
+          spawnX: 396,
           spawnY: 112,
           spawnFacing: 'left',
         },
@@ -1636,6 +1707,16 @@ export function buildWaterfallRooms(flags: StoryFlags): Partial<Record<RoomId, R
           sprite: 'undyne_npc',
           hiddenIfFlag: 'kidCliffEventDone',
           onInteractId: 'kid_cliff_event',
+        },
+        {
+          id: 'wf_inscription_before_obj',
+          x: 96,
+          y: 102,
+          w: 18,
+          h: 18,
+          solid: true,
+          sprite: 'war_plaque',
+          onInteractId: 'wf_inscription_before',
         },
       ],
       triggers: [
@@ -1714,6 +1795,16 @@ export function buildWaterfallRooms(flags: StoryFlags): Partial<Record<RoomId, R
           sprite: 'undyne_npc',
           shownIfFlag: 'undyneSparedPost',
           onInteractId: 'talk_undyne_post_battle',
+        },
+        {
+          id: 'wf_inscription_aftermath_obj',
+          x: 340,
+          y: 152,
+          w: 18,
+          h: 18,
+          solid: true,
+          sprite: 'war_plaque',
+          onInteractId: 'wf_inscription_aftermath',
         },
       ],
       triggers: [
@@ -1831,6 +1922,16 @@ export function buildWaterfallRooms(flags: StoryFlags): Partial<Record<RoomId, R
           spawnY: 88,
           spawnFacing: 'right',
         },
+        {
+          x: 0,
+          y: 96,
+          w: 18,
+          h: 64,
+          targetRoom: 'waterfall_shyren_stage',
+          spawnX: 300,
+          spawnY: 112,
+          spawnFacing: 'left',
+        },
       ],
       objects: [
         {
@@ -1897,6 +1998,16 @@ export function buildWaterfallRooms(flags: StoryFlags): Partial<Record<RoomId, R
           spawnY: 112,
           spawnFacing: 'left',
         },
+        {
+          x: 128,
+          y: 206,
+          w: 64,
+          h: 18,
+          targetRoom: 'waterfall_blook_acres',
+          spawnX: 104,
+          spawnY: 36,
+          spawnFacing: 'down',
+        },
       ],
       objects: [
         {
@@ -1952,5 +2063,6 @@ export function buildWaterfallRooms(flags: StoryFlags): Partial<Record<RoomId, R
       ],
       triggers: [],
     },
+    ...buildWaterfallV34Rooms(flags),
   };
 }

@@ -88,6 +88,14 @@ export type RoomId =
   | 'waterfall_quiet_bridge'
   | 'waterfall_undyne_peak'
   | 'waterfall_hotland_gate'
+  | 'waterfall_shyren_stage'
+  | 'waterfall_river_crossing'
+  | 'waterfall_mushroom_maze'
+  | 'waterfall_secret_chamber'
+  | 'waterfall_chase_ravine'
+  | 'waterfall_blook_acres'
+  | 'waterfall_snail_farm'
+  | 'waterfall_undyne_house'
   | 'hotland_entry'
   | 'hotland_lab'
   | 'hotland_lab_annex'
@@ -462,6 +470,37 @@ export interface StoryFlags {
   waterfallKillsCount: number;
   waterfallSparesCount: number;
   blueUndyneBond: number;
+  // V3.4 Waterfall complete expansion flags
+  wfShyrenSpecialDone: boolean;
+  wfShyrenOutcome: 'none' | 'harmonized' | 'spared' | 'fled' | 'killed';
+  wfShyrenConfidence: number;
+  wfRiverVisited: boolean;
+  wfRiverCrossed: boolean;
+  wfRiverSecretFound: boolean;
+  wfRiverPearlTaken: boolean;
+  wfRiverBoatLane: number;
+  wfMazeVisited: boolean;
+  wfMazeLitMask: number;
+  wfMazeSolved: boolean;
+  wfTemmieShortcutFound: boolean;
+  wfSecretChamberFound: boolean;
+  wfSecretTeaTaken: boolean;
+  wfInscriptionsReadMask: number;
+  wfChaseRavineDone: boolean;
+  wfChaseHidesUsed: number;
+  wfChaseRockDodged: boolean;
+  wfChaseBlueMomentSeen: boolean;
+  wfBlookAcresVisited: boolean;
+  wfSnailFarmVisited: boolean;
+  wfSnailRaceWins: number;
+  wfSnailPrizeTaken: boolean;
+  wfEchoMemoriesReadMask: number;
+  wfUndyneHouseUnlocked: boolean;
+  wfUndyneHouseVisited: boolean;
+  wfUndyneHouseActivityDone: boolean;
+  wfUndyneHouseOutcome: 'none' | 'chaos_fun' | 'surprising_feast' | 'blue_saved_dinner';
+  wfUndyneHouseBondGranted: boolean;
+  wfUndyneHouseBedroomSeen: boolean;
   // Act 4: Hotland & CORE flags
   hotlandEntered: boolean;
   alphysLabVisited: boolean;

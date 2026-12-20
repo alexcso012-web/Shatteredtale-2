@@ -311,8 +311,28 @@ export function getCharaComment(
   } else if (roomId === 'snowdin_undyne_house') {
     pool.push(
       metUndyne
-        ? { text: '* Uma casa inteira dedicada a lanças e panelas em risco de incêndio. Clássico.', portrait: 'chara_amused' }
-        : { text: '* Alguém aqui claramente treina demais dentro de casa. Olha essas marcas na parede.', portrait: 'chara_neutral' }
+        ? { text: '* Só o posto de treino da Guarda em Snowdin. A casa de verdade dela fica em Blook Acres, perto da água.', portrait: 'chara_neutral' }
+        : { text: '* Um posto cheio de marcas de lança e zero panelas. Claramente é só pra treino.', portrait: 'chara_neutral' }
+    );
+  } else if (roomId === 'waterfall_shyren_stage') {
+    pool.push({ text: '* Acústica de caverna. Se alguém cantar direito aqui, até a pedra presta atenção.', portrait: 'chara_neutral' });
+  } else if (roomId === 'waterfall_river_crossing') {
+    pool.push({ text: '* Água corrente e uma balsa de madeira. Relaxa... só não cai da borda.', portrait: 'chara_amused' });
+  } else if (roomId === 'waterfall_mushroom_maze') {
+    pool.push({ text: '* Cogumelos que ligam quando você toca. Pelo menos dá pra enxergar o próprio pé.', portrait: 'chara_neutral' });
+  } else if (roomId === 'waterfall_secret_chamber') {
+    pool.push({ text: '* ...Você realmente foi parar atrás da cachoeira. Admiro quem procura onde ninguém olha.', portrait: 'chara_amused' });
+  } else if (roomId === 'waterfall_chase_ravine') {
+    pool.push({ text: '* Um desfiladeiro estreito e lanças no ar. Excelente lugar pra não tropeçar.', portrait: 'chara_cold' });
+  } else if (roomId === 'waterfall_blook_acres') {
+    pool.push({ text: '* Um bairro calmo demais no fundo da caverna. Quase dá vontade de ficar quieto.', portrait: 'chara_neutral' });
+  } else if (roomId === 'waterfall_snail_farm') {
+    pool.push({ text: '* Corrida de caracóis. A emoção mais lenta de todo o Subsolo.', portrait: 'chara_amused' });
+  } else if (roomId === 'waterfall_undyne_house') {
+    pool.push(
+      metUndyne
+        ? { text: '* A casa de verdade da Undyne. Metade quartel da Guarda, metade cozinha prestes a virar lenda urbana.', portrait: 'chara_amused' }
+        : { text: '* Casa com cheiro de ferro, macarrão queimado e gente determinada.', portrait: 'chara_neutral' }
     );
   } else if (roomId === 'waterfall_echo_grotto') {
     pool.push({ text: '* Esses cristais repetem até o silêncio. Cuidado com o que sussurra por aqui.', portrait: 'chara_neutral' });

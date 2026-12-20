@@ -1,7 +1,10 @@
 import { getKilledKeyCharacters, getSparedKeyCharacters, getStoryRouteTone, isFerryDestinationUnlocked } from '../rules';
 import { DialogueLine, StoryFlags } from '../types';
+import { getWaterfallV34Dialogue } from './waterfallV34Dialogues';
 
 export function getWaterfallEventDialogue(eventId: string, flags: StoryFlags): DialogueLine[] | null {
+  const v34 = getWaterfallV34Dialogue(eventId, flags);
+  if (v34) return v34;
   const routeTone = getStoryRouteTone(flags);
   const seen = Number(flags[`seen_${eventId}`] ?? 0);
   switch (eventId) {

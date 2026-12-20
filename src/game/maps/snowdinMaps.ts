@@ -1521,7 +1521,7 @@ export function buildSnowdinRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
 
     snowdin_undyne_house: {
       id: 'snowdin_undyne_house',
-      name: 'Casa de Undyne — Posto de Treino',
+      name: 'Posto de Treino da Guarda — Snowdin',
       width: 24,
       height: 16,
       tiles: undyneHouseGrid,
@@ -1560,26 +1560,16 @@ export function buildSnowdinRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
           onInteractId: 'inspect_undyne_spear_rack',
         },
         {
-          id: 'undyne_house_pot',
-          x: 292,
-          y: 48,
-          w: 22,
-          h: 22,
-          solid: true,
-          sprite: 'counter',
-          onInteractId: 'inspect_undyne_cooking_pot',
-        },
-        {
-          id: 'undyne_house_photo',
-          x: 240,
-          y: 34,
-          w: 18,
+          id: 'snowdin_guard_post_notice',
+          x: 268,
+          y: 46,
+          w: 16,
           h: 16,
           solid: true,
-          sprite: 'wall_photo',
-          onInteractId: 'inspect_undyne_brothers_photo',
+          sprite: 'bulletin_board',
+          onInteractId: 'inspect_snowdin_guard_post_notice',
         },
-        ...(flags.undyneOutcome === 'spared' && getStoryRouteTone(flags) !== 'genocide'
+        ...(canUnlockSnowdinTraining(flags)
           ? [
               {
                 id: 'undyne_house_npc',
@@ -1591,10 +1581,6 @@ export function buildSnowdinRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
                 sprite: 'undyne_npc' as const,
                 onInteractId: 'talk_undyne_house',
               },
-            ]
-          : []),
-        ...(canUnlockSnowdinTraining(flags)
-          ? [
               {
                 id: 'blue_training_npc',
                 x: 140,
