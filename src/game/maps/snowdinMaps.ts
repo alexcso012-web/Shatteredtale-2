@@ -1338,7 +1338,7 @@ export function buildSnowdinRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
                 w: 18,
                 h: 20,
                 solid: true,
-                sprite: 'snowdin_villager_npc' as const,
+                sprite: 'town_bear' as const,
                 onInteractId: 'grillbys_pair_a',
               },
               {

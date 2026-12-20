@@ -1940,7 +1940,8 @@ export class ShatteredtaleEngine {
       (this.mode === 'battle' &&
         this.battle?.subPhase !== 'dodge' &&
         this.battle?.subPhase !== 'show_cooking' &&
-        this.battle?.subPhase !== 'show_news');
+        this.battle?.subPhase !== 'show_news' &&
+        this.battle?.subPhase !== 'show_musical');
     if (!inNavScreen || !this.navHoldDir || !this.heldKeys.has(this.navHoldDir)) {
       return;
     }
@@ -2195,6 +2196,12 @@ export class ShatteredtaleEngine {
         audio.playMoveCursor();
       } else if (this.consumePress('down')) {
         this.hlArtCanvas.cursorY = Math.min(5, this.hlArtCanvas.cursorY + 1);
+        audio.playMoveCursor();
+      } else if (this.consumePress('menu')) {
+        this.hlArtCanvas = {
+          ...this.hlArtCanvas,
+          colorIdx: (this.hlArtCanvas.colorIdx + 1) % ART_PALETTE.length,
+        };
         audio.playMoveCursor();
       } else if (this.consumePress('confirm')) {
         this.hlArtCanvas = paintArtCell(this.hlArtCanvas, this.hlArtCanvas.cursorX, this.hlArtCanvas.cursorY);
@@ -2648,9 +2655,18 @@ export class ShatteredtaleEngine {
         const bdy = bty - this.hlBlueWalkY;
         const bdist = Math.hypot(bdx, bdy);
         if (bdist > 6) {
-          this.hlBlueWalkX += (bdx / bdist) * 68 * dt;
-          this.hlBlueWalkY += (bdy / bdist) * 68 * dt;
-          this.hlBlueWalkPhase += dt * 10;
+          const nextBX = this.hlBlueWalkX + (bdx / bdist) * 68 * dt;
+          const nextBY = this.hlBlueWalkY + (bdy / bdist) * 68 * dt;
+          let moved = false;
+          if (!checkCollisionAt(room, this.flags, nextBX + 2, this.hlBlueWalkY + 6, 12, 9)) {
+            this.hlBlueWalkX = nextBX;
+            moved = true;
+          }
+          if (!checkCollisionAt(room, this.flags, this.hlBlueWalkX + 2, nextBY + 6, 12, 9)) {
+            this.hlBlueWalkY = nextBY;
+            moved = true;
+          }
+          this.hlBlueWalkPhase = moved ? this.hlBlueWalkPhase + dt * 10 : 0;
           this.hlBlueWalkFacing =
             Math.abs(bdx) > Math.abs(bdy)
               ? bdx < 0 ? 'left' : 'right'
@@ -3165,6 +3181,9 @@ export class ShatteredtaleEngine {
       'hl_art_pick_bold',
       'hl_art_pick_abstract',
       'hl_save_market',
+      'hl_cookie_buy_menu',
+      'hl_cookie_topics_menu',
+      'hl_cookie_topics_menu_2',
       'hl_cookie_buy_choc',
       'hl_cookie_buy_cinnamon',
       'hl_cookie_buy_star',
@@ -3177,7 +3196,9 @@ export class ShatteredtaleEngine {
       'hl_cookie_topic_5',
       'hl_cookie_topic_6',
       'hl_blue_walk_accept',
+      'hl_blue_walk_go_grillbys',
       'hl_blue_walk_decline',
+      'hl_date_launch_selected_mg',
       'hl_research_unlock',
       'hl_research_cache',
       'hl_energy_node_0',
@@ -3527,55 +3548,6 @@ export class ShatteredtaleEngine {
           this.startDialogue([{ text: '* As folhas se acalmam... tente novamente na ordem: Norte → Leste → Sul → Centro.', voice: 'narrator' }]);
         }
         this.rooms = buildAllRooms(this.flags);
-        break;
-      }
-
-      case 'show_musical': {
-        if (!b.musicalState) break;
-        const prevPhase = b.musicalState.phase;
-        b.musicalState = stepMusicalShow(b.musicalState, dt);
-        b.ratings = b.musicalState.crowd;
-        if (b.musicalState.phase === 'input') {
-          if (this.consumePress('left')) {
-            b.musicalState.cursor = (b.musicalState.cursor + 3) % 4;
-            audio.playMoveCursor();
-          } else if (this.consumePress('right')) {
-            b.musicalState.cursor = (b.musicalState.cursor + 1) % 4;
-            audio.playMoveCursor();
-          } else if (this.consumePress('confirm')) {
-            const res = pressMusicalTile(b.musicalState, b.musicalState.cursor);
-            b.musicalState = res.state;
-            b.ratings = b.musicalState.crowd;
-            if (res.correct) audio.playConfirm();
-            else audio.playHurt();
-          }
-        }
-        if (prevPhase !== 'done' && b.musicalState.phase === 'done') {
-          const score = b.musicalState.score;
-          const tier = getMusicalTier(score, b.musicalState.mistakes);
-          this.flags.hlMusicalShowDone = true;
-          this.flags.hlMusicalShowScore = score;
-          this.flags.hlMusicalShowTier = tier;
-          this.battle = null;
-          this.rooms = buildAllRooms(this.flags);
-          this.mode = 'overworld';
-          this.updateRoomMusic();
-          audio.playSpare();
-          this.startDialogue([
-            {
-              speaker: 'Mettaton',
-              portrait: 'mettaton_ex',
-              voice: 'mettaton',
-              text:
-                tier === 'high'
-                  ? `* ESPETACULAR, QUERIDA! ${score} pontos! Os refletores mal aguentaram tanto brilho!`
-                  : tier === 'mid'
-                    ? `* Nada mal! ${score} pontos e a plateia saiu sorrindo!`
-                    : `* Oh, um show... memoravelmente excêntrico! ${score} pontos — a cortina do palco abriu!`,
-            },
-          ]);
-          return;
-        }
         break;
       }
       case 'step_leaf_east': {
@@ -4550,8 +4522,8 @@ export class ShatteredtaleEngine {
         this.flags['datePrepActivity'] = 'tea';
         this.flags.dateActivityChoice = 'tea_duel';
         this.flags.hlDateArrivalDone = true;
-        this.hlDateTea = createDateTeaState();
         audio.playConfirm();
+        this.startEventDialogue('hl_date_arrival_seq');
         break;
       case 'set_date_activity_spaghetti':
         this.flags['datePrepActivity'] = 'spaghetti';
@@ -4559,20 +4531,22 @@ export class ShatteredtaleEngine {
         this.flags.hlDateArrivalDone = true;
         this.surpriseOverlayKind = 'kitchen_burst';
         this.surpriseOverlayTimer = 0.8;
-        this.hlDatePasta = createDatePastaState();
         audio.playConfirm();
+        this.startEventDialogue('hl_date_arrival_seq');
         break;
       case 'set_date_activity_mettaton':
         this.flags['datePrepActivity'] = 'mettaton';
         this.flags.dateMettatonAssist = true;
         this.flags.hlDateArrivalDone = true;
-        this.hlDateMettaton = createDateMettatonState();
         audio.playConfirm();
+        this.startEventDialogue('hl_date_arrival_seq');
         break;
       case 'complete_blue_undyne_date':
-        this.flags.blueUndyneDateDone = true;
-        this.flags.blueUndyneBond += 3;
-        if (this.inventory.length < 8) this.inventory.push('starfait');
+        if (!this.flags.blueUndyneDateDone) {
+          this.flags.blueUndyneDateDone = true;
+          this.flags.blueUndyneBond += 3;
+          if (this.inventory.length < 8) this.inventory.push('starfait');
+        }
         audio.playSave();
         this.rooms = buildAllRooms(this.flags);
         this.emitSnapshot();
@@ -5700,12 +5674,27 @@ export class ShatteredtaleEngine {
       case 'hl_art_snack':
         if (!this.flags.hlArtPrizeTaken) {
           this.startDialogue([{ text: '* Complete uma pintura no cavalete primeiro para ganhar o lanche do clube!', voice: 'narrator' }]);
+        } else if (this.flags['hlArtSnackTaken']) {
+          this.startDialogue([{ text: '* A cesta de biscoitos já está vazia — mas o cheiro de canela ainda paira no estúdio.', voice: 'narrator' }]);
         } else if (this.inventory.length < 8) {
+          this.flags['hlArtSnackTaken'] = true;
           this.inventory.push('art_canvas_snack');
           audio.playHeal();
           this.emitSnapshot();
           this.startDialogue([{ text: '* Você pegou um Biscoito do Cavalete! (+26 HP)', voice: 'narrator' }]);
+        } else {
+          this.startDialogue([{ text: '* Sua mochila está cheia no momento.', voice: 'narrator' }]);
         }
+        break;
+      case 'hl_blue_cookie_talk':
+      case 'hl_cookie_buy_menu':
+      case 'hl_cookie_topics_menu':
+      case 'hl_cookie_topics_menu_2':
+        if (!isHotlandBlueCookieEligible(this.flags)) {
+          this.startDialogue([{ text: '* A banca não está aberta agora.', voice: 'narrator' }]);
+          break;
+        }
+        this.startEventDialogue(action);
         break;
       case 'hl_cookie_buy_choc':
       case 'hl_cookie_buy_cinnamon':
@@ -5735,6 +5724,11 @@ export class ShatteredtaleEngine {
             portrait: 'blue_smirk',
             voice: 'blue',
             text: `* Boa escolha! "${flavor.name}" — ${flavor.note}. Mais um passo pro Zack recuperar o armário!`,
+            choices: [
+              { label: 'Comprar outro', triggerAction: 'hl_cookie_buy_menu' },
+              { label: 'Conversar mais', triggerAction: 'hl_cookie_topics_menu' },
+              { label: 'Valeu, Blue!' },
+            ],
           },
         ]);
         break;
@@ -5766,9 +5760,25 @@ export class ShatteredtaleEngine {
             portrait: 'blue_smirk',
             voice: 'blue',
             text: '* Fechado! Eu conheço um atalho bem mais curto até o Grillby’s. Vem comigo!',
+            onCompleteAction: 'hl_blue_walk_go_grillbys',
           },
         ]);
+        break;
+      case 'hl_blue_walk_go_grillbys':
+        if (!this.flags.hlBlueWalkActive) break;
+        this.mode = 'overworld';
+        audio.playSpare();
         this.transitionToRoom('snowdin_grillbys', 164, 196, 'up');
+        break;
+      case 'hl_date_launch_selected_mg':
+        this.mode = 'overworld';
+        if (this.flags['datePrepActivity'] === 'spaghetti') {
+          this.hlDatePasta = createDatePastaState();
+        } else if (this.flags['datePrepActivity'] === 'mettaton') {
+          this.hlDateMettaton = createDateMettatonState();
+        } else {
+          this.hlDateTea = createDateTeaState();
+        }
         break;
       case 'hl_blue_walk_decline':
         this.flags.hlBlueWalkOffered = true;
@@ -5925,20 +5935,30 @@ export class ShatteredtaleEngine {
   }
 
   private finishDateMinigame(score: number, summary: string): void {
+    const alreadyDone = Boolean(this.flags.blueUndyneDateDone);
     this.flags.hlDateMgDone = true;
     if (score > Number(this.flags.hlDateMgScore ?? 0)) this.flags.hlDateMgScore = score;
     const tier = getDateMgTier(score);
     this.flags.hlDateMgTier = tier;
     this.flags.blueUndyneDateDone = true;
-    this.flags.blueUndyneBond += tier === 'great' ? 3 : 2;
+    if (!alreadyDone) {
+      this.flags.blueUndyneBond += tier === 'great' ? 3 : 2;
+      if (this.inventory.length < 8) this.inventory.push('starfait');
+    }
     audio.playSpare();
     this.rooms = buildAllRooms(this.flags);
     this.emitSnapshot();
+    const tierLine =
+      tier === 'great'
+        ? '* DESEMPENHO ESPETACULAR! Undyne e Blue não pararam de rir o desafio inteiro!'
+        : tier === 'fun'
+          ? '* Ótimo ritmo! A noite no terraço ficou bem mais leve!'
+          : '* Caótico do começo ao fim... mas exatamente do jeito deles!';
+    const emotionalScene = getEventDialogue('blue_undyne_date_scene', this.flags);
     this.startDialogue([
       { text: `* ${summary}`, voice: 'narrator' },
-      ...((this.flags.hlDateArrivalDone ? [] : [{ speaker: 'Alphys', portrait: 'alphys_blush' as const, voice: 'alphys' as const, text: '* A-ai meu Deus, deu tudo certo!' }])),
-      { speaker: 'Undyne', portrait: 'undyne_empathetic', voice: 'undyne', text: '* Hah! Não foi nada mal, humano! E valeu por não deixar tudo explodir!' },
-      { speaker: 'Blue', portrait: 'blue_calm', voice: 'blue', text: '* Nada explodiu de verdade. Pelo menos não perto do terraço. Boa noite, pessoal.' },
+      { text: tierLine, voice: 'narrator' },
+      ...emotionalScene,
     ]);
   }
 
@@ -8416,6 +8436,55 @@ export class ShatteredtaleEngine {
           this.updateRoomMusic();
           audio.playSpare();
           this.startEventDialogue('post_news_show_dialogue');
+          return;
+        }
+        break;
+      }
+
+      case 'show_musical': {
+        if (!b.musicalState) break;
+        const prevPhase = b.musicalState.phase;
+        b.musicalState = stepMusicalShow(b.musicalState, dt);
+        b.ratings = b.musicalState.crowd;
+        if (b.musicalState.phase === 'input') {
+          if (this.consumePress('left')) {
+            b.musicalState.cursor = (b.musicalState.cursor + 3) % 4;
+            audio.playMoveCursor();
+          } else if (this.consumePress('right')) {
+            b.musicalState.cursor = (b.musicalState.cursor + 1) % 4;
+            audio.playMoveCursor();
+          } else if (this.consumePress('confirm')) {
+            const res = pressMusicalTile(b.musicalState, b.musicalState.cursor);
+            b.musicalState = res.state;
+            b.ratings = b.musicalState.crowd;
+            if (res.correct) audio.playConfirm();
+            else audio.playHurt();
+          }
+        }
+        if (prevPhase !== 'done' && b.musicalState.phase === 'done') {
+          const score = b.musicalState.score;
+          const tier = getMusicalTier(score, b.musicalState.mistakes);
+          this.flags.hlMusicalShowDone = true;
+          this.flags.hlMusicalShowScore = score;
+          this.flags.hlMusicalShowTier = tier;
+          this.battle = null;
+          this.rooms = buildAllRooms(this.flags);
+          this.mode = 'overworld';
+          this.updateRoomMusic();
+          audio.playSpare();
+          this.startDialogue([
+            {
+              speaker: 'Mettaton',
+              portrait: 'mettaton_ex',
+              voice: 'mettaton',
+              text:
+                tier === 'high'
+                  ? `* ESPETACULAR, QUERIDA! ${score} pontos! Os refletores mal aguentaram tanto brilho!`
+                  : tier === 'mid'
+                    ? `* Nada mal! ${score} pontos e a plateia saiu sorrindo!`
+                    : `* Oh, um show... memoravelmente excêntrico! ${score} pontos — a cortina do palco abriu!`,
+            },
+          ]);
           return;
         }
         break;
@@ -11693,16 +11762,21 @@ export class ShatteredtaleEngine {
     };
     // Hotland V3.5 dynamic world overlays (inside camera space)
     if (this.roomId === 'hotland_foundry_platforms') {
+      const blink = Math.sin(this.totalTime * 14) > 0;
       for (let ty = 6; ty < 10; ty++) {
         for (const tx of [8, 9, 10, 15, 16, 17]) {
           const phase = getThermalPhase(this.totalTime, tx >= 14 ? 2.4 : 0);
           ctx.fillStyle =
             phase === 'safe'
-              ? 'rgba(72, 230, 152, 0.35)'
+              ? 'rgba(72, 230, 152, 0.36)'
               : phase === 'warn'
-                ? 'rgba(255, 198, 64, 0.55)'
-                : 'rgba(255, 68, 48, 0.72)';
+                ? blink ? 'rgba(255, 210, 72, 0.68)' : 'rgba(255, 168, 42, 0.42)'
+                : 'rgba(255, 62, 42, 0.78)';
           ctx.fillRect(tx * 16 + 1, ty * 16 + 1, 14, 14);
+          ctx.fillStyle =
+            phase === 'safe' ? '#9cffc9' : phase === 'warn' ? '#fff0a6' : '#ffd280';
+          ctx.fillRect(tx * 16 + 4, ty * 16 + 4, 2, 2);
+          ctx.fillRect(tx * 16 + 10, ty * 16 + 10, 2, 2);
         }
       }
     }
@@ -11738,15 +11812,26 @@ export class ShatteredtaleEngine {
       }
       ctx.restore();
     }
-    if (this.roomId === 'hotland_security_gauntlet' && !this.flags.hlSecuritySensorOff) {
+    if (this.roomId === 'hotland_security_gauntlet') {
       const lanes = [148, 228, 308];
       for (let i = 0; i < lanes.length; i++) {
-        if (isSecurityLaserActive(this.totalTime, i)) {
-          ctx.fillStyle = 'rgba(255, 58, 92, 0.78)';
-          ctx.fillRect(lanes[i] - 2, 48, 4, 160);
+        // Emitter hardware caps
+        ctx.fillStyle = '#3b3348';
+        ctx.fillRect(lanes[i] - 5, 42, 10, 7);
+        ctx.fillRect(lanes[i] - 5, 206, 10, 7);
+        const active = !this.flags.hlSecuritySensorOff && isSecurityLaserActive(this.totalTime, i);
+        ctx.fillStyle = this.flags.hlSecuritySensorOff ? '#48d994' : active ? '#ff3a5c' : '#ffca3a';
+        ctx.fillRect(lanes[i] - 2, 44, 4, 3);
+        ctx.fillRect(lanes[i] - 2, 208, 4, 3);
+        if (this.flags.hlSecuritySensorOff) continue;
+        if (active) {
+          ctx.fillStyle = 'rgba(255, 58, 92, 0.82)';
+          ctx.fillRect(lanes[i] - 2, 48, 4, 159);
+          ctx.fillStyle = 'rgba(255, 220, 230, 0.7)';
+          ctx.fillRect(lanes[i] - 1, 48, 2, 159);
         } else {
-          ctx.fillStyle = 'rgba(255, 196, 64, 0.25)';
-          ctx.fillRect(lanes[i] - 1, 48, 2, 160);
+          ctx.fillStyle = 'rgba(255, 196, 64, 0.28)';
+          ctx.fillRect(lanes[i] - 1, 48, 2, 159);
         }
       }
     }
@@ -12268,7 +12353,14 @@ export class ShatteredtaleEngine {
         ctx.strokeStyle = idx === cv.colorIdx ? '#ffffff' : '#3a2d44';
         ctx.lineWidth = idx === cv.colorIdx ? 2 : 1;
         ctx.strokeRect(206, 56 + idx * 18, 22, 14);
+        ctx.fillStyle = idx === 1 || idx === 3 ? '#1a1220' : '#ffffff';
+        ctx.font = 'bold 6px monospace';
+        ctx.fillText(idx === cv.colorIdx ? '●' : '·', 215, 65 + idx * 18);
       });
+      ctx.fillStyle = '#c8bedd';
+      ctx.font = '7px monospace';
+      ctx.fillText(`Pixels: ${cv.paintedCount}`, 236, 70);
+      ctx.fillText('[C] Cor', 236, 84);
       ctx.fillStyle = '#36c28f';
       ctx.fillRect(198, 168, 94, 22);
       ctx.fillStyle = '#0e1812';
@@ -12276,7 +12368,7 @@ export class ShatteredtaleEngine {
       ctx.fillText('CONCLUIR [X]', 210, 182);
       ctx.fillStyle = '#e0d8f0';
       ctx.font = '7px monospace';
-      ctx.fillText('Clique p/ pintar ou Setas+[Z] | [X] Entregar', 36, 194);
+      ctx.fillText('Toque/Clique ou Setas+[Z] | [C] Cor | [X] Fim', 34, 196);
       ctx.restore();
     }
 
@@ -13188,12 +13280,37 @@ export class ShatteredtaleEngine {
       drawSoul(ctx, b.soulX, b.soulY, '#ff2233');
     } else if (b.subPhase === 'show_musical' && b.musicalState) {
       const ms = b.musicalState;
+      // Sweeping stage spotlights
+      const sweep = Math.sin(this.totalTime * 2.2) * 28;
+      ctx.save();
+      ctx.fillStyle = 'rgba(255, 92, 184, 0.14)';
+      ctx.beginPath();
+      ctx.moveTo(70 + sweep, box.y);
+      ctx.lineTo(120 + sweep, box.y + box.h);
+      ctx.lineTo(35 + sweep, box.y + box.h);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = 'rgba(94, 242, 255, 0.14)';
+      ctx.beginPath();
+      ctx.moveTo(250 - sweep, box.y);
+      ctx.lineTo(285 - sweep, box.y + box.h);
+      ctx.lineTo(200 - sweep, box.y + box.h);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
       ctx.fillStyle = '#ff66d9';
       ctx.font = 'bold 7px monospace';
       ctx.fillText(`ATO ${ms.round + 1}/3  PLATEIA: ${ms.crowd}%  PTS: ${ms.score}`, box.x + 10, box.y + 13);
       ctx.fillStyle = '#ffe44d';
       ctx.font = '7px monospace';
       ctx.fillText(ms.feedback, box.x + 10, box.y + 24);
+      // Sequence progress dots
+      for (let d = 0; d < ms.sequence.length; d++) {
+        const done = ms.phase === 'round_clear' || (ms.phase === 'input' && d < ms.inputIdx);
+        const cur = ms.phase === 'demo' && d === ms.demoIdx;
+        ctx.fillStyle = done ? '#64ff9e' : cur ? '#ffe84d' : '#4a3a5c';
+        ctx.fillRect(box.x + box.w - 10 - (ms.sequence.length - d) * 8, box.y + 7, 5, 5);
+      }
       for (let i = 0; i < 4; i++) {
         const col = MUSICAL_COLOR_HEX[MUSICAL_COLORS[i]];
         const tx = 56 + i * 54;
@@ -13208,6 +13325,13 @@ export class ShatteredtaleEngine {
         ctx.font = 'bold 6px monospace';
         ctx.fillText(col.label, tx + 8, ty + 23);
       }
+      ctx.fillStyle = '#c8bedd';
+      ctx.font = '6px monospace';
+      ctx.fillText(
+        ms.phase === 'input' ? '[←/→ + Z] ou toque no painel colorido!' : 'Observe a sequência de luzes...',
+        box.x + 10,
+        box.y + box.h - 5
+      );
     } else if (b.subPhase === 'fight_target') {
       ctx.strokeStyle = '#706a7a';
       ctx.strokeRect(box.x + 16, box.y + 12, box.w - 32, box.h - 24);

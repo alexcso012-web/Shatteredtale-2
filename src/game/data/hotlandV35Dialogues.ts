@@ -73,8 +73,8 @@ export function getHotlandV35EventDialogue(eventId: string, flags: StoryFlags): 
       return isGeno
         ? [line('', '* O monitor da logística pisca um aviso automático: "PESSOAL EVACUADO".')]
         : [
-            line('Despachante', '* A alavanca ali inverte o sentido das esteiras. Bom pra testar antes de atravessar!', 'heats_npc', 'monster'),
-            line('Despachante', '* Se quiser respirar longe das máquinas, o Clube de Arte fica logo acima.', 'heats_npc', 'monster'),
+            line('Despachante', '* A alavanca ali inverte o sentido das esteiras. Bom pra testar antes de atravessar!', 'heats', 'monster'),
+            line('Despachante', '* Se quiser respirar longe das máquinas, o Clube de Arte fica logo acima.', 'heats', 'monster'),
           ];
 
     case 'hl_transport_hub_terminal':
@@ -151,9 +151,9 @@ export function getHotlandV35EventDialogue(eventId: string, flags: StoryFlags): 
         line('Luma', '* O Téo faz barulho demais e a Mina acha que todo conflito se resolve com biscoito.', 'luma', 'monster'),
         line('Luma', '* ...O que, sinceramente, costuma funcionar metade das vezes.', 'luma', 'monster'),
         line('Luma', '* Quando terminar sua pintura no cavalete, me diz o que você acha que a gente devia expor.', 'luma', 'monster', [
-          { label: 'Harmonia quente e fria', action: 'hl_art_pick_harmony' },
-          { label: 'Ousadia vulcânica', action: 'hl_art_pick_bold' },
-          { label: 'Livre e abstrato', action: 'hl_art_pick_abstract' },
+          { label: 'Harmonia quente e fria', triggerAction: 'hl_art_pick_harmony' },
+          { label: 'Ousadia vulcânica', triggerAction: 'hl_art_pick_bold' },
+          { label: 'Livre e abstrato', triggerAction: 'hl_art_pick_abstract' },
         ]),
       ];
 
@@ -231,31 +231,34 @@ export function getHotlandV35EventDialogue(eventId: string, flags: StoryFlags): 
       const bought = Number(flags.hlCookieBoughtCount ?? 0);
       const topics = countCookieTopics(Number(flags.hlCookieTopicsMask ?? 0));
       const introLine =
-        visits === 0
+        visits <= 1
           ? '* Ô, pivete! Pegou o horário de pico... quer dizer, o único horário que eu tive preguiça de acordar.'
-          : bought > 0
-            ? '* Olha só, meu cliente favorito voltou! Ainda tem fornada fresca aqui.'
-            : flags.hlCookieDeclined
-              ? '* Sem problema, voltou só pra bater papo? A banca tá aberta pra conversa também.'
-              : '* E aí, de volta na barraca mais duvidosa de Hotland?';
+          : bought > 0 && visits >= 4
+            ? `* Ei, cliente VIP! Já é a ${visits}ª vez por aqui. Gostou dos biscoitos?`
+            : bought > 0
+              ? '* Olha só, meu cliente favorito voltou! Ainda tem fornada fresca aqui.'
+              : flags.hlCookieDeclined && visits >= 3
+                ? '* De volta sem comprar nada de novo? Tudo bem, minha lábia de vendedor é péssima mesmo.'
+                : flags.hlCookieDeclined
+                  ? '* Sem problema, voltou só pra bater papo? A banca tá aberta pra conversa também.'
+                  : '* E aí, de volta na barraca mais duvidosa de Hotland?';
+
+      const secondLine =
+        topics >= 7
+          ? '* Caramba, você já esgotou praticamente todos os meus assuntos. Acho que devia me pagar um café agora.'
+          : visits <= 1
+            ? '* O Zack quase surtou hoje de manhã porque não cabia mais pote de biscoito no armário. Aí eu resolvi... "empreender".'
+            : '* (Blue mordisca um biscoito de estrela enquanto apoia o cotovelo no balcão.)';
 
       const menuChoices: DialogueChoice[] = [
-        { label: 'Comprar Biscoito (15G)', action: 'hl_cookie_buy_menu' },
-        { label: `Conversar (${topics}/7 assuntos)`, action: 'hl_cookie_topics_menu' },
-        { label: 'Agora não, obrigado', action: 'hl_cookie_decline' },
+        { label: 'Comprar Biscoito (15G)', triggerAction: 'hl_cookie_buy_menu' },
+        { label: `Conversar (${topics}/7 assuntos)`, triggerAction: 'hl_cookie_topics_menu' },
+        { label: 'Agora não, obrigado', triggerAction: 'hl_cookie_decline' },
       ];
 
       return [
         line('Blue', introLine, 'blue_smirk', 'blue'),
-        line(
-          'Blue',
-          visits === 0
-            ? '* O Zack quase surtou hoje de manhã porque não cabia mais pote de biscoito no armário. Aí eu resolvi... "empreender".'
-            : '* (Blue mordisca um biscoito de estrela enquanto apoia o cotovelo no balcão.)',
-          'blue_calm',
-          'blue',
-          menuChoices
-        ),
+        line('Blue', secondLine, 'blue_calm', 'blue', menuChoices),
       ];
     }
 
@@ -264,67 +267,94 @@ export function getHotlandV35EventDialogue(eventId: string, flags: StoryFlags): 
         line('Blue', '* Todos saem 15G. Escolhe o sabor que tiver mais a sua cara.', 'blue_smirk', 'blue', [
           ...BLUE_COOKIE_FLAVORS.map((f) => ({
             label: `${f.name} — 15G`,
-            action: `hl_cookie_buy_${f.id}`,
+            triggerAction: `hl_cookie_buy_${f.id}`,
           })),
-          { label: 'Voltar', action: 'hl_blue_cookie_talk' },
+          { label: 'Voltar', triggerAction: 'hl_blue_cookie_talk' },
         ]),
       ];
 
-    case 'hl_cookie_topics_menu':
+    case 'hl_cookie_topics_menu': {
+      const m = Number(flags.hlCookieTopicsMask ?? 0);
+      const mark = (bit: number, label: string) => ((m & (1 << bit)) !== 0 ? `✓ ${label}` : label);
       return [
         line('Blue', '* Manda. Enquanto não chega fiscalização, tenho tempo.', 'blue_calm', 'blue', [
-          { label: 'Sobre os biscoitos', action: 'hl_cookie_topic_0' },
-          { label: 'Por que vender?', action: 'hl_cookie_topic_1' },
-          { label: 'Cozinhar', action: 'hl_cookie_topic_2' },
-          { label: 'Trabalho no lab', action: 'hl_cookie_topic_3' },
-          { label: 'Mais assuntos →', action: 'hl_cookie_topics_menu_2' },
+          { label: mark(0, 'Sobre os biscoitos'), triggerAction: 'hl_cookie_topic_0' },
+          { label: mark(1, 'Por que vender?'), triggerAction: 'hl_cookie_topic_1' },
+          { label: mark(2, 'Cozinhar'), triggerAction: 'hl_cookie_topic_2' },
+          { label: mark(3, 'Trabalho no lab'), triggerAction: 'hl_cookie_topic_3' },
+          { label: 'Mais assuntos →', triggerAction: 'hl_cookie_topics_menu_2' },
         ]),
       ];
+    }
 
-    case 'hl_cookie_topics_menu_2':
+    case 'hl_cookie_topics_menu_2': {
+      const m = Number(flags.hlCookieTopicsMask ?? 0);
+      const mark = (bit: number, label: string) => ((m & (1 << bit)) !== 0 ? `✓ ${label}` : label);
       return [
         line('Blue', '* Quer saber mais alguma coisa?', 'blue_smirk', 'blue', [
-          { label: 'Sobre o Zack', action: 'hl_cookie_topic_4' },
-          { label: 'Sobre Hotland', action: 'hl_cookie_topic_5' },
-          { label: 'Seus gostos', action: 'hl_cookie_topic_6' },
-          { label: 'Voltar', action: 'hl_blue_cookie_talk' },
+          { label: mark(4, 'Sobre o Zack'), triggerAction: 'hl_cookie_topic_4' },
+          { label: mark(5, 'Sobre Hotland'), triggerAction: 'hl_cookie_topic_5' },
+          { label: mark(6, 'Seus gostos'), triggerAction: 'hl_cookie_topic_6' },
+          { label: 'Voltar', triggerAction: 'hl_blue_cookie_talk' },
         ]),
       ];
+    }
 
     case 'hl_cookie_topic_0':
       return [
         line('Blue', '* A massa leva um toque de canela e baunilha. Se eu errar o forno aqui em Hotland, vira carvão em dois minutos.', 'blue_calm', 'blue'),
-        line('Blue', '* Esse último aqui ficou parecendo uma estrela meio amassada, mas o gosto tá honesto.', 'blue_smirk', 'blue'),
+        line('Blue', '* Esse último aqui ficou parecendo uma estrela meio amassada, mas o gosto tá honesto.', 'blue_smirk', 'blue', [
+          { label: 'Outro assunto', triggerAction: 'hl_cookie_topics_menu' },
+          { label: 'Voltar ao balcão', triggerAction: 'hl_blue_cookie_talk' },
+        ]),
       ];
     case 'hl_cookie_topic_1':
       return [
         line('Blue', '* Técnica de sobrevivência. Se eu comer tudo sozinho, o Zack me bota de castigo da pia.', 'blue_smirk', 'blue'),
-        line('Blue', '* E se alguém pagar 15G, oficialmente vira "negócio" e ele não pode reclamar.', 'blue_calm', 'blue'),
+        line('Blue', '* E se alguém pagar 15G, oficialmente vira "negócio" e ele não pode reclamar.', 'blue_calm', 'blue', [
+          { label: 'Outro assunto', triggerAction: 'hl_cookie_topics_menu' },
+          { label: 'Voltar ao balcão', triggerAction: 'hl_blue_cookie_talk' },
+        ]),
       ];
     case 'hl_cookie_topic_2':
       return [
         line('Blue', '* Cozinhar é legal porque você vê o resultado rápido. Diferente de teoria física que só te dá dor de cabeça.', 'blue_calm', 'blue'),
-        line('Blue', '* ...Ok, eu também gosto da parte de experimentar antes de servir.', 'blue_smirk', 'blue'),
+        line('Blue', '* ...Ok, eu também gosto da parte de experimentar antes de servir.', 'blue_smirk', 'blue', [
+          { label: 'Outro assunto', triggerAction: 'hl_cookie_topics_menu' },
+          { label: 'Voltar ao balcão', triggerAction: 'hl_blue_cookie_talk' },
+        ]),
       ];
     case 'hl_cookie_topic_3':
       return [
         line('Blue', '* A Alphys manda bem demais, sabe? A gente já passou noites em claro quebrando a cabeça com leitura de energia.', 'blue_calm', 'blue'),
-        line('Blue', '* Mas às vezes sair do laboratório faz bem. Nem todo problema cabe numa planilha.', 'blue_anxious', 'blue'),
+        line('Blue', '* Mas às vezes sair do laboratório faz bem. Nem todo problema cabe numa planilha.', 'blue_anxious', 'blue', [
+          { label: 'Outro assunto', triggerAction: 'hl_cookie_topics_menu' },
+          { label: 'Voltar ao balcão', triggerAction: 'hl_blue_cookie_talk' },
+        ]),
       ];
     case 'hl_cookie_topic_4':
       return [
         line('Blue', '* O Zack reclama de bagunça, reclama de biscoito no sofá, reclama da minha soneca...', 'blue_calm', 'blue'),
-        line('Blue', '* Mas se eu sair sem deixar um bilhete, ele já fica olhando a janela a cada cinco minutos. Ele é um bom irmão.', 'blue_smirk', 'blue'),
+        line('Blue', '* Mas se eu sair sem deixar um bilhete, ele já fica olhando a janela a cada cinco minutos. Ele é um bom irmão.', 'blue_smirk', 'blue', [
+          { label: 'Outro assunto', triggerAction: 'hl_cookie_topics_menu_2' },
+          { label: 'Voltar ao balcão', triggerAction: 'hl_blue_cookie_talk' },
+        ]),
       ];
     case 'hl_cookie_topic_5':
       return [
         line('Blue', '* Quente demais pra meu casaco? Sim. Mas a vista do magma é curiosa.', 'blue_calm', 'blue'),
-        line('Blue', '* E as pessoas daqui têm mais energia do que parece. Só precisa fugir das câmeras do Mettaton.', 'blue_smirk', 'blue'),
+        line('Blue', '* E as pessoas daqui têm mais energia do que parece. Só precisa fugir das câmeras do Mettaton.', 'blue_smirk', 'blue', [
+          { label: 'Outro assunto', triggerAction: 'hl_cookie_topics_menu_2' },
+          { label: 'Voltar ao balcão', triggerAction: 'hl_blue_cookie_talk' },
+        ]),
       ];
     case 'hl_cookie_topic_6':
       return [
         line('Blue', '* Gosto de silêncio depois de uma conversa boa. Café morno. Piada ruim de vez em quando.', 'blue_calm', 'blue'),
-        line('Blue', '* Aliás... lá perto do mirante ao norte tem um ventinho bom pra descansar. Se passar por lá, me chama.', 'blue_smirk', 'blue'),
+        line('Blue', '* Aliás... lá perto do mirante ao norte tem um ventinho bom pra descansar. Se passar por lá, me chama.', 'blue_smirk', 'blue', [
+          { label: 'Outro assunto', triggerAction: 'hl_cookie_topics_menu_2' },
+          { label: 'Voltar ao balcão', triggerAction: 'hl_blue_cookie_talk' },
+        ]),
       ];
 
     // ── EVENTO EXCLUSIVO PACIFISTA 2: CAMINHADA COM BLUE → GRILLBY'S ────────
@@ -336,18 +366,29 @@ export function getHotlandV35EventDialogue(eventId: string, flags: StoryFlags): 
 
     case 'hl_blue_walk_talk':
       return [
-        line('Blue', '* Ô, pivete. Bela vista, né?', 'blue_calm', 'blue'),
+        line(
+          'Blue',
+          flags.hlBlueWalkDeclined
+            ? '* Ô, voltou pro mirante. Mudou de ideia sobre dar uma volta comigo?'
+            : '* Ô, pivete. Bela vista, né?',
+          'blue_calm',
+          'blue'
+        ),
         line('Blue', '* Tá um dia corrido... eu tava pensando em dar um pulo no Grillby’s pra esticar as pernas.', 'blue_smirk', 'blue'),
         line('Blue', '* Quer ir caminhando comigo até lá?', 'blue_calm', 'blue', [
-          { label: 'Sim, vamos juntos!', action: 'hl_blue_walk_accept' },
-          { label: 'Não, fica pra depois', action: 'hl_blue_walk_decline' },
+          { label: 'Sim, vamos juntos!', triggerAction: 'hl_blue_walk_accept' },
+          { label: 'Não, fica pra depois', triggerAction: 'hl_blue_walk_decline' },
         ]),
       ];
 
     case 'hl_blue_toriel_story': {
       const variant = getBlueTorielStoryVariant(flags);
+      const greetedAny = Number(flags.hlBlueGrillbysGreetMask ?? 0) > 0;
       const base: DialogueLine[] = [
         line('Blue', '* Valeu por vir comigo até aqui, pivete.', 'blue_calm', 'blue'),
+        ...(greetedAny
+          ? [line('Blue', '* E gostei de ver você falando com o pessoal do bar. Eles são gente boa.', 'blue_smirk', 'blue')]
+          : []),
         line('Blue', '* Toda vez que o Grillby acende a chapa, eu lembro de uma época engraçada.', 'blue_smirk', 'blue'),
         line('Blue', '* Eu costumava sentar perto daquela porta grande no fim de Snowdin. Um dia uma voz começou a responder do outro lado.', 'blue_calm', 'blue'),
         line('Blue', '* A gente nunca disse os nomes um pro outro — só apelidos bobos e piadas de "toc-toc" péssimas.', 'blue_smirk', 'blue'),
@@ -518,22 +559,31 @@ export function getHotlandV35EventDialogue(eventId: string, flags: StoryFlags): 
       ];
 
     // ── ENCONTRO REFORMULADO: BLUE & UNDYNE (TERRACE) ──────────────────────
-    case 'hl_date_arrival_seq':
+    case 'hl_date_arrival_seq': {
+      const decorLine =
+        flags.datePrepDecor === 'neon'
+          ? '* As luzes neon rosa e ciano acendem de repente — Undyne quase saca a lança por reflexo!'
+          : '* Lanternas suaves inspiradas em Waterfall iluminam o terraço com um brilho tranquilo.';
       return [
+        line('', decorLine),
         line('Alphys', '* Okay, okay, respira! As luzes estão no ponto... cadê minha fanfic? AH, embaixo do vaso!', 'alphys_nervous', 'alphys'),
         line('Undyne', '* ALPHYS!! CHEGUEI!!', 'undyne_confident', 'undyne'),
         line('Blue', '* Cheguei dois segundos depois. A gente quase derrubou a porta juntos.', 'blue_smirk', 'blue'),
         line('Undyne', '* Hah! E o humano veio como juiz oficial!', 'undyne_fierce', 'undyne'),
         line('Alphys', '* E-espera, vocês já estão aqui?! N-não olhem pro caderno de baixo da mesa!!', 'alphys_blush', 'alphys'),
-        line('Blue', '* Relaxa, Al. A gente só veio comer alguma coisa e não explodir o terraço.', 'blue_calm', 'blue'),
+        {
+          ...line('Blue', '* Relaxa, Al. A gente só veio comer alguma coisa e não explodir o terraço. Bora começar!', 'blue_calm', 'blue'),
+          onCompleteAction: 'hl_date_launch_selected_mg',
+        },
       ];
+    }
 
     case 'hl_date_choose_minigame':
       return [
         line('Undyne', '* Chega de conversa! Hora do desafio do terraço! Escolhe o que a gente vai encarar primeiro!', 'undyne_confident', 'undyne', [
-          { label: '1. Chá e Mira', action: 'hl_date_start_tea' },
-          { label: '2. Espaguete do Zack', action: 'hl_date_start_pasta' },
-          { label: '3. Invasão do Mettaton!', action: 'hl_date_start_mettaton' },
+          { label: '1. Chá e Mira', triggerAction: 'hl_date_start_tea' },
+          { label: '2. Espaguete do Zack', triggerAction: 'hl_date_start_pasta' },
+          { label: '3. Invasão do Mettaton!', triggerAction: 'hl_date_start_mettaton' },
         ]),
       ];
 

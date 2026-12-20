@@ -64,11 +64,14 @@ function makeNeutralFlags() {
 
 function makeGenocideFlags() {
   const f = createInitialFlags();
-  f.killsCount = 30;
+  f.killsCount = 54;
   f.sparesCount = 0;
-  f.killsRuins = 12;
-  f.killsSnowdin = 10;
-  f.killsWaterfall = 8;
+  f.killsRuins = 20;
+  f.killsSnowdin = 16;
+  f.killsWaterfall = 18;
+  f.ruinsCompleted = true;
+  f.snowdinCompleted = true;
+  f.waterfallCompleted = true;
   f.torielOutcome = 'killed';
   f.zackOutcome = 'killed';
   f.undyneOutcome = 'killed';
@@ -246,4 +249,19 @@ test('Mettaton Musical Show, Art Club canvas, and Date Terrace 3 minigames progr
   assert.equal(getDateMgTier(100), 'great');
   assert.equal(getDateMgTier(70), 'fun');
   assert.equal(getDateMgTier(30), 'chaos');
+});
+
+test('Cookie Stand choices use triggerAction and Date arrival hooks minigame cleanly', () => {
+  const pac = makePacifistFlags();
+  for (const evId of ['hl_blue_cookie_talk', 'hl_cookie_buy_menu', 'hl_cookie_topics_menu', 'hl_cookie_topics_menu_2', 'hl_blue_walk_talk']) {
+    const lines = getEventDialogue(evId, pac);
+    assert.ok(lines.length > 0, `${evId} must return dialogue`);
+    for (const l of lines) {
+      for (const c of l.choices ?? []) {
+        assert.equal(typeof c.triggerAction, 'string', `${evId} choice "${c.label}" must define triggerAction`);
+      }
+    }
+  }
+  const arrival = getEventDialogue('hl_date_arrival_seq', pac);
+  assert.equal(arrival[arrival.length - 1].onCompleteAction, 'hl_date_launch_selected_mg');
 });
