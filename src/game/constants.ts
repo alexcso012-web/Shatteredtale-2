@@ -969,5 +969,11 @@ export function createInitialFlags(): StoryFlags {
     creditsCompleted: false,
     surfaceHumanTalksMask: 0,
     droppedItemsJson: '[]',
+    // V3.9 Neutral Ending Branching Tree flags
+    asgorePlayerChoice: 'none',
+    neutralEndingId: '',
+    genocideAbortedRegion: 'none',
+    friskUndyneTrust: 'none',
+    neutralEndingJson: '',
   };
 }

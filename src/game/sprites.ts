@@ -5528,3 +5528,227 @@ export function drawAwakeningPoseSprite(
     if (who !== 'undyne') px(ctx, x + 1, headY + 4, 2, 2, p.eye);
   }
 }
+
+/** Pixel-art small white dog for the neutral_dog_ruler throne cameo. */
+export function drawSmallWhiteDog(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  time: number,
+  sleeping = true
+): void {
+  const breathe = Math.round(Math.sin(time * 2.2) * 0.6);
+  // Shadow
+  px(ctx, x - 11, y + 6, 22, 3, 'rgba(0,0,0,0.45)');
+  // Fluffy white body
+  px(ctx, x - 10, y - 4 + breathe, 20, 10 - breathe, '#f5f6fa');
+  px(ctx, x - 12, y - 2 + breathe, 2, 6, '#e2e6f0');
+  px(ctx, x + 10, y - 1 + breathe, 3, 5, '#f5f6fa'); // curled tail
+  // Head
+  px(ctx, x - 9, y - 10 + breathe, 12, 9, '#ffffff');
+  // Pointy ears
+  px(ctx, x - 9, y - 13 + breathe, 3, 4, '#ffffff');
+  px(ctx, x - 1, y - 13 + breathe, 3, 4, '#ffffff');
+  // Paws
+  px(ctx, x - 7, y + 4, 4, 3, '#e2e6f0');
+  px(ctx, x + 2, y + 4, 4, 3, '#e2e6f0');
+  if (sleeping) {
+    // Closed peaceful eyes + nose
+    px(ctx, x - 6, y - 6 + breathe, 2, 1, '#1e1c26');
+    px(ctx, x - 1, y - 6 + breathe, 2, 1, '#1e1c26');
+    px(ctx, x - 4, y - 4 + breathe, 2, 1, '#1e1c26');
+    // Floating Zzz
+    const zy = Math.round((time * 10) % 14);
+    ctx.fillStyle = `rgba(255,255,255,${Math.max(0.2, 1 - zy / 14).toFixed(2)})`;
+    ctx.font = 'bold 6px monospace';
+    ctx.fillText('z', x + 10, y - 8 - zy);
+    ctx.fillText('Z', x + 15, y - 14 - zy * 0.7);
+  } else {
+    px(ctx, x - 6, y - 7 + breathe, 2, 2, '#1e1c26');
+    px(ctx, x - 1, y - 7 + breathe, 2, 2, '#1e1c26');
+    px(ctx, x - 4, y - 4 + breathe, 2, 2, '#1e1c26');
+  }
+}
+
+/**
+ * Renders a dedicated atmospheric pixel-art scene for each V3.9 Neutral ending.
+ * Strictly avoids drawing dead characters and never depicts a broken Barrier.
+ */
+export function drawNeutralEndingScene(
+  ctx: CanvasRenderingContext2D,
+  endingId: string,
+  variation: string | undefined,
+  time: number,
+  alive: Set<string>,
+  isFloweyAfterCall: boolean
+): void {
+  // Base background gradient / palette per ending
+  const bgMap: Record<string, { sky: string; floor: string; pillar: string; glow: string }> = {
+    neutral_family: { sky: '#18142b', floor: '#382a1e', pillar: '#2b2016', glow: '#f2c14e' },
+    neutral_betrayed_undyne: { sky: '#1c1118', floor: '#2b2220', pillar: '#1d1414', glow: '#c94a3e' },
+    neutral_exiled_queen_rebellion: { sky: '#1a1026', floor: '#2c1938', pillar: '#3f2252', glow: '#b86be0' },
+    neutral_undyne_ruler: { sky: '#101b33', floor: '#1c2b47', pillar: '#121d33', glow: '#4a98ff' },
+    neutral_mettaton_ruler: { sky: '#240f2e', floor: '#3b1c47', pillar: '#220f2b', glow: '#ff52b8' },
+    neutral_zack_ruler: { sky: '#211418', floor: '#362326', pillar: '#26181a', glow: '#ff6e59' },
+    neutral_dog_ruler: { sky: '#1b1626', floor: '#3a2d20', pillar: '#2b2117', glow: '#ffe44d' },
+    neutral_leaderless: { sky: '#0e0d14', floor: '#1c1a24', pillar: '#121018', glow: '#666075' },
+    neutral_alphys_evacuation: { sky: '#1c1a10', floor: '#2b2619', pillar: '#1e1a12', glow: '#ffd659' },
+    neutral_mixed_default: { sky: '#120d1e', floor: '#211a30', pillar: '#161121', glow: '#38b6ff' },
+  };
+  const pal = isFloweyAfterCall
+    ? { sky: '#08060b', floor: '#120e17', pillar: '#0d0912', glow: '#ffe44d' }
+    : bgMap[endingId] ?? bgMap.neutral_mixed_default;
+
+  ctx.fillStyle = pal.sky;
+  ctx.fillRect(0, 0, 320, 128);
+
+  // Subtle floor horizon & pillars (Barrier always remains sealed in background)
+  ctx.fillStyle = pal.floor;
+  ctx.fillRect(0, 92, 320, 36);
+  ctx.fillStyle = 'rgba(255,255,255,0.06)';
+  ctx.fillRect(0, 92, 320, 1);
+
+  if (isFloweyAfterCall) {
+    // Spotlight on Flowey in pitch dark after the phone call hangs up
+    const pulse = 36 + Math.sin(time * 3) * 4;
+    ctx.fillStyle = 'rgba(255,228,77,0.09)';
+    ctx.beginPath();
+    ctx.arc(160, 72, pulse, 0, Math.PI * 2);
+    ctx.fill();
+    drawPortrait(ctx, 'flowey_hesitant', 132, 30, 56);
+    return;
+  }
+
+  // Pillars framing the throne/room
+  for (const pxX of [18, 286]) {
+    ctx.fillStyle = pal.pillar;
+    ctx.fillRect(pxX, 14, 16, 84);
+    ctx.fillStyle = 'rgba(255,255,255,0.05)';
+    ctx.fillRect(pxX + 2, 14, 2, 84);
+  }
+
+  // Golden carpet
+  ctx.fillStyle = endingId === 'neutral_mettaton_ruler' ? '#7a2c6b' : endingId === 'neutral_undyne_ruler' ? '#244b85' : endingId === 'neutral_leaderless' ? '#2e2a38' : '#7a5c28';
+  ctx.fillRect(118, 92, 84, 36);
+
+  // Royal throne silhouette (centered)
+  if (endingId !== 'neutral_alphys_evacuation' && !(endingId === 'neutral_exiled_queen_rebellion' && variation === 'toriel_resigns_with_blue')) {
+    ctx.fillStyle = '#3b2b1e';
+    ctx.fillRect(138, 42, 44, 52);
+    ctx.fillStyle = '#a87d2e';
+    ctx.fillRect(138, 42, 44, 4);
+    ctx.fillRect(136, 68, 48, 26);
+    ctx.fillStyle = '#731e2c';
+    ctx.fillRect(142, 72, 36, 16);
+  }
+
+  // Ambient sparkles / embers / dust based on ending tone
+  for (let i = 0; i < 10; i++) {
+    const sx = (i * 37 + Math.round(time * (endingId === 'neutral_mettaton_ruler' ? 16 : 6))) % 320;
+    const sy = (i * 23 + Math.round(Math.sin(time * 1.4 + i) * 6)) % 88 + 10;
+    ctx.fillStyle = endingId === 'neutral_leaderless' ? 'rgba(180,175,200,0.22)' : `${pal.glow}55`;
+    ctx.fillRect(sx, sy, endingId === 'neutral_mettaton_ruler' ? 3 : 2, endingId === 'neutral_mettaton_ruler' ? 3 : 2);
+  }
+
+  // Sealed Barrier hint glow at top center (reminds visually that Barrier is intact)
+  const bPulse = 0.08 + Math.sin(time * 1.8) * 0.03;
+  ctx.fillStyle = `rgba(210,225,255,${bPulse.toFixed(3)})`;
+  ctx.fillRect(108, 12, 104, 22);
+  ctx.strokeStyle = 'rgba(210,225,255,0.28)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(108, 12, 104, 22);
+
+  // Scene-specific living actors (NEVER render dead characters!)
+  const drawActor = (who: 'blue' | 'toriel' | 'asgore' | 'undyne' | 'alphys' | 'zack', x: number, y: number) => {
+    drawAwakeningPoseSprite(ctx, who, x, y, 'relieved', time);
+  };
+
+  switch (endingId) {
+    case 'neutral_family':
+      if (alive.has('Toriel')) drawActor('toriel', 132, 92);
+      if (alive.has('Blue')) drawActor('blue', 158, 94);
+      if (alive.has('Zack')) drawActor('zack', 184, 92);
+      if (alive.has('Undyne')) drawActor('undyne', 210, 92);
+      break;
+    case 'neutral_betrayed_undyne':
+      if (alive.has('Toriel')) drawActor('toriel', 142, 92);
+      if (alive.has('Undyne')) drawActor('undyne', 194, 92);
+      if (alive.has('Blue')) drawActor('blue', 110, 94);
+      break;
+    case 'neutral_exiled_queen_rebellion':
+      if (variation === 'undyne_rebellion') {
+        if (alive.has('Undyne')) drawActor('undyne', 160, 86);
+        if (alive.has('Blue')) drawActor('blue', 120, 94);
+        if (alive.has('Zack')) drawActor('zack', 200, 94);
+      } else {
+        // Toriel returned to Ruins with Blue visiting maternally
+        ctx.fillStyle = '#4f2866';
+        ctx.fillRect(100, 44, 120, 48);
+        if (alive.has('Toriel')) drawActor('toriel', 148, 92);
+        if (alive.has('Blue')) drawActor('blue', 174, 94);
+      }
+      break;
+    case 'neutral_undyne_ruler':
+      // Spears crossed behind throne
+      ctx.fillStyle = '#4a98ff';
+      ctx.fillRect(122, 34, 3, 56);
+      ctx.fillRect(195, 34, 3, 56);
+      if (alive.has('Undyne')) drawActor('undyne', 160, 84);
+      if (alive.has('Zack')) drawActor('zack', 198, 94);
+      if (alive.has('Blue')) drawActor('blue', 122, 94);
+      break;
+    case 'neutral_mettaton_ruler': {
+      // Sweeping stage spotlights
+      const sweep = Math.sin(time * 2.2) * 28;
+      ctx.fillStyle = 'rgba(255,82,184,0.12)';
+      ctx.beginPath();
+      ctx.moveTo(60, 0);
+      ctx.lineTo(130 + sweep, 102);
+      ctx.lineTo(190 + sweep, 102);
+      ctx.closePath();
+      ctx.fill();
+      drawPortrait(ctx, 'mettaton_ex', 132, 30, 56);
+      if (alive.has('Alphys')) drawActor('alphys', 96, 94);
+      if (alive.has('Zack')) drawActor('zack', 224, 94);
+      break;
+    }
+    case 'neutral_zack_ruler':
+      if (alive.has('Zack')) drawActor('zack', 160, 84);
+      if (alive.has('Blue')) drawActor('blue', 128, 94);
+      // Small golden paper crown
+      px(ctx, 155, 50, 10, 4, '#ffe44d');
+      px(ctx, 155, 48, 2, 2, '#ffe44d');
+      px(ctx, 159, 47, 2, 3, '#ffe44d');
+      px(ctx, 163, 48, 2, 2, '#ffe44d');
+      break;
+    case 'neutral_dog_ruler':
+      // Cute sleeping white dog on the golden cushion + tiny crown beside it
+      drawSmallWhiteDog(ctx, 160, 74, time, true);
+      px(ctx, 174, 76, 8, 4, '#ffe44d');
+      px(ctx, 174, 74, 2, 2, '#ffe44d');
+      px(ctx, 180, 74, 2, 2, '#ffe44d');
+      if (alive.has('Blue')) drawActor('blue', 108, 94);
+      break;
+    case 'neutral_leaderless':
+      // Empty throne with dim flicker; Alphys stays isolated off to the side
+      if (alive.has('Blue')) drawActor('blue', 112, 94);
+      if (variation === 'harsher' && alive.has('Alphys')) {
+        drawActor('alphys', 220, 94);
+      }
+      break;
+    case 'neutral_alphys_evacuation':
+      // Emergency amber beacons & blast shelter wall
+      ctx.fillStyle = '#332c1d';
+      ctx.fillRect(72, 34, 176, 62);
+      ctx.fillStyle = Math.floor(time * 2.5) % 2 === 0 ? '#ff9632' : '#663c14';
+      ctx.fillRect(82, 42, 8, 8);
+      ctx.fillRect(230, 42, 8, 8);
+      if (alive.has('Alphys')) drawActor('alphys', 160, 92);
+      if (alive.has('Mettaton')) drawPortrait(ctx, 'mettaton_ex', 194, 48, 36);
+      break;
+    default:
+      if (alive.has('Blue')) drawActor('blue', 160, 92);
+      break;
+  }
+}
+

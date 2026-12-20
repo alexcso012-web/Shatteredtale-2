@@ -45,6 +45,27 @@ interface ParsedReport {
   events?: Record<string, { id: string; label: string; status: string; roomId?: string; outcome?: string; repeatCount: number }>;
   chronologicalLog?: Array<{ seq: number; eventId: string; label: string; roomId?: string; route: string; status: string }>;
   schemaMigration?: { migratedFromVersion: number | null; legacyUnknownFields: string[] } | null;
+  neutralDebug?: {
+    neutralEndingId: string;
+    neutralEnding?: {
+      id: string;
+      variation?: string;
+      title: string;
+      ruler: string;
+      priorityReason: string;
+      barrierStatus: string;
+    } | null;
+    commonKills: number;
+    bossKills: number;
+    hasDetailedEncounterLog: boolean;
+    enemyEncounterCount: number;
+    keyCharacterOutcomes: Record<string, string>;
+    asgorePlayerChoice: string;
+    floweyEndChoice: string;
+    friskUndyneTrust?: { stage: string; trustedAtStep?: number; betrayedAtStep?: number; events: string[] };
+    genocideAbortedRegion: string;
+    previousNeutralClearsProfile: number;
+  };
 }
 
 export const StoryMemoryDebugModal: React.FC<StoryMemoryDebugModalProps> = ({
@@ -238,6 +259,67 @@ export const StoryMemoryDebugModal: React.FC<StoryMemoryDebugModalProps> = ({
               ))}
             </div>
           </section>
+
+          {/* V3.9 Neutral Ending Tree Debug */}
+          {report?.neutralDebug && (
+            <section className="border border-cyan-400/40 bg-[#0b1322] p-3">
+              <div className="mb-1 text-cyan-300">Árvore de Finais Neutros (V3.9)</div>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <div>
+                  <div>
+                    Final resolvido:{' '}
+                    <span className="text-yellow-300">{report.neutralDebug.neutralEndingId}</span>
+                    {report.neutralDebug.neutralEnding?.variation
+                      ? ` (${report.neutralDebug.neutralEnding.variation})`
+                      : ''}
+                  </div>
+                  <div>Governante: {report.neutralDebug.neutralEnding?.ruler ?? '—'}</div>
+                  <div>Motivo: {report.neutralDebug.neutralEnding?.priorityReason ?? '—'}</div>
+                  <div>
+                    Abates: <span className="text-rose-300">{report.neutralDebug.commonKills}</span> comuns ·{' '}
+                    <span className="text-amber-300">{report.neutralDebug.bossKills}</span> chefes (log:{' '}
+                    {report.neutralDebug.enemyEncounterCount})
+                  </div>
+                </div>
+                <div>
+                  <div>
+                    Asgore (escolha jogador):{' '}
+                    <span className="text-yellow-200">{report.neutralDebug.asgorePlayerChoice}</span>
+                  </div>
+                  <div>
+                    Flowey (escolha final):{' '}
+                    <span className="text-yellow-200">{report.neutralDebug.floweyEndChoice}</span>
+                  </div>
+                  <div>
+                    Confiança Frisk–Undyne:{' '}
+                    <span className="text-emerald-300">
+                      {report.neutralDebug.friskUndyneTrust?.stage ?? 'none'}
+                    </span>
+                    {report.neutralDebug.friskUndyneTrust?.trustedAtStep !== undefined
+                      ? ` (trust@${report.neutralDebug.friskUndyneTrust.trustedAtStep})`
+                      : ''}
+                    {report.neutralDebug.friskUndyneTrust?.betrayedAtStep !== undefined
+                      ? ` (betray@${report.neutralDebug.friskUndyneTrust.betrayedAtStep})`
+                      : ''}
+                  </div>
+                  <div>
+                    Genocídio abortado em:{' '}
+                    <span className="text-orange-300">{report.neutralDebug.genocideAbortedRegion}</span>
+                  </div>
+                  <div>
+                    Finais neutros no perfil:{' '}
+                    <span className="text-cyan-200">{report.neutralDebug.previousNeutralClearsProfile}</span>
+                  </div>
+                </div>
+              </div>
+              <div className="mt-2 border-t border-white/10 pt-1.5 text-stone-300">
+                Personagens-chave:{' '}
+                {Object.entries(report.neutralDebug.keyCharacterOutcomes)
+                  .map(([k, v]) => `${k}=${v}`)
+                  .join(' · ')}
+              </div>
+            </section>
+          )}
 
           {/* Character Knowledge */}
           <section className="border border-sky-500/30 bg-[#0d141d] p-3">

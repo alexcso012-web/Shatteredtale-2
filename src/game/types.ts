@@ -711,6 +711,12 @@ export interface StoryFlags {
   creditsCompleted: boolean;
   surfaceHumanTalksMask: number;
   droppedItemsJson: string;
+  // V3.9 Neutral Ending Branching Tree flags
+  asgorePlayerChoice: 'none' | 'spare' | 'kill';
+  neutralEndingId: string;
+  genocideAbortedRegion: 'none' | 'ruins' | 'snowdin' | 'waterfall' | 'hotland';
+  friskUndyneTrust: 'none' | 'spared' | 'trusted' | 'betrayed';
+  neutralEndingJson: string;
   [key: string]: boolean | number | string;
 }
 
@@ -1281,5 +1287,23 @@ export interface EngineSnapshot {
     sparesCount: number;
     lv: number;
     playTimeSeconds: number;
+    neutralEnding?: {
+      id: string;
+      variation?: string;
+      title: string;
+      subtitle: string;
+      ruler: string;
+      summaryText: string;
+      floweyEndChoice: 'none' | 'spared' | 'killed';
+      asgorePlayerChoice: 'none' | 'spare' | 'kill';
+      friskUndyneTrust: 'none' | 'spared' | 'trusted' | 'betrayed';
+      commonKills: number;
+      bossKills: number;
+      alive: string[];
+      dead: string[];
+      barrierStatus: 'intact';
+      repeatCount: number;
+      genocideAbortedRegion: 'none' | 'ruins' | 'snowdin' | 'waterfall' | 'hotland';
+    };
   } | null;
 }

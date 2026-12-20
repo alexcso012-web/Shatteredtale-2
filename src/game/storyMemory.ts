@@ -1,5 +1,19 @@
 import { SAVE_STORAGE_KEY } from './constants';
-import { classifyAct5Route, getStoryRouteTone } from './rules';
+import {
+  countCommonAndBossKills,
+  detectEnemyRegion,
+  detectGenocideAbortedRegion,
+  getNeutralClearCount,
+  IGNORED_ENEMY_IDS,
+  isBossEnemyId,
+  resolveNeutralEnding,
+  splitEncounterSpecies,
+  type EnemyEncounterRecord,
+  type FriskUndyneTrustState,
+  type GenocideTrackingState,
+  type NeutralEndingResolution,
+} from './neutralEndings';
+import { classifyAct5Route, getStoryRouteTone, QUOTA } from './rules';
 import { SaveData, StoryFlags } from './types';
 
 export const SAVE_SCHEMA_VERSION = 2 as const;
@@ -118,6 +132,11 @@ export interface StoryMemoryData {
     migratedFromVersion: number | null;
     legacyUnknownFields: string[];
   };
+  // V3.9 Neutral Ending tracking (strictly separate from blue_undyne romance & New Home story encounters)
+  enemyEncounters?: EnemyEncounterRecord[];
+  friskUndyneTrust?: FriskUndyneTrustState;
+  genocideTracking?: GenocideTrackingState;
+  neutralEnding?: NeutralEndingResolution | null;
 }
 
 export interface NarrativeContext {
@@ -261,6 +280,19 @@ export function createInitialStoryMemory(slotId: SaveSlotId = 'slot_1'): StoryMe
       migratedFromVersion: null,
       legacyUnknownFields: [],
     },
+    enemyEncounters: [],
+    friskUndyneTrust: {
+      stage: 'none',
+      events: [],
+    },
+    genocideTracking: {
+      started: false,
+      reachedRuins: false,
+      reachedSnowdin: false,
+      reachedWaterfall: false,
+      abortedInRegion: 'none',
+    },
+    neutralEnding: null,
   };
 }
 
@@ -307,6 +339,183 @@ export class StoryMemorySystem {
 
   public getCurrentRoute(): MemoryRouteId {
     return this.data.route.current;
+  }
+
+  private ensureV39Fields(): void {
+    if (!Array.isArray(this.data.enemyEncounters)) this.data.enemyEncounters = [];
+    if (!this.data.friskUndyneTrust) {
+      this.data.friskUndyneTrust = { stage: 'none', events: [] };
+    }
+    if (!this.data.genocideTracking) {
+      this.data.genocideTracking = {
+        started: false,
+        reachedRuins: false,
+        reachedSnowdin: false,
+        reachedWaterfall: false,
+        abortedInRegion: 'none',
+      };
+    }
+  }
+
+  /**
+   * Records a genuine combat encounter outcome (skips tutorial dummy, napstablook, New Home story scenes).
+   * Splits compound encounters (e.g. froggit_whimsun) into speciesList without changing Genocide quotas.
+   */
+  public recordEnemyEncounter(input: {
+    enemyId: string;
+    outcome: 'killed' | 'spared' | 'fled';
+    roomId: string;
+    flags: StoryFlags;
+    isStoryScene?: boolean;
+  }): EnemyEncounterRecord | null {
+    if (input.isStoryScene || IGNORED_ENEMY_IDS.has(input.enemyId)) return null;
+    this.ensureV39Fields();
+    const step = this.data.nextStep++;
+    const record: EnemyEncounterRecord = {
+      enemyId: input.enemyId,
+      speciesList: splitEncounterSpecies(input.enemyId),
+      region: detectEnemyRegion(input.enemyId, input.roomId),
+      isBoss: isBossEnemyId(input.enemyId),
+      outcome: input.outcome,
+      step,
+      route: deriveMemoryRoute(input.flags),
+      roomId: input.roomId,
+    };
+    this.data.enemyEncounters!.push(record);
+
+    // Chronological Frisk–Undyne betrayal check:
+    // ONLY triggers if Frisk kills a monster AFTER Frisk earned Undyne's trust!
+    if (
+      input.outcome === 'killed' &&
+      this.data.friskUndyneTrust!.stage === 'trusted' &&
+      typeof this.data.friskUndyneTrust!.trustedAtStep === 'number' &&
+      step > this.data.friskUndyneTrust!.trustedAtStep
+    ) {
+      this.data.friskUndyneTrust!.stage = 'betrayed';
+      this.data.friskUndyneTrust!.betrayedAtStep = step;
+      this.data.friskUndyneTrust!.events.push(`betrayed_by_kill:${input.enemyId}@${step}`);
+      input.flags.friskUndyneTrust = 'betrayed';
+    }
+
+    this.updateGenocideAbortStatus(input.flags);
+    return record;
+  }
+
+  public getCommonKillCount(flags: StoryFlags): number {
+    return countCommonAndBossKills(flags, this.data.enemyEncounters).commonKills;
+  }
+
+  public getBossKillCount(flags: StoryFlags): number {
+    return countCommonAndBossKills(flags, this.data.enemyEncounters).bossKills;
+  }
+
+  /**
+   * Updates Frisk's own trust relationship with Undyne.
+   * NEVER call this for blue_undyne_date — that is Blue & Undyne's relationship, not Frisk's!
+   */
+  public markFriskUndyneTrust(stage: 'spared' | 'trusted' | 'betrayed', eventTag: string, flags: StoryFlags): void {
+    this.ensureV39Fields();
+    const trust = this.data.friskUndyneTrust!;
+    const step = this.data.nextStep++;
+    if (!trust.events.includes(eventTag)) trust.events.push(eventTag);
+
+    if (stage === 'spared' && trust.stage === 'none') {
+      trust.stage = 'spared';
+    } else if (stage === 'trusted' && trust.stage !== 'betrayed') {
+      trust.stage = 'trusted';
+      if (typeof trust.trustedAtStep !== 'number') {
+        trust.trustedAtStep = step;
+      }
+    } else if (stage === 'betrayed') {
+      if (typeof trust.trustedAtStep === 'number' && step > trust.trustedAtStep) {
+        trust.stage = 'betrayed';
+        trust.betrayedAtStep = step;
+      }
+    }
+    flags.friskUndyneTrust = trust.stage;
+  }
+
+  /** Records Genocide quota progression and abort region strictly for Neutral Alphys evacuation recognition. */
+  public updateGenocideAbortStatus(flags: StoryFlags): void {
+    this.ensureV39Fields();
+    const gt = this.data.genocideTracking!;
+    const r = flags.killsRuins ?? 0;
+    const s = flags.killsSnowdin ?? 0;
+    const w = flags.killsWaterfall ?? 0;
+    if (r >= QUOTA.ruins) {
+      gt.started = true;
+      gt.reachedRuins = true;
+    }
+    if (gt.reachedRuins && flags.torielOutcome === 'killed' && s >= QUOTA.snowdin) {
+      gt.reachedSnowdin = true;
+    }
+    if (gt.reachedSnowdin && flags.zackOutcome === 'killed' && w >= QUOTA.waterfall) {
+      gt.reachedWaterfall = true;
+    }
+    if (gt.started) {
+      const detected = detectGenocideAbortedRegion(flags, gt.abortedInRegion);
+      if (detected !== 'none' && classifyAct5Route(flags) === 'neutral') {
+        gt.abortedInRegion = detected;
+        flags.genocideAbortedRegion = detected;
+      }
+    }
+  }
+
+  public resolveAndLockNeutralEnding(flags: StoryFlags, previousNeutralClears?: number): NeutralEndingResolution | null {
+    this.ensureV39Fields();
+    if (classifyAct5Route(flags) !== 'neutral') {
+      return null;
+    }
+    const resolution = resolveNeutralEnding(flags, {
+      enemyEncounters: this.data.enemyEncounters,
+      friskUndyneTrust: this.data.friskUndyneTrust,
+      genocideTracking: this.data.genocideTracking,
+      relationships: this.data.relationships,
+      blueTorielMet: Boolean(flags.blueTorielMet || this.data.relationships.blue_toriel?.met === true),
+      asgorePlayerChoice:
+        flags.asgorePlayerChoice === 'spare' || flags.asgorePlayerChoice === 'kill'
+          ? flags.asgorePlayerChoice
+          : 'none',
+      previousNeutralClears:
+        typeof previousNeutralClears === 'number' ? previousNeutralClears : getNeutralClearCount(),
+    });
+    if (!resolution) return null;
+    this.data.neutralEnding = resolution;
+    flags.neutralEndingId = resolution.id;
+    flags.neutralEndingJson = JSON.stringify(resolution);
+    this.recordEvent({
+      id: `neutral_ending_${resolution.id}`,
+      label: `Final Neutro: ${resolution.title}`,
+      status: 'completed',
+      participants: ['frisk', 'blue'],
+      route: 'neutral',
+      outcome: resolution.id,
+      consequences: [
+        `ruler:${resolution.ruler}`,
+        `barrier:intact`,
+        `flowey:${resolution.floweyEndChoice}`,
+        `asgore_choice:${resolution.asgorePlayerChoice}`,
+      ],
+    });
+    return resolution;
+  }
+
+  public getLockedNeutralEnding(flags: StoryFlags): NeutralEndingResolution | null {
+    if (this.data.neutralEnding && this.data.neutralEnding.id) {
+      return this.data.neutralEnding;
+    }
+    if (flags.neutralEndingJson) {
+      try {
+        const parsed = JSON.parse(flags.neutralEndingJson) as NeutralEndingResolution;
+        if (parsed && parsed.id) {
+          this.data.neutralEnding = parsed;
+          return parsed;
+        }
+      } catch {
+        // ignore parse error
+      }
+    }
+    return null;
   }
 
   public updateRoute(flags: StoryFlags, reason = 'state_sync'): MemoryRouteId {
@@ -794,6 +1003,26 @@ export class StoryMemorySystem {
     if (flags.creditsCompleted) {
       setMile(true, 'creditsCompleted');
     }
+
+    // V3.9 Neutral tracking sync (read-only/additive; does not affect Genocide quotas or True Pacifist scenes)
+    this.ensureV39Fields();
+    this.updateGenocideAbortStatus(flags);
+    if (flags.asgorePlayerChoice === 'spare' || flags.asgorePlayerChoice === 'kill') {
+      this.recordChoice({
+        id: 'asgore_player_choice',
+        option: flags.asgorePlayerChoice,
+        eventId: 'post_asgore_neutral_choice',
+        consequences: [`asgore_player_choice:${flags.asgorePlayerChoice}`],
+      });
+    }
+    if (flags.floweyEndChoice === 'spared' || flags.floweyEndChoice === 'killed') {
+      this.recordChoice({
+        id: 'flowey_end_choice',
+        option: String(flags.floweyEndChoice),
+        eventId: 'post_omega_flowey_choice',
+        consequences: [`flowey_end:${flags.floweyEndChoice}`],
+      });
+    }
   }
 
   public getNarrativeContext(flags: StoryFlags): NarrativeContext {
@@ -842,6 +1071,21 @@ export class StoryMemorySystem {
   }
 
   public exportDebugReport(flags: StoryFlags): string {
+    this.ensureV39Fields();
+    const counts = countCommonAndBossKills(flags, this.data.enemyEncounters);
+    const activeNeutral =
+      this.getLockedNeutralEnding(flags) ??
+      (classifyAct5Route(flags) === 'neutral'
+        ? resolveNeutralEnding(flags, {
+            enemyEncounters: this.data.enemyEncounters,
+            friskUndyneTrust: this.data.friskUndyneTrust,
+            genocideTracking: this.data.genocideTracking,
+            relationships: this.data.relationships,
+            blueTorielMet: Boolean(flags.blueTorielMet || this.data.relationships.blue_toriel?.met === true),
+            asgorePlayerChoice: flags.asgorePlayerChoice ?? 'none',
+            previousNeutralClears: getNeutralClearCount(),
+          })
+        : null);
     const report = {
       saveSchemaVersion: this.data.saveSchemaVersion,
       slotId: this.data.slotId,
@@ -855,6 +1099,28 @@ export class StoryMemorySystem {
       events: this.data.events,
       chronologicalLog: this.data.chronologicalLog,
       schemaMigration: this.data.schemaMigration,
+      neutralDebug: {
+        neutralEndingId: activeNeutral?.id ?? (flags.neutralEndingId || 'none'),
+        neutralEnding: activeNeutral,
+        commonKills: counts.commonKills,
+        bossKills: counts.bossKills,
+        hasDetailedEncounterLog: counts.hasDetailedLog,
+        enemyEncounterCount: this.data.enemyEncounters?.length ?? 0,
+        keyCharacterOutcomes: {
+          toriel: flags.torielOutcome,
+          zack: flags.zackOutcome,
+          undyne: flags.undyneOutcome,
+          mettaton: flags.mettatonOutcome,
+          muffet: flags.muffetOutcome,
+          royalGuards: flags.rgOutcome,
+          alphys: 'alive_not_killed',
+        },
+        asgorePlayerChoice: flags.asgorePlayerChoice ?? 'none',
+        floweyEndChoice: flags.floweyEndChoice ?? 'none',
+        friskUndyneTrust: this.data.friskUndyneTrust,
+        genocideAbortedRegion: this.data.genocideTracking?.abortedInRegion ?? flags.genocideAbortedRegion ?? 'none',
+        previousNeutralClearsProfile: getNeutralClearCount(),
+      },
       narrativeContextSummary: {
         route: this.data.route.current,
         isTruePacifist: this.data.route.current === 'true_pacifist',
@@ -872,6 +1138,17 @@ export function migrateLegacySaveMemory(save: SaveData, slotId: SaveSlotId = 'sl
   if (save.memory && save.memory.saveSchemaVersion === SAVE_SCHEMA_VERSION) {
     const mem = cloneStoryMemory(save.memory);
     mem.slotId = save.slotId ?? slotId;
+    if (!Array.isArray(mem.enemyEncounters)) mem.enemyEncounters = [];
+    if (!mem.friskUndyneTrust) mem.friskUndyneTrust = { stage: 'none', events: [] };
+    if (!mem.genocideTracking) {
+      mem.genocideTracking = {
+        started: false,
+        reachedRuins: false,
+        reachedSnowdin: false,
+        reachedWaterfall: false,
+        abortedInRegion: 'none',
+      };
+    }
     return mem;
   }
 

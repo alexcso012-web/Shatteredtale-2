@@ -110,6 +110,13 @@ import {
 import { creditsCard } from './judgement';
 import { encounterLine } from './routeScenes';
 import { recordFate, distrusts } from './routes';
+import {
+  getNeutralClearCount,
+  getNeutralEpilogueScript,
+  recordNeutralClear,
+  resolveNeutralEnding,
+  type NeutralEpilogueLine,
+} from './neutralEndings';
 import { QUOTA } from './rules';
 const SCRIPTED = new Set<string>(['napstablook', 'dummy', 'toriel_boss', 'zack_boss', 'doggo', 'dogamy_dogaressa', 'lesser_dog', 'greater_dog', 'mad_dummy', 'undyne_boss', 'mettaton_neo', 'flowey_tutorial']);
 import { bossLine } from './bossLines';
@@ -244,6 +251,8 @@ import {
   drawToriel,
   drawTorielEmbraceBlue,
   drawAwakeningPoseSprite,
+  drawNeutralEndingScene,
+  drawSmallWhiteDog,
   drawWallShadowsAndDoors,
 } from './sprites';
 import {
@@ -752,6 +761,43 @@ export class ShatteredtaleEngine {
               sparesCount: this.flags.sparesCount,
               lv: this.stats.lv,
               playTimeSeconds: Math.round(this.playTimeSeconds),
+              neutralEnding:
+                this.flags.act5Started && classifyAct5Route(this.flags) === 'neutral'
+                  ? (() => {
+                      const res =
+                        this.memory.getLockedNeutralEnding(this.flags) ??
+                        resolveNeutralEnding(this.flags, {
+                          enemyEncounters: this.memory.data.enemyEncounters,
+                          friskUndyneTrust: this.memory.data.friskUndyneTrust,
+                          genocideTracking: this.memory.data.genocideTracking,
+                          relationships: this.memory.data.relationships,
+                          blueTorielMet: Boolean(
+                            this.flags.blueTorielMet || this.memory.data.relationships.blue_toriel?.met === true
+                          ),
+                          asgorePlayerChoice: this.flags.asgorePlayerChoice ?? 'none',
+                          previousNeutralClears: getNeutralClearCount(),
+                        });
+                      if (!res) return undefined;
+                      return {
+                        id: res.id,
+                        variation: res.variation,
+                        title: res.title,
+                        subtitle: res.subtitle,
+                        ruler: res.ruler,
+                        summaryText: res.summaryText,
+                        floweyEndChoice: res.floweyEndChoice,
+                        asgorePlayerChoice: res.asgorePlayerChoice,
+                        friskUndyneTrust: res.friskUndyneTrust,
+                        commonKills: res.commonKills,
+                        bossKills: res.bossKills,
+                        alive: res.alive,
+                        dead: res.dead,
+                        barrierStatus: res.barrierStatus,
+                        repeatCount: res.repeatCount,
+                        genocideAbortedRegion: res.genocideAbortedRegion,
+                      };
+                    })()
+                  : undefined,
             }
           : null,
     };
@@ -3611,6 +3657,17 @@ export class ShatteredtaleEngine {
           return;
         }
         if (chosen.triggerAction) {
+          if (chosen.triggerAction === 'neutral_flowey_ambush') {
+            const isSpare = /poupar/i.test(chosen.label);
+            const asgoreChoice: 'spare' | 'kill' = isSpare ? 'spare' : 'kill';
+            this.flags.asgorePlayerChoice = asgoreChoice;
+            this.memory.recordChoice({
+              id: 'asgore_player_choice',
+              option: asgoreChoice,
+              eventId: 'post_asgore_neutral_choice',
+              consequences: [`asgore_player_choice:${asgoreChoice}`],
+            });
+          }
           this.executeAction(chosen.triggerAction);
           return;
         }
@@ -4967,15 +5024,65 @@ export class ShatteredtaleEngine {
       case 'neutral_flowey_ambush':
         this.startEventDialogue('neutral_flowey_ambush_dialogue');
         break;
+      case 'neutral_flowey_ambush_spare_asgore':
+        this.flags.asgorePlayerChoice = 'spare';
+        this.memory.recordChoice({
+          id: 'asgore_player_choice',
+          option: 'spare',
+          eventId: 'post_asgore_neutral_choice',
+          consequences: ['asgore_player_choice:spare'],
+        });
+        this.startEventDialogue('neutral_flowey_ambush_dialogue');
+        break;
+      case 'neutral_flowey_ambush_kill_asgore':
+        this.flags.asgorePlayerChoice = 'kill';
+        this.memory.recordChoice({
+          id: 'asgore_player_choice',
+          option: 'kill',
+          eventId: 'post_asgore_neutral_choice',
+          consequences: ['asgore_player_choice:kill'],
+        });
+        this.startEventDialogue('neutral_flowey_ambush_dialogue');
+        break;
       case 'start_omega_flowey_battle':
         this.startBattle('omega_flowey_boss', 'omega_flowey_complete');
         break;
       case 'finish_neutral_spare_flowey':
         this.flags.floweyEndChoice = 'spared';
+        this.memory.recordChoice({
+          id: 'flowey_end_choice',
+          option: 'spared',
+          eventId: 'post_omega_flowey_choice',
+          consequences: ['flowey_end:spared'],
+        });
+        if (classifyAct5Route(this.flags) === 'neutral') {
+          const alreadyLocked = Boolean(this.memory.getLockedNeutralEnding(this.flags));
+          const prevClears = getNeutralClearCount();
+          const res = this.memory.resolveAndLockNeutralEnding(this.flags, prevClears);
+          if (res && !alreadyLocked) {
+            recordNeutralClear(res.id);
+          }
+          this.saveNow();
+        }
         this.startCutscene('neutral_epilogue', 'neutral');
         break;
       case 'finish_neutral_kill_flowey':
         this.flags.floweyEndChoice = 'killed';
+        this.memory.recordChoice({
+          id: 'flowey_end_choice',
+          option: 'killed',
+          eventId: 'post_omega_flowey_choice',
+          consequences: ['flowey_end:killed'],
+        });
+        if (classifyAct5Route(this.flags) === 'neutral') {
+          const alreadyLocked = Boolean(this.memory.getLockedNeutralEnding(this.flags));
+          const prevClears = getNeutralClearCount();
+          const res = this.memory.resolveAndLockNeutralEnding(this.flags, prevClears);
+          if (res && !alreadyLocked) {
+            recordNeutralClear(res.id);
+          }
+          this.saveNow();
+        }
         this.startCutscene('neutral_epilogue', 'neutral');
         break;
       case 'start_asriel_boss_battle':
@@ -5758,6 +5865,7 @@ export class ShatteredtaleEngine {
           this.flags.blueUndyneBond += delta;
           this.flags.wfUndyneHouseBondGranted = true;
         }
+        this.memory.markFriskUndyneTrust('trusted', 'undyne_house_hangout_completed', this.flags);
         audio.playSpare();
         this.rooms = buildAllRooms(this.flags);
         this.emitSnapshot();
@@ -5779,6 +5887,7 @@ export class ShatteredtaleEngine {
           this.flags.blueUndyneBond += delta;
           this.flags.wfUndyneHouseBondGranted = true;
         }
+        this.memory.markFriskUndyneTrust('trusted', 'undyne_house_hangout_completed', this.flags);
         audio.playSpare();
         this.rooms = buildAllRooms(this.flags);
         this.emitSnapshot();
@@ -10138,6 +10247,19 @@ export class ShatteredtaleEngine {
       audio.playSpare();
       this.flags.sparesCount += 1;
       recordFate(this.flags, b.enemyId, 'spared');
+      this.memory.recordEnemyEncounter({
+        enemyId: b.enemyId,
+        outcome: 'spared',
+        roomId: this.roomId,
+        flags: this.flags,
+      });
+      if (b.enemyId === 'undyne_boss') {
+        this.memory.markFriskUndyneTrust(
+          this.flags.kidCliffSaved ? 'trusted' : 'spared',
+          'undyne_boss_spared',
+          this.flags
+        );
+      }
       if (isSnowdinEnemy) this.flags.snowdinSparesCount += 1;
       if (isWaterfallEnemy) this.flags.waterfallSparesCount += 1;
       if (isHotlandEnemy) this.flags.hotlandSparesCount += 1;
@@ -10169,6 +10291,12 @@ export class ShatteredtaleEngine {
       if (b.enemyId !== 'dummy' && b.enemyId !== 'napstablook') { // fantasma: não conta como morte
         this.flags.killsCount += 1;
         recordFate(this.flags, b.enemyId, 'killed');
+        this.memory.recordEnemyEncounter({
+          enemyId: b.enemyId,
+          outcome: 'killed',
+          roomId: this.roomId,
+          flags: this.flags,
+        });
         // Cota da Genocida: só encontros comuns aleatórios contam (chefes, roteirizados e o Froggit tutorial ficam de fora).
         if (!SCRIPTED.has(b.enemyId) && !b.tutorial) {
           if (/^ruins/.test(this.roomId)) this.flags.killsRuins = (this.flags.killsRuins ?? 0) + 1;
@@ -10669,12 +10797,32 @@ export class ShatteredtaleEngine {
     }
 
     if (c.kind === 'neutral_epilogue') {
+      const res =
+        this.memory.getLockedNeutralEnding(this.flags) ??
+        resolveNeutralEnding(this.flags, {
+          enemyEncounters: this.memory.data.enemyEncounters,
+          friskUndyneTrust: this.memory.data.friskUndyneTrust,
+          genocideTracking: this.memory.data.genocideTracking,
+          relationships: this.memory.data.relationships,
+          blueTorielMet: Boolean(this.flags.blueTorielMet || this.memory.data.relationships.blue_toriel?.met === true),
+          asgorePlayerChoice: this.flags.asgorePlayerChoice ?? 'none',
+          previousNeutralClears: getNeutralClearCount(),
+        });
+      const script = res
+        ? getNeutralEpilogueScript(res, this.flags, {
+            blueTorielMetInTimeline: Boolean(
+              this.flags.blueTorielMet || this.memory.data.relationships.blue_toriel?.met === true
+            ),
+          })
+        : [];
+      const totalSteps = Math.max(4, script.length);
       if (this.consumePress('confirm') || this.consumePress('cancel')) {
         audio.playConfirm();
         c.step += 1;
         c.timer = 0;
-        if (c.step >= 4) {
+        if (c.step >= totalSteps) {
           this.cutscene = null;
+          this.flags.act5Completed = true;
           this.mode = 'chapter_end';
           this.saveNow();
           this.emitSnapshot();
@@ -11294,35 +11442,93 @@ export class ShatteredtaleEngine {
     }
 
     if (c.kind === 'neutral_epilogue') {
-      ctx.fillStyle = '#120d1e';
+      const res =
+        this.memory.getLockedNeutralEnding(this.flags) ??
+        resolveNeutralEnding(this.flags, {
+          enemyEncounters: this.memory.data.enemyEncounters,
+          friskUndyneTrust: this.memory.data.friskUndyneTrust,
+          genocideTracking: this.memory.data.genocideTracking,
+          relationships: this.memory.data.relationships,
+          blueTorielMet: Boolean(this.flags.blueTorielMet || this.memory.data.relationships.blue_toriel?.met === true),
+          asgorePlayerChoice: this.flags.asgorePlayerChoice ?? 'none',
+          previousNeutralClears: getNeutralClearCount(),
+        });
+      const script: NeutralEpilogueLine[] = res
+        ? getNeutralEpilogueScript(res, this.flags, {
+            blueTorielMetInTimeline: Boolean(
+              this.flags.blueTorielMet || this.memory.data.relationships.blue_toriel?.met === true
+            ),
+          })
+        : [
+            {
+              speaker: 'Blue',
+              portrait: 'blue_serious',
+              text: `* "Você ${this.flags.floweyEndChoice === 'killed' ? 'acabou com Flowey' : 'poupou aquela flor maluca'}. ${creditsCard(this.flags, 'neutral')}"`,
+              accent: '#38b6ff',
+              isFloweyAfterCall: false,
+            },
+          ];
+      const idx = Math.min(c.step, script.length - 1);
+      const line = script[idx];
+      const aliveSet = new Set(res?.alive ?? ['Blue', 'Alphys']);
+      const borderColor = line.accent ?? '#38b6ff';
+
+      ctx.fillStyle = '#0c0914';
       ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
-      if (Math.floor(this.totalTime * 2.5) % 2 === 0) {
-        ctx.fillStyle = '#38b6ff';
-        ctx.fillRect(14, 12, 6, 6);
+
+      // Dedicated animated pixel-art scene for this Neutral ending
+      drawNeutralEndingScene(
+        ctx,
+        res?.id ?? 'neutral_mixed_default',
+        res?.variation,
+        this.totalTime,
+        aliveSet,
+        Boolean(line.isFloweyAfterCall)
+      );
+
+      // Header bar: call status or post-call Flowey
+      ctx.fillStyle = 'rgba(8,6,12,0.72)';
+      ctx.fillRect(0, 0, LOGICAL_WIDTH, 20);
+      if (Math.floor(this.totalTime * 2.5) % 2 === 0 && !line.isFloweyAfterCall) {
+        ctx.fillStyle = borderColor;
+        ctx.fillRect(8, 7, 5, 5);
       }
-      ctx.fillStyle = '#8ad4ff';
+      ctx.fillStyle = borderColor;
       ctx.font = 'bold 7px monospace';
-      ctx.fillText('CHAMADA CONECTADA — SUBTERRÂNEO', 24, 18);
-      drawPortrait(ctx, 'blue_serious', 132, 32, 56);
+      ctx.fillText(
+        line.isFloweyAfterCall
+          ? 'SINAL ENCERRADO — ALGUÉM FICOU NA ESCURIDÃO'
+          : `CHAMADA — ${res ? res.title.toUpperCase() : 'ROTA NEUTRA'}`,
+        17,
+        12
+      );
+
+      // Dialogue box
       ctx.fillStyle = '#08060c';
-      ctx.fillRect(14, 134, 292, 94);
-      ctx.strokeStyle = '#38b6ff';
+      ctx.fillRect(10, 128, 300, 102);
+      ctx.strokeStyle = borderColor;
       ctx.lineWidth = 2;
-      ctx.strokeRect(14, 134, 292, 94);
-      const messages = [
-        `* [CHAMADA DE BLUE] "...ei, pirralha. tô ligando só pra avisar como ficaram as coisas depois que você cruzou a Barreira."`,
-        `* "Toriel: ${this.flags.torielOutcome === 'spared' ? 'segura nas Ruínas' : 'ausente'}. Zack: ${
-          this.flags.zackOutcome === 'spared' ? 'tentando manter o povo unido' : 'perdido na neve'
-        }. Undyne: ${this.flags.undyneOutcome === 'spared' ? 'furiosa, mas inteira' : 'caída'}."`,
-        `* "Muffet: ${this.flags.muffetOutcome === 'spared' ? 'faturando firme' : 'silenciosa'}. Mettaton: ${
-          this.flags.mettatonOutcome === 'spared' ? 'prometendo turnê' : 'fora do ar'
-        }. Gerson e Alphys continuam de olho nas fendas."`,
-        `* "Você ${this.flags.floweyEndChoice === 'killed' ? 'acabou com Flowey' : 'poupou aquela flor maluca'}. ${creditsCard(this.flags, 'neutral')}"`,
-      ];
-      this.drawWrappedText(ctx, messages[Math.min(c.step, 3)], 24, 152, 272, 12, '#ffffff', 8.5);
+      ctx.strokeRect(10, 128, 300, 102);
+
+      // Speaker portrait inside box (uses small white dog sprite for dog ruler)
+      if (line.portrait === 'small_white_dog') {
+        ctx.fillStyle = '#181424';
+        ctx.fillRect(18, 138, 46, 46);
+        drawSmallWhiteDog(ctx, 41, 165, this.totalTime, false);
+      } else {
+        drawPortrait(ctx, line.portrait, 16, 138, 48);
+      }
+
+      ctx.fillStyle = borderColor;
+      ctx.font = 'bold 7.5px monospace';
+      ctx.fillText(line.speaker.toUpperCase(), 70, 142);
+
+      this.drawWrappedText(ctx, line.text, 70, 155, 230, 11.5, '#ffffff', 8);
+
       ctx.fillStyle = '#ffe44d';
-      ctx.font = '8px monospace';
-      ctx.fillText('[Z / Clique] Encerrar Rota Neutra ▼', 138, 218);
+      ctx.font = '7px monospace';
+      const prompt = idx + 1 >= script.length ? '[Z / Clique] Encerrar Final Neutro ▼' : `[Z / Clique] Próximo (${idx + 1}/${script.length}) ▼`;
+      ctx.fillText(prompt, 148, 222);
       return;
     }
 

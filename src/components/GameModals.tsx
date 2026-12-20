@@ -167,12 +167,15 @@ export const GameModals: React.FC<GameModalsProps> = ({
     const isAct3 = sum.chapter === 3;
     const isAct2 = sum.chapter === 2;
     const act5Route = sum.act5Route ?? 'neutral';
+    const neutralInfo = isAct5 && act5Route === 'neutral' ? sum.neutralEnding : undefined;
     const outcomeTitle = isAct5
       ? act5Route === 'true_pacifist'
         ? 'Final Pacifista Verdadeiro — Um Novo Amanhecer'
         : act5Route === 'genocide'
           ? 'Final Genocida — O Vazio Absoluto'
-          : 'Final Neutro — Além da Barreira'
+          : neutralInfo
+            ? `Final Neutro — ${neutralInfo.title}`
+            : 'Final Neutro — Além da Barreira'
       : sum.outcome === 'pacifist'
         ? 'Caminho da Compaixão'
         : sum.outcome === 'aggressive'
@@ -190,11 +193,13 @@ export const GameModals: React.FC<GameModalsProps> = ({
           ? `Blue Natsuki, Asgore e Flowey caíram diante do seu LV absoluto. No fim do vazio, Chara encerrou este mundo após sua decisão (${
               sum.genocideCharaChoice === 'erase' ? 'APAGAR' : 'RECUSAR'
             }).`
-          : `Após derrotar Omega Flowey com a ajuda das seis almas humanas, você cruzou a Barreira. Mais tarde, Blue ligou contando o destino de Toriel (${
-              sum.torielOutcome === 'spared' ? 'viva' : 'caída'
-            }), Zack (${sum.zackOutcome === 'spared' ? 'vivo' : 'caído'}) e Undyne (${
-              sum.undyneOutcome === 'spared' ? 'viva' : 'caída'
-            }).`
+          : neutralInfo
+            ? neutralInfo.summaryText
+            : `Após derrotar Omega Flowey com a ajuda das seis almas humanas, você cruzou a Barreira — mas ela permanece intacta. Blue ligou contando o destino de Toriel (${
+                sum.torielOutcome === 'spared' ? 'viva' : 'caída'
+              }), Zack (${sum.zackOutcome === 'spared' ? 'vivo' : 'caído'}) e Undyne (${
+                sum.undyneOutcome === 'spared' ? 'viva' : 'caída'
+              }).`
       : isAct4
       ? sum.mettatonOutcome === 'killed'
         ? 'As luzes do CORE se apagaram após a batalha final contra Mettaton EX. Diante do elevador da Capital, a Sala do Julgamento aguarda no Ato 5.'
@@ -254,7 +259,44 @@ export const GameModals: React.FC<GameModalsProps> = ({
                     : 'Fim do Capítulo 1: As Ruínas'}
           </h2>
           <p className="mt-3 text-sm font-semibold text-white">{outcomeTitle}</p>
+          {neutralInfo && (
+            <p className="mt-1 text-[11px] text-cyan-200/90">{neutralInfo.subtitle}</p>
+          )}
           <p className="mt-2 text-xs leading-relaxed text-stone-300">{outcomeDesc}</p>
+
+          {neutralInfo && (
+            <div className="mt-4 space-y-1 border border-cyan-500/30 bg-[#0b101b] p-3 text-left font-mono text-[11px] text-stone-200">
+              <div>
+                <span className="text-cyan-300">Governante:</span> {neutralInfo.ruler}
+              </div>
+              <div>
+                <span className="text-cyan-300">Barreira:</span> Intacta (monstros ainda no Subterrâneo)
+              </div>
+              <div>
+                <span className="text-emerald-300">Vivos:</span> {neutralInfo.alive.join(', ') || '—'}
+              </div>
+              <div>
+                <span className="text-rose-300">Caídos:</span> {neutralInfo.dead.join(', ') || 'Nenhum chefe'}
+              </div>
+              <div>
+                <span className="text-amber-300">Abates:</span> {neutralInfo.commonKills} comuns · {neutralInfo.bossKills} chefes
+              </div>
+              <div>
+                <span className="text-purple-300">Escolhas:</span> Asgore=
+                {neutralInfo.asgorePlayerChoice === 'spare'
+                  ? 'Poupado'
+                  : neutralInfo.asgorePlayerChoice === 'kill'
+                    ? 'Finalizado'
+                    : '—'}{' '}
+                · Flowey=
+                {neutralInfo.floweyEndChoice === 'spared'
+                  ? 'Poupado'
+                  : neutralInfo.floweyEndChoice === 'killed'
+                    ? 'Destruído'
+                    : '—'}
+              </div>
+            </div>
+          )}
 
           <div className="mt-5 grid grid-cols-3 gap-2 border border-purple-500/30 bg-[#0b0710] p-3 text-xs tabular-nums">
             <div>
