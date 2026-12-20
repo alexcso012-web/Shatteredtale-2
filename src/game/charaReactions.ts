@@ -169,7 +169,13 @@ export function getCharaComment(
   } else if (roomId === 'ruins_tree_courtyard') {
     pool.push({ text: '* Essa árvore seca nunca perde a última folha. Quase me lembra a sua teimosia.', portrait: 'chara_neutral' });
   } else if (roomId === 'toriel_home_kitchen') {
-    pool.push({ text: '* Cheiro de canela, caramelo... e nenhuma barra de chocolate pra mim. Que injustiça.', portrait: 'chara_amused' });
+    if (flags.torielFlavorChoice === 'cinnamon') {
+      pool.push({ text: '* Cheiro de canela pela casa inteira. Ela realmente prestou atenção... e ainda nenhuma barra de chocolate pra mim.', portrait: 'chara_amused' });
+    } else if (flags.torielFlavorChoice === 'butterscotch') {
+      pool.push({ text: '* Caramelo quente na cozinha inteira. Pelo menos alguém aqui escuta o que você responde.', portrait: 'chara_amused' });
+    } else {
+      pool.push({ text: '* Cheiro de canela, caramelo... e nenhuma barra de chocolate pra mim. Que injustiça.', portrait: 'chara_amused' });
+    }
   } else if (roomId === 'toriel_home_hallway') {
     pool.push({ text: '* Um corredor comprido demais para tão pouca gente. Olha o espelho se quiser conferir quem ainda sobrou.', portrait: 'chara_neutral' });
   } else if (roomId === 'toriel_home_bedroom') {
@@ -178,6 +184,38 @@ export function getCharaComment(
     pool.push({ text: '* Um diário de caracóis, um cacto e um retrato quebrado. Tudo aqui tenta não lembrar de ontem.', portrait: 'chara_neutral' });
   } else if (roomId === 'toriel_home_garden') {
     pool.push({ text: '* Flores douradas bem cuidadas demais para um subsolo tão frio. Acho que tem algo brilhando ali no canto.', portrait: 'chara_amused' });
+  } else if (roomId === 'ruins_overlook') {
+    pool.push({ text: '* ...A antiga capital lá embaixo. Tão longe, e mesmo assim dá pra sentir o peso de todas as histórias que ficaram naquela cidade.', portrait: 'chara_neutral' });
+  } else if (roomId === 'ruins_crack_chamber') {
+    pool.push({ text: '* Uma câmara que nem devia existir dentro das paredes. Esse mundo está ficando mais estranho cada vez que você mexe nas fendas.', portrait: 'chara_cold' });
+  } else if (roomId === 'vila_fds') {
+    pool.push(
+      route === 'genocide'
+        ? { text: '* Uma vila inteira com as cortinas fechadas. Engraçado como todo mundo aprende a ficar quieto rápido.', portrait: 'chara_cold' }
+        : { text: '* Casas diferentes, lanternas quentes e um canal subterrâneo. Finalmente um canto das Ruínas que não parece um corredor de pedra.', portrait: 'chara_amused' }
+    );
+  } else if (roomId === 'vila_house_froggit') {
+    pool.push({ text: '* Um Froggit com lista de tarefas e chá quente. Se organização matasse, esse sapo seria invencível.', portrait: 'chara_amused' });
+  } else if (roomId === 'vila_house_whimsun') {
+    pool.push({ text: '* Cortinas de seda e silêncio gentil. Fala baixo aqui dentro, vai que a casa inteira resolve chorar.', portrait: 'chara_neutral' });
+  } else if (roomId === 'vila_house_moldsmal') {
+    pool.push({ text: '* Um toca-discos, pedrinhas e umidade. Minimalismo de gelatina — confesso que tem charme.', portrait: 'chara_amused' });
+  } else if (roomId === 'vila_house_vegetoid') {
+    pool.push({ text: '* Tudo aqui cheira a sopa verde e terra fresca. Eu continuo votando no chocolate.', portrait: 'chara_amused' });
+  } else if (roomId === 'vila_house_loox') {
+    pool.push({ text: '* Lentes, livros velhos e uma janela enorme. Até um olho gigante precisa de um lugar pra pensar.', portrait: 'chara_neutral' });
+  } else if (roomId === 'mylady_living') {
+    pool.push({ text: '* "Definitivamente não humana"... com uma auréola dourada flutuando na sala de estar. Adorei a audácia.', portrait: 'chara_amused' });
+  } else if (roomId === 'mylady_kitchen') {
+    pool.push({ text: '* Uma cozinha normal demais para o subsolo. Quase dá pra esquecer que estamos embaixo de uma montanha.', portrait: 'chara_neutral' });
+  } else if (roomId === 'mylady_hallway') {
+    pool.push({ text: '* Cada detalhe dessa casa parece alguém guardando carinho dentro das paredes.', portrait: 'chara_neutral' });
+  } else if (roomId === 'mylady_bedroom') {
+    pool.push({ text: '* Um quarto aconchegante e bem vivido. Se você perdeu um colar, sempre tem um jeito de deixar rastro.', portrait: 'chara_amused' });
+  } else if (roomId === 'mylady_bathroom') {
+    pool.push({ text: '* Pia, espelho e sabonete. Dá uma olhada boa antes de sair desistindo.', portrait: 'chara_neutral' });
+  } else if (roomId === 'mylady_office') {
+    pool.push({ text: '* Um escritório cheio de ideias rabiscadas e caixas bem guardadas. Quase me sinto lendo os bastidores desse lugar.', portrait: 'chara_amused' });
   } else if (roomId === 'snowdin_forest_entry') {
     pool.push(
       metBlue
@@ -274,19 +312,23 @@ export function getCharaComment(
     final_froggit: 'core', knight_knight: 'core', madjick: 'core',
     amalgamate_endogeny: 'true_lab',
   };
-  const currentRegion = roomId.startsWith('ruins_') || roomId.startsWith('toriel_home_')
-    ? 'ruins'
-    : roomId.startsWith('snowdin_')
-    ? 'snowdin'
-    : roomId.startsWith('waterfall_')
-    ? 'waterfall'
-    : roomId.startsWith('core_')
-    ? 'core'
-    : roomId.startsWith('true_lab_')
-    ? 'true_lab'
-    : roomId.startsWith('hotland_') || roomId.startsWith('mtt_')
-    ? 'hotland'
-    : 'other';
+  const currentRegion =
+    roomId.startsWith('ruins_') ||
+    roomId.startsWith('toriel_home_') ||
+    roomId.startsWith('vila_') ||
+    roomId.startsWith('mylady_')
+      ? 'ruins'
+      : roomId.startsWith('snowdin_')
+      ? 'snowdin'
+      : roomId.startsWith('waterfall_')
+      ? 'waterfall'
+      : roomId.startsWith('core_')
+      ? 'core'
+      : roomId.startsWith('true_lab_')
+      ? 'true_lab'
+      : roomId.startsWith('hotland_') || roomId.startsWith('mtt_')
+      ? 'hotland'
+      : 'other';
   if (flags.lastEnemyId && ENEMY_COMMENTS[flags.lastEnemyId] && enemyRegion[flags.lastEnemyId] === currentRegion) {
     const ec = ENEMY_COMMENTS[flags.lastEnemyId];
     if (flags.lastEnemyOutcome === 'killed') pool.push(ec.killed);
@@ -331,6 +373,30 @@ export function getCharaComment(
   }
   if (flags.coreConduitsSolved && inHotlandOrBeyond) {
     pool.push({ text: '* Você realmente ligou todos os relés do CORE. E dizem que eu é que sou curiosa.', portrait: 'chara_amused' });
+  }
+  if (currentRegion === 'ruins') {
+    if (flags.ruinsOverlookSeen && roomId === 'ruins_overlook') {
+      pool.push({ text: '* Acho que até eu poderia ficar olhando essas luzes distantes mais um minuto.', portrait: 'chara_neutral' });
+    }
+    if (flags.ruinsCrackSecretFound) {
+      pool.push({ text: '* Um pedaço de mundo que tentou se esconder atrás da pedra. Só não fica cutucando demais.', portrait: 'chara_cold' });
+    }
+    if (flags.basementSecretFound) {
+      pool.push({ text: '* ...Aquele tijolo solto no porão. Algumas lembranças a Toriel prefere guardar longe dos olhos.', portrait: 'chara_neutral' });
+    }
+    if (flags.spiderWebSecretFound) {
+      pool.push({ text: '* Até as aranhas sabem retribuir gentileza melhor do que metade da superfície.', portrait: 'chara_amused' });
+    }
+    if (flags.myLadyNecklaceFound && !flags.myLadyKeyReceived) {
+      pool.push({ text: '* O colar está no bolso. Bora devolver logo pra "não-humana" antes que ela dê outra desculpa pra auréola.', portrait: 'chara_amused' });
+    } else if (flags.myLadyKeyReceived && !flags.myLadyChainUnlocked) {
+      pool.push({ text: '* A chave da corrente já tá na sua mão. Toriel deve estar quase surtando de esperar.', portrait: 'chara_amused' });
+    }
+    if (flags.ruinsLeafSolved && flags.ruinsPillarsSolved && flags.switchesSolved && flags.sparesCount >= 3 && flags.killsCount === 0) {
+      pool.push({ text: '* Todos os puzzles resolvidos e ninguém virou poeira ainda. Eu admito: isso é bem raro.', portrait: 'chara_amused' });
+    } else if (flags.killsCount > 0 && flags.killsCount < 3 && flags.sparesCount > 0) {
+      pool.push({ text: '* Um pouco de gentileza, um pouco de poeira. Decide logo que tipo de história você quer contar aqui embaixo.', portrait: 'chara_neutral' });
+    }
   }
 
   // 4) Estado atual (HP, arma, inventário) — nunca menciona personagens desconhecidos!

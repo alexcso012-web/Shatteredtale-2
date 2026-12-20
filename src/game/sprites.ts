@@ -637,6 +637,73 @@ export function drawTile(
       }
       break;
     }
+    case 50: {
+      // Vila FDS cobblestone street
+      px(ctx, x, y, 16, 16, '#43384d');
+      const alt = (tx + ty) % 2 === 0;
+      px(ctx, x + 1, y + 1, 6, 6, alt ? '#5e506b' : '#534660');
+      px(ctx, x + 8, y + 1, 7, 6, alt ? '#534660' : '#655673');
+      px(ctx, x + 1, y + 8, 7, 7, alt ? '#594b66' : '#4e415b');
+      px(ctx, x + 9, y + 8, 6, 7, alt ? '#665773' : '#594b66');
+      px(ctx, x + 2, y + 2, 2, 1, '#7a698a');
+      px(ctx, x + 10, y + 9, 2, 1, '#7a698a');
+      break;
+    }
+    case 51: {
+      // Vila FDS mossy garden path / muted subterranean turf
+      px(ctx, x, y, 16, 16, '#2d4433');
+      px(ctx, x, y, 16, 16, (tx + ty) % 2 === 0 ? '#314a37' : '#2a4130');
+      if ((tx * 7 + ty * 13) % 5 === 0) px(ctx, x + 3, y + 4, 2, 2, '#48704a');
+      if ((tx * 11 + ty * 5) % 4 === 0) px(ctx, x + 10, y + 10, 2, 1, '#588253');
+      if ((tx * 3 + ty * 9) % 7 === 0) px(ctx, x + 6, y + 12, 1, 1, '#e8d068');
+      break;
+    }
+    case 52: {
+      // Vila FDS subterranean canal water (animated shimmer, solid)
+      px(ctx, x, y, 16, 16, '#1f4e68');
+      const wave = Math.sin(time * 2.4 + tx * 0.9 + ty * 0.7);
+      px(ctx, x, y + 2, 16, 3, wave > 0 ? '#2b6f8f' : '#245e7b');
+      px(ctx, x + 2, y + 9, 8, 2, wave < 0 ? '#50a6c2' : '#3585a3');
+      if ((tx + ty) % 2 === 0) {
+        px(ctx, x + 10 + (wave > 0.3 ? 1 : 0), y + 4, 3, 1, '#9be4f5');
+      }
+      break;
+    }
+    case 53: {
+      // Wooden footbridge planks over canal
+      px(ctx, x, y, 16, 16, '#5c3c24');
+      for (let py = 0; py < 16; py += 4) {
+        px(ctx, x, y + py, 16, 3, py % 8 === 0 ? '#855834' : '#734a2b');
+        px(ctx, x + 1, y + py, 14, 1, '#9c6a42');
+      }
+      px(ctx, x + 2, y + 1, 1, 1, '#3d2514');
+      px(ctx, x + 13, y + 9, 1, 1, '#3d2514');
+      break;
+    }
+    case 54: {
+      // Soft pastel floor (Whimsun silk sanctuary / My Lady light wood)
+      px(ctx, x, y, 16, 16, (tx + ty) % 2 === 0 ? '#cbb8d9' : '#bfa9cf');
+      px(ctx, x, y + 7, 16, 1, '#a991b8');
+      px(ctx, x, y + 15, 16, 1, '#a991b8');
+      px(ctx, x + 4, y + 2, 2, 1, '#e0d2eb');
+      break;
+    }
+    case 55: {
+      // Cool bathroom / office ceramic tile
+      px(ctx, x, y, 16, 16, (tx + ty) % 2 === 0 ? '#cad4db' : '#b2c0c9');
+      px(ctx, x, y, 16, 1, '#91a1ab');
+      px(ctx, x, y, 1, 16, '#91a1ab');
+      px(ctx, x + 2, y + 2, 3, 1, '#e6eef2');
+      break;
+    }
+    case 56: {
+      // Cozy cream & terracotta woven rug (My Lady / Whimsun / Vila interiors)
+      px(ctx, x, y, 16, 16, '#94434b');
+      px(ctx, x + 1, y + 1, 14, 14, '#c46f6c');
+      px(ctx, x + 3, y + 3, 10, 10, '#e8c4a0');
+      px(ctx, x + 6, y + 6, 4, 4, '#a64d57');
+      break;
+    }
   }
 }
 
@@ -2104,6 +2171,317 @@ export function drawRoomObject(
       ctx.restore();
       break;
     }
+    case 'telescope': {
+      px(ctx, x + 6, y + 10, 4, 6, '#594238');
+      px(ctx, x + 3, y + 14, 3, 2, '#3d2c25');
+      px(ctx, x + 10, y + 14, 3, 2, '#3d2c25');
+      px(ctx, x + 3, y + 5, 10, 4, '#c99b44');
+      px(ctx, x + 11, y + 3, 4, 5, '#e8c36d');
+      px(ctx, x + 14, y + 4, 1, 3, '#a4e8ff');
+      px(ctx, x + 2, y + 7, 3, 2, '#7d5b24');
+      break;
+    }
+    case 'crack_portal': {
+      const pulse = 0.6 + 0.4 * Math.sin(time * 4.2);
+      ctx.save();
+      ctx.globalAlpha = pulse;
+      px(ctx, x + 6, y + 2, 12, 20, '#3e1a66');
+      px(ctx, x + 8, y + 4, 8, 16, '#8f47e6');
+      px(ctx, x + 10, y + 6, 4, 12, '#e8c7ff');
+      ctx.restore();
+      px(ctx, x + 4, y + 18, 4, 2, '#6934a8');
+      px(ctx, x + 16, y + 8, 3, 2, '#a366ff');
+      break;
+    }
+    case 'spider_jar': {
+      px(ctx, x + 3, y + 3, 8, 10, '#a3d1e6');
+      px(ctx, x + 4, y + 6, 6, 6, '#803d6c');
+      px(ctx, x + 2, y + 1, 10, 3, '#945238');
+      px(ctx, x + 4, y + 4, 2, 4, '#e6f7ff');
+      break;
+    }
+    case 'spider_notice': {
+      px(ctx, x + 2, y + 1, 12, 14, '#593c2a');
+      px(ctx, x + 3, y + 2, 10, 11, '#f2e0c2');
+      px(ctx, x + 5, y + 4, 6, 1, '#5e2c4c');
+      px(ctx, x + 5, y + 7, 6, 1, '#5e2c4c');
+      px(ctx, x + 5, y + 10, 4, 1, '#5e2c4c');
+      px(ctx, x + 7, y + 1, 2, 2, '#c94c6b');
+      break;
+    }
+    case 'loose_brick': {
+      px(ctx, x + 1, y + 2, 16, 12, '#4a3554');
+      px(ctx, x + 2, y + 4, 14, 9, '#694d78');
+      px(ctx, x + 4, y + 3, 10, 9, '#312138');
+      px(ctx, x + 5, y + 5, 10, 8, '#785a87');
+      px(ctx, x + 12, y + 6, 2, 2, '#ffd86b');
+      break;
+    }
+    case 'chain_lock': {
+      for (let cx = 0; cx < obj.w; cx += 6) {
+        px(ctx, x + cx, y + 5, 5, 4, '#2f2938');
+        px(ctx, x + cx + 1, y + 6, 3, 2, '#9e95b0');
+      }
+      px(ctx, x + Math.floor(obj.w / 2) - 5, y + 2, 10, 10, '#c7a44a');
+      px(ctx, x + Math.floor(obj.w / 2) - 3, y + 4, 6, 6, '#e8cb72');
+      px(ctx, x + Math.floor(obj.w / 2) - 1, y + 6, 2, 3, '#4f3a11');
+      break;
+    }
+    case 'chain_broken': {
+      px(ctx, x + 2, y + 6, 6, 3, '#575061');
+      px(ctx, x + 7, y + 9, 5, 3, '#7b7287');
+      px(ctx, x + obj.w - 10, y + 6, 6, 3, '#575061');
+      px(ctx, x + obj.w - 14, y + 9, 5, 3, '#7b7287');
+      break;
+    }
+    case 'mylady_npc': {
+      const bob = Math.sin(time * 3.1) > 0.35 ? -1 : 0;
+      const haloBob = Math.round(Math.sin(time * 4.2) * 1.4);
+      // Floating golden angel halo (signature silhouette!)
+      px(ctx, x + 4, y - 5 + haloBob, 10, 3, '#c99324');
+      px(ctx, x + 5, y - 4 + haloBob, 8, 2, '#ffe97a');
+      px(ctx, x + 7, y - 4 + haloBob, 4, 1, '#fffbe0');
+      // Soft floor shadow
+      px(ctx, x + 4, y + 18, 10, 2, 'rgba(0,0,0,0.28)');
+      // Short honey-blonde hair (framing face)
+      px(ctx, x + 3, y + 1 + bob, 12, 9, '#d69e42');
+      px(ctx, x + 4, y + bob, 10, 3, '#f2cc6f');
+      // Warm peach face
+      px(ctx, x + 5, y + 4 + bob, 8, 6, '#f5c7a9');
+      // Honey-blonde side bangs
+      px(ctx, x + 4, y + 4 + bob, 2, 5, '#e8b654');
+      px(ctx, x + 12, y + 4 + bob, 2, 5, '#e8b654');
+      // Eyes & cozy smile
+      px(ctx, x + 6, y + 6 + bob, 2, 2, '#2d2324');
+      px(ctx, x + 10, y + 6 + bob, 2, 2, '#2d2324');
+      px(ctx, x + 8, y + 8 + bob, 2, 1, '#c46f6a');
+      // Cozy cream/burgundy sweater & dark trousers
+      px(ctx, x + 4, y + 10 + bob, 10, 6, '#8c374c');
+      px(ctx, x + 6, y + 10 + bob, 6, 2, '#f5e6d3');
+      px(ctx, x + 5, y + 16, 3, 3, '#2d3247');
+      px(ctx, x + 10, y + 16, 3, 3, '#2d3247');
+      break;
+    }
+    case 'whimsun_npc': {
+      const hover = Math.round(Math.sin(time * 3.8) * 1.5);
+      px(ctx, x + 1, y + 4 + hover, 5, 7, '#e8c4eb');
+      px(ctx, x + 10, y + 4 + hover, 5, 7, '#e8c4eb');
+      px(ctx, x + 5, y + 3 + hover, 6, 10, '#fff2fa');
+      px(ctx, x + 6, y + 6 + hover, 1, 2, '#403147');
+      px(ctx, x + 9, y + 6 + hover, 1, 2, '#403147');
+      px(ctx, x + 6, y + 1, 1, 3, '#c78ec9');
+      px(ctx, x + 9, y + 1, 1, 3, '#c78ec9');
+      break;
+    }
+    case 'moldsmal_npc': {
+      const squish = Math.sin(time * 3) > 0.35 ? 1 : 0;
+      px(ctx, x + 2 - squish, y + 6 + squish, 12 + squish * 2, 9 - squish, '#4fa694');
+      px(ctx, x + 4, y + 4 + squish, 8, 4, '#79cfb9');
+      px(ctx, x + 5, y + 9 + squish, 2, 2, '#1f423c');
+      px(ctx, x + 9, y + 9 + squish, 2, 2, '#1f423c');
+      px(ctx, x + 4, y + 6 + squish, 2, 2, '#b8f7e4');
+      break;
+    }
+    case 'vegetoid_npc': {
+      px(ctx, x + 5, y + 1, 6, 4, '#3d9946');
+      px(ctx, x + 4, y + 5, 8, 10, '#62ba5b');
+      px(ctx, x + 6, y + 7, 2, 2, '#22381f');
+      px(ctx, x + 10, y + 7, 2, 2, '#22381f');
+      px(ctx, x + 6, y + 11, 5, 2, '#1e4220');
+      px(ctx, x + 5, y + 14, 6, 2, '#4a3525');
+      break;
+    }
+    case 'loox_npc': {
+      px(ctx, x + 3, y + 2, 10, 12, '#695380');
+      px(ctx, x + 4, y + 1, 2, 3, '#4c3a5e');
+      px(ctx, x + 10, y + 1, 2, 3, '#4c3a5e');
+      px(ctx, x + 5, y + 5, 6, 5, '#fff6eb');
+      px(ctx, x + 7, y + 6, 2, 3, '#2d1c3d');
+      px(ctx, x + 5, y + 12, 6, 2, '#3d284d');
+      px(ctx, x + 4, y + 14, 2, 2, '#4c3a5e');
+      px(ctx, x + 10, y + 14, 2, 2, '#4c3a5e');
+      break;
+    }
+    case 'lantern_post': {
+      px(ctx, x + 6, y + 6, 3, 18, '#3d3345');
+      px(ctx, x + 4, y + 22, 7, 2, '#292230');
+      px(ctx, x + 3, y + 2, 9, 6, '#2f2738');
+      px(ctx, x + 4, y + 3, 7, 4, '#ffd773');
+      ctx.save();
+      ctx.fillStyle = `rgba(255, 212, 105, ${(0.14 + 0.06 * Math.sin(time * 3 + x)).toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(x + 7, y + 6, 12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      break;
+    }
+    case 'village_bench': {
+      px(ctx, x + 1, y + 2, obj.w - 2, 5, '#7a5233');
+      px(ctx, x + 1, y + 8, obj.w - 2, 4, '#946541');
+      px(ctx, x + 3, y + 11, 3, 5, '#3b281c');
+      px(ctx, x + obj.w - 6, y + 11, 3, 5, '#3b281c');
+      break;
+    }
+    case 'mailbox_ghost': {
+      px(ctx, x + 6, y + 9, 3, 11, '#5e4c44');
+      px(ctx, x + 2, y + 3, 12, 8, '#a6bcd1');
+      px(ctx, x + 3, y + 2, 10, 3, '#cde0f0');
+      px(ctx, x + 4, y + 6, 8, 2, '#415569');
+      px(ctx, x + 13, y + 4, 2, 5, '#d94854');
+      break;
+    }
+    case 'street_fountain': {
+      px(ctx, x + 2, y + 8, obj.w - 4, obj.h - 10, '#695b78');
+      px(ctx, x + 5, y + 10, obj.w - 10, obj.h - 15, '#2b7a9e');
+      const sp = Math.sin(time * 5) > 0 ? 1 : 0;
+      px(ctx, x + Math.floor(obj.w / 2) - 4, y + 4, 8, 10, '#857794');
+      px(ctx, x + Math.floor(obj.w / 2) - 2, y + 1 - sp, 4, 5, '#a6ecff');
+      px(ctx, x + Math.floor(obj.w / 2) - 6, y + 11 + sp, 3, 2, '#b8f2ff');
+      px(ctx, x + Math.floor(obj.w / 2) + 4, y + 11 + (1 - sp), 3, 2, '#b8f2ff');
+      break;
+    }
+    case 'hammock_bed': {
+      px(ctx, x + 1, y + 4, 3, 10, '#614128');
+      px(ctx, x + obj.w - 4, y + 4, 3, 10, '#614128');
+      px(ctx, x + 4, y + 6, obj.w - 8, 8, '#6fa36d');
+      px(ctx, x + 6, y + 8, obj.w - 12, 4, '#a6d69a');
+      break;
+    }
+    case 'tea_table': {
+      px(ctx, x + 2, y + 4, obj.w - 4, obj.h - 6, '#754e32');
+      px(ctx, x + 3, y + 5, obj.w - 6, obj.h - 10, '#9e6f4c');
+      px(ctx, x + 6, y + 6, 4, 4, '#f2e8d8');
+      px(ctx, x + obj.w - 10, y + 6, 4, 4, '#f2e8d8');
+      break;
+    }
+    case 'vinyl_player': {
+      px(ctx, x + 1, y + 3, obj.w - 2, obj.h - 4, '#4d3a33');
+      px(ctx, x + 3, y + 5, 10, 8, '#1e1b24');
+      px(ctx, x + 6, y + 7, 4, 4, '#4f96a6');
+      px(ctx, x + 14, y + 6, 2, 5, '#c9b79c');
+      break;
+    }
+    case 'planter_box': {
+      px(ctx, x + 1, y + 4, obj.w - 2, obj.h - 5, '#6b472c');
+      px(ctx, x + 2, y + 5, obj.w - 4, obj.h - 8, '#3d281c');
+      for (let gx = 4; gx < obj.w - 4; gx += 6) {
+        px(ctx, x + gx, y + 2, 4, 5, '#4c9e47');
+        px(ctx, x + gx + 1, y + 1, 2, 2, '#f0d55e');
+      }
+      break;
+    }
+    case 'soup_pot': {
+      px(ctx, x + 2, y + 5, obj.w - 4, obj.h - 6, '#4f5561');
+      px(ctx, x + 4, y + 6, obj.w - 8, 5, '#59b05d');
+      px(ctx, x + 5, y + 2 - (Math.sin(time * 4) > 0 ? 1 : 0), 2, 3, 'rgba(230,255,235,0.6)');
+      px(ctx, x + 10, y + 1 - (Math.sin(time * 4 + 1) > 0 ? 1 : 0), 2, 3, 'rgba(230,255,235,0.5)');
+      break;
+    }
+    case 'eye_window': {
+      px(ctx, x + 1, y + 1, obj.w - 2, obj.h - 2, '#2e2942');
+      px(ctx, x + 3, y + 3, obj.w - 6, obj.h - 6, '#ffe794');
+      px(ctx, x + Math.floor(obj.w / 2) - 3, y + 4, 6, 6, '#3c2e54');
+      px(ctx, x + Math.floor(obj.w / 2) - 1, y + 5, 2, 2, '#fff5cc');
+      break;
+    }
+    case 'lens_shelf': {
+      px(ctx, x + 1, y + 1, obj.w - 2, obj.h - 2, '#4a3c59');
+      px(ctx, x + 3, y + 4, obj.w - 6, 2, '#2e2438');
+      px(ctx, x + 4, y + 6, 4, 4, '#9ee8ff');
+      px(ctx, x + 10, y + 6, 5, 4, '#d9f2ff');
+      px(ctx, x + 17, y + 6, 4, 4, '#ffd985');
+      break;
+    }
+    case 'sofa_cozy': {
+      px(ctx, x + 1, y + 2, obj.w - 2, obj.h - 4, '#7d3345');
+      px(ctx, x + 3, y + 6, obj.w - 6, obj.h - 9, '#b55568');
+      px(ctx, x + 2, y + 6, 4, obj.h - 7, '#632534');
+      px(ctx, x + obj.w - 6, y + 6, 4, obj.h - 7, '#632534');
+      px(ctx, x + 6, y + 4, 8, 5, '#f2d9b6');
+      break;
+    }
+    case 'tv_stand': {
+      px(ctx, x + 1, y + obj.h - 8, obj.w - 2, 7, '#5c3c28');
+      px(ctx, x + 3, y + 1, obj.w - 6, obj.h - 9, '#24232e');
+      px(ctx, x + 5, y + 3, obj.w - 10, obj.h - 13, '#4c7899');
+      break;
+    }
+    case 'dining_table': {
+      px(ctx, x + 1, y + 2, obj.w - 2, obj.h - 6, '#7a4f30');
+      px(ctx, x + 3, y + 3, obj.w - 6, obj.h - 9, '#9e6b43');
+      px(ctx, x + 5, y + 5, obj.w - 10, 4, '#f5e8d5');
+      px(ctx, x + 3, y + obj.h - 4, 3, 4, '#472c1a');
+      px(ctx, x + obj.w - 6, y + obj.h - 4, 3, 4, '#472c1a');
+      break;
+    }
+    case 'couple_frame': {
+      px(ctx, x + 1, y + 1, obj.w - 2, obj.h - 2, '#996d30');
+      px(ctx, x + 3, y + 3, obj.w - 6, obj.h - 6, '#2b2038');
+      px(ctx, x + 5, y + 5, 4, 5, '#f0be5b');
+      px(ctx, x + 11, y + 5, 4, 5, '#8c4c5c');
+      px(ctx, x + 8, y + 4, 3, 2, '#ff6e89');
+      break;
+    }
+    case 'key_dish': {
+      px(ctx, x + 2, y + 4, 12, 8, '#755033');
+      px(ctx, x + 4, y + 5, 8, 5, '#f2e8dc');
+      px(ctx, x + 6, y + 6, 4, 2, '#e3be54');
+      break;
+    }
+    case 'double_bed': {
+      px(ctx, x + 1, y + 1, obj.w - 2, obj.h - 2, '#69402e');
+      px(ctx, x + 3, y + 4, obj.w - 6, 8, '#f7ece0');
+      px(ctx, x + 4, y + 5, 11, 6, '#fffaf2');
+      px(ctx, x + obj.w - 15, y + 5, 11, 6, '#fffaf2');
+      px(ctx, x + 3, y + 12, obj.w - 6, obj.h - 15, '#96465c');
+      px(ctx, x + 3, y + 12, obj.w - 6, 3, '#c77586');
+      break;
+    }
+    case 'bathtub': {
+      px(ctx, x + 1, y + 2, obj.w - 2, obj.h - 4, '#cfd8e0');
+      px(ctx, x + 3, y + 4, obj.w - 6, obj.h - 8, '#9cd9eb');
+      px(ctx, x + 5, y + 6, 8, 2, '#e6f9ff');
+      px(ctx, x + obj.w - 7, y + 4, 3, 3, '#b8b0a0');
+      break;
+    }
+    case 'vanity_sink': {
+      px(ctx, x + 1, y + 1, obj.w - 2, 7, '#a8c8d9');
+      px(ctx, x + 2, y + 2, obj.w - 4, 5, '#dff2fa');
+      px(ctx, x + 1, y + 8, obj.w - 2, obj.h - 9, '#ebe5dc');
+      px(ctx, x + 5, y + 10, obj.w - 10, 5, '#9fd0e3');
+      break;
+    }
+    case 'laundry_basket': {
+      px(ctx, x + 2, y + 4, obj.w - 4, obj.h - 5, '#9c784e');
+      px(ctx, x + 3, y + 6, obj.w - 6, 2, '#7d5c38');
+      px(ctx, x + 4, y + 2, 6, 4, '#f2d9dc');
+      px(ctx, x + 8, y + 3, 4, 3, '#cfdced');
+      break;
+    }
+    case 'creator_desk': {
+      px(ctx, x + 1, y + 5, obj.w - 2, obj.h - 6, '#6e472d');
+      px(ctx, x + 2, y + 6, obj.w - 4, 5, '#946342');
+      // Small monitor & notebook
+      px(ctx, x + 5, y + 1, 10, 7, '#292938');
+      px(ctx, x + 6, y + 2, 8, 5, '#68b2e3');
+      px(ctx, x + obj.w - 11, y + 6, 7, 5, '#f2e8d0');
+      break;
+    }
+    case 'whiteboard': {
+      px(ctx, x + 1, y + 1, obj.w - 2, obj.h - 2, '#69707d');
+      px(ctx, x + 2, y + 2, obj.w - 4, obj.h - 4, '#f2f5f7');
+      px(ctx, x + 4, y + 4, 8, 1, '#c94c5c');
+      px(ctx, x + 4, y + 7, 12, 1, '#4c7dc9');
+      px(ctx, x + 4, y + 10, 9, 1, '#4c9e64');
+      break;
+    }
+    case 'velvet_box': {
+      px(ctx, x + 2, y + 4, 12, 9, '#6e1d36');
+      px(ctx, x + 3, y + 3, 10, 4, '#9c2d50');
+      px(ctx, x + 6, y + 7, 4, 3, '#f5d25d');
+      px(ctx, x + 7, y + 8, 2, 1, '#fff8c2');
+      break;
+    }
     default:
       break;
   }
@@ -2644,6 +3022,101 @@ export function drawPortrait(
     px(ctx, gx + 22, y + 13, 3, 3, '#1d2b1c');
     px(ctx, gx + 15, y + 19, 8, 2, '#1d2b1c');
     px(ctx, gx + 10, y + 25, 18, 11, '#8c6943');
+    return;
+  }
+
+  if (portrait === 'mylady_warm' || portrait === 'mylady_smug' || portrait === 'mylady_worried' || portrait === 'mylady_happy') {
+    // Soft background glow
+    px(ctx, gx + 1, y + 1, 36, 36, '#2b1b29');
+    // Floating golden angel halo
+    px(ctx, gx + 11, y + 2, 16, 4, '#c78c20');
+    px(ctx, gx + 13, y + 3, 12, 2, '#ffe878');
+    // Short honey-blonde hair (back & sides)
+    px(ctx, gx + 8, y + 7, 22, 15, '#c98e38');
+    px(ctx, gx + 10, y + 6, 18, 5, '#ebbd59');
+    // Warm peach face
+    px(ctx, gx + 11, y + 11, 16, 13, '#f7cbb0');
+    // Short honey-blonde bangs
+    px(ctx, gx + 9, y + 8, 5, 8, '#e3b04d');
+    px(ctx, gx + 24, y + 8, 5, 8, '#e3b04d');
+    px(ctx, gx + 13, y + 8, 12, 3, '#f2cc6f');
+    // Eyes by expression
+    if (portrait === 'mylady_happy') {
+      px(ctx, gx + 13, y + 15, 4, 1, '#2d2024');
+      px(ctx, gx + 21, y + 15, 4, 1, '#2d2024');
+      px(ctx, gx + 14, y + 14, 2, 1, '#2d2024');
+      px(ctx, gx + 22, y + 14, 2, 1, '#2d2024');
+    } else if (portrait === 'mylady_smug') {
+      px(ctx, gx + 13, y + 15, 4, 2, '#2d2024');
+      px(ctx, gx + 21, y + 15, 4, 2, '#2d2024');
+      px(ctx, gx + 13, y + 13, 4, 1, '#8c5c26');
+      px(ctx, gx + 21, y + 14, 4, 1, '#8c5c26');
+    } else if (portrait === 'mylady_worried') {
+      px(ctx, gx + 13, y + 15, 3, 3, '#2d2024');
+      px(ctx, gx + 22, y + 15, 3, 3, '#2d2024');
+      px(ctx, gx + 12, y + 13, 4, 1, '#8c5c26');
+      px(ctx, gx + 22, y + 13, 4, 1, '#8c5c26');
+    } else {
+      px(ctx, gx + 14, y + 15, 3, 3, '#2d2024');
+      px(ctx, gx + 21, y + 15, 3, 3, '#2d2024');
+    }
+    // Rosy cheeks
+    px(ctx, gx + 12, y + 18, 2, 1, '#eb9696');
+    px(ctx, gx + 24, y + 18, 2, 1, '#eb9696');
+    // Mouth by expression
+    if (portrait === 'mylady_worried') {
+      px(ctx, gx + 16, y + 21, 6, 1, '#8c4b4b');
+    } else if (portrait === 'mylady_smug') {
+      px(ctx, gx + 16, y + 20, 6, 1, '#8c4b4b');
+      px(ctx, gx + 22, y + 19, 1, 1, '#8c4b4b');
+    } else {
+      px(ctx, gx + 16, y + 20, 6, 2, '#99474e');
+    }
+    // Cozy burgundy sweater & cream collar
+    px(ctx, gx + 9, y + 25, 20, 12, '#8c374c');
+    px(ctx, gx + 13, y + 25, 12, 3, '#f5e6d3');
+    return;
+  }
+
+  if (portrait === 'whimsun_npc') {
+    px(ctx, gx + 1, y + 1, 36, 36, '#1f1629');
+    px(ctx, gx + 5, y + 10, 9, 14, '#e3bde8');
+    px(ctx, gx + 24, y + 10, 9, 14, '#e3bde8');
+    px(ctx, gx + 12, y + 9, 14, 18, '#fff2fa');
+    px(ctx, gx + 15, y + 15, 2, 3, '#3b2b42');
+    px(ctx, gx + 21, y + 15, 2, 3, '#3b2b42');
+    px(ctx, gx + 17, y + 20, 4, 1, '#7a5985');
+    return;
+  }
+
+  if (portrait === 'moldsmal_npc') {
+    px(ctx, gx + 1, y + 1, 36, 36, '#132629');
+    px(ctx, gx + 7, y + 12, 24, 18, '#4fa694');
+    px(ctx, gx + 11, y + 9, 16, 6, '#79cfb9');
+    px(ctx, gx + 13, y + 19, 3, 3, '#1f423c');
+    px(ctx, gx + 22, y + 19, 3, 3, '#1f423c');
+    px(ctx, gx + 11, y + 13, 3, 3, '#b8f7e4');
+    return;
+  }
+
+  if (portrait === 'vegetoid_npc') {
+    px(ctx, gx + 1, y + 1, 36, 36, '#152416');
+    px(ctx, gx + 13, y + 5, 12, 7, '#3d9946');
+    px(ctx, gx + 10, y + 12, 18, 19, '#62ba5b');
+    px(ctx, gx + 14, y + 17, 3, 3, '#1e331c');
+    px(ctx, gx + 21, y + 17, 3, 3, '#1e331c');
+    px(ctx, gx + 14, y + 23, 10, 3, '#21421f');
+    return;
+  }
+
+  if (portrait === 'loox_npc') {
+    px(ctx, gx + 1, y + 1, 36, 36, '#1d1629');
+    px(ctx, gx + 9, y + 7, 20, 22, '#695380');
+    px(ctx, gx + 11, y + 4, 4, 5, '#4c3a5e');
+    px(ctx, gx + 23, y + 4, 4, 5, '#4c3a5e');
+    px(ctx, gx + 12, y + 12, 14, 10, '#fff6eb');
+    px(ctx, gx + 17, y + 14, 4, 6, '#2d1c3d');
+    px(ctx, gx + 14, y + 25, 10, 2, '#3d284d');
     return;
   }
 
@@ -3641,6 +4114,46 @@ export function drawAmbientParticles(
         2,
         i % 2 === 0 ? COLORS.leavesRed : COLORS.leavesGold
       );
+    }
+  }
+
+  // V3.1 ambient fireflies & dust motes for new Ruins / Vila FDS / My Lady spaces
+  if (roomId === 'vila_fds') {
+    for (let i = 0; i < 12; i++) {
+      const seed = i * 53 + 19;
+      const fx = ((seed * 17 + Math.sin(time * 1.1 + i) * 16) % (mapW - 24)) + 12;
+      const fy = ((seed * 23 + Math.cos(time * 0.9 + i) * 14) % (mapH - 24)) + 12;
+      const alpha = 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(time * 2.8 + i * 1.7));
+      ctx.fillStyle = `rgba(255, 224, 130, ${alpha.toFixed(2)})`;
+      ctx.fillRect(Math.round(Math.abs(fx)), Math.round(Math.abs(fy)), 2, 2);
+    }
+  } else if (roomId === 'ruins_overlook') {
+    for (let i = 0; i < 8; i++) {
+      const ox = ((i * 57 + time * 8) % (mapW - 20)) + 10;
+      const oy = 78 + ((i * 31 + Math.sin(time * 1.5 + i) * 10) % Math.max(24, mapH - 96));
+      ctx.fillStyle = 'rgba(235, 210, 255, 0.38)';
+      ctx.fillRect(Math.round(ox), Math.round(oy), 2, 2);
+    }
+  } else if (roomId === 'ruins_crack_chamber') {
+    for (let i = 0; i < 10; i++) {
+      const cx = ((i * 41 + Math.sin(time * 1.8 + i) * 12) % (mapW - 24)) + 12;
+      const cy = ((i * 37 + time * 6) % (mapH - 24)) + 12;
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(182, 118, 255, 0.55)' : 'rgba(255, 220, 255, 0.35)';
+      ctx.fillRect(Math.round(Math.abs(cx)), Math.round(Math.abs(cy)), 2, 2);
+    }
+  } else if (roomId === 'vila_house_moldsmal' || roomId === 'vila_house_vegetoid') {
+    for (let i = 0; i < 6; i++) {
+      const mx = ((i * 49 + Math.sin(time + i) * 10) % (mapW - 24)) + 12;
+      const my = ((i * 29 + time * 5) % (mapH - 24)) + 12;
+      ctx.fillStyle = roomId === 'vila_house_moldsmal' ? 'rgba(148, 245, 232, 0.45)' : 'rgba(182, 240, 148, 0.4)';
+      ctx.fillRect(Math.round(Math.abs(mx)), Math.round(Math.abs(my)), 2, 2);
+    }
+  } else if (roomId.startsWith('mylady_')) {
+    for (let i = 0; i < 5; i++) {
+      const lx = ((i * 53 + Math.sin(time * 0.7 + i) * 8) % (mapW - 28)) + 14;
+      const ly = ((i * 41 + Math.cos(time * 0.6 + i) * 8) % (mapH - 28)) + 14;
+      ctx.fillStyle = 'rgba(255, 238, 185, 0.25)';
+      ctx.fillRect(Math.round(Math.abs(lx)), Math.round(Math.abs(ly)), 1, 1);
     }
   }
 

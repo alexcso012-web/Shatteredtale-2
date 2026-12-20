@@ -8,6 +8,13 @@ import { getSnowdinEventDialogue } from './snowdinDialogues';
 import { getWaterfallEventDialogue } from './waterfallDialogues';
 import { getHotlandEventDialogue } from './hotlandDialogues';
 import { getNewHomeEventDialogue } from './newHomeDialogues';
+import { getVilaFdsEventDialogue } from './vilaFdsDialogues';
+import {
+  countSparedVilaResidents,
+  getRuinsCracksExaminedCount,
+  getTorielFlavorLabel,
+  getTorielFlavorTitle,
+} from '../vilaFds';
 
 export interface IntroSlide {
   caption: string;
@@ -63,6 +70,9 @@ function baseEventDialogue(eventId: string, flags: StoryFlags): DialogueLine[] {
   const hotland = getHotlandEventDialogue(eventId, flags);
   if (hotland) return hotland;
 
+  const vilaFds = getVilaFdsEventDialogue(eventId, flags);
+  if (vilaFds) return vilaFds;
+
   switch (eventId) {
     case 'start_room_intro':
       return [
@@ -104,10 +114,17 @@ function baseEventDialogue(eventId: string, flags: StoryFlags): DialogueLine[] {
           glitch: true,
         },
         {
+          text: flags.ruinsCrackSecretFound
+            ? '* Agora você reconhece o timbre silencioso dela. Parece a mesma fissura que guardava aquela câmara escondida.'
+            : '* Há um leve fluxo de ar frio subindo por dentro da pedra, quase como se ela respirasse.',
+          voice: 'narrator',
+        },
+        {
           text: '* Que estranho. Eu não me lembro dessa fissura aqui antes. ...Enfim, não fique encarando o chão.',
           speaker: 'Chara',
           portrait: 'chara_neutral',
           voice: 'chara',
+          onCompleteAction: 'mark_crack_start_seen',
         },
       ];
 
@@ -344,10 +361,17 @@ function baseEventDialogue(eventId: string, flags: StoryFlags): DialogueLine[] {
     case 'talk_froggit_1': {
       const route = getStoryRouteTone(flags);
       const seen = Number(flags['seen_talk_froggit_1'] ?? 0);
+      const cracksSeen = getRuinsCracksExaminedCount(flags);
       if (route === 'genocide' || flags.killsCount >= 3) {
         return [
           {
-            text: '* Ribbit... (O-os corredores ficaram silenciosos demais... por favor, não chegue mais perto...)',
+            text: '* Ribbit... (O-os corredores ficaram silenciosos demais... e eu ainda nem terminei de conferir as placas...)',
+            speaker: 'Froggit',
+            portrait: 'froggit',
+            voice: 'monster',
+          },
+          {
+            text: '* (Por favor... só siga em frente.)',
             speaker: 'Froggit',
             portrait: 'froggit',
             voice: 'monster',
@@ -357,17 +381,81 @@ function baseEventDialogue(eventId: string, flags: StoryFlags): DialogueLine[] {
       if (flags.killsCount > 0) {
         return [
           {
-            text: '* Ribbit... (Ouvi alguém chorando perto dos pilares. Você... você não machucou nenhum vizinho, né?)',
+            text: '* Ribbit... (Eu anotei os nomes de todo mundo que mora aqui, mas alguém faltou na chamada da manhã.)',
+            speaker: 'Froggit',
+            portrait: 'froggit',
+            voice: 'monster',
+          },
+          {
+            text: '* (Você... não viu ninguém virando poeira perto dos pilares, né?)',
             speaker: 'Froggit',
             portrait: 'froggit',
             voice: 'monster',
           },
         ];
       }
-      if (seen > 0) {
+      if (flags.vilaFdsVisited && flags.myLadyChainUnlocked) {
         return [
           {
-            text: '* Ribbit, ribbit! (Ah, você voltou! Quando o nome de um monstro ficar dourado, POUPAR resolve tudo sem brigas!)',
+            text: '* Ribbit! (Você destrancou o portão da Toriel! Minha lista de pendências das Ruínas finalmente está quase zerada!)',
+            speaker: 'Froggit',
+            portrait: 'froggit',
+            voice: 'monster',
+          },
+        ];
+      }
+      if (flags.ruinsPillarsSolved) {
+        return [
+          {
+            text: '* Ribbit, ribbit! (Você abriu o Salão dos Pilares? Que organização! Nem precisei refazer o mapa de sinalização!)',
+            speaker: 'Froggit',
+            portrait: 'froggit',
+            voice: 'monster',
+          },
+          {
+            text: '* (Se encontrar um caminho de pedras a oeste do pátio, é a Vila FDS. Todo mundo adora uma visita educada.)',
+            speaker: 'Froggit',
+            portrait: 'froggit',
+            voice: 'monster',
+          },
+        ];
+      }
+      if (cracksSeen >= 2) {
+        return [
+          {
+            text: '* Ribbit... (Você também andou contando aquelas rachaduras violetas? Eu reportei três vezes para a Toriel, mas nenhuma cola resolve!)',
+            speaker: 'Froggit',
+            portrait: 'froggit',
+            voice: 'monster',
+          },
+        ];
+      }
+      if (flags.torielPhoneReceived && seen > 0) {
+        return [
+          {
+            text: '* Ribbit! (A Toriel te entregou aquele telefone antigo? Ótimo! Ela sempre esquece de avisar quando o corredor da frente esfria.)',
+            speaker: 'Froggit',
+            portrait: 'froggit',
+            voice: 'monster',
+          },
+          {
+            text: '* (E se você resolver um encontro sem brigar, o nome fica dourado! Eu treino esse aviso toda terça.)',
+            speaker: 'Froggit',
+            portrait: 'froggit',
+            voice: 'monster',
+          },
+        ];
+      }
+      if (flags.switchesSolved && flags.dummyDone && seen > 0) {
+        return [
+          {
+            text: '* Ribbit, ribbit! (Ah, você voltou! Os interruptores e o boneco estão impecáveis hoje!)',
+            speaker: 'Froggit',
+            portrait: 'froggit',
+            voice: 'monster',
+          },
+          {
+            text: '* (Quando o nome de um monstro ficar dourado, POUPAR resolve tudo sem bagunçar o piso!)',
             speaker: 'Froggit',
             portrait: 'froggit',
             voice: 'monster',
@@ -376,13 +464,13 @@ function baseEventDialogue(eventId: string, flags: StoryFlags): DialogueLine[] {
       }
       return [
         {
-          text: '* Ribbit, ribbit. (Com licença, humana! Toriel anda muito preocupada ultimamente.)',
+          text: '* Ribbit, ribbit. (Com licença, humana! Sou o responsável extraoficial pela ordem deste corredor.)',
           speaker: 'Froggit',
           portrait: 'froggit',
           voice: 'monster',
         },
         {
-          text: '* (Às vezes ela confere cada corredor duas vezes só para ter certeza de que nenhuma armadilha está solta.)',
+          text: '* (Toriel anda muito preocupada ultimamente — ela confere cada corredor duas vezes para ter certeza de que nenhuma armadilha está solta.)',
           speaker: 'Froggit',
           portrait: 'froggit',
           voice: 'monster',
@@ -480,21 +568,91 @@ function baseEventDialogue(eventId: string, flags: StoryFlags): DialogueLine[] {
         },
       ];
 
-    case 'talk_froggit_2':
+    case 'talk_froggit_2': {
+      const route = getStoryRouteTone(flags);
+      const sparedResidents = countSparedVilaResidents(flags);
+      const cracksSeen = getRuinsCracksExaminedCount(flags);
+      if (route === 'genocide' || flags.killsCount >= 3) {
+        return [
+          {
+            text: '* Ribbit. (Silêncio demais na praça. A gente percebe quando alguém para de ouvir as folhas.)',
+            speaker: 'Froggit',
+            portrait: 'froggit',
+            voice: 'monster',
+          },
+        ];
+      }
+      if (flags.killsCount > 0) {
+        return [
+          {
+            text: '* Ribbit. (Amarelo significa misericórdia. Nem sempre o pessoal lembra dessa cor depois que a primeira luta começa.)',
+            speaker: 'Froggit',
+            portrait: 'froggit',
+            voice: 'monster',
+          },
+        ];
+      }
+      if (flags.ruinsCrackSecretFound) {
+        return [
+          {
+            text: '* Ribbit. (Senti um arrepio quando aquela pedra lá pro norte suspirou. Alguns segredos ficam melhor quando a gente só acena e segue.)',
+            speaker: 'Froggit',
+            portrait: 'froggit',
+            voice: 'monster',
+          },
+        ];
+      }
+      if (flags.vilaFdsVisited && sparedResidents >= 2) {
+        return [
+          {
+            text: `* Ribbit. (O pessoal da Vila FDS comentou sobre você. ${sparedResidents} vizinhos sorrindo no mesmo dia... é quase recorde por aqui.)`,
+            speaker: 'Froggit',
+            portrait: 'froggit',
+            voice: 'monster',
+          },
+        ];
+      }
+      if ((flags.spiderPurchaseCount ?? 0) > 0) {
+        return [
+          {
+            text: '* Ribbit. (Cheiro de rosquinha de aranha. Dá pra julgar o caráter de alguém pelo tanto que essa pessoa apoia as pequenas padarias subterrâneas.)',
+            speaker: 'Froggit',
+            portrait: 'froggit',
+            voice: 'monster',
+          },
+          {
+            text: '* (E caso tenha esquecido: nome AMARELO em batalha significa POUPAR.)',
+            speaker: 'Froggit',
+            portrait: 'froggit',
+            voice: 'monster',
+          },
+        ];
+      }
+      if (cracksSeen >= 1) {
+        return [
+          {
+            text: '* Ribbit. (Olhando as rachaduras, né? Elas gostam de atenção... talvez até demais. Mas o que importa agora: nome AMARELO significa POUPAR.)',
+            speaker: 'Froggit',
+            portrait: 'froggit',
+            voice: 'monster',
+          },
+        ];
+      }
       return [
         {
-          text: '* Ribbit. (Se o nome de um monstro ficar AMARELO em batalha, significa que você pode POUPAR ele.)',
+          text: '* Ribbit. (Todo mundo dá conselho sobre como lutar. Eu prefiro observar como as folhas caem.)',
           speaker: 'Froggit',
           portrait: 'froggit',
           voice: 'monster',
         },
         {
-          text: '* (Você também pode usar [AGIR] para entender o que cada monstro sente!)',
+          text: '* (Se o nome de um monstro ficar AMARELO em batalha, significa que você pode POUPAR ele. Use [AGIR] para ouvir antes de decidir.)',
           speaker: 'Froggit',
           portrait: 'froggit',
           voice: 'monster',
         },
       ];
+    }
 
     case 'inspect_plaza_crack':
       return [
@@ -504,17 +662,37 @@ function baseEventDialogue(eventId: string, flags: StoryFlags): DialogueLine[] {
           glitch: true,
         },
         {
+          text: flags.ruinsCrackSecretFound
+            ? '* O eco dela responde ao cristal que você tocou na câmara secreta — como se duas metades ainda se lembrassem uma da outra.'
+            : '* Perto da borda, um risco fino aponta vagamente para o norte, em direção ao Salão dos Pilares.',
+          voice: 'narrator',
+        },
+        {
           text: '* Não toque nisso. Esse mundo já está costurado com fita adesiva o bastante.',
           speaker: 'Chara',
           portrait: 'chara_cold',
           voice: 'chara',
+          onCompleteAction: 'mark_crack_plaza_seen',
         },
       ];
 
-    case 'interact_spider_bake_sale':
+    case 'interact_spider_bake_sale': {
+      const route = getStoryRouteTone(flags);
+      const purchases = flags.spiderPurchaseCount ?? 0;
+      if (route === 'genocide') {
+        return [
+          {
+            text: '* A teia está imóvel e vazia. Um bilhetinho tremido diz apenas: "Fechado. Desculpe."',
+            voice: 'narrator',
+          },
+        ];
+      }
       return [
         {
-          text: '* Uma teia acolhedora estendida na parede: "Venda de Doces das Aranhas! Ajude as aranhas das Ruínas."',
+          text:
+            purchases > 0
+              ? '* As aranhas agitam as patinhas empolgadas ao reconhecer você! "Venda de Doces das Aranhas — cliente fiel!"'
+              : '* Uma teia acolhedora estendida na parede: "Venda de Doces das Aranhas! Ajude as aranhas das Ruínas."',
           voice: 'narrator',
           choices: [
             {
@@ -524,6 +702,46 @@ function baseEventDialogue(eventId: string, flags: StoryFlags): DialogueLine[] {
             {
               label: 'Cidra de Aranha (18G)',
               triggerAction: 'buy_spider_cider',
+            },
+            {
+              label: 'Conversar com as aranhas',
+              reply: [
+                {
+                  text: '* Pequenas aranhas batem patinhas num ritmo animado. Uma delas levanta um cartaz minúsculo feito de folha seca: "OBRIGADA POR VISITAR!"',
+                  voice: 'narrator',
+                  onCompleteAction: 'mark_spider_talked',
+                },
+                {
+                  text: purchases > 0
+                    ? '* "Todo o lucro ajuda a mandar recados para nossas irmãs lá embaixo, em Hotland!"'
+                    : '* Parece que cada moeda ajuda a manter o pequeno forno de teia aceso aqui nas Ruínas.',
+                  voice: 'narrator',
+                },
+              ],
+            },
+            {
+              label: 'Examinar a teia',
+              reply: flags.spiderWebSecretFound
+                ? [
+                    {
+                      text: '* A teia brilha com um fio dourado bem cuidado — o presente das aranhas agradecidas continua ali como lembrança.',
+                      voice: 'narrator',
+                    },
+                  ]
+                : purchases > 0
+                ? [
+                    {
+                      text: '* Atrás do cantinho da teia, as aranhas deixaram um pequeno fio dourado enrolando 5G como troco especial de agradecimento!',
+                      voice: 'narrator',
+                      onCompleteAction: 'collect_spider_web_secret',
+                    },
+                  ]
+                : [
+                    {
+                      text: '* Fios surpreendentemente limpos e organizados em prateleiras. No canto, um bilhetinho: "Clientes gentis sempre ganham um sorriso — e talvez um brinde."',
+                      voice: 'narrator',
+                    },
+                  ],
             },
             {
               label: 'Sair',
@@ -537,6 +755,7 @@ function baseEventDialogue(eventId: string, flags: StoryFlags): DialogueLine[] {
           ],
         },
       ];
+    }
 
     case 'pickup_faded_ribbon':
       return [
@@ -647,7 +866,7 @@ function baseEventDialogue(eventId: string, flags: StoryFlags): DialogueLine[] {
                   speaker: 'Toriel',
                   portrait: 'toriel_warm',
                   voice: 'toriel',
-                  onCompleteAction: 'mark_toriel_call_1',
+                  onCompleteAction: 'mark_toriel_call_1_cinnamon',
                 },
               ],
             },
@@ -659,7 +878,7 @@ function baseEventDialogue(eventId: string, flags: StoryFlags): DialogueLine[] {
                   speaker: 'Toriel',
                   portrait: 'toriel_warm',
                   voice: 'toriel',
-                  onCompleteAction: 'mark_toriel_call_1',
+                  onCompleteAction: 'mark_toriel_call_1_butterscotch',
                 },
               ],
             },
@@ -687,8 +906,46 @@ function baseEventDialogue(eventId: string, flags: StoryFlags): DialogueLine[] {
       return [{ text: '* Você pressiona o interruptor vermelho escondido na sombra!', voice: 'narrator', onCompleteAction: 'press_pillar_red' }];
     case 'press_pillar_green':
       return [{ text: '* Você aperta o interruptor verde coberto de musgo!', voice: 'narrator', onCompleteAction: 'press_pillar_green' }];
-    case 'inspect_ruins_pillars_crack':
-      return [{ text: '* A fenda na parede respira um ar silencioso demais... mas ainda está selada.', voice: 'narrator' }];
+    case 'inspect_ruins_pillars_crack': {
+      const otherCracks = (flags.crackStartSeen ? 1 : 0) + (flags.crackPlazaSeen ? 1 : 0);
+      const canEnter = otherCracks >= 1 || Number(flags['seen_inspect_ruins_pillars_crack'] ?? 0) > 0 || flags.ruinsCrackSecretFound;
+      if (canEnter) {
+        return [
+          {
+            text: '* A fenda na parede vibra em sintonia com as outras rachaduras que você encontrou. Por um segundo, ela se abre o bastante para uma criança passar.',
+            voice: 'narrator',
+            glitch: true,
+            onCompleteAction: 'mark_crack_pillars_seen',
+            choices: [
+              {
+                label: 'Atravessar a fenda',
+                triggerAction: 'enter_crack_chamber',
+              },
+              {
+                label: 'Recuar por enquanto',
+                reply: [
+                  {
+                    text: '* Você dá um passo para trás. A fenda continua pulsando suavemente na pedra.',
+                    voice: 'narrator',
+                  },
+                ],
+              },
+            ],
+          },
+        ];
+      }
+      return [
+        {
+          text: '* A fenda na parede respira um ar silencioso demais... mas ainda está selada.',
+          voice: 'narrator',
+          onCompleteAction: 'mark_crack_pillars_seen',
+        },
+        {
+          text: '* Talvez outras rachaduras nas Ruínas estejam ligadas a esta. Ou vale a pena tentar de novo depois.',
+          voice: 'narrator',
+        },
+      ];
+    }
 
     case 'ruins_toriel_call_2':
       return [
@@ -741,7 +998,9 @@ function baseEventDialogue(eventId: string, flags: StoryFlags): DialogueLine[] {
         },
       ];
 
-    case 'toriel_courtyard_arrival':
+    case 'toriel_courtyard_arrival': {
+      const flavor = getTorielFlavorLabel(flags);
+      const hasFlavor = flags.torielFlavorChoice === 'cinnamon' || flags.torielFlavorChoice === 'butterscotch';
       return [
         {
           text: '* Toriel corre pelo pátio ao ver você se aproximar.',
@@ -754,11 +1013,22 @@ function baseEventDialogue(eventId: string, flags: StoryFlags): DialogueLine[] {
           voice: 'toriel',
         },
         {
-          text: '* Oh, olhe para mim falando sem parar... você deve estar cansada. Entre, preparei um quarto e uma torta quente para você.',
+          text: hasFlavor
+            ? `* Oh, olhe para mim falando sem parar... você deve estar cansada. Entre, preparei um quarto e uma torta quente de ${flavor} especialmente para você.`
+            : '* Oh, olhe para mim falando sem parar... você deve estar cansada. Entre, preparei um quarto e uma torta quente para você.',
           speaker: 'Toriel',
           portrait: 'toriel_warm',
           voice: 'toriel',
           onCompleteAction: 'mark_courtyard_arrived',
+        },
+      ];
+    }
+
+    case 'inspect_courtyard_vila_sign':
+      return [
+        {
+          text: '* Uma placa de madeira gasta aponta para o oeste: "Vila FDS — lar dos vizinhos das Ruínas e da nossa hospedeira mais insistente."',
+          voice: 'narrator',
         },
       ];
 
@@ -787,17 +1057,22 @@ function baseEventDialogue(eventId: string, flags: StoryFlags): DialogueLine[] {
         },
       ];
 
-    case 'inspect_bookshelf':
+    case 'inspect_bookshelf': {
+      const flavor = getTorielFlavorLabel(flags);
+      const hasFlavor = flags.torielFlavorChoice === 'cinnamon' || flags.torielFlavorChoice === 'butterscotch';
       return [
         {
           text: '* Enciclopédias sobre caracóis, livros de botânica, um álbum antigo com fotos raspadas e... um diário com páginas arrancadas.',
           voice: 'narrator',
         },
         {
-          text: '* Há uma receita de torta de caramelo escrita com letra cuidadosa numa folha solta: "Para quando ela voltar a sorrir."',
+          text: hasFlavor
+            ? `* Há uma receita de torta de ${flavor} escrita com letra cuidadosa numa folha solta: "Para quando ela voltar a sorrir."`
+            : '* Há uma receita de torta de caramelo escrita com letra cuidadosa numa folha solta: "Para quando ela voltar a sorrir."',
           voice: 'narrator',
         },
       ];
+    }
 
     case 'inspect_chair':
       return [
@@ -807,18 +1082,24 @@ function baseEventDialogue(eventId: string, flags: StoryFlags): DialogueLine[] {
         },
       ];
 
-    case 'inspect_stove':
+    case 'inspect_stove': {
+      const flavor = getTorielFlavorLabel(flags);
       return [
         {
-          text: '* Um fogão bem cuidado. Ainda exala o aroma doce de canela e caramelo.',
+          text: `* Um fogão bem cuidado. Ainda exala o aroma doce de ${flavor}.`,
           voice: 'narrator',
         },
       ];
+    }
 
-    case 'inspect_fridge':
+    case 'inspect_fridge': {
+      const flavor = getTorielFlavorLabel(flags);
+      const hasFlavor = flags.torielFlavorChoice === 'cinnamon' || flags.torielFlavorChoice === 'butterscotch';
       return [
         {
-          text: '* Cheia de ingredientes de torta, manteiga, potes de geleia rotulados à mão e... alguns caramujos embalados cuidadosamente.',
+          text: hasFlavor
+            ? `* Cheia de ingredientes de torta, bastante ${flavor}, potes de geleia rotulados à mão e... alguns caramujos embalados cuidadosamente.`
+            : '* Cheia de ingredientes de torta, manteiga, potes de geleia rotulados à mão e... alguns caramujos embalados cuidadosamente.',
           voice: 'narrator',
         },
         {
@@ -826,6 +1107,7 @@ function baseEventDialogue(eventId: string, flags: StoryFlags): DialogueLine[] {
           voice: 'narrator',
         },
       ];
+    }
 
     case 'inspect_sink':
       return [
@@ -835,13 +1117,18 @@ function baseEventDialogue(eventId: string, flags: StoryFlags): DialogueLine[] {
         },
       ];
 
-    case 'inspect_pie_table':
+    case 'inspect_pie_table': {
+      const pieTitle = getTorielFlavorTitle(flags);
+      const hasFlavor = flags.torielFlavorChoice === 'cinnamon' || flags.torielFlavorChoice === 'butterscotch';
       return [
         {
-          text: '* Uma torta inteira recém-assada esfria sobre a mesa. O aroma quente faz você sentir que este lugar foi construído para abrigar corações cansados.',
+          text: hasFlavor
+            ? `* Uma ${pieTitle} inteira recém-assada esfria sobre a mesa. Toriel realmente lembrou do que você disse pelo telefone.`
+            : '* Uma torta inteira recém-assada esfria sobre a mesa. O aroma quente faz você sentir que este lugar foi construído para abrigar corações cansados.',
           voice: 'narrator',
         },
       ];
+    }
 
     case 'inspect_bedroom_books':
       return [
@@ -1014,10 +1301,14 @@ function baseEventDialogue(eventId: string, flags: StoryFlags): DialogueLine[] {
         },
       ];
 
-    case 'inspect_toriel_diary':
+    case 'inspect_toriel_diary': {
+      const flavor = getTorielFlavorLabel(flags);
+      const hasFlavor = flags.torielFlavorChoice === 'cinnamon' || flags.torielFlavorChoice === 'butterscotch';
       return [
         {
-          text: '* Um diário aberto na escrivaninha: "72 fatos sobre caracóis — Nota: comprar mais canela antes que a criança acorde."',
+          text: hasFlavor
+            ? `* Um diário aberto na escrivaninha: "72 fatos sobre caracóis — Nota: separar mais ${flavor} para a próxima torta. Ela disse que prefere assim."`
+            : '* Um diário aberto na escrivaninha: "72 fatos sobre caracóis — Nota: comprar mais canela antes que a criança acorde."',
           voice: 'narrator',
         },
         {
@@ -1025,6 +1316,7 @@ function baseEventDialogue(eventId: string, flags: StoryFlags): DialogueLine[] {
           voice: 'narrator',
         },
       ];
+    }
 
     case 'inspect_toriel_cactus':
       return [
@@ -1132,6 +1424,8 @@ function baseEventDialogue(eventId: string, flags: StoryFlags): DialogueLine[] {
           flags['seen_inspect_home_mirror'] ||
           flags.torielHomeSecretFound
       );
+      const flavor = getTorielFlavorLabel(flags);
+      const hasFlavor = flags.torielFlavorChoice === 'cinnamon' || flags.torielFlavorChoice === 'butterscotch';
       return [
         {
           text: exploredHouse
@@ -1145,7 +1439,9 @@ function baseEventDialogue(eventId: string, flags: StoryFlags): DialogueLine[] {
               label: 'Conversar sobre a casa',
               reply: [
                 {
-                  text: '* Faz tanto tempo desde que ouvi passos pequenos neste corredor. Às vezes o silêncio daqui pesa demais.',
+                  text: hasFlavor
+                    ? `* Faz tanto tempo desde que ouvi passos pequenos neste corredor. Até o aroma de ${flavor} na cozinha pareceu mais vivo hoje.`
+                    : '* Faz tanto tempo desde que ouvi passos pequenos neste corredor. Às vezes o silêncio daqui pesa demais.',
                   speaker: 'Toriel',
                   portrait: 'toriel_sad',
                   voice: 'toriel',

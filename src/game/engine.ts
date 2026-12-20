@@ -8,6 +8,13 @@ import { snowdinAct, trackSoul, patienceSpare } from './snowdinRules';
 import { snowdinPatterns } from './snowdinPatterns';
 import { ruinsPatterns } from './ruinsPatterns';
 import { ruinsAct, vegetoidPellet } from './ruinsRules';
+import {
+  canEnterTorielHouseDirectly,
+  getTorielFlavorTitle,
+  getVilaResidentStatus,
+  recordRuinsActNote,
+  RuinsResidentId,
+} from './vilaFds';
 import { creditsCard } from './judgement';
 import { encounterLine } from './routeScenes';
 import { recordFate, distrusts } from './routes';
@@ -2082,6 +2089,15 @@ export class ShatteredtaleEngine {
           ]);
           return;
         }
+        if (
+          this.roomId === 'ruins_tree_courtyard' &&
+          door.targetRoom === 'toriel_home_foyer' &&
+          !canEnterTorielHouseDirectly(this.flags)
+        ) {
+          this.playerY += 8;
+          this.startEventDialogue('inspect_courtyard_chain');
+          return;
+        }
         this.transitionToRoom(door.targetRoom, door.spawnX, door.spawnY, door.spawnFacing);
         return;
       }
@@ -2271,6 +2287,12 @@ export class ShatteredtaleEngine {
       }
       this.rooms = buildAllRooms(this.flags);
       this.roomId = targetRoom;
+      if (targetRoom === 'ruins_overlook') {
+        this.flags.ruinsOverlookSeen = true;
+      }
+      if (targetRoom === 'vila_fds') {
+        this.flags.vilaFdsVisited = true;
+      }
       if (targetRoom === 'ruins_flowey' && !this.flags.torielMet) {
         this.floweyPostBattleHidden = false;
       }
@@ -2602,10 +2624,12 @@ export class ShatteredtaleEngine {
       case 'buy_spider_donut':
         this.purchaseShopItem('spider_donut', 7);
         this.flags.spiderBought = true;
+        this.flags.spiderPurchaseCount = (this.flags.spiderPurchaseCount ?? 0) + 1;
         break;
       case 'buy_spider_cider':
         this.purchaseShopItem('spider_cider', 18);
         this.flags.spiderBought = true;
+        this.flags.spiderPurchaseCount = (this.flags.spiderPurchaseCount ?? 0) + 1;
         break;
       case 'collect_faded_ribbon':
         this.flags.ribbonTaken = true;
@@ -2694,9 +2718,131 @@ export class ShatteredtaleEngine {
         this.flags.ruinsTorielCall1 = true;
         this.rooms = buildAllRooms(this.flags);
         break;
+      case 'mark_toriel_call_1_cinnamon':
+        this.flags.ruinsTorielCall1 = true;
+        this.flags.torielFlavorChoice = 'cinnamon';
+        this.rooms = buildAllRooms(this.flags);
+        break;
+      case 'mark_toriel_call_1_butterscotch':
+        this.flags.ruinsTorielCall1 = true;
+        this.flags.torielFlavorChoice = 'butterscotch';
+        this.rooms = buildAllRooms(this.flags);
+        break;
       case 'mark_toriel_call_2':
         this.flags.ruinsTorielCall2 = true;
         this.rooms = buildAllRooms(this.flags);
+        break;
+      case 'mark_ruins_overlook_seen':
+        this.flags.ruinsOverlookSeen = true;
+        break;
+      case 'mark_crack_start_seen':
+        this.flags.crackStartSeen = true;
+        break;
+      case 'mark_crack_plaza_seen':
+        this.flags.crackPlazaSeen = true;
+        break;
+      case 'mark_crack_pillars_seen':
+        this.flags.crackPillarsSeen = true;
+        break;
+      case 'enter_crack_chamber':
+        this.flags.crackPillarsSeen = true;
+        this.transitionToRoom('ruins_crack_chamber', 120, 146, 'up');
+        break;
+      case 'collect_ruins_crack_secret':
+        if (!this.flags.ruinsCrackSecretFound) {
+          this.flags.ruinsCrackSecretFound = true;
+          this.stats.gold += 20;
+          if (this.inventory.length < 8) {
+            this.inventory.push('monster_candy');
+          }
+          audio.playSave();
+          this.rooms = buildAllRooms(this.flags);
+          this.saveNow();
+        }
+        break;
+      case 'mark_spider_talked':
+        this.flags.spiderTalked = true;
+        break;
+      case 'collect_spider_web_secret':
+        if (!this.flags.spiderWebSecretFound) {
+          this.flags.spiderWebSecretFound = true;
+          this.stats.gold += 5;
+          audio.playHeal();
+          this.rooms = buildAllRooms(this.flags);
+        }
+        break;
+      case 'mark_basement_secret_found':
+        this.flags.basementSecretFound = true;
+        audio.playPuzzleClick();
+        this.rooms = buildAllRooms(this.flags);
+        break;
+      case 'start_mylady_quest':
+        this.flags.myLadyMet = true;
+        if (!this.flags.myLadyQuestStarted) {
+          this.flags.myLadyQuestStarted = true;
+          this.flags.myLadyHintStage = Math.max(Number(this.flags.myLadyHintStage ?? 0), 1);
+        }
+        this.rooms = buildAllRooms(this.flags);
+        break;
+      case 'advance_mylady_hint':
+        this.flags.myLadyMet = true;
+        this.flags.myLadyHintStage = Math.max(Number(this.flags.myLadyHintStage ?? 0), 2);
+        this.rooms = buildAllRooms(this.flags);
+        break;
+      case 'mark_mylady_photo_seen':
+        this.flags.myLadyPhotoSeen = true;
+        break;
+      case 'mark_mylady_kitchen_clue':
+        this.flags.myLadyKitchenClue = true;
+        break;
+      case 'mark_mylady_hallway_clue':
+        this.flags.myLadyHallwayClue = true;
+        break;
+      case 'mark_mylady_bedroom_clue':
+        this.flags.myLadyBedroomClue = true;
+        break;
+      case 'mark_mylady_bathroom_clue':
+        this.flags.myLadyBathroomClue = true;
+        this.flags.myLadyHintStage = Math.max(Number(this.flags.myLadyHintStage ?? 0), 2);
+        break;
+      case 'collect_mylady_necklace':
+        if (!this.flags.myLadyNecklaceFound) {
+          this.flags.myLadyNecklaceFound = true;
+          audio.playSave();
+          this.rooms = buildAllRooms(this.flags);
+        }
+        break;
+      case 'give_mylady_key':
+        if (!this.flags.myLadyKeyReceived) {
+          this.flags.myLadyKeyReceived = true;
+          audio.playSave();
+          this.rooms = buildAllRooms(this.flags);
+          this.saveNow();
+        }
+        break;
+      case 'unlock_courtyard_chain':
+        this.flags.myLadyChainUnlocked = true;
+        audio.playSave();
+        this.rooms = buildAllRooms(this.flags);
+        this.saveNow();
+        this.startDialogue([
+          {
+            text: '* A chave gira com um clique firme. As correntes caem no chão, e a porta da Casa de Toriel está finalmente livre!',
+            voice: 'narrator',
+          },
+        ]);
+        break;
+      case 'force_neutral_chain':
+        this.flags.myLadyNeutralChainForced = true;
+        audio.playPuzzleClick();
+        this.rooms = buildAllRooms(this.flags);
+        this.saveNow();
+        this.startDialogue([
+          {
+            text: '* Você força a corrente enferrujada até ela ceder com um estalo seco. A passagem para a Casa de Toriel está aberta.',
+            voice: 'narrator',
+          },
+        ]);
         break;
       case 'press_pillar_blue':
       case 'press_pillar_red':
@@ -2876,9 +3022,10 @@ export class ShatteredtaleEngine {
         if (!this.flags.gotPie) {
           this.flags.gotPie = true;
           this.inventory.push('butterscotch_pie');
+          const pieTitle = getTorielFlavorTitle(this.flags);
           this.startDialogue([
             { text: '* Você dorme profundamente... Seu HP foi restaurado.', voice: 'narrator' },
-            { text: '* Ao acordar, há uma fatia de Torta de Caramelo e Canela ao lado da cama!', voice: 'narrator' },
+            { text: `* Ao acordar, há uma fatia de ${pieTitle} ao lado da cama!`, voice: 'narrator' },
           ]);
         } else {
           this.startDialogue([
@@ -6239,6 +6386,9 @@ export class ShatteredtaleEngine {
       this.stats.gold = wallet.gold;
       if (handled) return;
     }
+    if (['froggit', 'whimsun', 'moldsmal', 'loox', 'vegetoid', 'napstablook', 'froggit_whimsun'].includes(b.enemyId)) {
+      recordRuinsActNote(this.flags, b.enemyId, actId);
+    }
     if (ruinsAct(b, actId) || waterfallAct(b, actId, routeTone(this.flags)) || snowdinAct(b, actId, routeTone(this.flags), this.flags.killsCount)) return;
 
     switch (b.enemyId) {
@@ -8687,7 +8837,281 @@ export class ShatteredtaleEngine {
       }
     }
 
+    // Panoramic Old Capital vista overlooking the subterranean chasm in ruins_overlook
+    if (this.roomId === 'ruins_overlook') {
+      const sky = ctx.createLinearGradient(0, 0, 0, 74);
+      sky.addColorStop(0, '#0f0a1d');
+      sky.addColorStop(0.45, '#25173d');
+      sky.addColorStop(0.8, '#41254e');
+      sky.addColorStop(1, '#1d142c');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, mapW, 74);
+      // Soft shafts of distant cavern light from above
+      for (const [rx, rw] of [[78, 36], [194, 48], [296, 30]]) {
+        const ray = ctx.createLinearGradient(rx, 0, rx, 74);
+        ray.addColorStop(0, 'rgba(205, 175, 255, 0.16)');
+        ray.addColorStop(1, 'rgba(205, 175, 255, 0)');
+        ctx.fillStyle = ray;
+        ctx.beginPath();
+        ctx.moveTo(rx - 8, 0);
+        ctx.lineTo(rx + rw - 8, 0);
+        ctx.lineTo(rx + rw + 14, 74);
+        ctx.lineTo(rx - 2, 74);
+        ctx.closePath();
+        ctx.fill();
+      }
+      // Distant subterranean cavern arches & silhouettes
+      ctx.fillStyle = '#181028';
+      ctx.beginPath();
+      ctx.moveTo(0, 74);
+      ctx.lineTo(0, 42);
+      ctx.lineTo(44, 30);
+      ctx.lineTo(86, 46);
+      ctx.lineTo(132, 24);
+      ctx.lineTo(188, 38);
+      ctx.lineTo(240, 20);
+      ctx.lineTo(300, 40);
+      ctx.lineTo(mapW, 30);
+      ctx.lineTo(mapW, 74);
+      ctx.closePath();
+      ctx.fill();
+      // Distant ancient capital spires, towers, and arched roofs
+      const towers = [
+        { x: 34, y: 38, w: 16, h: 36, dome: true },
+        { x: 64, y: 46, w: 22, h: 28, dome: false },
+        { x: 102, y: 32, w: 18, h: 42, dome: true },
+        { x: 138, y: 26, w: 26, h: 48, dome: true },
+        { x: 178, y: 40, w: 20, h: 34, dome: false },
+        { x: 214, y: 22, w: 22, h: 52, dome: true },
+        { x: 252, y: 36, w: 18, h: 38, dome: false },
+        { x: 286, y: 42, w: 24, h: 32, dome: true },
+        { x: 324, y: 34, w: 18, h: 40, dome: false },
+      ];
+      for (const t of towers) {
+        ctx.fillStyle = '#221833';
+        ctx.fillRect(t.x, t.y, t.w, t.h);
+        if (t.dome) {
+          ctx.fillStyle = '#332248';
+          ctx.beginPath();
+          ctx.arc(t.x + t.w / 2, t.y, t.w / 2, Math.PI, 0);
+          ctx.fill();
+        } else {
+          ctx.fillStyle = '#2d1e42';
+          ctx.beginPath();
+          ctx.moveTo(t.x - 2, t.y);
+          ctx.lineTo(t.x + t.w / 2, t.y - 10);
+          ctx.lineTo(t.x + t.w + 2, t.y);
+          ctx.closePath();
+          ctx.fill();
+        }
+        // Flickering warm amber capital windows
+        for (let wy = t.y + 6; wy < 68; wy += 8) {
+          for (let wx = t.x + 3; wx < t.x + t.w - 4; wx += 6) {
+            const twinkle = Math.sin(this.totalTime * 1.6 + wx * 0.37 + wy * 0.91);
+            if (twinkle > -0.35) {
+              ctx.fillStyle = twinkle > 0.45 ? '#ffd67a' : '#d6974b';
+              ctx.fillRect(wx, wy, 2, 3);
+            }
+          }
+        }
+      }
+      // Subtle chasm mist along bottom edge of vista
+      const mistOffset = Math.sin(this.totalTime * 0.8) * 8;
+      ctx.fillStyle = 'rgba(130, 100, 175, 0.16)';
+      ctx.fillRect(0, 62, mapW, 12);
+      ctx.fillStyle = 'rgba(205, 180, 235, 0.08)';
+      for (let i = 0; i < 6; i++) {
+        ctx.fillRect(Math.round(((i * 76 + mistOffset) % (mapW + 40)) - 20), 64 + (i % 2) * 3, 46, 4);
+      }
+      // Stone balcony balustrade edge along row 4 top
+      ctx.fillStyle = '#53395d';
+      ctx.fillRect(0, 68, mapW, 6);
+      ctx.fillStyle = '#785784';
+      for (let bx = 8; bx < mapW; bx += 16) {
+        ctx.fillRect(bx, 64, 4, 8);
+      }
+    }
+
     drawWallShadowsAndDoors(ctx, room.tiles, room.width, room.height, room.doors);
+
+    // Distinct architectural exteriors for the 6 houses of Vila FDS
+    if (this.roomId === 'vila_fds') {
+      const residentOpen = (id: RuinsResidentId) => getVilaResidentStatus(id, this.flags) === 'spared';
+      const drawWindow = (wx: number, wy: number, w: number, h: number, lit: boolean, frame = '#3a221c') => {
+        ctx.fillStyle = frame;
+        ctx.fillRect(wx - 1, wy - 1, w + 2, h + 2);
+        ctx.fillStyle = lit ? '#ffd978' : '#262030';
+        ctx.fillRect(wx, wy, w, h);
+        ctx.fillStyle = frame;
+        ctx.fillRect(wx + Math.floor(w / 2), wy, 1, h);
+        ctx.fillRect(wx, wy + Math.floor(h / 2), w, 1);
+      };
+
+      // 0) Casa de My Lady — NW (x:32, y:32, w:96, h:80): warm cream human home with terracotta roof, white picket fence & chimney
+      ctx.fillStyle = '#f2dfd0';
+      ctx.fillRect(32, 48, 96, 60);
+      ctx.fillStyle = '#d9bfa8';
+      ctx.fillRect(32, 102, 96, 6);
+      // Terracotta pitched roof
+      ctx.fillStyle = '#a83c34';
+      ctx.fillRect(26, 26, 108, 24);
+      ctx.fillStyle = '#c95645';
+      for (let ry = 28; ry < 48; ry += 5) {
+        ctx.fillRect(28, ry, 104, 2);
+      }
+      ctx.fillStyle = '#752724';
+      ctx.fillRect(26, 48, 108, 3);
+      // Chimney + rising puff
+      ctx.fillStyle = '#8b4e42';
+      ctx.fillRect(104, 14, 12, 14);
+      const smokeY = (this.totalTime * 10) % 16;
+      ctx.fillStyle = `rgba(250, 245, 240, ${(0.5 - smokeY / 34).toFixed(2)})`;
+      ctx.fillRect(108 + Math.round(Math.sin(this.totalTime * 2) * 2), Math.round(10 - smokeY), 4, 4);
+      // Glowing human-house windows + flower boxes
+      drawWindow(42, 62, 18, 16, true, '#5e3429');
+      drawWindow(98, 62, 18, 16, true, '#5e3429');
+      ctx.fillStyle = '#6c422c';
+      ctx.fillRect(40, 79, 22, 5);
+      ctx.fillRect(96, 79, 22, 5);
+      for (const fx of [43, 49, 55, 99, 105, 111]) {
+        ctx.fillStyle = '#f5627b';
+        ctx.fillRect(fx, 77, 3, 3);
+        ctx.fillStyle = '#4c9e47';
+        ctx.fillRect(fx, 80, 3, 2);
+      }
+      // Door + little brass knock + golden wreath
+      ctx.fillStyle = '#6e3726';
+      ctx.fillRect(72, 76, 16, 32);
+      ctx.fillStyle = '#f5cc58';
+      ctx.fillRect(83, 92, 2, 2);
+      ctx.fillStyle = '#e8b948';
+      ctx.fillRect(77, 81, 6, 5);
+      // White picket fence accent along front yard sides
+      ctx.fillStyle = '#faf2e8';
+      for (const pxF of [32, 38, 44, 50, 106, 112, 118, 124]) {
+        ctx.fillRect(pxF, 106, 3, 8);
+      }
+      ctx.fillRect(32, 109, 22, 2);
+      ctx.fillRect(106, 109, 22, 2);
+
+      // 1) Casa do Froggit — (x:160, y:48, w:80, h:64): mossy cottage with lily-green dome roof
+      const froggitOpen = residentOpen('froggit');
+      ctx.fillStyle = '#5c6b53';
+      ctx.fillRect(160, 62, 80, 46);
+      ctx.fillStyle = '#3f6e4b';
+      ctx.beginPath();
+      ctx.arc(200, 64, 42, Math.PI, 0);
+      ctx.fill();
+      ctx.fillStyle = '#5e9664';
+      ctx.fillRect(166, 54, 18, 4);
+      ctx.fillRect(204, 46, 22, 4);
+      drawWindow(172, 76, 12, 12, froggitOpen, '#2c3d29');
+      drawWindow(216, 76, 12, 12, froggitOpen, '#2c3d29');
+      ctx.fillStyle = froggitOpen ? '#785031' : '#3a2b24';
+      ctx.fillRect(192, 80, 16, 28);
+
+      // 2) Casa da Whimsun — (x:336, y:48, w:80, h:64): pastel silk pavilion with draped arched roof
+      const whimsunOpen = residentOpen('whimsun');
+      ctx.fillStyle = '#dfd0eb';
+      ctx.fillRect(336, 62, 80, 46);
+      ctx.fillStyle = '#a47fc4';
+      ctx.beginPath();
+      ctx.moveTo(328, 64);
+      ctx.lineTo(376, 28);
+      ctx.lineTo(424, 64);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#f2c1de';
+      ctx.fillRect(334, 60, 84, 5);
+      drawWindow(348, 76, 12, 12, whimsunOpen, '#6e4e85');
+      drawWindow(392, 76, 12, 12, whimsunOpen, '#6e4e85');
+      ctx.fillStyle = whimsunOpen ? '#c799db' : '#4a3a54';
+      ctx.fillRect(368, 80, 16, 28);
+
+      // 3) Casa do Loox — (x:448, y:32, w:80, h:80): tall indigo turret with giant round eye window
+      const looxOpen = residentOpen('loox');
+      ctx.fillStyle = '#474363';
+      ctx.fillRect(448, 42, 80, 66);
+      ctx.fillStyle = '#332f4d';
+      ctx.fillRect(444, 30, 88, 16);
+      for (let bx = 446; bx < 530; bx += 14) {
+        ctx.fillRect(bx, 22, 8, 8);
+      }
+      // Giant eye-shaped turret window
+      ctx.fillStyle = looxOpen ? '#ffe896' : '#231f33';
+      ctx.beginPath();
+      ctx.ellipse(488, 62, 18, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#2d243b';
+      ctx.beginPath();
+      ctx.arc(488, 62, looxOpen ? 5 : 2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = looxOpen ? '#6a4b5c' : '#2f293b';
+      ctx.fillRect(480, 82, 16, 26);
+
+      // 4) Casa da Moldsmal — (x:144, y:240, w:80, h:64): rounded teal grotto dome
+      const moldOpen = residentOpen('moldsmal');
+      ctx.fillStyle = '#376b70';
+      ctx.fillRect(144, 254, 80, 44);
+      ctx.fillStyle = '#4d9699';
+      ctx.beginPath();
+      ctx.arc(184, 258, 42, Math.PI, 0);
+      ctx.fill();
+      ctx.fillStyle = moldOpen ? '#9cf5e6' : '#2c4d4d';
+      ctx.fillRect(160, 240, 4, 4);
+      ctx.fillRect(200, 236, 4, 4);
+      ctx.fillRect(182, 228, 3, 3);
+      drawWindow(156, 266, 11, 10, moldOpen, '#1f4245');
+      drawWindow(201, 266, 11, 10, moldOpen, '#1f4245');
+      ctx.fillStyle = moldOpen ? '#245254' : '#1b2e30';
+      ctx.fillRect(176, 274, 16, 24);
+
+      // 5) Casa do Vegetoid — (x:352, y:240, w:80, h:64): botanical glass greenhouse cottage
+      const vegOpen = residentOpen('vegetoid');
+      ctx.fillStyle = '#3b6645';
+      ctx.fillRect(352, 246, 80, 52);
+      ctx.fillStyle = vegOpen ? '#a6e3b6' : '#2c4234';
+      ctx.fillRect(358, 252, 68, 24);
+      ctx.fillStyle = '#2d5236';
+      for (let gx = 374; gx < 424; gx += 16) {
+        ctx.fillRect(gx, 252, 2, 24);
+      }
+      ctx.fillRect(358, 264, 68, 2);
+      // Creeping roof vines
+      ctx.fillStyle = '#53a655';
+      ctx.fillRect(348, 242, 88, 6);
+      ctx.fillRect(354, 248, 4, 12);
+      ctx.fillRect(422, 248, 4, 16);
+      ctx.fillStyle = vegOpen ? '#7a5838' : '#302b24';
+      ctx.fillRect(384, 274, 16, 24);
+    }
+
+    // Iron chains draped visibly across Toriel's courtyard doorway when locked or broken
+    if (this.roomId === 'ruins_tree_courtyard' && !this.flags.myLadyChainUnlocked && !this.flags.myLadyNeutralChainForced) {
+      const broken = canEnterTorielHouseDirectly(this.flags);
+      ctx.save();
+      ctx.fillStyle = broken ? '#585161' : '#857d94';
+      if (broken) {
+        // Broken chain links slumped to either side
+        for (let i = 0; i < 4; i++) {
+          ctx.fillRect(146 + i * 3, 18 + i * 3, 4, 3);
+          ctx.fillRect(202 - i * 3, 18 + i * 3, 4, 3);
+        }
+      } else {
+        // Tight crossed iron chains across the north doorway
+        for (let x = 146; x <= 202; x += 6) {
+          ctx.fillStyle = '#332d3d';
+          ctx.fillRect(x, 12, 5, 4);
+          ctx.fillStyle = '#a098b3';
+          ctx.fillRect(x + 1, 13, 3, 2);
+        }
+        ctx.fillStyle = '#d4b357';
+        ctx.fillRect(171, 11, 10, 10);
+        ctx.fillStyle = '#5e4618';
+        ctx.fillRect(175, 14, 2, 4);
+      }
+      ctx.restore();
+    }
 
     // Architectural warmth & cozy details in Snowdin Town (pitched snow roofs, chimneys + smoke, glowing windows, festive lights)
     if (this.roomId === 'snowdin_town') {

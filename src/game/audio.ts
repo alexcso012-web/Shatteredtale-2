@@ -800,6 +800,9 @@ class SoundEngine {
       case 'amalgamate':
         this.playTone(90 + Math.random() * 140, 0.05, 'sawtooth', 0.03, 55);
         break;
+      case 'mylady':
+        this.playTone(345 + Math.random() * 45, 0.042, 'triangle', 0.048);
+        break;
       default:
         this.playTone(420 + Math.random() * 30, 0.03, 'square', 0.025);
         break;

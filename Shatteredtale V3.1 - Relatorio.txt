@@ -1,0 +1,125 @@
+SHATTERTALE V3.1 — RELATÓRIO DE EXPANSÃO NARRATIVA E EXPLORAÇÃO DAS RUÍNAS
+=========================================================================
+
+1. CONTEÚDO ORIGINAL PRESERVADO
+-------------------------------
+- Toda a estrutura original das Ruínas e da Casa de Toriel (23 salas originais) foi preservada integralmente, incluindo encontros, puzzles (interruptores, boneco, runas de folhas, alavancas, pilares, mosaico), itens (Doce de Monstro, Fita Desbotada, Faca de Brinquedo, Rosquinha Aranha, Cidra de Aranha, Torta), eventos narrativos, ligações telefônicas, porão e confronto final com Toriel.
+- As regiões Snowdin, Waterfall, Hotland, CORE, True Lab e New Home não foram alteradas.
+- Os arquivos críticos protegidos por hash da rota Blue Genocida (`src/game/blueBattle.ts`, `src/game/blueFairness.test.ts`, `src/game/data/newHomeDialogues.ts`, `src/game/arsenal.ts`, `src/game/difficulty.ts`) permaneceram intactos e aprovados nos testes SHA-256.
+- O arquivo `metadata.json` não foi renomeado.
+- O sistema musical V3.0 e o manifesto de faixas (`src/game/musicManifest.ts`) permaneceram intactos; as novas salas reutilizam as trilhas existentes (`ruins`, `home`, `tense`).
+
+2. NOVAS SALAS ADICIONADAS (14 salas — total Ruínas/Vila: 37; total global: 110; mapa sem contar extras antigos: 108)
+--------------------------------------------------------------------------------------------------------------------
+- `ruins_overlook` — Mirante da Antiga Capital (conectada a leste de `ruins_perspective`)
+- `ruins_crack_chamber` — Câmara das Fendas (acessível opcionalmente pela rachadura de `ruins_pillars`)
+- `vila_fds` — Vila FDS (rua de paralelepípedos, canal subterrâneo, duas pontes de madeira, fonte, caixa postal fantasma e 6 casas com arquiteturas distintas; conectada a oeste de `ruins_tree_courtyard`)
+- `vila_house_froggit` — Casa do Froggit
+- `vila_house_whimsun` — Casa da Whimsun
+- `vila_house_moldsmal` — Casa da Moldsmal
+- `vila_house_vegetoid` — Casa do Vegetoid
+- `vila_house_loox` — Casa do Loox
+- `mylady_living` — Casa de My Lady: Sala de Estar
+- `mylady_kitchen` — Casa de My Lady: Cozinha
+- `mylady_hallway` — Casa de My Lady: Corredor
+- `mylady_bedroom` — Casa de My Lady: Quarto
+- `mylady_bathroom` — Casa de My Lady: Banheiro
+- `mylady_office` — Casa de My Lady: Escritório
+
+3. NOVOS OBJETOS E ELEMENTOS VISUAIS
+------------------------------------
+- Novos tiles (`TileType` 50..56): paralelepípedo da Vila FDS (`50`), gramado musgoso (`51`), canal subterrâneo animado sólido (`52`), ponte de madeira (`53`), piso pastel (`54`), cerâmica de banheiro/escritório (`55`) e tapete tecido creme/terracota (`56`).
+- Novos sprites pixel art em `src/game/sprites.ts`: `telescope`, `crack_portal`, `spider_jar`, `spider_notice`, `loose_brick`, `chain_lock`, `chain_broken`, `mylady_npc` (com cabelo loiro-mel curto e auréola dourada flutuante), `whimsun_npc`, `moldsmal_npc`, `vegetoid_npc`, `loox_npc`, `lantern_post`, `village_bench`, `mailbox_ghost`, `street_fountain`, `hammock_bed`, `tea_table`, `vinyl_player`, `planter_box`, `soup_pot`, `eye_window`, `lens_shelf`, `sofa_cozy`, `tv_stand`, `dining_table`, `couple_frame`, `key_dish`, `double_bed`, `bathtub`, `vanity_sink`, `laundry_basket`, `creator_desk`, `whiteboard` e `velvet_box`.
+- Novos retratos em `src/game/sprites.ts`: `mylady_warm`, `mylady_smug`, `mylady_worried`, `mylady_happy`, `whimsun_npc`, `moldsmal_npc`, `vegetoid_npc` e `loox_npc`.
+- Nova voz de diálogo `'mylady'` em `src/game/audio.ts` (onda triangular suave).
+- Fundos e fachadas dedicadas em `src/game/engine.ts`: panorama em camadas da Antiga Capital em `ruins_overlook` (luzes âmbar, torres, cúpulas, feixes de luz e névoa); 6 fachadas exclusivas na `vila_fds` (incluindo a casa humana creme/terracota de My Lady com cerca branca, chaminé e floreiras); correntes visíveis (trancadas ou arrebentadas) no portão da Casa de Toriel em `ruins_tree_courtyard`.
+- Partículas ambientes em `drawAmbientParticles` para `ruins_overlook`, `ruins_crack_chamber`, `vila_fds`, `vila_house_moldsmal`, `vila_house_vegetoid` e cômodos `mylady_*`.
+- Novos objetos nas salas originais: `spider_jar` e `spider_notice` em `ruins_plaza`; `vila_signpost` e `courtyard_chain_obj` em `ruins_tree_courtyard`; `basement_loose_brick` em `ruins_basement`.
+
+4. NOVOS DIÁLOGOS E EXPANSÕES NARRATIVAS (SEÇÕES 3.1 A 3.7)
+-----------------------------------------------------------
+- 3.1 Preferência de sabor de Toriel: a escolha entre canela e caramelo na ligação `ruins_toriel_call_1` é persistida e referenciada em `toriel_courtyard_arrival`, `inspect_bookshelf`, `inspect_stove`, `inspect_fridge`, `inspect_pie_table`, `inspect_toriel_diary`, `talk_toriel_home` e na recompensa de `sleep_in_bed`.
+- 3.2 Vista da antiga capital: luneta, banco, placa, flores e comentário contemplativo de Chara em `ruins_overlook`.
+- 3.3 Mistério das rachaduras: comentários originais preservados e ampliados em `inspect_start_crack` e `inspect_plaza_crack`; após examinar outra rachadura (ou insistir em `inspect_ruins_pillars_crack`), surge a escolha opcional `[Atravessar a fenda]` para `ruins_crack_chamber`, contendo pista ambiental e recompensa única (+20G e Doce de Monstro, se houver espaço).
+- 3.4 Froggits mais vivos: `talk_froggit_1` (perfeccionista/ansioso, responsável extraoficial pela ordem) e `talk_froggit_2` (observador seco/filosófico) reagem a puzzles resolvidos, telefone de Toriel, rachaduras, compras nas aranhas, visitas à Vila FDS, poupados/mortes e rota.
+- 3.5 Venda das aranhas: Rosquinha (7G) e Cidra (18G) preservadas; adicionadas escolhas "Conversar com as aranhas" e "Examinar a teia", reações a compras repetidas, objetos `spider_jar`/`spider_notice`, variante silenciosa na rota Genocida e recompensa opcional de agradecimento (+5G) após compra.
+- 3.6 Segredo no porão: tijolo solto (`basement_loose_brick`) em `ruins_basement` revela flor dourada seca, desenho antigo e bilhete sobre o luto de Toriel, com reação de Chara.
+- 3.7 Reações contextuais de Chara: `src/game/charaReactions.ts` expandido para todas as 14 novas salas, preferência de sabor, segredos encontrados, progresso dos puzzles das Ruínas, Vila FDS, missão de My Lady e comportamento pacífico vs. misto.
+
+5. NOVOS EVENTOS E AÇÕES NO MOTOR
+---------------------------------
+- Ações adicionadas em `ShatteredtaleEngine.executeAction`: `mark_toriel_call_1_cinnamon`, `mark_toriel_call_1_butterscotch`, `mark_ruins_overlook_seen`, `mark_crack_start_seen`, `mark_crack_plaza_seen`, `mark_crack_pillars_seen`, `enter_crack_chamber`, `collect_ruins_crack_secret`, `mark_spider_talked`, `collect_spider_web_secret`, `mark_basement_secret_found`, `start_mylady_quest`, `advance_mylady_hint`, `mark_mylady_photo_seen`, `mark_mylady_kitchen_clue`, `mark_mylady_hallway_clue`, `mark_mylady_bedroom_clue`, `mark_mylady_bathroom_clue`, `collect_mylady_necklace`, `give_mylady_key`, `unlock_courtyard_chain`, `force_neutral_chain`.
+- Rastreamento automático em batalha: `recordRuinsActNote` registra cada ACT usado contra monstros das Ruínas antes da resolução em `ruinsRules.ts`, garantindo que até vitórias por fuga via ACT (`whimsun:console`, `vegetoid:devour`) sejam reconhecidas na Vila FDS.
+- Transição de sala: `ruinsOverlookSeen` é marcado ao entrar em `ruins_overlook` e `vilaFdsVisited` ao entrar em `vila_fds`.
+
+6. IMPLEMENTAÇÃO DA VILA FDS
+----------------------------
+- Localização: saída a oeste de `ruins_tree_courtyard` (com placa indicativa externa).
+- Identidade visual própria: rua de paralelepípedos, canal subterrâneo azul animado, pontes de madeira, fonte central, postes com brilho quente, banco, caixa postal fantasma (referência sutil a Napstablook) e 6 fachadas exclusivas.
+- 5 casas dos monstros das Ruínas (cada uma com arquitetura exterior e interior próprias):
+  - `vila_house_froggit` (chalé musgoso com telhado de vitória-régia)
+  - `vila_house_whimsun` (pavilhão pastel de seda)
+  - `vila_house_moldsmal` (gruta arredondada turquesa com poças internas)
+  - `vila_house_vegetoid` (estufa de vidro botânica com trepadeiras)
+  - `vila_house_loox` (torre índigo com janela em formato de olho)
+- Moradores aparecem dentro de casa quando poupados (incluindo encontros em dupla `froggit_whimsun` e ACTs de fuga de Whimsun/Vegetoid) e reconhecem o estilo de resolução via `ruinsActNotes`. Quando derrotados ou não encontrados, as janelas ficam apagadas e a porta exibe mensagem coerente com a rota.
+
+7. IMPLEMENTAÇÃO DA CASA DE MY LADY
+-----------------------------------
+- 6 cômodos interconectados (`mylady_living`, `mylady_kitchen`, `mylady_hallway`, `mylady_bedroom`, `mylady_bathroom`, `mylady_office`), acessíveis pela casa humana creme/terracota a noroeste da Vila FDS.
+- Personagem My Lady: aparência humana jovem adulta, cabelo loiro-mel curto, auréola dourada flutuante, expressões próprias e humor recorrente negando firmemente ser humana.
+- Todos os cômodos contam com móveis próprios, objetos examináveis e detalhes afetivos sobre sua esposa (homenagem discreta à criadora do jogo).
+
+8. QUEBRA-CABEÇA DO COLAR PERDIDO
+---------------------------------
+- Fluxo implementado em `src/game/data/vilaFdsDialogues.ts` e `src/game/engine.ts`:
+  1. Conversar com My Lady inicia a busca (`myLadyQuestStarted`, `myLadyHintStage = 1`).
+  2. Pistas distribuídas pela casa: foto na sala (`myLadyPhotoSeen`), pista na cozinha (`myLadyKitchenClue`), corredor (`myLadyHallwayClue`), quarto (`myLadyBedroomClue`) e pia/espelho do banheiro (`myLadyBathroomClue`, elevando `myLadyHintStage = 2`), revelando que a esposa encontrou o colar perto do ralo e o guardou na caixa de veludo no escritório.
+  3. Interagir com `velvet_box` em `mylady_office` entrega o colar (`myLadyNecklaceFound`).
+  4. Retornar o colar a My Lady concede a Chave da Corrente (`myLadyKeyReceived`) e salva o progresso.
+  5. Usar a chave no portão acorrentado de `ruins_tree_courtyard` aciona `unlock_courtyard_chain` (`myLadyChainUnlocked`), libera a Casa de Toriel e salva o progresso.
+
+9. REGRAS DAS CORRENTES POR ROTA (`src/game/vilaFds.ts`)
+--------------------------------------------------------
+- Pacifista: corrente estritamente trancada (`locked`) até Frisk obter a chave com My Lady e destrancá-la.
+- Genocida: corrente arrebentada (`broken`); entrada direta na Casa de Toriel liberada, Vila FDS não obrigatória, evento de My Lady inativo e casas dos monstros fechadas.
+- Neutra mista (mortes > 0 e poupados > 0): corrente enferrujada/frouxa (`locked` com `isNeutralLooseChain = true`); o jogador pode escolher forçá-la (`force_neutral_chain`) ou visitar a Vila FDS e buscar a chave.
+- Neutra violenta (mortes > 0 e poupados === 0): corrente arrebentada (`broken`), evitando obrigar eventos pacíficos ou travar a progressão.
+
+10. NOVAS FLAGS E ESTADOS (`src/game/types.ts` e `src/game/constants.ts`)
+-------------------------------------------------------------------------
+- `torielFlavorChoice` (`'none' | 'cinnamon' | 'butterscotch'`)
+- `ruinsOverlookSeen`
+- `crackStartSeen`, `crackPlazaSeen`, `crackPillarsSeen`, `ruinsCrackSecretFound`
+- `spiderPurchaseCount`, `spiderTalked`, `spiderWebSecretFound`
+- `basementSecretFound`
+- `vilaFdsVisited`, `ruinsActNotes`
+- `myLadyMet`, `myLadyQuestStarted`, `myLadyHintStage`, `myLadyPhotoSeen`, `myLadyKitchenClue`, `myLadyHallwayClue`, `myLadyBedroomClue`, `myLadyBathroomClue`, `myLadyNecklaceFound`, `myLadyKeyReceived`, `myLadyChainUnlocked`, `myLadyNeutralChainForced`
+
+11. TESTES EXECUTADOS
+---------------------
+A. Testes automatizados (`npx tsx --test src/game/*.test.ts src/game/maps/*.test.ts`):
+   - Resultado: 119/119 aprovados (0 falhas).
+   - Inclui novo arquivo `src/game/vilaFds.test.ts` validando: persistência de sabor de Toriel (3.1), vista da antiga capital (3.2), fendas e câmara secreta (3.3), Froggits contextuais (3.4), venda das aranhas (3.5), segredo do porão (3.6), reações de Chara nas 14 novas salas (3.7), regras das correntes nas rotas Pacifista/Neutra mista/Neutra violenta/Genocida, visibilidade dos moradores e ACTs de fuga, fluxo completo do colar de My Lady até destrancar o portão, ausência de sobreposição sólida e spawns livres, e roundtrip JSON de salvamento das novas flags.
+   - Testes existentes atualizados para a nova contagem de salas: `src/game/maps/ruinsMaps.test.ts` (23 -> 37 nas Ruínas; 96 -> 110 no total) e `src/game/refinementFixes.test.ts` (94 -> 108; adicionados os 11 novos interiores à regra de zero placas genéricas internas).
+   - Preservação SHA-256 dos arquivos de Blue Genocida aprovada em `musicSystem.test.ts`.
+
+B. Verificações estáticas e de compilação:
+   - `compile_applet` (Vite build): aprovado sem erros.
+   - `lint_applet` (`tsc --noEmit`): aprovado sem erros após ajuste de tipagem `Number(...)` em `myLadyHintStage`.
+   - Build standalone gerado via `node build-standalone.mjs` em `Shatteredtale V3.1.html`.
+
+C. Testes manuais reais em navegador:
+   - Não realizados neste ambiente (sem interação visual manual/playtest humano em browser). A validação visual de enquadramento, contraste das fachadas da Vila FDS, tamanho do halo de My Lady e fluxo real de câmera/controles deve ser conferida em navegador pelo usuário.
+
+12. PROBLEMAS ENCONTRADOS E CORRIGIDOS DURANTE A EXECUÇÃO
+---------------------------------------------------------
+- Tipagem TypeScript em `src/game/engine.ts`: `this.flags.myLadyHintStage` exigiu conversão explícita com `Number(...)` devido à assinatura de índice de `StoryFlags`. Corrigido e revalidado com `tsc --noEmit`.
+- Ação `mark_ruins_overlook_seen` referenciada em `vilaFdsDialogues.ts` não tinha case dedicado em `executeAction`. Adicionada para consistência com a marcação já feita em `transitionToRoom`.
+- Contagem fixa de salas em `ruinsMaps.test.ts` (23/96) e `refinementFixes.test.ts` (94) e asserção literal `'capital'` no teste inicial de `inspect_overlook_view`. Atualizados para refletir as 14 novas salas e o texto narrativo poético real.
+
+13. PENDÊNCIAS / RECOMENDAÇÕES PARA VALIDAÇÃO MANUAL
+----------------------------------------------------
+- Executar playtest visual em navegador (desktop e toque) percorrendo: ligação de sabor de Toriel -> mirante `ruins_overlook` -> fenda secreta -> venda das aranhas -> Vila FDS (fachadas e interiores) -> busca do colar de My Lady -> destrancamento da corrente -> Casa de Toriel -> tijolo solto do porão.
+- Conferir equilíbrio visual da cena panorâmica de `ruins_overlook` e do posicionamento da corrente em `ruins_tree_courtyard` na tela 320x240.
+- Não há erros de compilação, TypeScript ou testes automatizados pendentes.

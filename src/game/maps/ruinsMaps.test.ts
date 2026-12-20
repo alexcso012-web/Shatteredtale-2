@@ -66,13 +66,15 @@ test('all Ruins, Snowdin, House, Limbo, Waterfall, Hotland, CORE, True Lab, and 
   flags.asgoreDefeated = true;
   flags.barrierBroken = true;
   flags.postGameUnlocked = true;
+  flags.myLadyChainUnlocked = true;
+  flags.sparedLog = 'froggit,whimsun,moldsmal,vegetoid,loox';
 
   const ruinsRooms = buildRuinsRooms(flags);
-  assert.equal(Object.keys(ruinsRooms).length, 23);
+  assert.equal(Object.keys(ruinsRooms).length, 37);
 
   const rooms = buildAllRooms(flags);
   const roomIds = Object.keys(rooms);
-  assert.equal(roomIds.length, 96);
+  assert.equal(roomIds.length, 110);
 
   // Verify remade Toriel House rooms connect bidirectionally
   assert.ok(rooms.toriel_home_foyer.doors.some((d) => d.targetRoom === 'toriel_home_kitchen'));
@@ -89,6 +91,21 @@ test('all Ruins, Snowdin, House, Limbo, Waterfall, Hotland, CORE, True Lab, and 
   // Verify newly added locations connect bidirectionally
   assert.ok(rooms.ruins_pillars.doors.some((d) => d.targetRoom === 'ruins_mosaic_hall'));
   assert.ok(rooms.ruins_mosaic_hall.doors.some((d) => d.targetRoom === 'ruins_pillars'));
+  // V3.1 Ruins expansion, Vila FDS, and My Lady's 6 interconnected rooms
+  assert.ok(rooms.ruins_perspective.doors.some((d) => d.targetRoom === 'ruins_overlook'));
+  assert.ok(rooms.ruins_overlook.doors.some((d) => d.targetRoom === 'ruins_perspective'));
+  assert.ok(rooms.ruins_crack_chamber.doors.some((d) => d.targetRoom === 'ruins_pillars'));
+  assert.ok(rooms.ruins_tree_courtyard.doors.some((d) => d.targetRoom === 'vila_fds'));
+  assert.ok(rooms.vila_fds.doors.some((d) => d.targetRoom === 'ruins_tree_courtyard'));
+  for (const h of ['vila_house_froggit', 'vila_house_whimsun', 'vila_house_moldsmal', 'vila_house_vegetoid', 'vila_house_loox', 'mylady_living'] as const) {
+    assert.ok(rooms.vila_fds.doors.some((d) => d.targetRoom === h), `vila_fds missing door to ${h}`);
+    assert.ok(rooms[h].doors.some((d) => d.targetRoom === 'vila_fds'), `${h} missing return door to vila_fds`);
+  }
+  assert.ok(rooms.mylady_living.doors.some((d) => d.targetRoom === 'mylady_kitchen'));
+  assert.ok(rooms.mylady_living.doors.some((d) => d.targetRoom === 'mylady_hallway'));
+  assert.ok(rooms.mylady_hallway.doors.some((d) => d.targetRoom === 'mylady_bedroom'));
+  assert.ok(rooms.mylady_hallway.doors.some((d) => d.targetRoom === 'mylady_bathroom'));
+  assert.ok(rooms.mylady_hallway.doors.some((d) => d.targetRoom === 'mylady_office'));
   assert.ok(rooms.snowdin_town.doors.some((d) => d.targetRoom === 'snowdin_undyne_house'));
   assert.ok(rooms.snowdin_undyne_house.doors.some((d) => d.targetRoom === 'snowdin_town'));
   assert.ok(rooms.waterfall_hub_crossroads.doors.some((d) => d.targetRoom === 'waterfall_echo_grotto'));

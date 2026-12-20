@@ -1,4 +1,6 @@
 import { RoomDef, RoomId, StoryFlags, TileType } from '../types';
+import { getRuinsChainState } from '../vilaFds';
+import { buildVilaFdsRooms } from './vilaFdsMaps';
 
 function makeGrid(w: number, h: number, fill: TileType = 0, border: TileType = 1): TileType[][] {
   const grid: TileType[][] = [];
@@ -116,6 +118,7 @@ export function buildRuinsRooms(flags: StoryFlags): Partial<Record<RoomId, RoomD
   const perspGrid = makeGrid(24, 16, 0, 1);
   paintRect(perspGrid, 0, 7, 2, 3, 0); // West door
   paintRect(perspGrid, 10, 0, 4, 2, 0); // North door
+  paintRect(perspGrid, 22, 7, 2, 3, 0); // East door to Old Capital Overlook
   // Internal stone partitions with spike gate
   paintRect(perspGrid, 8, 1, 1, 10, 1);
   paintRect(perspGrid, 15, 5, 1, 10, 1);
@@ -142,6 +145,7 @@ export function buildRuinsRooms(flags: StoryFlags): Partial<Record<RoomId, RoomD
   const treeGrid = makeGrid(22, 16, 0, 1);
   paintRect(treeGrid, 9, 14, 4, 2, 0); // South door
   paintRect(treeGrid, 9, 0, 4, 2, 0); // North door into Toriel's Home
+  paintRect(treeGrid, 0, 7, 2, 3, 50); // West cobblestone path to Vila FDS
   paintRect(treeGrid, 6, 5, 10, 5, 2);
 
   // 12. toriel_home_foyer (22x15)
@@ -640,6 +644,26 @@ export function buildRuinsRooms(flags: StoryFlags): Partial<Record<RoomId, RoomD
           onInteractId: 'interact_spider_bake_sale',
         },
         {
+          id: 'spider_jar',
+          x: 122,
+          y: 62,
+          w: 14,
+          h: 14,
+          solid: true,
+          sprite: 'spider_jar',
+          onInteractId: 'inspect_spider_jar',
+        },
+        {
+          id: 'spider_notice',
+          x: 50,
+          y: 62,
+          w: 16,
+          h: 16,
+          solid: true,
+          sprite: 'spider_notice',
+          onInteractId: 'inspect_spider_notice',
+        },
+        {
           id: 'froggit_mercy_hint',
           x: 256,
           y: 192,
@@ -898,6 +922,16 @@ export function buildRuinsRooms(flags: StoryFlags): Partial<Record<RoomId, RoomD
           requiredFlag: 'perspectiveSolved',
           lockedMessage: 'Ative as duas alavancas para abrir a passagem ao norte!',
         },
+        {
+          x: 366,
+          y: 112,
+          w: 18,
+          h: 48,
+          targetRoom: 'ruins_overlook',
+          spawnX: 28,
+          spawnY: 120,
+          spawnFacing: 'right',
+        },
       ],
       objects: [
         {
@@ -1100,6 +1134,16 @@ export function buildRuinsRooms(flags: StoryFlags): Partial<Record<RoomId, RoomD
           spawnY: 196,
           spawnFacing: 'up',
         },
+        {
+          x: 0,
+          y: 112,
+          w: 18,
+          h: 48,
+          targetRoom: 'vila_fds',
+          spawnX: 528,
+          spawnY: 168,
+          spawnFacing: 'left',
+        },
       ],
       objects: [
         {
@@ -1122,6 +1166,30 @@ export function buildRuinsRooms(flags: StoryFlags): Partial<Record<RoomId, RoomD
           sprite: 'save_star',
           onInteractId: 'save_point_courtyard',
         },
+        {
+          id: 'vila_signpost',
+          x: 32,
+          y: 82,
+          w: 16,
+          h: 16,
+          solid: true,
+          sprite: 'sign',
+          onInteractId: 'inspect_courtyard_vila_sign',
+        },
+        ...(getRuinsChainState(flags) !== 'unlocked'
+          ? [
+              {
+                id: 'courtyard_chain_obj',
+                x: 152,
+                y: 18,
+                w: 48,
+                h: 14,
+                solid: false,
+                sprite: (getRuinsChainState(flags) === 'broken' ? 'chain_broken' : 'chain_lock') as RoomDef['objects'][number]['sprite'],
+                onInteractId: 'inspect_courtyard_chain',
+              },
+            ]
+          : []),
         {
           id: 'toriel_courtyard',
           x: 168,
@@ -1756,6 +1824,16 @@ export function buildRuinsRooms(flags: StoryFlags): Partial<Record<RoomId, RoomD
           sprite: 'sign',
           onInteractId: 'inspect_basement_plaque_2',
         },
+        {
+          id: 'basement_loose_brick',
+          x: 206,
+          y: 16,
+          w: 18,
+          h: 16,
+          solid: true,
+          sprite: 'loose_brick',
+          onInteractId: 'inspect_basement_loose_brick',
+        },
       ],
       triggers: [
         {
@@ -1967,5 +2045,7 @@ export function buildRuinsRooms(flags: StoryFlags): Partial<Record<RoomId, RoomD
       ],
       triggers: [],
     },
+
+    ...buildVilaFdsRooms(flags),
   };
 }

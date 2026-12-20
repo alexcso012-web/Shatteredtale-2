@@ -26,7 +26,21 @@ export type RoomId =
   | 'ruins_pillars'
   | 'ruins_mosaic_hall'
   | 'ruins_side_alcove'
+  | 'ruins_overlook'
+  | 'ruins_crack_chamber'
   | 'ruins_tree_courtyard'
+  | 'vila_fds'
+  | 'vila_house_froggit'
+  | 'vila_house_whimsun'
+  | 'vila_house_moldsmal'
+  | 'vila_house_vegetoid'
+  | 'vila_house_loox'
+  | 'mylady_living'
+  | 'mylady_kitchen'
+  | 'mylady_hallway'
+  | 'mylady_bedroom'
+  | 'mylady_bathroom'
+  | 'mylady_office'
   | 'toriel_home_foyer'
   | 'toriel_home_kitchen'
   | 'toriel_home_hallway'
@@ -182,6 +196,14 @@ export type PortraitId =
   | 'clam_girl'
   | 'river_person'
   | 'fuku_fire'
+  | 'mylady_warm'
+  | 'mylady_smug'
+  | 'mylady_worried'
+  | 'mylady_happy'
+  | 'whimsun_npc'
+  | 'moldsmal_npc'
+  | 'vegetoid_npc'
+  | 'loox_npc'
   | 'frisk';
 
 export type SpeakerVoice =
@@ -204,7 +226,8 @@ export type SpeakerVoice =
   | 'guard'
   | 'asgore'
   | 'asriel'
-  | 'amalgamate';
+  | 'amalgamate'
+  | 'mylady';
 
 export interface DialogueChoice {
   label: string;
@@ -292,6 +315,32 @@ export interface StoryFlags {
   sparedLog: string;
   talkedTorielCount: number;
   spiderBought: boolean;
+  // V3.1 Ruins expansion & Vila FDS flags
+  torielFlavorChoice: 'none' | 'cinnamon' | 'butterscotch';
+  ruinsOverlookSeen: boolean;
+  crackStartSeen: boolean;
+  crackPlazaSeen: boolean;
+  crackPillarsSeen: boolean;
+  ruinsCrackSecretFound: boolean;
+  spiderPurchaseCount: number;
+  spiderTalked: boolean;
+  spiderWebSecretFound: boolean;
+  basementSecretFound: boolean;
+  ruinsActNotes: string;
+  vilaFdsVisited: boolean;
+  vilaFdsNoticeSeen: boolean;
+  myLadyMet: boolean;
+  myLadyQuestStarted: boolean;
+  myLadyHintLevel: number;
+  myLadyPhotoSeen: boolean;
+  myLadyKitchenClue: boolean;
+  myLadyHallwayClue: boolean;
+  myLadyBedroomClue: boolean;
+  myLadyBathroomClue: boolean;
+  myLadyNecklaceFound: boolean;
+  myLadyKeyReceived: boolean;
+  myLadyChainUnlocked: boolean;
+  myLadyNeutralChainForced: boolean;
   // Act 2: Snowdin flags
   ruinsCompleted: boolean;
   snowdinTwigBroken: boolean;
@@ -499,7 +548,14 @@ export type TileType =
   | 46 // Throne Room royal golden-amber runner
   | 47 // Barrier blinding silver/white threshold
   | 48 // Surface sunlit green meadow grass
-  | 49; // Surface mountain cliff wall (solid)
+  | 49 // Surface mountain cliff wall (solid)
+  | 50 // Vila FDS cobblestone street (walkable)
+  | 51 // Vila FDS mossy garden path (walkable)
+  | 52 // Vila FDS subterranean canal water (solid)
+  | 53 // Vila FDS wooden footbridge (walkable)
+  | 54 // My Lady human warm hardwood floor (walkable)
+  | 55 // My Lady clean ceramic tile floor (walkable)
+  | 56; // Soft pastel/rose woven carpet (walkable)
 
 export interface DoorTrigger {
   x: number;
@@ -647,6 +703,41 @@ export interface RoomObject {
     | 'temmie_chef'
     | 'temmie_sleepy'
     | 'temmie_rival'
+    | 'mylady_npc'
+    | 'whimsun_npc'
+    | 'moldsmal_npc'
+    | 'vegetoid_npc'
+    | 'loox_npc'
+    | 'chain_lock'
+    | 'chain_broken'
+    | 'telescope'
+    | 'crack_portal'
+    | 'spider_jar'
+    | 'spider_notice'
+    | 'loose_brick'
+    | 'velvet_box'
+    | 'creator_desk'
+    | 'sofa_cozy'
+    | 'tv_stand'
+    | 'dining_table'
+    | 'bathtub'
+    | 'vanity_sink'
+    | 'laundry_basket'
+    | 'whiteboard'
+    | 'couple_frame'
+    | 'tea_table'
+    | 'hammock_bed'
+    | 'planter_box'
+    | 'soup_pot'
+    | 'eye_window'
+    | 'lens_shelf'
+    | 'vinyl_player'
+    | 'lantern_post'
+    | 'village_bench'
+    | 'mailbox_ghost'
+    | 'street_fountain'
+    | 'key_dish'
+    | 'double_bed'
     | 'none';
   hiddenIfFlag?: keyof StoryFlags;
   shownIfFlag?: keyof StoryFlags;
