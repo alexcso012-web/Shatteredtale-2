@@ -44,7 +44,7 @@ interface ParsedReport {
   characterKnowledge?: Record<string, Record<string, { known: boolean; sourceEventId?: string }>>;
   events?: Record<string, { id: string; label: string; status: string; roomId?: string; outcome?: string; repeatCount: number }>;
   chronologicalLog?: Array<{ seq: number; eventId: string; label: string; roomId?: string; route: string; status: string }>;
-  schemaMigration?: { migratedFromVersion: number; migratedNote: string } | null;
+  schemaMigration?: { migratedFromVersion: number | null; legacyUnknownFields: string[] } | null;
 }
 
 export const StoryMemoryDebugModal: React.FC<StoryMemoryDebugModalProps> = ({
@@ -146,9 +146,13 @@ export const StoryMemoryDebugModal: React.FC<StoryMemoryDebugModalProps> = ({
             ))}
           </section>
 
-          {report?.schemaMigration && (
+          {report?.schemaMigration?.migratedFromVersion !== null &&
+            report?.schemaMigration?.migratedFromVersion !== undefined && (
             <section className="border border-amber-500/40 bg-[#1c150c] p-2.5 text-amber-200">
-              Migrado de save v{report.schemaMigration.migratedFromVersion}: {report.schemaMigration.migratedNote}
+              Migrado de save v{report.schemaMigration.migratedFromVersion}
+              {report.schemaMigration.legacyUnknownFields.length > 0
+                ? ` · Campos não registrados preservados como desconhecidos: ${report.schemaMigration.legacyUnknownFields.join(', ')}`
+                : ' · Todos os campos preservados.'}
             </section>
           )}
 

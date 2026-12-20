@@ -1116,6 +1116,8 @@ export class ShatteredtaleEngine {
       this.facing = 'right';
     }
 
+    this.memory.reset(this.activeSlot);
+    this.memory.syncFromFlags(this.flags, this.roomId);
     this.playTimeSeconds = 0;
     this.battle = null;
     this.cutscene = null;
@@ -1464,7 +1466,7 @@ export class ShatteredtaleEngine {
   }
 
   public continueGame(): boolean {
-    const save = loadSaveSlot(this.activeSlot) ?? loadLocalSave();
+    const save = loadSaveSlot(this.activeSlot);
     if (!save) return false;
     audio.unlock();
     this.loadFromSave(save);
@@ -1547,7 +1549,7 @@ export class ShatteredtaleEngine {
   }
 
   public retryAfterGameOver(): void {
-    const save = loadLocalSave();
+    const save = loadSaveSlot(this.activeSlot);
     const shouldResumeAsriel = Boolean(save?.flags?.asrielCheckpoint || this.flags.asrielCheckpoint);
     if (save) {
       this.loadFromSave(save);
@@ -8168,7 +8170,11 @@ export class ShatteredtaleEngine {
             if (!(bul as any).green || bul.age < (bul.delay ?? 0)) continue;
             if (Math.hypot(bul.x - b.soulX, bul.y - b.soulY) > 18) continue;
             const side = Math.abs(bul.vx) > Math.abs(bul.vy) ? (bul.vx > 0 ? 'left' : 'right') : (bul.vy > 0 ? 'up' : 'down');
-            if (b.shield === side) { bul.age = bul.maxAge + 1; audio.playMoveCursor(); }
+            if (b.shield === side) {
+              bul.age = bul.maxAge + 1;
+              this.battleSparkleTimer = Math.max(this.battleSparkleTimer, 0.14);
+              audio.playMoveCursor();
+            }
           }
         }
 
@@ -9614,9 +9620,9 @@ export class ShatteredtaleEngine {
             b.lostSoulPostMsg = 'menu';
           } else {
             b.activeLostSoul = lostSoulId;
-            b.lostSoulProgress = 0;
+            b.lostSoulProgress = this.memory.data.lostSouls[lostSoulId]?.completedActs.length ?? 0;
             b.lostSoulStep = 0;
-            b.flavorText = `* ALMA PERDIDA: ${grp.name} — Use SALVAR para despertar suas lembranças!`;
+            b.flavorText = `* ALMA PERDIDA: ${grp.name} (${b.lostSoulProgress}/${grp.acts.length}) — Use SALVAR para despertar suas lembranças!`;
             b.messageText = grp.introLines.join(' ');
             b.lostSoulPostMsg = 'menu';
             audio.playEncounterAlert();
@@ -10497,6 +10503,9 @@ export class ShatteredtaleEngine {
           this.memory.grantKnowledge('toriel', 'blue_met_personally', 'blue_toriel_first_meeting');
           this.memory.grantKnowledge('blue', 'toriel_met_personally', 'blue_toriel_first_meeting');
           this.memory.grantKnowledge('asgore', 'blue_toriel_met', 'blue_toriel_first_meeting');
+          this.memory.grantKnowledge('undyne', 'blue_toriel_met', 'blue_toriel_first_meeting');
+          this.memory.grantKnowledge('alphys', 'blue_toriel_met', 'blue_toriel_first_meeting');
+          this.memory.grantKnowledge('zack', 'blue_toriel_met', 'blue_toriel_first_meeting');
           this.memory.syncFromFlags(this.flags, 'barrier_room');
         }
         if (beat?.focus === 'flowey') audio.playCancel();
@@ -13924,13 +13933,26 @@ export class ShatteredtaleEngine {
         ctx.fillRect(0, 0, 320, 100);
       }
 
-      // Escudo da alma verde.
+      // Escudo da alma verde + telegráficos direcionais para lanças prestes a chegar.
       if (b.greenTurn && b.subPhase === 'dodge') {
         ctx.save();
-        ctx.fillStyle = '#4cff6a';
         const sd = b.shield ?? 'up';
+        ctx.fillStyle = '#4cff6a';
         if (sd === 'up' || sd === 'down') ctx.fillRect(b.soulX - 9, b.soulY + (sd === 'up' ? -14 : 12), 18, 3);
         else ctx.fillRect(b.soulX + (sd === 'left' ? -14 : 12), b.soulY - 9, 3, 18);
+        // Telegraph warning ticks for incoming green-soul spears before launch
+        for (const bul of b.bullets) {
+          if (!(bul as { green?: boolean }).green) continue;
+          const delay = bul.delay ?? 0;
+          if (bul.age >= delay || delay - bul.age > 0.45) continue;
+          const dir = (bul as { arrowDir?: 'up' | 'down' | 'left' | 'right' }).arrowDir;
+          const blink = Math.floor(this.totalTime * 18) % 2 === 0;
+          ctx.fillStyle = blink ? '#ffe44d' : '#4cff6a';
+          if (dir === 'up') ctx.fillRect(b.soulX - 3, b.soulY - 24, 6, 3);
+          else if (dir === 'down') ctx.fillRect(b.soulX - 3, b.soulY + 21, 6, 3);
+          else if (dir === 'left') ctx.fillRect(b.soulX - 24, b.soulY - 3, 3, 6);
+          else if (dir === 'right') ctx.fillRect(b.soulX + 21, b.soulY - 3, 3, 6);
+        }
         ctx.font = '7px monospace';
         ctx.textAlign = 'center';
         ctx.fillStyle = '#4cff6a';

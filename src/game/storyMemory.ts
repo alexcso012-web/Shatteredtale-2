@@ -726,7 +726,8 @@ export class StoryMemorySystem {
       this.grantKnowledge('undyne', 'blue_date_done', 'blue_undyne_date');
       this.recordEvent({ id: 'blue_undyne_date', label: 'Concluiu o encontro de Blue e Undyne', status: 'completed', participants: ['frisk', 'blue', 'undyne', 'alphys'], route });
     } else if (flags.waterfallCompleted && flags.killsCount === 0 && flags.undyneOutcome === 'spared') {
-      if (this.data.optionalActions.blue_undyne_date !== 'completed') {
+      const curAction = this.data.optionalActions.blue_undyne_date;
+      if (curAction !== 'completed' && curAction !== 'not_recorded') {
         this.setOptionalAction('blue_undyne_date', 'pending');
       }
       this.setRelationship('blue_undyne', {
@@ -877,21 +878,26 @@ export function migrateLegacySaveMemory(save: SaveData, slotId: SaveSlotId = 'sl
   const sys = new StoryMemorySystem(createInitialStoryMemory(save.slotId ?? slotId));
   sys.data.schemaMigration.migratedFromVersion = save.version ?? 1;
   const unknownFields: string[] = [];
-  if (save.flags.blueUndyneDateDone === undefined) unknownFields.push('blue_undyne_date');
-  if (save.flags.blueTorielMet === undefined) unknownFields.push('blue_toriel_met');
-  if (save.flags.torielStayChoice === undefined) unknownFields.push('toriel_stay_choice');
-  if (save.flags.creditsCompleted === undefined) unknownFields.push('credits_completed');
+  if (!save.flags.blueUndyneDateDone) unknownFields.push('blue_undyne_date');
+  if (!save.flags.blueTorielMet) unknownFields.push('blue_toriel_met');
+  if (save.flags.torielStayChoice === undefined || save.flags.torielStayChoice === 'none') {
+    unknownFields.push('toriel_stay_choice');
+  }
+  if (!save.flags.creditsCompleted) unknownFields.push('credits_completed');
   sys.data.schemaMigration.legacyUnknownFields = unknownFields;
 
   // Mark unrecorded relationship fields as 'unknown' rather than fabricating history
-  if (save.flags.blueUndyneDateDone === undefined) {
+  if (!save.flags.blueUndyneDateDone) {
     sys.data.relationships.blue_undyne.met = 'unknown';
     sys.data.optionalActions.blue_undyne_date = 'not_recorded';
   }
-  if (save.flags.torielStayChoice === undefined) {
+  if (!save.flags.blueTorielMet) {
+    sys.data.relationships.blue_toriel.met = 'unknown';
+  }
+  if (save.flags.torielStayChoice === undefined || save.flags.torielStayChoice === 'none') {
     sys.data.optionalActions.toriel_stay_decision = 'not_recorded';
   }
-  if (save.flags.creditsCompleted === undefined) {
+  if (!save.flags.creditsCompleted) {
     sys.data.progression.creditsCompleted = 'not_recorded';
   }
 
@@ -899,27 +905,44 @@ export function migrateLegacySaveMemory(save: SaveData, slotId: SaveSlotId = 'sl
   return sys.getSnapshot();
 }
 
+function getStorage(): Storage | null {
+  try {
+    if (typeof globalThis !== 'undefined' && globalThis.localStorage) {
+      return globalThis.localStorage;
+    }
+    if (typeof window !== 'undefined' && window.localStorage) {
+      return window.localStorage;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 export function getSlotStorageKey(slotId: SaveSlotId): string {
   return `${SAVE_STORAGE_KEY}_${slotId}`;
 }
 
 export function getActiveSaveSlot(): SaveSlotId {
-  if (typeof window === 'undefined' || !window.localStorage) return 'slot_1';
-  const raw = window.localStorage.getItem(ACTIVE_SLOT_STORAGE_KEY);
+  const storage = getStorage();
+  if (!storage) return 'slot_1';
+  const raw = storage.getItem(ACTIVE_SLOT_STORAGE_KEY);
   if (raw === 'slot_1' || raw === 'slot_2' || raw === 'slot_3') return raw;
   return 'slot_1';
 }
 
 export function setActiveSaveSlot(slotId: SaveSlotId): void {
-  if (typeof window === 'undefined' || !window.localStorage) return;
-  window.localStorage.setItem(ACTIVE_SLOT_STORAGE_KEY, slotId);
+  const storage = getStorage();
+  if (!storage) return;
+  storage.setItem(ACTIVE_SLOT_STORAGE_KEY, slotId);
 }
 
 export function loadSaveSlot(slotId: SaveSlotId): SaveData | null {
-  if (typeof window === 'undefined' || !window.localStorage) return null;
+  const storage = getStorage();
+  if (!storage) return null;
   const raw =
-    window.localStorage.getItem(getSlotStorageKey(slotId)) ??
-    (slotId === 'slot_1' ? window.localStorage.getItem(SAVE_STORAGE_KEY) : null);
+    storage.getItem(getSlotStorageKey(slotId)) ??
+    (slotId === 'slot_1' ? storage.getItem(SAVE_STORAGE_KEY) : null);
   if (!raw) return null;
   try {
     const parsed = JSON.parse(raw) as SaveData;
@@ -936,15 +959,16 @@ export function loadSaveSlot(slotId: SaveSlotId): SaveData | null {
 }
 
 export function writeSaveSlot(slotId: SaveSlotId, data: SaveData): void {
-  if (typeof window === 'undefined' || !window.localStorage) return;
+  const storage = getStorage();
+  if (!storage) return;
   const payload: SaveData = {
     ...data,
     version: SAVE_SCHEMA_VERSION,
     slotId,
   };
   const json = JSON.stringify(payload);
-  window.localStorage.setItem(getSlotStorageKey(slotId), json);
+  storage.setItem(getSlotStorageKey(slotId), json);
   if (slotId === getActiveSaveSlot()) {
-    window.localStorage.setItem(SAVE_STORAGE_KEY, json);
+    storage.setItem(SAVE_STORAGE_KEY, json);
   }
 }
