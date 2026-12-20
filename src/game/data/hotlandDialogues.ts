@@ -1010,6 +1010,14 @@ export function getHotlandEventDialogue(eventId: string, flags: StoryFlags): Dia
       ];
 
     case 'talk_muffet_post_battle':
+      if (flags.muffetOutcome === 'killed' || routeTone === 'genocide') {
+        return [
+          {
+            text: '* O salão está vazio. Restam apenas fios arrebentados e uma xícara fria sobre o balcão.',
+            voice: 'narrator',
+          },
+        ];
+      }
       return [
         {
           text: '* Ahuhu~ Obrigada novamente por apoiar as aranhas, querida~ Você está convidada para o chá sempre que passar pelo MTT Resort!',
@@ -1520,13 +1528,13 @@ export function getHotlandEventDialogue(eventId: string, flags: StoryFlags): Dia
       if (routeTone === 'genocide') {
         return [
           {
-            text: '* ...Eu sei que você entrou no CORE. E sim... eu reembaralhei todas as passarelas e travas do complexo DE PROPÓSITO para atrasar você!',
+            text: '* ...Eu sei que você entrou no CORE. E sim... eu selei os atalhos de manutenção e desviei o duto sul da Encruzilhada DE PROPÓSITO para atrasar você!',
             speaker: 'Alphys',
             portrait: 'alphys_nervous',
             voice: 'alphys',
           },
           {
-            text: '* Mesmo que os monstros da guarda não tenham recuado... cada minuto que você perder aí dentro garante que os abrigos fiquem fechados lá embaixo!',
+            text: '* Você vai ter que ativar as duas alas, cruzar os 3 relés da Encruzilhada, encarar o Sábio e o Guerreiro e quebrar o bloqueio laser da ponte na marra!',
             speaker: 'Alphys',
             portrait: 'alphys_nervous',
             voice: 'alphys',
@@ -1536,13 +1544,13 @@ export function getHotlandEventDialogue(eventId: string, flags: StoryFlags): Dia
       }
       return [
         {
-          text: '* F-Frisk, você entrou no CORE! E-espera... por que as plantas do meu computador não batem com os corredores daí?!',
+          text: '* F-Frisk, você entrou no CORE! A rede inteira está em ciclo — liberei alguns atalhos de manutenção entre as alas, a Encruzilhada e a Ponte!',
           speaker: 'Alphys',
           portrait: 'alphys_nervous',
           voice: 'alphys',
         },
         {
-          text: '* A arquitetura foi reconfigurada... como se alguém tivesse remanejado o interior inteiro antes da sua chegada! Ative os dois nós de energia nas alas norte ou passe direto ao núcleo de controle!',
+          text: '* Ative os nós Oeste (Energia) e Leste (Espelhos): além de abrir o portão do Átrio, eles ligam passarelas superiores direto para a Câmara do Sábio e a Passarela do Guerreiro!',
           speaker: 'Alphys',
           portrait: 'alphys_shy',
           voice: 'alphys',
@@ -1562,7 +1570,31 @@ export function getHotlandEventDialogue(eventId: string, flags: StoryFlags): Dia
     case 'inspect_core_map':
       return [
         {
-          text: '* Diagrama do CORE: "PASSO 1 — Ative a Ala Oeste (Energia) E a Ala Leste (Espelhos) para liberar o portão leste. PASSO 2 — Na Encruzilhada, ligue os 3 relés."',
+          text:
+            routeTone === 'genocide'
+              ? '* Mapa de Bloqueio do CORE: "Atalhos SELADOS. Rota forçada: Alas Oeste+Leste → Encruzilhada (3 relés) → Sábio → Guerreiro → Ponte dos Lasers (Override obrigatório) → Núcleo."'
+              : '* Mapa do CORE: "Malha em ciclo! Ative Oeste+Leste para abrir o portão leste e as passarelas superiores. Na Encruzilhada: os 3 relés destravam o Cofre Secreto (ligado ao Mirante); o corredor sul leva direto à Ponte dos Lasers."',
+          voice: 'narrator',
+        },
+      ];
+
+    case 'inspect_core_sage_clue':
+      return [
+        {
+          text:
+            routeTone === 'genocide'
+              ? '* Placa da Câmara do Sábio: "O atalho para a Ala Oeste foi cortado pelo protocolo de evacuação. Siga ao leste até a Passarela do Guerreiro."'
+              : '* Placa da Câmara do Sábio: "Dica: a passarela ao norte volta para a Ala de Energia Oeste — e o corredor leste leva ao Guerreiro. Se precisar de Suprimentos, o Cofre conecta ao Mirante lá na frente!"',
+          voice: 'narrator',
+        },
+      ];
+
+    case 'inspect_core_west_terminal':
+      return [
+        {
+          text: flags.coreWestNode
+            ? '* Terminal do Sábio: "Núcleo Oeste EM SINCRONIA. Fluxo de energia redirecionado com sucesso para o Núcleo de Controle."'
+            : '* Terminal do Sábio: "Aguardando sincronização do Núcleo Oeste na Ala de Energia (acesso pelo Átrio ou pelo duto norte em rota normal)."',
           voice: 'narrator',
         },
       ];
@@ -1966,10 +1998,12 @@ export function getHotlandEventDialogue(eventId: string, flags: StoryFlags): Dia
       return [
         {
           text: flags.coreConduitsSolved
-            ? '* Console da Encruzilhada do CORE: "Relés 1/2/3 SINCRONIZADOS. Cofre Secreto ao norte DESTRANCADO."'
-            : `* Console da Encruzilhada do CORE: "Acesso ao Cofre Secreto bloqueado. Relés ativos: ${
+            ? routeTone === 'genocide'
+              ? '* Console da Encruzilhada: "Relés 1/2/3 SINCRONIZADOS. Cofre ao norte DESTRANCADO e portão leste aberto. Duto sul SELADO pela evacuação."'
+              : '* Console da Encruzilhada: "Relés 1/2/3 SINCRONIZADOS. Cofre Secreto ao norte DESTRANCADO (atalho ao Mirante ativo!). Duto sul aberto direto para a Ponte dos Lasers."'
+            : `* Console da Encruzilhada do CORE: "Relés ativos: ${
                 [flags.coreConduit1, flags.coreConduit2, flags.coreConduit3].filter(Boolean).length
-              }/3. Ligue os três condutores para abrir a porta norte."`,
+              }/3. Ligue os três condutores para abrir o portão leste e o Cofre Secreto (ligado ao Mirante)."`,
           voice: 'narrator',
         },
       ];
@@ -1978,10 +2012,10 @@ export function getHotlandEventDialogue(eventId: string, flags: StoryFlags): Dia
       return [
         {
           text: flags.coreLaserOverride
-            ? '* Terminal de Override: "Emissores da Ponte dos Lasers em modo seguro. Passagem liberada."'
+            ? '* Terminal de Override: "Barreira da Ponte dos Lasers desativada. Passagem totalmente liberada."'
             : routeTone === 'genocide'
-              ? '* Os lasers da ponte piscam em vermelho frenético. Mettaton trancou quase todo o fluxo de evacuação por aqui. Use o terminal de override para quebrar o bloqueio.'
-              : '* Os emissores da Ponte dos Lasers foram calibrados pela Alphys para abrir espaço no ritmo exato. Você também pode acionar o terminal de override ao lado.',
+              ? '* BLOQUEIO ATIVO: A barreira vermelha fecha a ponte inteira. Você precisa usar o Terminal de Override ao lado para desligar os lasers!'
+              : '* Os emissores da Ponte dos Lasers estão em modo seguro. Você pode usar o Terminal de Override para desligá-los por completo — ou voltar pelo duto sul até a Encruzilhada.',
           voice: 'narrator',
         },
       ];

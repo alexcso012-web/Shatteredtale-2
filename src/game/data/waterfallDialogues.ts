@@ -123,9 +123,14 @@ export function getWaterfallEventDialogue(eventId: string, flags: StoryFlags): D
           voice: 'blue',
         },
         {
-          text: '* ...se for descer fundo por waterfall, fica de olho na undyne. ela parece toda durona com a armadura, mas... se importa mais do que deixa transparecer.',
+          text:
+            flags.undyneOutcome === 'killed'
+              ? '* ...waterfall ficou quieta demais sem ela. não quero fingir que nada aconteceu.'
+              : flags.undyneOutcome === 'spared'
+                ? '* pelo menos você e a undyne resolveram as coisas sem virar pó. isso já é raro por aqui.'
+                : '* ...se for descer fundo por waterfall, fica de olho na undyne. ela parece toda durona com a armadura, mas... se importa mais do que deixa transparecer.',
           speaker: 'Blue Natsuki',
-          portrait: 'blue_calm',
+          portrait: flags.undyneOutcome === 'killed' ? 'blue_serious' : 'blue_calm',
           voice: 'blue',
         },
       ];
@@ -1870,7 +1875,9 @@ export function getWaterfallEventDialogue(eventId: string, flags: StoryFlags): D
                       ? '* Tra la la... você já jogou xadrez no branco eterno. Não deixe ele trocar os bispos quando você piscar.'
                       : flags.blueUndyneDateDone
                         ? '* Tra la la... o lobo de espada e a peixa de lança. Até o rio sorriu quando os dois pararam de brigar.'
-                        : '* Tra la la... o garoto de cachecol vermelho só sabe ossos azuis e laranjas — mas tem um coração do tamanho de Snowdin.',
+                        : flags.zackOutcome === 'killed'
+                          ? '* Tra la la... o cachecol vermelho ficou vazio na neve. Até o rio lembra quem costumava sorrir em Snowdin.'
+                          : '* Tra la la... o garoto de cachecol vermelho só sabe ossos azuis e laranjas — mas tem um coração do tamanho de Snowdin.',
                   speaker: 'River Person',
                   portrait: 'river_person',
                   voice: 'monster',

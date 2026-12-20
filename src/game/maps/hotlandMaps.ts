@@ -1,4 +1,4 @@
-import { canUnlockBlueUndyneDate } from '../rules';
+import { canUnlockBlueUndyneDate, getStoryRouteTone } from '../rules';
 import { RoomDef, RoomId, StoryFlags, TileType } from '../types';
 
 function makeGrid(w: number, h: number, fill: TileType = 29, border: TileType = 31): TileType[][] {
@@ -116,62 +116,82 @@ export function buildHotlandRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
   paintRect(terraceGrid, 2, 1, 18, 3, 30); // Scenic distant Hotland glow below balcony
   paintRect(terraceGrid, 5, 5, 12, 7, 29); // Terrace lounge deck
 
+  const isGenocide = getStoryRouteTone(flags) === 'genocide';
+
   // 10. core_entrance (24x18)
   const coreEntryGrid = makeGrid(24, 18, 35, 36);
   paintRect(coreEntryGrid, 0, 7, 2, 4, 35); // West back to Resort
   paintRect(coreEntryGrid, 5, 0, 4, 2, 35); // North-West branch
   paintRect(coreEntryGrid, 15, 0, 4, 2, 35); // North-East branch
-  paintRect(coreEntryGrid, 22, 7, 2, 4, 35); // East to CORE Nexus
+  paintRect(coreEntryGrid, 22, 7, 2, 4, 35); // East to CORE Crossroads
 
-  // 11. core_branch_west (22x16)
+  // 11. core_branch_west (22x16) — Ala de Energia Oeste (ciclo p/ Leste + atalho p/ Sábio em rota normal)
   const coreWestGrid = makeGrid(22, 16, 35, 36);
   paintRect(coreWestGrid, 8, 14, 4, 2, 35); // South back to CORE entrance
+  paintRect(coreWestGrid, 20, 7, 2, 4, 35); // East loop -> core_branch_east
+  paintRect(coreWestGrid, 9, 0, 4, 2, isGenocide ? 33 : 35); // North shortcut -> core_sage_chamber (selado no Genocida!)
   paintRect(coreWestGrid, 4, 3, 14, 3, 36); // Conduit wall with central gap
   paintRect(coreWestGrid, 9, 3, 4, 3, 35);
 
-  // 12. core_branch_east (22x16)
+  // 12. core_branch_east (22x16) — Ala de Espelhos Leste (ciclo p/ Oeste + atalho p/ Guerreiro em rota normal)
   const coreEastGrid = makeGrid(22, 16, 35, 36);
   paintRect(coreEastGrid, 8, 14, 4, 2, 35); // South back to CORE entrance
-  paintRect(coreEastGrid, 3, 4, 5, 7, 30); // Cooling magma pit
-  paintRect(coreEastGrid, 14, 4, 5, 7, 30);
+  paintRect(coreEastGrid, 0, 7, 2, 4, 35); // West loop -> core_branch_west
+  paintRect(coreEastGrid, 9, 0, 4, 2, isGenocide ? 33 : 35); // North shortcut -> core_warrior_arena (selado no Genocida!)
+  paintRect(coreEastGrid, 3, 3, 4, 3, 30); // Cooling magma tanks framing cross catwalk
+  paintRect(coreEastGrid, 15, 3, 4, 3, 30);
+  paintRect(coreEastGrid, 3, 11, 4, 2, 30);
+  paintRect(coreEastGrid, 15, 11, 4, 2, 30);
   paintRect(coreEastGrid, 8, 4, 6, 8, 35); // Central catwalk
 
-  // 12a. core_crossroads (24x16) — Encruzilhada de Energia do CORE (puzzle dos 3 relés!)
+  // 12a. core_crossroads (24x16) — Encruzilhada de Energia do CORE (puzzle dos 3 relés + duto sul divergente!)
   const coreCrossroadsGrid = makeGrid(24, 16, 35, 36);
   paintRect(coreCrossroadsGrid, 0, 6, 2, 4, 35); // West -> core_entrance
   paintRect(coreCrossroadsGrid, 22, 6, 2, 4, 35); // East -> core_sage_chamber
   paintRect(coreCrossroadsGrid, 10, 0, 4, 2, 35); // North -> core_secret_vault (unlocked by 3 conduits!)
+  paintRect(coreCrossroadsGrid, 10, 14, 4, 2, isGenocide ? 33 : 35); // South duct -> core_laser_bridge (selado no Genocida!)
   paintRect(coreCrossroadsGrid, 6, 2, 3, 3, 30); // Cooling vent magma
   paintRect(coreCrossroadsGrid, 15, 11, 3, 3, 30);
   paintRect(coreCrossroadsGrid, 3, 6, 18, 4, 34); // Cyber marble central strip
 
-  // 12a-vault. core_secret_vault (20x14) — Cofre Secreto do Núcleo
+  // 12a-vault. core_secret_vault (20x14) — Cofre Secreto do Núcleo (atalho leste p/ Mirante em rota normal)
   const coreVaultGrid = makeGrid(20, 14, 35, 36);
   paintRect(coreVaultGrid, 8, 12, 4, 2, 35); // South -> core_crossroads
+  paintRect(coreVaultGrid, 18, 5, 2, 4, isGenocide ? 33 : 35); // East top-loop -> core_observatory (selado no Genocida!)
   paintRect(coreVaultGrid, 4, 3, 12, 7, 34); // Polished vault floor
 
-  // 12b. core_sage_chamber (24x16) — Câmara do Sábio (enigma dos 2 painéis alternados)
+  // 12b. core_sage_chamber (24x16) — Câmara do Sábio (atalho norte p/ Ala Oeste em rota normal)
   const coreSageGrid = makeGrid(24, 16, 35, 36);
   paintRect(coreSageGrid, 0, 6, 2, 4, 35); // West -> core_crossroads
   paintRect(coreSageGrid, 22, 6, 2, 4, 35); // East -> core_warrior_arena
+  paintRect(coreSageGrid, 9, 0, 4, 2, isGenocide ? 33 : 35); // North shortcut -> core_branch_west (selado no Genocida!)
   paintRect(coreSageGrid, 5, 3, 4, 10, 30); // Magma trench left
   paintRect(coreSageGrid, 15, 3, 4, 10, 30); // Magma trench right
   paintRect(coreSageGrid, 9, 2, 6, 12, 35); // Center walkway
   paintRect(coreSageGrid, 2, 7, 20, 2, 35); // Crosswalk
 
-  // 12c. core_warrior_arena (24x16) — Passarela do Guerreiro (batalhas em grupo + Starfait extra)
+  // 12c. core_warrior_arena (24x16) — Passarela do Guerreiro (atalho norte p/ Ala Leste em rota normal)
   const coreWarriorGrid = makeGrid(24, 16, 35, 36);
   paintRect(coreWarriorGrid, 0, 6, 2, 4, 35); // West -> core_sage_chamber
   paintRect(coreWarriorGrid, 22, 6, 2, 4, 35); // East -> core_laser_bridge
+  paintRect(coreWarriorGrid, 9, 0, 4, 2, isGenocide ? 33 : 35); // North shortcut -> core_branch_east (selado no Genocida!)
   paintRect(coreWarriorGrid, 7, 4, 10, 8, 34); // Arena marble platform
 
-  // 12d. core_laser_bridge (26x15) — Ponte de Lasers do Núcleo
+  // 12d. core_laser_bridge (26x15) — Ponte de Lasers do Núcleo (barreira real no Genocida + duto sul na rota normal)
   const coreLaserGrid = makeGrid(26, 15, 35, 36);
   paintRect(coreLaserGrid, 0, 6, 3, 4, 35); // West -> core_warrior_arena
   paintRect(coreLaserGrid, 23, 6, 3, 4, 35); // East -> core_puzzle_nexus
   paintRect(coreLaserGrid, 3, 1, 20, 4, 30); // Upper magma chasm
   paintRect(coreLaserGrid, 3, 10, 20, 4, 30); // Lower magma chasm
   paintRect(coreLaserGrid, 3, 6, 20, 3, 35); // Narrow glowing bridge
+  if (!isGenocide) {
+    paintRect(coreLaserGrid, 10, 9, 4, 6, 35); // South service duct -> core_crossroads
+  } else {
+    paintRect(coreLaserGrid, 10, 13, 4, 2, 33); // Sealed duct laser on Genocide
+  }
+  if (isGenocide && !flags.coreLaserOverride) {
+    paintRect(coreLaserGrid, 21, 6, 1, 3, 33); // Mandatory laser barrier until override!
+  }
 
   // 13. core_puzzle_nexus (24x18)
   const coreNexusGrid = makeGrid(24, 18, 35, 36);
@@ -181,9 +201,10 @@ export function buildHotlandRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
   paintRect(coreNexusGrid, 19, 1, 1, 16, 36); // Vault partition
   paintRect(coreNexusGrid, 19, 7, 1, 4, flags.corePuzzleSolved ? 35 : 33); // Elevator lock laser
 
-  // 13b. core_observatory (22x15) — Mirante do Núcleo (lore opcional)
+  // 13b. core_observatory (22x15) — Mirante do Núcleo (atalho oeste p/ Cofre em rota normal)
   const coreObsGrid = makeGrid(22, 15, 35, 36);
   paintRect(coreObsGrid, 9, 13, 4, 2, 35); // South -> core_puzzle_nexus
+  paintRect(coreObsGrid, 0, 6, 2, 4, isGenocide ? 33 : 35); // West top-loop -> core_secret_vault (selado no Genocida!)
   paintRect(coreObsGrid, 2, 1, 18, 3, 30); // Panoramic magma horizon
   paintRect(coreObsGrid, 5, 5, 12, 7, 34); // Observation marble deck
 
@@ -1630,6 +1651,32 @@ export function buildHotlandRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
           spawnY: 32,
           spawnFacing: 'down',
         },
+        {
+          x: 334,
+          y: 112,
+          w: 18,
+          h: 64,
+          targetRoom: 'core_branch_east',
+          spawnX: 28,
+          spawnY: 128,
+          spawnFacing: 'right',
+        },
+        ...(!isGenocide
+          ? [
+              {
+                x: 144,
+                y: 0,
+                w: 64,
+                h: 18,
+                targetRoom: 'core_sage_chamber' as const,
+                spawnX: 176,
+                spawnY: 32,
+                spawnFacing: 'down' as const,
+                requiredFlag: 'coreWestNode' as const,
+                lockedMessage: 'Ative o Núcleo Oeste para liberar a passarela superior até a Câmara do Sábio!',
+              },
+            ]
+          : []),
       ],
       objects: [
         {
@@ -1677,6 +1724,32 @@ export function buildHotlandRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
           spawnY: 32,
           spawnFacing: 'down',
         },
+        {
+          x: 0,
+          y: 112,
+          w: 18,
+          h: 64,
+          targetRoom: 'core_branch_west',
+          spawnX: 308,
+          spawnY: 128,
+          spawnFacing: 'left',
+        },
+        ...(!isGenocide
+          ? [
+              {
+                x: 144,
+                y: 0,
+                w: 64,
+                h: 18,
+                targetRoom: 'core_warrior_arena' as const,
+                spawnX: 176,
+                spawnY: 32,
+                spawnFacing: 'down' as const,
+                requiredFlag: 'coreEastNode' as const,
+                lockedMessage: 'Ative o Núcleo Leste para liberar a passarela superior até a Passarela do Guerreiro!',
+              },
+            ]
+          : []),
       ],
       objects: [
         {
@@ -1748,6 +1821,22 @@ export function buildHotlandRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
           requiredFlag: 'coreConduitsSolved',
           lockedMessage: 'O Cofre do Núcleo está trancado! Ative os 3 relés de energia nesta encruzilhada.',
         },
+        ...(!isGenocide
+          ? [
+              {
+                x: 160,
+                y: 238,
+                w: 64,
+                h: 18,
+                targetRoom: 'core_laser_bridge' as const,
+                spawnX: 192,
+                spawnY: 192,
+                spawnFacing: 'up' as const,
+                requiredFlag: 'coreConduitsSolved' as const,
+                lockedMessage: 'O duto sul para a Ponte dos Lasers exige os 3 relés ativos!',
+              },
+            ]
+          : []),
       ],
       objects: [
         {
@@ -1834,17 +1923,33 @@ export function buildHotlandRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
           spawnY: 112,
           spawnFacing: 'right',
         },
+        ...(!isGenocide
+          ? [
+              {
+                x: 144,
+                y: 0,
+                w: 64,
+                h: 18,
+                targetRoom: 'core_branch_west' as const,
+                spawnX: 168,
+                spawnY: 28,
+                spawnFacing: 'down' as const,
+                requiredFlag: 'coreWestNode' as const,
+                lockedMessage: 'A passarela norte só abre com o Núcleo Oeste ativo!',
+              },
+            ]
+          : []),
       ],
       objects: [
         {
           id: 'core_sage_sign',
-          x: 176,
-          y: 52,
+          x: 148,
+          y: 72,
           w: 16,
           h: 16,
           solid: true,
           sprite: 'sign',
-          onInteractId: 'inspect_core_nexus_console',
+          onInteractId: 'inspect_core_sage_clue',
         },
         {
           id: 'core_sage_terminal',
@@ -1890,6 +1995,22 @@ export function buildHotlandRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
           spawnY: 108,
           spawnFacing: 'right',
         },
+        ...(!isGenocide
+          ? [
+              {
+                x: 144,
+                y: 0,
+                w: 64,
+                h: 18,
+                targetRoom: 'core_branch_east' as const,
+                spawnX: 168,
+                spawnY: 28,
+                spawnFacing: 'down' as const,
+                requiredFlag: 'coreEastNode' as const,
+                lockedMessage: 'A passarela norte só abre com o Núcleo Leste ativo!',
+              },
+            ]
+          : []),
       ],
       objects: [
         {
@@ -1936,7 +2057,27 @@ export function buildHotlandRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
           spawnX: 28,
           spawnY: 128,
           spawnFacing: 'right',
+          ...(isGenocide
+            ? {
+                requiredFlag: 'coreLaserOverride' as const,
+                lockedMessage: 'A barreira vermelha bloqueia a passagem! Desative os lasers no Terminal de Override.',
+              }
+            : {}),
         },
+        ...(!isGenocide
+          ? [
+              {
+                x: 160,
+                y: 222,
+                w: 64,
+                h: 18,
+                targetRoom: 'core_crossroads' as const,
+                spawnX: 184,
+                spawnY: 200,
+                spawnFacing: 'up' as const,
+              },
+            ]
+          : []),
       ],
       objects: [
         {
@@ -2057,6 +2198,20 @@ export function buildHotlandRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
           spawnY: 34,
           spawnFacing: 'down',
         },
+        ...(!isGenocide
+          ? [
+              {
+                x: 0,
+                y: 96,
+                w: 18,
+                h: 64,
+                targetRoom: 'core_secret_vault' as const,
+                spawnX: 264,
+                spawnY: 104,
+                spawnFacing: 'left' as const,
+              },
+            ]
+          : []),
       ],
       objects: [
         {
@@ -2101,6 +2256,20 @@ export function buildHotlandRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
           spawnY: 36,
           spawnFacing: 'down',
         },
+        ...(!isGenocide
+          ? [
+              {
+                x: 302,
+                y: 80,
+                w: 18,
+                h: 64,
+                targetRoom: 'core_observatory' as const,
+                spawnX: 32,
+                spawnY: 112,
+                spawnFacing: 'right' as const,
+              },
+            ]
+          : []),
       ],
       objects: [
         {
@@ -2191,17 +2360,21 @@ export function buildHotlandRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
           hiddenIfFlag: 'mettatonBossDone',
           onInteractId: 'mettaton_final_confrontation',
         },
-        {
-          id: 'alphys_core_post_npc',
-          x: 238,
-          y: 82,
-          w: 18,
-          h: 20,
-          solid: true,
-          sprite: 'alphys_npc',
-          shownIfFlag: 'mettatonBossDone',
-          onInteractId: 'talk_alphys_post_mettaton',
-        },
+        ...(!isGenocide
+          ? [
+              {
+                id: 'alphys_core_post_npc',
+                x: 238,
+                y: 82,
+                w: 18,
+                h: 20,
+                solid: true,
+                sprite: 'alphys_npc' as const,
+                shownIfFlag: 'mettatonBossDone',
+                onInteractId: 'talk_alphys_post_mettaton',
+              },
+            ]
+          : []),
       ],
       triggers: [
         {

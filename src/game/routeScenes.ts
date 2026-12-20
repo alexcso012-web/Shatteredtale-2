@@ -15,7 +15,9 @@ function sceneFor(region: string, f: StoryFlags): Scene | null {
     const z = f.zackOutcome !== 'killed';
     return {
       pacifist: [say('zack', '"Jantar lá em casa depois! Já contei você na mesa."'), say('blue', warm ? '"Ele fez um prato com seu nome. Literalmente. De macarrão."' : '"Aceita. Ele não aceita não."')],
-      neutral: [say('zack', '"Contei os moradores hoje. Contei duas vezes."'), say('blue', '"Ele não dormiu. Pensa nisso no caminho."')],
+      neutral: z
+        ? [say('zack', '"Contei os moradores hoje. Contei duas vezes."'), say('blue', '"Ele não dormiu. Pensa nisso no caminho."')]
+        : [say('blue', '"O cachecol dele ficou na neve. Não tenho nada pra rir hoje."')],
       genocide: z ? [say('zack', '"Levei as crianças pra longe. Se quiser parar, eu volto pra conversar."'), say('blue', '"Ele ainda espera. Eu não."')]
         : [say('blue', '"O cachecol dele ficou aqui. Não tenho piada pra isso."')],
     };

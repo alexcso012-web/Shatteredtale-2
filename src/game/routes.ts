@@ -58,7 +58,21 @@ export function routeDialogue(eventId: string, flags: StoryFlags, tone: StoryRou
   if (tone === 'genocide' && (CIVILIANS.includes(eventId) || /bunny|town_kid|townsfolk/.test(eventId)) && lines.every((l) => !l.onCompleteAction && !('choices' in l)))
     return [say('narrator', '* Um bilhete apressado: "Fomos com a evacuação. Não nos procure."')];
   const who = (['blue', 'zack', 'undyne', 'alphys'] as const).find((w) => eventId.startsWith('talk_') && eventId.includes(w));
-  if (!who || !lines.length || eventId.includes('limbo') || (who === 'zack' && flags.zackOutcome === 'killed') || (who === 'undyne' && flags.undyneOutcome === 'killed'))
+  const curatedBlue =
+    eventId === 'talk_blue_gauntlet' ||
+    eventId === 'talk_blue_entry_followup' ||
+    eventId === 'talk_blue_wish_cavern' ||
+    eventId === 'talk_blue_post_judgement';
+  if (
+    !who ||
+    !lines.length ||
+    eventId.includes('limbo') ||
+    (who === 'zack' && flags.zackOutcome === 'killed') ||
+    (who === 'undyne' && flags.undyneOutcome === 'killed') ||
+    (eventId === 'talk_undyne_house' && flags.undyneOutcome !== 'spared') ||
+    (curatedBlue && (tone === 'genocide' || flags.zackOutcome === 'killed')) ||
+    lines.some((l) => 'choices' in l && Boolean(l.choices && l.choices.length > 0))
+  )
     return lines;
   return [...lines, say(who, reaction(who, flags, tone))];
 }

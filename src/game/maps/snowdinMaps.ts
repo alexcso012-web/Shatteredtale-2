@@ -7,6 +7,7 @@ import {
   buildWaterfallRooms,
 } from './waterfallMaps';
 import { buildHotlandRooms } from './hotlandMaps';
+import { canUnlockSnowdinTraining, getStoryRouteTone } from '../rules';
 
 function makeGrid(w: number, h: number, fill: TileType = 13, border: TileType = 16): TileType[][] {
   const grid: TileType[][] = [];
@@ -1404,38 +1405,44 @@ export function buildSnowdinRooms(flags: StoryFlags): Partial<Record<RoomId, Roo
           sprite: 'wall_photo',
           onInteractId: 'inspect_undyne_brothers_photo',
         },
-        {
-          id: 'undyne_house_npc',
-          x: 184,
-          y: 112,
-          w: 18,
-          h: 22,
-          solid: true,
-          sprite: 'undyne_npc',
-          onInteractId: 'talk_undyne_house',
-        },
-        {
-          id: 'blue_training_npc',
-          x: 140,
-          y: 148,
-          w: 16,
-          h: 20,
-          solid: true,
-          sprite: 'blue_npc',
-          shownIfFlag: 'undyneBossDone',
-          onInteractId: 'start_snowdin_training_event',
-        },
-        {
-          id: 'zack_training_npc',
-          x: 228,
-          y: 148,
-          w: 16,
-          h: 20,
-          solid: true,
-          sprite: 'zack_npc',
-          shownIfFlag: 'zackBossDone',
-          onInteractId: 'start_snowdin_training_event',
-        },
+        ...(flags.undyneOutcome === 'spared' && getStoryRouteTone(flags) !== 'genocide'
+          ? [
+              {
+                id: 'undyne_house_npc',
+                x: 184,
+                y: 112,
+                w: 18,
+                h: 22,
+                solid: true,
+                sprite: 'undyne_npc' as const,
+                onInteractId: 'talk_undyne_house',
+              },
+            ]
+          : []),
+        ...(canUnlockSnowdinTraining(flags)
+          ? [
+              {
+                id: 'blue_training_npc',
+                x: 140,
+                y: 148,
+                w: 16,
+                h: 20,
+                solid: true,
+                sprite: 'blue_npc' as const,
+                onInteractId: 'start_snowdin_training_event',
+              },
+              {
+                id: 'zack_training_npc',
+                x: 228,
+                y: 148,
+                w: 16,
+                h: 20,
+                solid: true,
+                sprite: 'zack_npc' as const,
+                onInteractId: 'start_snowdin_training_event',
+              },
+            ]
+          : []),
       ],
       triggers: [],
     },

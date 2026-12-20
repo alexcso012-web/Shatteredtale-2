@@ -16,7 +16,7 @@ const SCRIPTED = new Set<string>(['napstablook', 'dummy', 'toriel_boss', 'zack_b
 import { bossLine } from './bossLines';
 import { arsenal, SIGNATURE_BOSS_AND_ELITE_IDS } from './arsenal';
 import { addVariation } from './polish';
-import { getStoryRouteTone as routeTone } from './rules';
+import { canUnlockSnowdinTraining, getStoryRouteTone as routeTone } from './rules';
 import { applyZack } from './zackPuzzles';
 import { gateSpare } from './spareProgress';
 import { audio } from './audio';
@@ -2896,6 +2896,7 @@ export class ShatteredtaleEngine {
         this.saveNow();
         break;
       case 'mark_snowdin_training_done':
+        if (!canUnlockSnowdinTraining(this.flags)) break;
         this.flags.snowdinTrainingDone = true;
         audio.playPuzzleClick();
         this.rooms = buildAllRooms(this.flags);
@@ -2983,7 +2984,10 @@ export class ShatteredtaleEngine {
         this.emitSnapshot();
         this.startDialogue([
           {
-            text: '* Grillby desliza um hambúrguer quentinho no balcão... e o frasco de ketchup de Blue solta uma avalanche vermelha no prato.',
+            text:
+              getStoryRouteTone(this.flags) === 'genocide'
+                ? '* Grillby deixa o hambúrguer no balcão em silêncio e se afasta para o fundo da cozinha. Nem o ketchup se move.'
+                : '* Grillby desliza um hambúrguer quentinho no balcão... e o frasco de ketchup de Blue solta uma avalanche vermelha no prato.',
             voice: 'narrator',
           },
           ...getEventDialogue('blue_grillbys_part2', this.flags),
@@ -2996,7 +3000,10 @@ export class ShatteredtaleEngine {
         this.emitSnapshot();
         this.startDialogue([
           {
-            text: '* Batatas fritas crocantes saem da chapa... e o vidro de ketchup de Blue desaba bem no meio delas.',
+            text:
+              getStoryRouteTone(this.flags) === 'genocide'
+                ? '* Grillby desliza as batatas fritas em silêncio. O bar inteiro permanece imóvel.'
+                : '* Batatas fritas crocantes saem da chapa... e o vidro de ketchup de Blue desaba bem no meio delas.',
             voice: 'narrator',
           },
           ...getEventDialogue('blue_grillbys_part2', this.flags),
@@ -3696,6 +3703,7 @@ export class ShatteredtaleEngine {
         audio.playPuzzleClick();
         break;
       case 'complete_snowdin_training':
+        if (!canUnlockSnowdinTraining(this.flags)) break;
         this.flags.snowdinTrainingDone = true;
         this.stats.hp = this.stats.maxHp;
         this.stats.gold += 40;
@@ -4171,9 +4179,17 @@ export class ShatteredtaleEngine {
       return;
     }
     if (this.roomId.startsWith('new_home_') || this.roomId === 'judgement_hall' || this.roomId === 'throne_room') {
+      const undyneAlive = this.flags.undyneOutcome !== 'killed';
+      const tone = getStoryRouteTone(this.flags);
+      const alliesLine =
+        tone === 'genocide'
+          ? '* ...Não sei por que esse sinal ainda conecta. Não resta mais ninguém para eu chamar aqui.'
+          : undyneAlive
+            ? '* S-sinal fraco demais em New Home... mas a Undyne, o Blue e eu estamos indo aí se as coisas apertarem! Toma cuidado!'
+            : '* S-sinal fraco demais em New Home... o Blue tá tentando segurar tudo depois do que houve em Waterfall. Toma cuidado!';
       this.startDialogue([
         {
-          text: '* S-sinal fraco demais em New Home... mas a Undyne, o Blue e eu estamos indo aí se as coisas apertarem! Toma cuidado!',
+          text: alliesLine,
           speaker: 'Alphys',
           portrait: 'alphys_nervous',
           voice: 'alphys',
@@ -4184,7 +4200,7 @@ export class ShatteredtaleEngine {
     if (this.roomId.startsWith('waterfall_')) {
       this.startDialogue([
         {
-          text: this.flags.snowdinTrainingDone
+          text: this.flags.snowdinTrainingDone && canUnlockSnowdinTraining(this.flags)
             ? '* Ah! Você também viu o "treino" do Blue com a Undyne?! Juro que anotei seis cenas novas pro meu caderno!'
             : '* Oi Frisk! Se passar pela loja do Gerson, dá um oi pra ele por mim — ele entende mais dessas fendas estranhas do que eu.',
           speaker: 'Alphys',
@@ -4195,9 +4211,12 @@ export class ShatteredtaleEngine {
       return;
     }
     if (this.roomId.startsWith('core_')) {
+      const isGeno = getStoryRouteTone(this.flags) === 'genocide';
       this.startDialogue([
         {
-          text: '* Os mapas do CORE estão trocados de propósito! Visite as alas Oeste e Leste para liberar o Núcleo de Controle— ou use o Módulo Tático se precisar!',
+          text: isGeno
+            ? '* ...Selei os atalhos e travei a Ponte dos Lasers. Não vou facilitar mais nada para você.'
+            : '* As alas Oeste e Leste formam um ciclo com passarelas para o Sábio e o Guerreiro! Os 3 relés da Encruzilhada abrem o Cofre (ligado ao Mirante) e o duto sul direto para a Ponte!',
           speaker: 'Alphys',
           portrait: 'alphys_nervous',
           voice: 'alphys',
@@ -7001,7 +7020,7 @@ export class ShatteredtaleEngine {
       (b.undying ? undyingPatterns(b.turnNumber, routeTone(this.flags)) : null) ??
       (isSignatureBossOrElite ? null : regionalOwn) ??
       (isSignatureBossOrElite ? null : arsenal(b.enemyId, b.turnNumber, routeTone(this.flags)));
-    b.bullets = own ?? addVariation(b.bullets, b.enemyId, b.turnNumber, routeTone(this.flags));
+    b.bullets = own ?? (isSignatureBossOrElite ? b.bullets : addVariation(b.bullets, b.enemyId, b.turnNumber, routeTone(this.flags)));
     if (b.enemyId === 'toriel_boss') {
       if (routeTone(this.flags) === 'genocide') { // Genocida: mais rápida, mais dura, mas ainda legível
         b.bullets.forEach((s) => { s.vx *= 1.25; s.vy *= 1.25; s.damage = (s.damage ?? 5) + 1; });

@@ -1,6 +1,6 @@
 import { zackEvent } from '../zackPuzzles';
 import { DialogueLine, StoryFlags } from '../types';
-import { getKilledKeyCharacters, getSparedKeyCharacters, getStoryRouteTone } from '../rules';
+import { canUnlockSnowdinTraining, getKilledKeyCharacters, getSparedKeyCharacters, getStoryRouteTone } from '../rules';
 
 export function getSnowdinEventDialogue(eventId: string, flags: StoryFlags): DialogueLine[] | null {
   const zack = zackEvent(eventId, flags);
@@ -496,11 +496,38 @@ export function getSnowdinEventDialogue(eventId: string, flags: StoryFlags): Dia
         },
       ];
 
-    case 'talk_blue_gauntlet':
-      if (route !== 'genocide' && !flags.snowdinTrainingDone) {
+    case 'talk_blue_gauntlet': {
+      const trainingUnlocked = canUnlockSnowdinTraining(flags);
+      if (route === 'genocide') {
         return [
           {
-            text: '* o zack passou a madrugada inteira lixando essas placas com luva de inverno. aperta os três botões só pra ver o sorriso dele.',
+            text:
+              flags.zackOutcome === 'killed'
+                ? '* ...o vento daqui não para de assoprar desde aquele dia. não tenho mais piada pros painéis dele.'
+                : '* ...não encosta nos painéis do zack com essa cara. ele passou a noite inteira lixando cada canto achando que ia ajudar alguém.',
+            speaker: 'Blue Natsuki',
+            portrait: 'blue_serious',
+            voice: 'blue',
+          },
+        ];
+      }
+      if (flags.snowdinTrainingDone) {
+        return [
+          {
+            text:
+              seen > 0
+                ? '* ei, pirralha. se o zack perguntar, eu testei todos os painéis dormindo encostado no azul.'
+                : '* valeu por me salvar daquele treino da capitã lá trás. minhas costas ainda estão agradecendo.',
+            speaker: 'Blue Natsuki',
+            portrait: 'blue_smirk',
+            voice: 'blue',
+          },
+        ];
+      }
+      if (trainingUnlocked) {
+        return [
+          {
+            text: '* agora que a poeira de waterfall baixou, a capitã encasquetou de fazer um treino em equipe aqui em snowdin. topa dar uma olhada?',
             speaker: 'Blue Natsuki',
             portrait: 'blue_smirk',
             voice: 'blue',
@@ -551,14 +578,17 @@ export function getSnowdinEventDialogue(eventId: string, flags: StoryFlags): Dia
       return [
         {
           text:
-            seen > 0
-              ? '* ei, pirralha. se o zack perguntar, eu testei todos os painéis dormindo encostado no azul.'
-              : '* valeu por me salvar daquele treino da capitã lá trás. minhas costas ainda estão agradecendo.',
+            flags.zackOutcome === 'killed'
+              ? '* ...esses painéis ainda têm a marca das luvas do zack. segue em frente. eu prefiro ficar aqui um pouco.'
+              : seen > 0
+                ? '* ei, pirralha. se o zack perguntar, eu testei todos os painéis dormindo encostado no azul.'
+                : '* o zack passou a madrugada inteira lixando essas placas com luva de inverno. aperta os três botões só pra ver o sorriso dele.',
           speaker: 'Blue Natsuki',
-          portrait: 'blue_smirk',
+          portrait: flags.zackOutcome === 'killed' ? 'blue_serious' : 'blue_smirk',
           voice: 'blue',
         },
       ];
+    }
 
     case 'save_snowdin_town':
       return [
@@ -810,12 +840,62 @@ export function getSnowdinEventDialogue(eventId: string, flags: StoryFlags): Dia
 
     case 'talk_blue_grillbys':
       if (flags.grillbysVisited) {
+        if (flags.zackOutcome === 'killed') {
+          return [
+            {
+              text: '* ...o banquinho do lado ainda tá vazio. não tenho mais nada pra te oferecer aqui.',
+              speaker: 'Blue Natsuki',
+              portrait: 'blue_serious',
+              voice: 'blue',
+            },
+          ];
+        }
+        if (route === 'genocide') {
+          return [
+            {
+              text: flags.zackBossDone
+                ? '* ...já deu de papo por hoje. segue o teu caminho antes que eu mude de ideia.'
+                : '* ...eu já disse o que tinha pra dizer. o zack ainda tá lá fora acreditando em você.',
+              speaker: 'Blue Natsuki',
+              portrait: 'blue_serious',
+              voice: 'blue',
+            },
+          ];
+        }
         return [
           {
-            text: '* valeu pela companhia, garota. o zack deve estar esperando lá na saída leste da cidade... vai mostrar pra ele o que você sabe fazer.',
+            text: flags.zackBossDone
+              ? '* valeu pela companhia, garota. o grillby disse que, se você voltar vivo da superfície, a conta ainda continua no meu nome.'
+              : '* valeu pela companhia, garota. o zack deve estar esperando lá na saída leste da cidade... vai mostrar pra ele o que você sabe fazer.',
             speaker: 'Blue Natsuki',
             portrait: 'blue_calm',
             voice: 'blue',
+          },
+        ];
+      }
+      if (route === 'genocide') {
+        return [
+          {
+            text: '* ...o bar inteiro esvaziou antes mesmo de você empurrar a porta. só sobrou o cheiro de gordura velha e a minha paciência por um fio.',
+            speaker: 'Blue Natsuki',
+            portrait: 'blue_serious',
+            voice: 'blue',
+          },
+          {
+            text: '* senta aí se quiser. não vou oferecer piada nem crédito grátis hoje.',
+            speaker: 'Blue Natsuki',
+            portrait: 'blue_serious',
+            voice: 'blue',
+            choices: [
+              {
+                label: 'Hambúrguer (27 HP)',
+                triggerAction: 'grillbys_order_burg',
+              },
+              {
+                label: 'Batata Frita (27 HP)',
+                triggerAction: 'grillbys_order_fries',
+              },
+            ],
           },
         ];
       }
@@ -862,7 +942,12 @@ export function getSnowdinEventDialogue(eventId: string, flags: StoryFlags): Dia
             glitch: true,
           },
           {
-            text: '* mas você continua empurrando essa linha do tempo pra um lugar bem feio. o zack tá lá na saída leste ainda acreditando em você. não transforma a bondade dele em erro.',
+            text:
+              flags.zackOutcome === 'killed'
+                ? '* ...e você arrancou até isso dele. não esquece o que fez aqui em snowdin.'
+                : flags.zackBossDone
+                  ? '* mas você continua empurrando essa linha do tempo pra um lugar bem feio. uma hora alguém vai cobrar a conta.'
+                  : '* mas você continua empurrando essa linha do tempo pra um lugar bem feio. o zack tá lá na saída leste ainda acreditando em você. não transforma a bondade dele em erro.',
             speaker: 'Blue Natsuki',
             portrait: 'blue_serious',
             voice: 'blue',
@@ -1134,11 +1219,24 @@ export function getSnowdinEventDialogue(eventId: string, flags: StoryFlags): Dia
     // GRILLBY'S EXPANSION
     // =========================================================================
     case 'talk_fuku_grillbys':
+      if (route === 'genocide') {
+        return [
+          {
+            text: '* ...As mesas estão todas vazias hoje. Melhor eu voltar logo pro calor da cozinha.',
+            speaker: 'Fuku Fire',
+            portrait: 'snowdin_npc',
+            voice: 'narrator',
+          },
+        ];
+      }
       return [
         {
-          text: flags.zackBossDone
-            ? '* Ei! Eu ouvi falar da luta com o Zack! Até o fogo do Grillby ficou mais animado hoje! Quer conversar sobre o quê?'
-            : '* O Grillby quase nunca fala, mas ele sabe ouvir melhor que qualquer um em Snowdin. Quer bater um papo?',
+          text:
+            flags.zackOutcome === 'killed'
+              ? '* ...Ninguém falou mais no Zack desde ontem. O fogo do Grillby mal tá esquentando hoje...'
+              : flags.zackOutcome === 'spared'
+                ? '* Ei! Eu ouvi falar da luta com o Zack! Até o fogo do Grillby ficou mais animado hoje! Quer conversar sobre o quê?'
+                : '* O Grillby quase nunca fala, mas ele sabe ouvir melhor que qualquer um em Snowdin. Quer bater um papo?',
           speaker: 'Fuku Fire',
           portrait: 'snowdin_npc',
           voice: 'narrator',
@@ -1147,7 +1245,10 @@ export function getSnowdinEventDialogue(eventId: string, flags: StoryFlags): Dia
               label: 'Sobre os irmãos',
               reply: [
                 {
-                  text: '* O Zack passa aqui prometendo cozinhar pro bairro inteiro, e o Blue paga tudo com um sorriso preguiçoso... depois que o mês vira!',
+                  text:
+                    flags.zackOutcome === 'killed'
+                      ? '* O Blue só senta ali no canto e não pede nem ketchup mais. Ninguém sabe o que dizer.'
+                      : '* O Zack passa aqui prometendo cozinhar pro bairro inteiro, e o Blue paga tudo com um sorriso preguiçoso... depois que o mês vira!',
                   speaker: 'Fuku Fire',
                   portrait: 'snowdin_npc',
                   voice: 'narrator',
@@ -1171,6 +1272,16 @@ export function getSnowdinEventDialogue(eventId: string, flags: StoryFlags): Dia
         },
       ];
     case 'talk_grillbys_villager':
+      if (route === 'genocide') {
+        return [
+          {
+            text: '* ...Estávamos juntando as coisas pra evacuar. Não quero confusão com você.',
+            speaker: 'Moradora',
+            portrait: 'town_npc',
+            voice: 'narrator',
+          },
+        ];
+      }
       return [
         {
           text: '* O hambúrguer derrete na boca e as batatas vêm sempre quentinhas! Quer saber uma fofoca de Snowdin?',
@@ -1193,9 +1304,12 @@ export function getSnowdinEventDialogue(eventId: string, flags: StoryFlags): Dia
               label: 'Sobre a Undyne',
               reply: [
                 {
-                  text: flags.undyneBossDone
-                    ? '* Dizem que ela anda vindo aqui atrás do Blue com desculpa de "patrulha"... e sai sempre sorrindo!'
-                    : '* A capitã Undyne assusta meio mundo treinando na neve, mas é quem mais protege esta cidade.',
+                  text:
+                    flags.undyneOutcome === 'killed'
+                      ? '* ...Todo mundo ficou quieto quando as notícias de Waterfall chegaram. Snowdin nunca achou que ia ficar sem a capitã.'
+                      : flags.undyneOutcome === 'spared'
+                        ? '* Dizem que ela anda vindo aqui atrás do Blue com desculpa de "patrulha"... e sai sempre sorrindo!'
+                        : '* A capitã Undyne assusta meio mundo treinando na neve, mas é quem mais protege esta cidade.',
                   speaker: 'Moradora',
                   portrait: 'town_npc',
                   voice: 'narrator',
@@ -1260,28 +1374,61 @@ export function getSnowdinEventDialogue(eventId: string, flags: StoryFlags): Dia
         },
       ];
     case 'talk_undyne_house':
-      return flags.undyneBossDone
-        ? [
-            {
-              text: '* HA! Bem-vinda ao meu QG avançado em Snowdin! Se quiser treinar reflexo com a gente, fala com o Zack ou o Blue aí do lado!',
-              speaker: 'Undyne',
-              portrait: 'undyne_confident',
-              voice: 'undyne',
-            },
-            {
-              text: '* Nada como amizade de verdade: lanças, suor e uma panela de espaguete pronta depois!',
-              speaker: 'Undyne',
-              portrait: 'undyne_blush',
-              voice: 'undyne',
-            },
-          ]
-        : [
-            {
-              text: '* (A casa está cheia de troféus de força e anotações de patrulha. Parece que a dona está de plantão em Waterfall.)',
-              voice: 'narrator',
-            },
-          ];
+      if (flags.undyneOutcome === 'killed' || route === 'genocide') {
+        return [
+          {
+            text: '* (A casa está vazia e fria. As lanças na parede parecem guardar um silêncio pesado.)',
+            voice: 'narrator',
+          },
+        ];
+      }
+      if (flags.undyneOutcome === 'spared' && canUnlockSnowdinTraining(flags)) {
+        return [
+          {
+            text: '* HA! Bem-vinda ao meu QG avançado em Snowdin! Se quiser treinar reflexo com a gente, fala com o Zack ou o Blue aí do lado!',
+            speaker: 'Undyne',
+            portrait: 'undyne_confident',
+            voice: 'undyne',
+          },
+          {
+            text: '* Nada como amizade de verdade: lanças, suor e uma panela de espaguete pronta depois!',
+            speaker: 'Undyne',
+            portrait: 'undyne_blush',
+            voice: 'undyne',
+          },
+        ];
+      }
+      if (flags.undyneOutcome === 'spared') {
+        return [
+          {
+            text:
+              flags.zackOutcome === 'killed'
+                ? '* ...Não estou com clima pra treino hoje. Só vim pegar minhas coisas e pensar um pouco.'
+                : '* HA! Dei uma passada aqui em Snowdin pra conferir os troféus. Quando tudo lá fora acalmar, a gente marca o treino!',
+            speaker: 'Undyne',
+            portrait: flags.zackOutcome === 'killed' ? 'undyne_fierce' : 'undyne_confident',
+            voice: 'undyne',
+          },
+        ];
+      }
+      return [
+        {
+          text: '* (A casa está cheia de troféus de força e anotações de patrulha. Parece que a dona está de plantão em Waterfall.)',
+          voice: 'narrator',
+        },
+      ];
     case 'start_snowdin_training_event':
+      if (!canUnlockSnowdinTraining(flags)) {
+        return [
+          {
+            text:
+              flags.undyneOutcome === 'killed' || flags.zackOutcome === 'killed' || route === 'genocide'
+                ? '* (O pátio de treino está silencioso. Ninguém vai aparecer para essa aula.)'
+                : '* (A casa ainda está vazia. Esse treino só poderá acontecer depois que você resolver tudo com Undyne e Zack em paz.)',
+            voice: 'narrator',
+          },
+        ];
+      }
       return flags.snowdinTrainingDone
         ? [
             {

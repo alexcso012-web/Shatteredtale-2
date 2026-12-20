@@ -456,6 +456,19 @@ export function canUnlockBlueUndyneDate(flags: StoryFlags): boolean {
   return flags.blueUndyneBond >= 1 || flags.alphysDateRecruited;
 }
 
+export function canUnlockSnowdinTraining(flags: StoryFlags): boolean {
+  if (
+    !flags.waterfallCompleted ||
+    flags.undyneOutcome !== 'spared' ||
+    flags.zackOutcome !== 'spared' ||
+    flags.blueUndyneBond < 1 ||
+    getStoryRouteTone(flags) === 'genocide'
+  ) {
+    return false;
+  }
+  return true;
+}
+
 export type Act5Route = 'true_pacifist' | 'neutral' | 'genocide';
 
 export function isEligibleForTrueLab(flags: StoryFlags): boolean {
