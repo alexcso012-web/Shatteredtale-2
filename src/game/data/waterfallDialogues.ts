@@ -2045,6 +2045,54 @@ export function getWaterfallEventDialogue(eventId: string, flags: StoryFlags): D
         },
       ];
     case 'talk_napsta_house':
+      if (flags.wfShyrenOutcome === 'killed') {
+        return [
+          {
+            text: '* ...ei... você ouviu? o palco dos cristais ficou mudo hoje...',
+            speaker: 'Napstablook',
+            portrait: 'napstablook',
+            voice: 'napstablook',
+          },
+          {
+            text: '* ...a shyren sempre cantava nessa hora... acho que vou desligar a música um pouco...',
+            speaker: 'Napstablook',
+            portrait: 'napstablook',
+            voice: 'napstablook',
+          },
+        ];
+      }
+      if (flags.wfShyrenOutcome === 'harmonized') {
+        return [
+          {
+            text: '* oh... você voltou... ainda tô editando a gravação daquele dueto com a shyren...',
+            speaker: 'Napstablook',
+            portrait: 'napstablook',
+            voice: 'napstablook',
+          },
+          {
+            text: '* até o mettaton ia achar legal a batida... obrigado mesmo por ouvir ela com a gente...',
+            speaker: 'Napstablook',
+            portrait: 'napstablook',
+            voice: 'napstablook',
+          },
+        ];
+      }
+      if (flags.wfShyrenOutcome === 'spared') {
+        return [
+          {
+            text: '* oh... a shyren me contou que alguém finalmente deixou ela cantar em paz...',
+            speaker: 'Napstablook',
+            portrait: 'napstablook',
+            voice: 'napstablook',
+          },
+          {
+            text: '* se quiser ficar ouvindo música e olhando o teto... fica à vontade...',
+            speaker: 'Napstablook',
+            portrait: 'napstablook',
+            voice: 'napstablook',
+          },
+        ];
+      }
       return [
         {
           text: '* oh... você veio mesmo me visitar... desculpa a bagunça...',

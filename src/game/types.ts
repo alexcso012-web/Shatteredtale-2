@@ -92,6 +92,9 @@ export type RoomId =
   | 'waterfall_river_crossing'
   | 'waterfall_mushroom_maze'
   | 'waterfall_secret_chamber'
+  | 'waterfall_chase_crystals'
+  | 'waterfall_chase_platforms'
+  | 'waterfall_chase_bridge'
   | 'waterfall_chase_ravine'
   | 'waterfall_blook_acres'
   | 'waterfall_snail_farm'
@@ -474,18 +477,34 @@ export interface StoryFlags {
   wfShyrenSpecialDone: boolean;
   wfShyrenOutcome: 'none' | 'harmonized' | 'spared' | 'fled' | 'killed';
   wfShyrenConfidence: number;
+  wfShyrenNapstaReacted: boolean;
+  wfShyrenMettatonNoted: boolean;
   wfRiverVisited: boolean;
+  wfRiverIntroSeen: boolean;
   wfRiverCrossed: boolean;
   wfRiverSecretFound: boolean;
   wfRiverPearlTaken: boolean;
+  wfRiverPoiIslet: boolean;
+  wfRiverPoiEcho: boolean;
+  wfRiverPoiCove: boolean;
   wfRiverBoatLane: number;
   wfMazeVisited: boolean;
   wfMazeLitMask: number;
   wfMazeSolved: boolean;
+  wfMazeSecretFound: boolean;
   wfTemmieShortcutFound: boolean;
   wfSecretChamberFound: boolean;
+  wfSecretSwitch1: boolean;
+  wfSecretSwitch2: boolean;
+  wfSecretSwitch3: boolean;
+  wfSecretPuzzleSolved: boolean;
+  wfSecretBonusFound: boolean;
   wfSecretTeaTaken: boolean;
   wfInscriptionsReadMask: number;
+  wfChaseSeg2Done: boolean;
+  wfChaseSeg3Done: boolean;
+  wfChaseSeg4Done: boolean;
+  wfChaseSecretFound: boolean;
   wfChaseRavineDone: boolean;
   wfChaseHidesUsed: number;
   wfChaseRockDodged: boolean;
@@ -493,6 +512,7 @@ export interface StoryFlags {
   wfBlookAcresVisited: boolean;
   wfSnailFarmVisited: boolean;
   wfSnailRaceWins: number;
+  wfSnailRaceBestTime: number;
   wfSnailPrizeTaken: boolean;
   wfEchoMemoriesReadMask: number;
   wfUndyneHouseUnlocked: boolean;
@@ -501,6 +521,7 @@ export interface StoryFlags {
   wfUndyneHouseOutcome: 'none' | 'chaos_fun' | 'surprising_feast' | 'blue_saved_dinner';
   wfUndyneHouseBondGranted: boolean;
   wfUndyneHouseBedroomSeen: boolean;
+  wfUndyneHouseGuardCornerSeen: boolean;
   // Act 4: Hotland & CORE flags
   hotlandEntered: boolean;
   alphysLabVisited: boolean;

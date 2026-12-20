@@ -100,7 +100,11 @@ export function greenArrows(turn: number, speed = 90, n = 8): BattleBullet[] {
 }
 
 /** Ataques próprios dos monstros de Waterfall (arena: x 102–218, y 104–188). */
-export function waterfallPatterns(id: EnemyId, turn: number, o: { cleaned?: boolean } = {}): BattleBullet[] | null {
+export function waterfallPatterns(
+  id: EnemyId,
+  turn: number,
+  o: { cleaned?: boolean; shyrenConfidence?: number; shyrenTension?: number; shyrenBeat?: number } = {}
+): BattleBullet[] | null {
   const a = turn % 2 === 0;
   switch (id) {
     case 'aaron': // halteres lançados em arco e ondas de "flexão"
@@ -118,10 +122,40 @@ export function waterfallPatterns(id: EnemyId, turn: number, o: { cleaned?: bool
       return a
         ? [0, 1].map((i) => wk('blob', AL + 30 + i * 56, AT - 8, 0, 34, 0.3 + i * 0.8, 3.6, { radius: 8, waveAmp: 22, waveFreq: 2.2, waveAxis: 'x', color: '#7fd36b' }))
         : [0, 1, 2].flatMap((i) => [wk('blob', AL - 8, AT + 16 + i * 26, 78, 0, 0.3 + i * 0.5, 3, { radius: 6, accelX: -60, color: '#7fd36b' }), wk('blob', AL + AW + 8, AT + 29 + i * 26 - 13, -78, 0, 0.3 + i * 0.5, 3, { radius: 6, accelX: 60, color: '#7fd36b' })]);
-    case 'shyren': // notas no compasso de 4 tempos
-      return a
-        ? [0, 1, 2, 3, 4, 5].map((i) => wk('note', AL + AW + 8, AT + 14 + ((i * 2) % 4) * 18, -70, 0, 0.3 + i * 0.4, 3.2, { waveAmp: 16, waveFreq: 5, waveAxis: 'y', radius: 4 }))
-        : [0, 1, 2, 3].flatMap((c) => [0, 0.4, 0.8, 1.6].slice(0, 3 + (c % 2)).map((d, k) => wk('note', AL + 14 + c * 29, AT - 8, 0, 64, 0.3 + d + k * 0.05, 2.6, { radius: 4 })));
+    case 'shyren': { // notas musicais sincronizadas com o compasso, confiança e tensão
+      const conf = Math.max(0, Math.min(100, o.shyrenConfidence ?? 20));
+      const tension = Math.max(0, Math.min(100, o.shyrenTension ?? 50));
+      const beat = (o.shyrenBeat ?? turn) % 4;
+      const calm = conf >= 65 && tension <= 35;
+      const speedScale = calm ? 0.78 : tension >= 70 ? 1.24 : 1.0;
+      const color = calm ? '#7ef9ff' : tension >= 70 ? '#ff6b9a' : '#8fd3ff';
+      const damage = calm ? 3 : tension >= 70 ? 7 : 5;
+      if (beat === 0 || beat === 2) {
+        // Onda melódica horizontal no compasso de 4 tempos
+        const count = calm ? 4 : tension >= 70 ? 8 : 6;
+        return Array.from({ length: count }, (_, i) =>
+          wk('note', AL + AW + 8, AT + 14 + ((i * 2 + beat) % 4) * 18, -68 * speedScale, 0, 0.25 + i * (calm ? 0.48 : 0.34), 3.3, {
+            waveAmp: calm ? 10 : 18,
+            waveFreq: calm ? 3.5 : 5.5,
+            waveAxis: 'y',
+            radius: 4,
+            damage,
+            color,
+          })
+        );
+      }
+      // Acordes verticais cadenciados
+      const cols = calm ? [0, 2, 3] : [0, 1, 2, 3];
+      return cols.flatMap((c) =>
+        [0, 0.38, 0.76, 1.52].slice(0, calm ? 2 : 3 + (c % 2)).map((d, k) =>
+          wk('note', AL + 14 + c * 29, AT - 8, 0, 62 * speedScale, 0.25 + d + k * 0.05, 2.7, {
+            radius: 4,
+            damage,
+            color,
+          })
+        )
+      );
+    }
     case 'mad_dummy': // pellets lançados pelos bonecos, que quicam nas paredes
       if (!a) return [0, 1, 2].map((i) => wk('pellet', AL + 14 + i * 44, AT + AH + 6, (i - 1) * 34, -82, 0.3 + i * 0.6, 4, { bounce: true, radius: 4, damage: 6 }));
       return [0, 1, 2, 3].map((i) => { const s = i % 2 ? 1 : -1, x = ACX + s * 70, y = AT + 6, vx = -s * (44 + i * 8), vy = 70; return wk('pellet', x, y, vx, vy, 0.3 + i * 0.55, 4, { bounce: true, radius: 4, damage: 6 }); });

@@ -3,11 +3,30 @@ import { getCharaComment } from './charaReactions';
 import { hotlandAct, hotlandPatterns, muffetTelegram } from './hotlandRules';
 import { waterfallAct, pelletHeal, undyingPatterns, waterfallPatterns, greenArrows } from './waterfallRules';
 import {
+  applyShyrenSpecialAct,
+  applySnailRaceCheer,
+  CHASE_SPEAR_ZONES,
+  CHASE_UNSTABLE_PLATFORMS,
   computeUndyneHouseBondDelta,
+  createRiverBoatState,
+  createShyrenSpecialState,
+  createSnailRaceState,
+  getPlatformState,
+  getSpearZonePhase,
+  isSecretChamberPuzzleComplete,
   isUndyneHouseUnlocked,
-  resolveSnailRace,
+  MAZE_MUSHROOMS,
+  RIVER_OBSTACLES,
+  RIVER_PIER_DOCK,
+  RIVER_POIS,
   shouldFilterShyrenFromRandomPool,
+  stepRiverBoat,
+  stepSnailRace,
   toggleMazeMushroom,
+  type RiverBoatState,
+  type ShyrenActId,
+  type ShyrenSpecialState,
+  type SnailRaceState,
 } from './waterfallV34';
 import { drawFighterPortrait } from './fighters';
 import { zackBattle, toughen } from './difficulty';
@@ -252,6 +271,7 @@ interface BattleState {
   lesserPetCount: number;
   zackActCount: number;
   zackV33?: ZackBattleRuntime | null;
+  shyrenState?: ShyrenSpecialState | null;
   spareProgress?: number;
   introAt?: number;
   napstaHat?: boolean;
@@ -421,6 +441,11 @@ export class ShatteredtaleEngine {
   private facing: Direction = 'down';
   private walkPhase = 0;
   private encounterSteps = 0;
+  private wfBoat: RiverBoatState | null = null;
+  private wfRiverPoiCooldown = 0;
+  private wfChaseInvuln = 0;
+  private wfSnailRace: SnailRaceState | null = null;
+  private wfMazeMaskCanvas: HTMLCanvasElement | null = null;
 
   private torielX = 152;
   private torielY = 110;
@@ -1986,6 +2011,98 @@ export class ShatteredtaleEngine {
     const dx = moveAxis.x;
     const dy = moveAxis.y;
 
+    // --- V3.4 Live Snail Race Minigame (Fazenda de Caracóis) ---
+    if (this.wfSnailRace) {
+      if (this.wfSnailRace.phase === 'running') {
+        if (this.consumePress('confirm')) {
+          this.wfSnailRace = applySnailRaceCheer(this.wfSnailRace, 'gentle');
+          audio.playPuzzleClick();
+        } else if (this.consumePress('up')) {
+          this.wfSnailRace = applySnailRaceCheer(this.wfSnailRace, 'push');
+          audio.playConfirm();
+        }
+      }
+      const prevPhase = this.wfSnailRace.phase;
+      this.wfSnailRace = stepSnailRace(
+        this.wfSnailRace,
+        dt,
+        Number(this.flags.wfSnailRaceWins ?? 0)
+      );
+      if (prevPhase !== 'finished' && this.wfSnailRace.phase === 'finished') {
+        this.flags.wfSnailFarmVisited = true;
+        this.stats.gold += this.wfSnailRace.goldReward;
+        if (this.wfSnailRace.playerWon) {
+          this.flags.wfSnailRaceWins = Number(this.flags.wfSnailRaceWins ?? 0) + 1;
+          const prevBest = Number(this.flags.wfSnailRaceBestTime ?? 0);
+          if (prevBest === 0 || this.wfSnailRace.elapsed < prevBest) {
+            this.flags.wfSnailRaceBestTime = Number(this.wfSnailRace.elapsed.toFixed(1));
+          }
+          if (!this.flags.wfSnailPrizeTaken && this.inventory.length < 8) {
+            this.flags.wfSnailPrizeTaken = true;
+            this.inventory.push('snail_pie_bit');
+          }
+          audio.playSpare();
+        } else {
+          audio.playCancel();
+        }
+        this.emitSnapshot();
+      } else if (
+        this.wfSnailRace.phase === 'finished' &&
+        (this.consumePress('confirm') || this.consumePress('cancel'))
+      ) {
+        const msg = this.wfSnailRace.resultMessage;
+        this.wfSnailRace = null;
+        this.startDialogue([{ text: msg, voice: 'narrator' }]);
+      }
+      return;
+    }
+
+    // --- V3.4 Playable River Boat Navigation (Travessia do Rio) ---
+    if (this.roomId === 'waterfall_river_crossing' && this.wfBoat?.active) {
+      if (this.wfRiverPoiCooldown > 0) this.wfRiverPoiCooldown = Math.max(0, this.wfRiverPoiCooldown - dt);
+      const stepRes = stepRiverBoat(this.wfBoat, dx, dy, dt);
+      this.wfBoat = stepRes.boat;
+      this.playerX = this.wfBoat.x - 8;
+      this.playerY = this.wfBoat.y - 10;
+      if (Math.hypot(dx, dy) > 0.1) {
+        this.facing = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'up' : 'down');
+      }
+      if (stepRes.hitObstacle && stepRes.boat.hitCooldown >= 0.6) {
+        audio.playCancel();
+      }
+      if (stepRes.discoveredPoi && this.wfRiverPoiCooldown <= 0 && !this.flags[stepRes.discoveredPoi.flag]) {
+        this.flags[stepRes.discoveredPoi.flag] = true;
+        this.flags.wfRiverCrossed = true;
+        this.flags.wfRiverVisited = true;
+        this.wfRiverPoiCooldown = 1.0;
+        if (stepRes.discoveredPoi.id === 'cove') {
+          this.flags.wfRiverSecretFound = true;
+          this.flags.wfRiverBoatLane = 2;
+        }
+        audio.playSpare();
+        this.rooms = buildAllRooms(this.flags);
+        this.startEventDialogue(`wf_river_poi_${stepRes.discoveredPoi.id}`);
+        return;
+      }
+      if (
+        (this.consumePress('cancel') || this.consumePress('confirm')) &&
+        stepRes.atPierDock &&
+        this.wfBoat.distanceTraveled > 18
+      ) {
+        this.wfBoat = null;
+        this.flags.wfRiverCrossed = true;
+        this.flags.wfRiverVisited = true;
+        this.playerX = 204;
+        this.playerY = 252;
+        this.facing = 'down';
+        audio.playConfirm();
+        this.rooms = buildAllRooms(this.flags);
+        this.emitSnapshot();
+        return;
+      }
+      return;
+    }
+
     const speed = 80;
     if (dx !== 0 || dy !== 0) {
       if (Math.abs(dx) > Math.abs(dy)) {
@@ -2118,6 +2235,57 @@ export class ShatteredtaleEngine {
       this.walkPhase = 0;
       this.torielWalkPhase = 0;
       this.kidWalkPhase = 0;
+    }
+
+    // --- V3.4 Undyne 5-Segment Chase Dynamic Hazards (spears + unstable platforms) ---
+    if (this.wfChaseInvuln > 0) this.wfChaseInvuln = Math.max(0, this.wfChaseInvuln - dt);
+    const chaseActive =
+      !this.flags.wfChaseRavineDone &&
+      (this.roomId === 'waterfall_chase_crystals' ||
+        this.roomId === 'waterfall_chase_platforms' ||
+        this.roomId === 'waterfall_chase_bridge' ||
+        this.roomId === 'waterfall_chase_ravine');
+    if (chaseActive) {
+      const genoChase = routeTone(this.flags) === 'genocide';
+      const ptx = Math.max(0, Math.min(room.width - 1, Math.floor((this.playerX + 8) / 16)));
+      const pty = Math.max(0, Math.min(room.height - 1, Math.floor((this.playerY + 10) / 16)));
+      const inReeds = room.tiles[pty]?.[ptx] === 26;
+      const zones = CHASE_SPEAR_ZONES[this.roomId] ?? [];
+      if (!inReeds && this.wfChaseInvuln <= 0) {
+        const cxP = this.playerX + 8;
+        const cyP = this.playerY + 10;
+        for (const z of zones) {
+          if (
+            getSpearZonePhase(z, this.totalTime, genoChase) === 'strike' &&
+            cxP >= z.x && cxP <= z.x + z.w && cyP >= z.y && cyP <= z.y + z.h
+          ) {
+            this.wfChaseInvuln = 1.0;
+            this.stats.hp = Math.max(1, this.stats.hp - (genoChase ? 6 : 3));
+            this.playerX = Math.max(24, this.playerX - 18);
+            audio.playHurt();
+            this.emitSnapshot();
+            break;
+          }
+        }
+      }
+      if (this.roomId === 'waterfall_chase_platforms' && this.wfChaseInvuln <= 0) {
+        const cxP = this.playerX + 8;
+        const cyP = this.playerY + 10;
+        for (const plat of CHASE_UNSTABLE_PLATFORMS) {
+          if (
+            getPlatformState(plat, this.totalTime, genoChase) === 'gone' &&
+            cxP >= plat.x && cxP <= plat.x + plat.w && cyP >= plat.y && cyP <= plat.y + plat.h
+          ) {
+            this.wfChaseInvuln = 1.0;
+            this.stats.hp = Math.max(1, this.stats.hp - 2);
+            this.playerX = 48;
+            this.playerY = 112;
+            audio.playHurt();
+            this.startDialogue([{ text: '* A tábua cedeu sob suas botas! Você recua para a margem firme!', voice: 'narrator' }]);
+            return;
+          }
+        }
+      }
     }
 
     // Check doors
@@ -2338,6 +2506,9 @@ export class ShatteredtaleEngine {
       }
       this.rooms = buildAllRooms(this.flags);
       this.roomId = targetRoom;
+      this.wfBoat = null;
+      this.wfSnailRace = null;
+      this.wfChaseInvuln = 0;
       if (targetRoom === 'ruins_overlook') {
         this.flags.ruinsOverlookSeen = true;
       }
@@ -4469,6 +4640,15 @@ export class ShatteredtaleEngine {
       case 'wf_shyren_start_battle':
         this.startBattle('shyren', 'wf_shyren_special_battle_complete');
         break;
+      case 'wf_river_board_boat':
+        this.flags.wfRiverVisited = true;
+        this.flags.wfRiverIntroSeen = true;
+        this.wfBoat = createRiverBoatState();
+        this.playerX = this.wfBoat.x - 8;
+        this.playerY = this.wfBoat.y - 10;
+        this.wfRiverPoiCooldown = 0.6;
+        audio.playConfirm();
+        break;
       case 'wf_river_lane_0':
       case 'wf_river_lane_1':
       case 'wf_river_lane_2': {
@@ -4493,6 +4673,15 @@ export class ShatteredtaleEngine {
           this.emitSnapshot();
         }
         break;
+      case 'wf_maze_claim_secret':
+        if (!this.flags.wfMazeSecretFound) {
+          this.flags.wfMazeSecretFound = true;
+          this.stats.gold += 35;
+          audio.playSpare();
+          this.rooms = buildAllRooms(this.flags);
+          this.emitSnapshot();
+        }
+        break;
       case 'wf_maze_flip_0':
       case 'wf_maze_flip_1':
       case 'wf_maze_flip_2':
@@ -4508,7 +4697,7 @@ export class ShatteredtaleEngine {
           this.flags.wfTemmieShortcutFound = true;
           audio.playSpare();
           this.dialogueQueue.push({
-            text: '* Os cogumelos-lanterna ressoam juntos! Uma trilha brilhante se abriu ao norte rumo à Vila da Temmie!',
+            text: '* Os cogumelos-lanterna ressoam juntos! A neblina nordeste cedeu e a saída para a Vila Temmie está aberta!',
             voice: 'narrator',
           });
         } else {
@@ -4517,6 +4706,30 @@ export class ShatteredtaleEngine {
         this.rooms = buildAllRooms(this.flags);
         break;
       }
+      case 'wf_secret_flip_1':
+      case 'wf_secret_flip_2':
+      case 'wf_secret_flip_3': {
+        const n = Number(action.slice(-1));
+        const key = n === 1 ? 'wfSecretSwitch1' : n === 2 ? 'wfSecretSwitch2' : 'wfSecretSwitch3';
+        this.flags[key] = !this.flags[key];
+        this.flags.wfSecretChamberFound = true;
+        if (isSecretChamberPuzzleComplete(this.flags) && !this.flags.wfSecretPuzzleSolved) {
+          this.flags.wfSecretPuzzleSolved = true;
+          audio.playSpare();
+          this.dialogueQueue.push({
+            text: '* As três runas ressoam em uníssono! O selo d\'água se abre sobre o altar revelando o Chá do Eco!',
+            voice: 'narrator',
+          });
+        } else {
+          audio.playPuzzleClick();
+        }
+        this.rooms = buildAllRooms(this.flags);
+        break;
+      }
+      case 'wf_secret_mark_bonus':
+        this.flags.wfSecretBonusFound = true;
+        this.flags.wfSecretChamberFound = true;
+        break;
       case 'wf_secret_claim_tea':
         this.flags.wfSecretChamberFound = true;
         if (!this.flags.wfSecretTeaTaken) {
@@ -4537,6 +4750,25 @@ export class ShatteredtaleEngine {
         this.flags.wfInscriptionsReadMask = Number(this.flags.wfInscriptionsReadMask ?? 0) | (1 << bit);
         break;
       }
+      case 'wf_chase_seg2_complete':
+        this.flags.wfChaseSeg2Done = true;
+        break;
+      case 'wf_chase_seg3_complete':
+        this.flags.wfChaseSeg3Done = true;
+        break;
+      case 'wf_chase_seg4_complete':
+        this.flags.wfChaseSeg4Done = true;
+        this.rooms = buildAllRooms(this.flags);
+        break;
+      case 'wf_chase_claim_secret':
+        if (!this.flags.wfChaseSecretFound) {
+          this.flags.wfChaseSecretFound = true;
+          this.stats.gold += 30;
+          audio.playSpare();
+          this.rooms = buildAllRooms(this.flags);
+          this.emitSnapshot();
+        }
+        break;
       case 'wf_chase_mark_hide':
         this.flags.wfChaseHidesUsed = Number(this.flags.wfChaseHidesUsed ?? 0) + 1;
         break;
@@ -4550,26 +4782,11 @@ export class ShatteredtaleEngine {
         }
         this.rooms = buildAllRooms(this.flags);
         break;
-      case 'wf_snail_race_cheer':
-      case 'wf_snail_race_steady':
-      case 'wf_snail_race_sprint': {
-        const choice = action.endsWith('cheer') ? 'cheer' : action.endsWith('steady') ? 'steady' : 'sprint';
+      case 'wf_snail_start_live_race':
         this.flags.wfSnailFarmVisited = true;
-        const result = resolveSnailRace(choice, Number(this.flags.wfSnailRaceWins ?? 0));
-        this.stats.gold += result.goldReward;
-        if (result.won) {
-          this.flags.wfSnailRaceWins = Number(this.flags.wfSnailRaceWins ?? 0) + 1;
-          if (!this.flags.wfSnailPrizeTaken && this.inventory.length < 8) {
-            this.flags.wfSnailPrizeTaken = true;
-            this.inventory.push('snail_pie_bit');
-          }
-          audio.playSpare();
-        } else {
-          audio.playPuzzleClick();
-        }
-        this.emitSnapshot();
+        this.wfSnailRace = createSnailRaceState();
+        audio.playConfirm();
         break;
-      }
       case 'wf_read_echo_0':
       case 'wf_read_echo_1':
       case 'wf_read_echo_2':
@@ -4583,8 +4800,8 @@ export class ShatteredtaleEngine {
         if (isUndyneHouseUnlocked(this.flags)) {
           this.flags.wfUndyneHouseUnlocked = true;
           this.roomId = 'waterfall_undyne_house';
-          this.playerX = 216;
-          this.playerY = 224;
+          this.playerX = 232;
+          this.playerY = 256;
           this.facing = 'up';
           this.rooms = buildAllRooms(this.flags);
           audio.playMusic('undyne_house');
@@ -4616,6 +4833,9 @@ export class ShatteredtaleEngine {
       }
       case 'wf_uh_mark_bedroom':
         this.flags.wfUndyneHouseBedroomSeen = true;
+        break;
+      case 'wf_uh_mark_guard_corner':
+        this.flags.wfUndyneHouseGuardCornerSeen = true;
         break;
     }
   }
@@ -5421,6 +5641,7 @@ export class ShatteredtaleEngine {
       lesserPetCount: 0,
       zackActCount: 0,
       zackV33,
+      shyrenState: enemyId === 'shyren' ? createShyrenSpecialState(this.flags) : null,
       madDummyActCount: 0,
       undyneActCount: 0,
       undyneBlueMentionCount: 0,
@@ -7129,6 +7350,9 @@ export class ShatteredtaleEngine {
               this.flags.wfShyrenOutcome = 'spared';
             }
             this.rooms = buildAllRooms(this.flags);
+          } else if (action === 'fled' && this.roomId === 'waterfall_shyren_stage') {
+            this.flags.wfShyrenOutcome = 'fled';
+            this.rooms = buildAllRooms(this.flags);
           } else if (action === 'undyne_boss_complete') {
             this.flags.undyneBossDone = true;
             if (isUndyneHouseUnlocked(this.flags)) {
@@ -7523,13 +7747,29 @@ export class ShatteredtaleEngine {
             ? '* Você abraça a torre gelatinosa. Moldbygg balança feliz como pudim brilhante.'
             : '* Você se afasta respeitosamente. Moldbygg entende o recado.';
         break;
-      case 'shyren':
-        b.spareable = true;
-        b.messageText =
-          actId === 'hum'
-            ? '* Você cantarola uma melodia suave junto com Shyren! Ela sorri radiante e afina a melodia!'
-            : '* Você aplaude baixinho! Shyren cora e termina o recital.';
+      case 'shyren': {
+        const cur = b.shyrenState ?? createShyrenSpecialState(this.flags);
+        const mappedAct: ShyrenActId =
+          actId === 'listen' ||
+          actId === 'compliment' ||
+          actId === 'sing' ||
+          actId === 'rhythm' ||
+          actId === 'encourage' ||
+          actId === 'talk_music'
+            ? actId
+            : 'listen';
+        const res = applyShyrenSpecialAct(cur, mappedAct);
+        b.shyrenState = res.state;
+        this.flags.wfShyrenConfidence = res.state.confidence;
+        if (res.state.mettatonMentioned) this.flags.wfShyrenMettatonNoted = true;
+        if (res.state.napstaJoined) this.flags.wfShyrenNapstaReacted = true;
+        if (res.canSpare) {
+          b.spareable = true;
+          this.flags.wfShyrenOutcome = res.state.outcome === 'none' ? 'spared' : res.state.outcome;
+        }
+        b.messageText = res.lines.map((l) => l.text).join(' ');
         break;
+      }
       case 'mad_dummy':
         b.madDummyActCount += 1;
         if (actId === 'calm') {
@@ -8075,7 +8315,12 @@ export class ShatteredtaleEngine {
     b.shield = 'up';
     const regionalOwn =
       useDedicatedOnly || b.turnNumber % 2 === 1
-        ? waterfallPatterns(b.enemyId, turnForRegional, { cleaned: !!b.snow?.cleaned }) ??
+        ? waterfallPatterns(b.enemyId, turnForRegional, {
+            cleaned: !!b.snow?.cleaned,
+            shyrenConfidence: b.shyrenState?.confidence,
+            shyrenTension: b.shyrenState?.tension,
+            shyrenBeat: b.shyrenState?.beatStep,
+          }) ??
           hotlandPatterns(b.enemyId, turnForRegional) ??
           (b.enemyId === 'zack_boss' ? zackBattle(b.turnNumber, routeTone(this.flags), this.flags.killsCount) : null) ??
           ruinsPatterns(b.enemyId, turnForRegional, { provoked: b.provoked, dinner: b.vegDinner }) ??
@@ -8214,6 +8459,15 @@ export class ShatteredtaleEngine {
       if (isSnowdinEnemy) this.flags.snowdinSparesCount += 1;
       if (isWaterfallEnemy) this.flags.waterfallSparesCount += 1;
       if (isHotlandEnemy) this.flags.hotlandSparesCount += 1;
+      if (b.enemyId === 'shyren') {
+        this.flags.wfShyrenSpecialDone = true;
+        if (this.flags.wfShyrenOutcome === 'none') {
+          this.flags.wfShyrenOutcome = b.shyrenState?.napstaJoined ? 'harmonized' : 'spared';
+        }
+        if (this.flags.wfShyrenOutcome === 'harmonized' && !this.inventory.includes('shyren_ticket') && this.inventory.length < 8) {
+          this.inventory.push('shyren_ticket');
+        }
+      }
       const goldGain = def.goldReward;
       this.stats.gold += goldGain;
       b.messageText =
@@ -8243,6 +8497,11 @@ export class ShatteredtaleEngine {
         if (isSnowdinEnemy) this.flags.snowdinKillsCount += 1;
         if (isWaterfallEnemy) this.flags.waterfallKillsCount += 1;
         if (isHotlandEnemy) this.flags.hotlandKillsCount += 1;
+        if (b.enemyId === 'shyren') {
+          this.flags.wfShyrenSpecialDone = true;
+          this.flags.wfShyrenOutcome = 'killed';
+          this.flags.wfShyrenNapstaReacted = true;
+        }
       }
       const xpGain =
         b.enemyId === 'napstablook' || b.enemyId === 'dummy'
@@ -10095,8 +10354,131 @@ export class ShatteredtaleEngine {
       drawRoomObject(ctx, gone ? { ...obj, sprite: 'zp_sign' } : obj, this.totalTime);
     }
 
+    // --- V3.4 Animated world layers inside camera space ---
+    // Subtle shimmering clue behind waterfall curtain in waterfall_entry
+    if (this.roomId === 'waterfall_entry') {
+      ctx.save();
+      const pulse = 0.28 + Math.sin(this.totalTime * 4.2) * 0.18;
+      ctx.fillStyle = `rgba(170, 250, 255, ${pulse})`;
+      ctx.fillRect(54, 24 + ((this.totalTime * 18) % 24), 4, 8);
+      ctx.fillRect(68, 20 + ((this.totalTime * 22 + 11) % 28), 3, 10);
+      ctx.restore();
+    }
+
+    // Playable River Crossing: animated currents, solid rocks/logs, 3 POI beacons, boat sprite
+    if (this.roomId === 'waterfall_river_crossing') {
+      ctx.save();
+      // Animated current streaks
+      for (let i = 0; i < 20; i++) {
+        const sx = 36 + ((i * 23) % 390);
+        const fast = sx >= 170 && sx <= 290;
+        const sy = 40 + (((this.totalTime * (fast ? 34 : 14) + i * 29) % 180));
+        ctx.fillStyle = fast ? 'rgba(180,245,255,0.48)' : 'rgba(120,210,240,0.28)';
+        ctx.fillRect(sx, sy, fast ? 2 : 6, fast ? 9 : 2);
+      }
+      // Solid rocks & logs
+      for (const obs of RIVER_OBSTACLES) {
+        if (obs.kind === 'rock') {
+          ctx.fillStyle = '#3b4a5e';
+          ctx.fillRect(obs.x, obs.y, obs.w, obs.h);
+          ctx.fillStyle = '#68829e';
+          ctx.fillRect(obs.x + 3, obs.y + 3, obs.w - 8, 6);
+        } else {
+          ctx.fillStyle = '#6b4226';
+          ctx.fillRect(obs.x, obs.y, obs.w, obs.h);
+          ctx.fillStyle = '#9c6639';
+          ctx.fillRect(obs.x + 2, obs.y + 2, obs.w - 4, 4);
+        }
+      }
+      // POI beacons
+      for (const poi of RIVER_POIS) {
+        const found = Boolean(this.flags[poi.flag]);
+        const glow = 0.45 + Math.sin(this.totalTime * 4 + poi.x) * 0.25;
+        ctx.strokeStyle = found ? 'rgba(140,255,190,0.45)' : `rgba(120,240,255,${glow})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(poi.x, poi.y, 12 + Math.sin(this.totalTime * 3) * 2, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      // Pier docking guide
+      ctx.fillStyle = 'rgba(255,228,100,0.18)';
+      ctx.fillRect(RIVER_PIER_DOCK.x, RIVER_PIER_DOCK.y, RIVER_PIER_DOCK.w, 6);
+      ctx.restore();
+    }
+
+    // Undyne 5-Segment Chase dynamic spear telegraphs & unstable platforms
+    const chZones = CHASE_SPEAR_ZONES[this.roomId];
+    if (chZones && !this.flags.wfChaseRavineDone) {
+      const genoChase = routeTone(this.flags) === 'genocide';
+      ctx.save();
+      for (const z of chZones) {
+        const ph = getSpearZonePhase(z, this.totalTime, genoChase);
+        if (ph === 'warn') {
+          ctx.fillStyle = 'rgba(255, 70, 70, 0.28)';
+          ctx.fillRect(z.x, z.y, z.w, z.h);
+          ctx.strokeStyle = '#ff6b6b';
+          ctx.strokeRect(z.x + 1, z.y + 1, z.w - 2, z.h - 2);
+        } else if (ph === 'strike') {
+          ctx.fillStyle = 'rgba(90, 240, 255, 0.72)';
+          ctx.fillRect(z.x + 4, z.y, z.w - 8, z.h);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(z.x + z.w / 2 - 2, z.y, 4, z.h);
+        }
+      }
+      ctx.restore();
+    }
+    if (this.roomId === 'waterfall_chase_platforms' && !this.flags.wfChaseRavineDone) {
+      const genoChase = routeTone(this.flags) === 'genocide';
+      ctx.save();
+      for (const plat of CHASE_UNSTABLE_PLATFORMS) {
+        const st = getPlatformState(plat, this.totalTime, genoChase);
+        if (st === 'gone') {
+          ctx.fillStyle = '#143359';
+          ctx.fillRect(plat.x, plat.y, plat.w, plat.h);
+        } else if (st === 'shaking') {
+          const jitter = Math.sin(this.totalTime * 45) * 1.5;
+          ctx.fillStyle = 'rgba(255, 196, 70, 0.78)';
+          ctx.fillRect(plat.x + jitter, plat.y, plat.w, plat.h);
+        }
+      }
+      ctx.restore();
+    }
+
+    // Snail Farm ambient animated snails on mossy pens
+    if (this.roomId === 'waterfall_snail_farm' && !this.flags.wfBlookAcresEvacuated && routeTone(this.flags) !== 'genocide') {
+      ctx.save();
+      for (let i = 0; i < 3; i++) {
+        const sx = 64 + ((this.totalTime * (5 + i * 2) + i * 74) % 210);
+        const sy = 96 + i * 22;
+        ctx.fillStyle = i === 1 ? '#78e8ff' : i === 0 ? '#ff8a8a' : '#95ff9e';
+        ctx.fillRect(sx, sy + 2, 10, 5);
+        ctx.fillStyle = i === 1 ? '#226b9a' : i === 0 ? '#b33939' : '#2f7a38';
+        ctx.fillRect(sx + 1, sy - 3, 6, 6);
+      }
+      ctx.restore();
+    }
+
     // Draw Toriel / Kid Monster followers above/below Frisk by Y depth
     const drawActors = () => {
+      if (this.roomId === 'waterfall_river_crossing' && this.wfBoat?.active) {
+        // Draw boat hull + Frisk sitting inside!
+        const bx = this.wfBoat.x;
+        const by = this.wfBoat.y;
+        ctx.save();
+        ctx.fillStyle = 'rgba(200,245,255,0.35)';
+        ctx.fillRect(bx - 16, by + 6, 32, 4);
+        ctx.fillStyle = '#7a4a24';
+        ctx.beginPath();
+        ctx.ellipse(bx, by + 2, 16, 8, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#a86b3a';
+        ctx.beginPath();
+        ctx.ellipse(bx, by, 13, 5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+        drawFrisk(ctx, bx - 8, by - 12, this.facing, 0);
+        return;
+      }
       if (room.hasTorielFollower && this.torielY < this.playerY) {
         drawToriel(ctx, this.torielX, this.torielY, this.torielFacing, this.torielWalkPhase, true);
         drawFrisk(ctx, this.playerX, this.playerY, this.facing, this.walkPhase);
@@ -10257,6 +10639,121 @@ export class ShatteredtaleEngine {
           ctx.fillRect(sx, 28, 18, 44);
         }
       }
+      ctx.restore();
+    }
+
+    // --- V3.4 Mushroom Maze real bioluminescent darkness mask with radial glow cutouts ---
+    if (this.roomId === 'waterfall_mushroom_maze') {
+      if (typeof document !== 'undefined') {
+        if (!this.wfMazeMaskCanvas) {
+          this.wfMazeMaskCanvas = document.createElement('canvas');
+          this.wfMazeMaskCanvas.width = LOGICAL_WIDTH;
+          this.wfMazeMaskCanvas.height = LOGICAL_HEIGHT;
+        }
+        const mctx = this.wfMazeMaskCanvas.getContext('2d');
+        if (mctx) {
+          const litMask = Number(this.flags.wfMazeLitMask ?? 0);
+          mctx.globalCompositeOperation = 'source-over';
+          mctx.clearRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+          mctx.fillStyle = this.flags.wfMazeSolved ? 'rgba(6, 14, 24, 0.42)' : 'rgba(4, 9, 18, 0.78)';
+          mctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+          mctx.globalCompositeOperation = 'destination-out';
+          const punch = (sx: number, sy: number, r: number) => {
+            if (!Number.isFinite(sx) || !Number.isFinite(sy) || !Number.isFinite(r) || r <= 0) return;
+            const g = mctx.createRadialGradient(sx, sy, r * 0.2, sx, sy, r);
+            g.addColorStop(0, 'rgba(0,0,0,1)');
+            g.addColorStop(1, 'rgba(0,0,0,0)');
+            mctx.fillStyle = g;
+            mctx.beginPath();
+            mctx.arc(sx, sy, r, 0, Math.PI * 2);
+            mctx.fill();
+          };
+          // Frisk lantern visibility halo
+          const safeCamX = Number.isFinite(camX) ? camX : 0;
+          const safeCamY = Number.isFinite(camY) ? camY : 0;
+          punch(this.playerX + 8 - safeCamX, this.playerY + 8 - safeCamY, 58);
+          // Bioluminescent mushrooms (toggleable + pulsing)
+          for (const m of MAZE_MUSHROOMS) {
+            const isLit = Boolean(litMask & (1 << m.bit));
+            const pulse = m.mode === 'pulse' ? Math.sin(this.totalTime * 2.8 + m.bit) * 14 : 0;
+            const radius = isLit ? 68 : Math.max(18, 30 + pulse);
+            punch(m.x + 8 - safeCamX, m.y + 8 - safeCamY, radius);
+          }
+          ctx.drawImage(this.wfMazeMaskCanvas, 0, 0);
+        }
+      }
+    }
+
+    // --- V3.4 River Boat HUD pill (minimal screen-edge hint) ---
+    if (this.roomId === 'waterfall_river_crossing' && this.wfBoat?.active) {
+      const foundPois =
+        (this.flags.wfRiverPoiIslet ? 1 : 0) +
+        (this.flags.wfRiverPoiEcho ? 1 : 0) +
+        (this.flags.wfRiverPoiCove ? 1 : 0);
+      ctx.save();
+      ctx.fillStyle = 'rgba(8,14,24,0.82)';
+      ctx.fillRect(8, 8, 178, 18);
+      ctx.strokeStyle = '#6fe6ff';
+      ctx.strokeRect(8.5, 8.5, 177, 17);
+      ctx.fillStyle = '#e8fbff';
+      ctx.font = '8px monospace';
+      ctx.fillText(`POIs: ${foundPois}/3  [X] Desembarcar cais`, 14, 20);
+      ctx.restore();
+    }
+
+    // --- V3.4 Live Visual Snail Race Arena Overlay ---
+    if (this.wfSnailRace) {
+      const race = this.wfSnailRace;
+      ctx.save();
+      ctx.fillStyle = 'rgba(10, 18, 14, 0.92)';
+      ctx.fillRect(16, 40, 288, 160);
+      ctx.strokeStyle = '#8ef5a8';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(16, 40, 288, 160);
+      ctx.fillStyle = '#ffe97d';
+      ctx.font = 'bold 10px monospace';
+      ctx.fillText(
+        race.phase === 'countdown'
+          ? `CORRIDA DE CARACOIS — ${Math.ceil(race.countdown)}!`
+          : race.phase === 'running'
+          ? `CORRIDA AO VIVO — ${race.elapsed.toFixed(1)}s`
+          : 'FIM DA CORRIDA!',
+        28,
+        58
+      );
+      const trackX = 76;
+      const trackW = 206;
+      race.runners.forEach((r, idx) => {
+        const y = 76 + idx * 32;
+        ctx.fillStyle = '#203b2a';
+        ctx.fillRect(trackX, y, trackW, 20);
+        // Finish checkered line
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(trackX + trackW - 4, y, 4, 20);
+        ctx.fillStyle = '#e0e0e0';
+        ctx.font = '8px monospace';
+        ctx.fillText(r.name, 26, y + 13);
+        // Snail sprite crawling
+        const sx = trackX + Math.min(trackW - 18, (r.progress / 100) * (trackW - 18));
+        ctx.fillStyle = r.color;
+        ctx.fillRect(sx, y + 10, 14, 6);
+        ctx.fillStyle = r.shellColor;
+        ctx.fillRect(sx + 2, y + 3, 9, 8);
+        if (r.tuckedTimer > 0) {
+          ctx.fillStyle = '#ffe44d';
+          ctx.font = '7px monospace';
+          ctx.fillText('!', sx + 4, y + 2);
+        }
+      });
+      ctx.fillStyle = '#c8ffd6';
+      ctx.font = '8px monospace';
+      ctx.fillText(
+        race.phase === 'finished'
+          ? 'Pressione [Z] ou [X] para continuar'
+          : '[Z] Torcer suave   [↑] Acelerar (cuidado!)',
+        28,
+        186
+      );
       ctx.restore();
     }
   }

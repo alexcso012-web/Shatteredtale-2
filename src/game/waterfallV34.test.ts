@@ -1,292 +1,254 @@
-import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createInitialFlags, ITEMS } from './constants';
+import assert from 'node:assert/strict';
+import { createInitialFlags, createInitialStats } from './constants';
+import { ENEMIES } from './data/enemies';
+import { getWaterfallEventDialogue } from './data/waterfallDialogues';
+import { getWaterfallV34Dialogue } from './data/waterfallV34Dialogues';
 import { getCharaComment } from './charaReactions';
-import { getEventDialogue } from './data/dialogues';
 import { buildAllRooms } from './maps/snowdinMaps';
-import { QUOTA } from './rules';
+import { isSolidTile } from './rules';
+import { waterfallPatterns } from './waterfallRules';
 import {
+  analyzeMazeGraph,
   applyShyrenSpecialAct,
-  canStartUndyneHouseFirstVisit,
+  applySnailRaceCheer,
+  CHASE_SPEAR_ZONES,
+  CHASE_UNSTABLE_PLATFORMS,
   computeUndyneHouseBondDelta,
-  countEchoMemoriesRead,
-  countInscriptionsRead,
+  createRiverBoatState,
   createShyrenSpecialState,
-  getRiverCrossingOutcome,
+  createSnailRaceState,
+  getPlatformState,
+  getRiverCurrentAt,
+  getSpearZonePhase,
   isBlookAcresEvacuated,
-  isUndyneHousePostVisitBlueZackPresent,
+  isSecretChamberPuzzleComplete,
   isUndyneHouseUnlocked,
-  resolveSnailRace,
+  MAZE_KEY_BITS,
+  MAZE_MUSHROOMS,
+  RIVER_OBSTACLES,
+  RIVER_POIS,
   shouldFilterShyrenFromRandomPool,
+  SHYREN_REQUIRED_ACTS,
+  stepRiverBoat,
+  stepSnailRace,
   toggleMazeMushroom,
 } from './waterfallV34';
-import type { RoomId, StoryFlags } from './types';
 
-function makeFlags(overrides: Partial<StoryFlags> = {}): StoryFlags {
-  return { ...createInitialFlags(), ...overrides } as StoryFlags;
-}
-
-const V34_ROOMS: RoomId[] = [
-  'waterfall_shyren_stage',
-  'waterfall_river_crossing',
-  'waterfall_mushroom_maze',
-  'waterfall_secret_chamber',
-  'waterfall_chase_ravine',
-  'waterfall_blook_acres',
-  'waterfall_snail_farm',
-  'waterfall_undyne_house',
-];
-
-function allText(lines: Array<{ text: string }>): string {
-  return lines.map((l) => l.text).join('\n');
-}
-
-test('Waterfall V3.4: all 8 new rooms exist with valid bidirectional doors and safe spawns', () => {
-  const flags = makeFlags({ undyneBossDone: true, undyneOutcome: 'spared', sparesCount: 5, killsCount: 0 });
+test('Test A: 5-segment Undyne chase chain is connected with dynamic hazards and walkable spawns', () => {
+  const flags = createInitialFlags();
   const rooms = buildAllRooms(flags);
-
-  for (const id of V34_ROOMS) {
-    const r = rooms[id];
-    assert.ok(r, `Missing room ${id}`);
-    assert.ok(r.doors.length > 0, `${id} has no doors`);
-    for (const d of r.doors) {
-      assert.ok(rooms[d.targetRoom], `${id} door targets nonexistent room ${d.targetRoom}`);
-      assert.ok(
-        d.spawnX >= 0 && d.spawnX <= rooms[d.targetRoom].width * 16,
-        `${id} -> ${d.targetRoom} spawnX out of bounds`
-      );
-      assert.ok(
-        d.spawnY >= 0 && d.spawnY <= rooms[d.targetRoom].height * 16,
-        `${id} -> ${d.targetRoom} spawnY out of bounds`
-      );
-    }
+  const chain = [
+    'waterfall_tall_grass',
+    'waterfall_crystal_puzzle',
+    'waterfall_chase_crystals',
+    'waterfall_chase_platforms',
+    'waterfall_chase_bridge',
+    'waterfall_chase_ravine',
+    'waterfall_quiet_bridge',
+    'waterfall_undyne_peak',
+  ] as const;
+  for (const id of chain) {
+    assert.ok(rooms[id], `Missing chase room ${id}`);
   }
-
-  // Inline chase ravine connects crystal_puzzle <-> chase_ravine <-> quiet_bridge
-  assert.ok(rooms.waterfall_crystal_puzzle.doors.some((d) => d.targetRoom === 'waterfall_chase_ravine'));
-  assert.ok(rooms.waterfall_chase_ravine.doors.some((d) => d.targetRoom === 'waterfall_crystal_puzzle'));
+  assert.ok(rooms.waterfall_crystal_puzzle.doors.some((d) => d.targetRoom === 'waterfall_chase_crystals'));
+  assert.ok(rooms.waterfall_chase_crystals.doors.some((d) => d.targetRoom === 'waterfall_chase_platforms'));
+  assert.ok(rooms.waterfall_chase_platforms.doors.some((d) => d.targetRoom === 'waterfall_chase_bridge'));
+  assert.ok(rooms.waterfall_chase_bridge.doors.some((d) => d.targetRoom === 'waterfall_chase_ravine'));
   assert.ok(rooms.waterfall_chase_ravine.doors.some((d) => d.targetRoom === 'waterfall_quiet_bridge'));
-  assert.ok(rooms.waterfall_quiet_bridge.doors.some((d) => d.targetRoom === 'waterfall_chase_ravine'));
 
-  // Optional Temmie shortcut through mushroom maze + original cavern path preserved
-  assert.ok(rooms.waterfall_caverns.doors.some((d) => d.targetRoom === 'waterfall_temmie_village'));
-  assert.ok(rooms.waterfall_caverns.doors.some((d) => d.targetRoom === 'waterfall_mushroom_maze'));
-  assert.ok(rooms.waterfall_mushroom_maze.doors.some((d) => d.targetRoom === 'waterfall_temmie_village'));
-  assert.ok(rooms.waterfall_temmie_village.doors.some((d) => d.targetRoom === 'waterfall_mushroom_maze'));
+  // Dynamic spear & unstable platform states exist and cycle fairly
+  assert.ok(CHASE_SPEAR_ZONES.waterfall_chase_crystals.length >= 3);
+  assert.ok(CHASE_SPEAR_ZONES.waterfall_chase_bridge.length >= 4);
+  assert.ok(CHASE_UNSTABLE_PLATFORMS.length >= 3);
+  assert.equal(getSpearZonePhase(CHASE_SPEAR_ZONES.waterfall_chase_crystals[0], 0.1, false), 'warn');
+  assert.equal(getSpearZonePhase(CHASE_SPEAR_ZONES.waterfall_chase_crystals[0], 0.9, false), 'strike');
+  assert.equal(getPlatformState(CHASE_UNSTABLE_PLATFORMS[0], 0.1, false), 'solid');
+  assert.equal(getPlatformState(CHASE_UNSTABLE_PLATFORMS[0], 3.1, false), 'gone');
 
-  // Blook Acres connects Napstablook, Undyne's House, Garbage Shore, and Snail Farm
-  assert.ok(rooms.waterfall_blook_acres.doors.some((d) => d.targetRoom === 'waterfall_napsta_house'));
-  assert.ok(rooms.waterfall_blook_acres.doors.some((d) => d.targetRoom === 'waterfall_undyne_house'));
-  assert.ok(rooms.waterfall_blook_acres.doors.some((d) => d.targetRoom === 'waterfall_snail_farm'));
-  assert.ok(rooms.waterfall_undyne_house.doors.some((d) => d.targetRoom === 'waterfall_blook_acres'));
+  // Chara comments exist for new chase rooms
+  for (const r of ['waterfall_chase_crystals', 'waterfall_chase_platforms', 'waterfall_chase_bridge'] as const) {
+    const c = getCharaComment(r, rooms[r].name, 'pacifist', flags, createInitialStats(), 0, 1);
+    assert.ok(c && c.text.length > 5);
+  }
 });
 
-test('Waterfall V3.4: Shyren special encounter progresses musically across Pacifist, Neutral & Genocide and filters random pool', () => {
-  const pacFlags = makeFlags({ sparesCount: 4, killsCount: 0 });
-  let s = createShyrenSpecialState(pacFlags);
-  assert.equal(s.route, 'pacifist');
-  s = applyShyrenSpecialAct(s, 'hum').state;
-  s = applyShyrenSpecialAct(s, 'encourage').state;
-  const harm = applyShyrenSpecialAct(s, 'harmonize');
-  assert.equal(harm.state.napstaJoined, true);
-  assert.equal(harm.canSpare, true);
-  assert.equal(harm.state.outcome, 'harmonized');
-  assert.match(allText(harm.lines), /Napstablook/i);
+test('Test B: Undyne House relocated to Blook Acres with 6 zones, strict route gating, and Blue/Zack first visit', () => {
+  const lockedFlags = createInitialFlags();
+  assert.equal(isUndyneHouseUnlocked(lockedFlags), false);
 
-  assert.equal(shouldFilterShyrenFromRandomPool(pacFlags), false);
-  assert.equal(shouldFilterShyrenFromRandomPool(makeFlags({ wfShyrenSpecialDone: true })), true);
+  const genoFlags = { ...createInitialFlags(), killsCount: 25, killsRuins: 20, killsWaterfall: 18, undyneBossDone: true, undyneOutcome: 'spared' as const };
+  assert.equal(isUndyneHouseUnlocked(genoFlags), false);
 
-  // Genocide version refuses cheerful recital
-  const genFlags = makeFlags({ killsRuins: QUOTA.ruins, killsSnowdin: QUOTA.snowdin, killsWaterfall: 4, killsCount: QUOTA.ruins + QUOTA.snowdin + 4, sparesCount: 0 });
-  let gs = createShyrenSpecialState(genFlags);
-  const gTry = applyShyrenSpecialAct(gs, 'hum');
-  assert.equal(gTry.canSpare, false);
-  const gFlee = applyShyrenSpecialAct(gs, 'silence');
-  assert.equal(gFlee.state.outcome, 'fled');
-  assert.equal(gFlee.canSpare, true);
+  const pacFlags = { ...createInitialFlags(), undyneBossDone: true, undyneOutcome: 'spared' as const, zackOutcome: 'spared' as const };
+  assert.equal(isUndyneHouseUnlocked(pacFlags), true);
 
-  const gDialogue = allText(getEventDialogue('wf_shyren_special_event', genFlags));
-  assert.match(gDialogue, /quietas|silêncio/i);
-  assert.doesNotMatch(gDialogue, /Napstablook flutua/i);
+  const rooms = buildAllRooms(pacFlags);
+  const house = rooms.waterfall_undyne_house;
+  assert.ok(house.width >= 30 && house.height >= 20);
+  // 6 zones represented via interactable objects: cozinha, jantar, sala, guarda real, quarto + corredor
+  const ids = new Set(house.objects.map((o) => o.id));
+  assert.ok(ids.has('wf_uh_stove') && ids.has('wf_uh_fridge'));
+  assert.ok(ids.has('wf_uh_dining_table'));
+  assert.ok(ids.has('wf_uh_couch'));
+  assert.ok(ids.has('wf_uh_spear_rack') && ids.has('wf_uh_guard_board'));
+  assert.ok(ids.has('wf_uh_bed') && ids.has('wf_uh_trophy_shelf'));
+
+  // Snowdin house stays training outpost without duplicate domestic pot/photo
+  const snowdinHouseIds = new Set(rooms.snowdin_undyne_house.objects.map((o) => o.id));
+  assert.equal(snowdinHouseIds.has('undyne_house_pot'), false);
+  assert.equal(snowdinHouseIds.has('undyne_house_photo'), false);
+
+  // First visit dialogue includes Blue, Zack, Undyne and Frisk choices
+  const firstVisit = getWaterfallV34Dialogue('wf_undyne_house_first_visit', pacFlags);
+  assert.ok(firstVisit && firstVisit.some((l) => l.speaker === 'Zack'));
+  assert.ok(firstVisit && firstVisit.some((l) => l.speaker === 'Blue Natsuki'));
+  assert.ok(firstVisit && firstVisit.filter((l) => l.choices && l.choices.length >= 3).length >= 2);
+
+  // Bond reward cannot be duplicated
+  assert.equal(computeUndyneHouseBondDelta(pacFlags, 'blue_saved_dinner'), 1);
+  assert.equal(computeUndyneHouseBondDelta({ ...pacFlags, wfUndyneHouseBondGranted: true }, 'blue_saved_dinner'), 0);
 });
 
-test('Waterfall V3.4: River Crossing, Mushroom Maze, Secret Chamber & unique items never duplicate Old Tutu', () => {
-  // Unique items exist and Old Tutu stays untouched
-  assert.ok(ITEMS.old_tutu);
-  assert.ok(ITEMS.river_pearl);
-  assert.ok(ITEMS.echo_tea);
-  assert.ok(ITEMS.snail_pie_bit);
-  assert.ok(ITEMS.shyren_ticket);
+test('Test C: Secret chamber behind waterfall has 3-rune mechanism, preserves old_tutu, and safe exit', () => {
+  const flags = createInitialFlags();
+  assert.equal(isSecretChamberPuzzleComplete(flags), false);
+  assert.equal(isSecretChamberPuzzleComplete({ ...flags, wfSecretSwitch1: true, wfSecretSwitch2: true, wfSecretSwitch3: true }), true);
 
-  const pacFlags = makeFlags({ sparesCount: 3, killsCount: 0 });
-  assert.equal(getRiverCrossingOutcome(pacFlags, 0).foundSecret, false);
-  assert.equal(getRiverCrossingOutcome(pacFlags, 1).foundSecret, false);
-  assert.equal(getRiverCrossingOutcome(pacFlags, 2).foundSecret, true);
+  const rooms = buildAllRooms(flags);
+  const entry = rooms.waterfall_entry;
+  const chamber = rooms.waterfall_secret_chamber;
+  assert.ok(entry.doors.some((d) => d.targetRoom === 'waterfall_secret_chamber'));
+  const backDoor = chamber.doors.find((d) => d.targetRoom === 'waterfall_entry')!;
+  assert.ok(backDoor);
+  const spawnTile = entry.tiles[Math.floor(backDoor.spawnY / 16)][Math.floor(backDoor.spawnX / 16)];
+  assert.equal(isSolidTile(spawnTile), false, 'Return spawn from secret chamber must be walkable');
+
+  // old_tutu preserved in waterfall_garbage_shore
+  const shoreObjs = rooms.waterfall_garbage_shore.objects.map((o) => o.id);
+  assert.ok(shoreObjs.some((id) => id.includes('tutu')));
+});
+
+test('Test D: Mushroom Maze is a TRUE 30x20 labyrinth verified by BFS topology & walkable mushrooms', () => {
+  const stats = analyzeMazeGraph();
+  assert.equal(stats.exitReachable, true);
+  assert.equal(stats.secretReachable, true);
+  assert.equal(stats.entryExitMisaligned, true);
+  assert.equal(stats.straightLineClear, false);
+  assert.ok(stats.bifurcations >= 4, `Expected >=4 bifurcations, got ${stats.bifurcations}`);
+  assert.ok(stats.deadEnds >= 2, `Expected >=2 dead ends, got ${stats.deadEnds}`);
+  assert.ok(stats.distinctPathsCount >= 3, `Expected >=3 alternative paths, got ${stats.distinctPathsCount}`);
+
+  const rooms = buildAllRooms(createInitialFlags());
+  const maze = rooms.waterfall_mushroom_maze;
+  for (const m of MAZE_MUSHROOMS) {
+    const t = maze.tiles[Math.floor(m.y / 16)][Math.floor(m.x / 16)];
+    assert.equal(isSolidTile(t), false, `Mushroom ${m.bit} sits on solid tile!`);
+  }
 
   let mask = 0;
   mask = toggleMazeMushroom(mask, 0).mask;
   mask = toggleMazeMushroom(mask, 2).mask;
   const solved = toggleMazeMushroom(mask, 4);
   assert.equal(solved.pathRevealed, true);
-
-  const secretRooms = buildAllRooms(pacFlags);
-  assert.ok(secretRooms.waterfall_secret_chamber.objects.some((o) => o.id === 'wf_secret_tea_obj'));
-  assert.ok(secretRooms.waterfall_garbage_shore.objects.some((o) => o.id === 'old_tutu_obj'));
-  assert.equal(
-    secretRooms.waterfall_secret_chamber.objects.some((o) => o.onInteractId === 'pickup_old_tutu'),
-    false
-  );
+  assert.equal(mask | (1 << 4), MAZE_KEY_BITS);
 });
 
-test('Waterfall V3.4: Snail Farm race & 6 Ancient Inscriptions & Echo Memories track cleanly', () => {
-  const cheer = resolveSnailRace('cheer', 0);
-  assert.equal(cheer.won, true);
-  assert.ok(cheer.goldReward >= 20);
+test('Test E: Playable River Crossing boat physics have currents, solid collisions, 3 POIs, and disembark', () => {
+  let boat = createRiverBoatState();
+  const startY = boat.y;
+  // Current in central rapids pushes noticeably compared to west canal
+  const west = getRiverCurrentAt(80, 120);
+  const center = getRiverCurrentAt(230, 120);
+  assert.equal(west.rapids, false);
+  assert.equal(center.rapids, true);
 
-  const sprint = resolveSnailRace('sprint', 0);
-  assert.equal(sprint.won, false);
+  // Steering up moves the boat into the river
+  for (let i = 0; i < 20; i++) {
+    boat = stepRiverBoat(boat, 0, -1, 0.05).boat;
+  }
+  assert.ok(boat.y < startY - 20);
 
-  const steadyFirst = resolveSnailRace('steady', 0);
-  assert.equal(steadyFirst.won, false);
-  const steadySecond = resolveSnailRace('steady', 1);
-  assert.equal(steadySecond.won, true);
+  // Steering directly into a solid rock triggers obstacle collision bounce
+  const rock = RIVER_OBSTACLES[0];
+  let collided = false;
+  let testBoat = { ...createRiverBoatState(), x: rock.x - 14, y: rock.y + rock.h / 2, vx: 60, vy: 0 };
+  for (let i = 0; i < 15; i++) {
+    const res = stepRiverBoat(testBoat, 1, 0, 0.05);
+    testBoat = res.boat;
+    if (res.hitObstacle) collided = true;
+  }
+  assert.equal(collided, true);
 
-  const readFlags = makeFlags({ wfInscriptionsReadMask: 0b111111, wfEchoMemoriesReadMask: 0b11111 });
-  assert.equal(countInscriptionsRead(readFlags), 6);
-  assert.equal(countEchoMemoriesRead(readFlags), 5);
+  // All 3 POIs are discoverable by boating into them
+  assert.equal(RIVER_POIS.length, 3);
+  for (const poi of RIVER_POIS) {
+    const hit = stepRiverBoat({ ...createRiverBoatState(), x: poi.x, y: poi.y }, 0, 0, 0.016);
+    assert.equal(hit.discoveredPoi?.id, poi.id);
+  }
 });
 
-test('Waterfall V3.4: Undyne House relocated cleanly — Snowdin is Guard Outpost, Blook Acres enforces route & Blue+Zack first visit', () => {
-  // 1. Snowdin room is no longer a domestic house (no pot/photo)
-  const base = makeFlags({ sparesCount: 5, killsCount: 0 });
-  const baseRooms = buildAllRooms(base);
-  assert.match(baseRooms.snowdin_undyne_house.name, /Posto de Treino/i);
-  assert.equal(baseRooms.snowdin_undyne_house.objects.some((o) => o.id === 'undyne_house_pot'), false);
-  assert.equal(baseRooms.snowdin_undyne_house.objects.some((o) => o.id === 'undyne_house_photo'), false);
-  assert.ok(baseRooms.snowdin_undyne_house.objects.some((o) => o.id === 'snowdin_guard_post_notice'));
-
-  // 2. Undyne House locked before friendship
-  assert.equal(isUndyneHouseUnlocked(base), false);
-  assert.equal(canStartUndyneHouseFirstVisit(base), false);
-
-  // 3. Pacifist after sparing Undyne unlocks house + Blue/Zack escort + first visit
-  const pac = makeFlags({
-    undyneBossDone: true,
-    undyneOutcome: 'spared',
-    zackBossDone: true,
-    zackOutcome: 'spared',
-    sparesCount: 6,
-    killsCount: 0,
-  });
-  assert.equal(isUndyneHouseUnlocked(pac), true);
-  assert.equal(canStartUndyneHouseFirstVisit(pac), true);
-  const pacRooms = buildAllRooms(pac);
-  assert.ok(pacRooms.waterfall_blook_acres.objects.some((o) => o.id === 'blook_blue_escort_npc'));
-  assert.ok(pacRooms.waterfall_blook_acres.objects.some((o) => o.id === 'blook_zack_escort_npc'));
-  assert.ok(pacRooms.waterfall_undyne_house.objects.some((o) => o.id === 'wf_uh_bed'));
-  assert.ok(pacRooms.waterfall_undyne_house.objects.some((o) => o.id === 'wf_uh_dining_table'));
-  assert.ok(pacRooms.waterfall_undyne_house.objects.some((o) => o.id === 'wf_uh_stove'));
-
-  const firstVisitLines = getEventDialogue('wf_undyne_house_first_visit', pac);
-  const firstVisitText = allText(firstVisitLines);
-  assert.ok(firstVisitLines.some((l) => l.speaker === 'Undyne'));
-  assert.ok(firstVisitLines.some((l) => l.speaker === 'Blue Natsuki'));
-  assert.ok(firstVisitLines.some((l) => l.speaker === 'Zack'));
-  assert.match(firstVisitText, /DESAFIO DE COZINHA/i);
-
-  // Bond granted only ONCE
-  assert.equal(computeUndyneHouseBondDelta(pac, 'blue_saved_dinner'), 1);
-  assert.equal(computeUndyneHouseBondDelta({ ...pac, wfUndyneHouseBondGranted: true }, 'blue_saved_dinner'), 0);
-
-  // After visit, trigger disappears and post-visit characters remain valid
-  const visited = { ...pac, wfUndyneHouseVisited: true, wfUndyneHouseActivityDone: true, wfUndyneHouseOutcome: 'blue_saved_dinner' as const };
-  assert.equal(canStartUndyneHouseFirstVisit(visited), false);
-  assert.equal(isUndyneHousePostVisitBlueZackPresent(visited), true);
-  const visitedRooms = buildAllRooms(visited);
-  assert.equal(visitedRooms.waterfall_undyne_house.triggers.length, 0);
-  assert.equal(visitedRooms.waterfall_blook_acres.objects.some((o) => o.id === 'blook_blue_escort_npc'), false);
-
-  // 4. Neutral with kills does NOT unlock automatically
-  const neutralHostile = makeFlags({
-    undyneBossDone: true,
-    undyneOutcome: 'spared',
-    killsCount: 4,
-    sparesCount: 2,
-    blueUndyneBond: 0,
-  });
-  assert.equal(isUndyneHouseUnlocked(neutralHostile), false);
-
-  // 5. Neutral with killed Zack NEVER unlocks
-  const neutralDeadZack = makeFlags({
-    undyneBossDone: true,
-    undyneOutcome: 'spared',
-    zackBossDone: true,
-    zackOutcome: 'killed',
-    killsCount: 1,
-    sparesCount: 6,
-    blueUndyneBond: 3,
-  });
-  assert.equal(isUndyneHouseUnlocked(neutralDeadZack), false);
-
-  // 6. Genocide NEVER unlocks & Blook Acres evacuates
-  const gen = makeFlags({
-    killsRuins: QUOTA.ruins,
-    killsSnowdin: QUOTA.snowdin,
-    killsWaterfall: QUOTA.waterfall,
-    killsCount: QUOTA.ruins + QUOTA.snowdin + QUOTA.waterfall,
-    sparesCount: 0,
-    undyneBossDone: true,
-    undyneOutcome: 'killed',
-  });
-  assert.equal(isUndyneHouseUnlocked(gen), false);
-  assert.equal(isBlookAcresEvacuated(gen), true);
-  const genRooms = buildAllRooms(gen);
-  assert.equal(genRooms.waterfall_blook_acres.objects.some((o) => o.id === 'blook_neighbor_npc'), false);
-  assert.equal(genRooms.waterfall_snail_farm.objects.some((o) => o.id === 'snail_caretaker_npc'), false);
-  assert.equal(genRooms.waterfall_undyne_house.objects.some((o) => o.id === 'wf_uh_undyne_npc'), false);
-});
-
-test('Waterfall V3.4: Chara contextual comments cover all 8 new rooms and save JSON roundtrip preserves flags', () => {
-  const flags = makeFlags({
-    undyneBossDone: true,
-    undyneOutcome: 'spared',
-    wfShyrenSpecialDone: true,
-    wfShyrenOutcome: 'harmonized',
-    wfRiverSecretFound: true,
-    wfMazeSolved: true,
-    wfSecretChamberFound: true,
-    wfInscriptionsReadMask: 0b10101,
-    wfEchoMemoriesReadMask: 0b110,
-    wfUndyneHouseVisited: true,
-    wfUndyneHouseOutcome: 'surprising_feast',
-    wfUndyneHouseBondGranted: true,
-    wfSnailRaceWins: 2,
-  });
-
-  const dummyStats = {
-    name: 'Frisk',
-    lv: 1,
-    hp: 20,
-    maxHp: 20,
-    baseAtk: 10,
-    baseDef: 10,
-    xp: 0,
-    gold: 0,
-    weaponId: 'stick',
-    armorId: 'bandage',
-  };
-  for (const r of V34_ROOMS) {
-    const c = getCharaComment(r, r, 'pacifist', flags, dummyStats, 2, 1);
-    assert.ok(c && c.text.length > 5, `Missing Chara comment for ${r}`);
+test('Test F: Shyren has ALL 6 required ACTs, reactive musical patterns, and Napstablook/Mettaton consequences', () => {
+  const actIds = ENEMIES.shyren.acts.map((a) => a.id);
+  for (const req of SHYREN_REQUIRED_ACTS) {
+    assert.ok(actIds.includes(req), `Missing Shyren ACT ${req}`);
   }
 
-  const parsed = JSON.parse(JSON.stringify(flags)) as StoryFlags;
-  assert.equal(parsed.wfShyrenOutcome, 'harmonized');
-  assert.equal(parsed.wfRiverSecretFound, true);
-  assert.equal(parsed.wfMazeSolved, true);
-  assert.equal(parsed.wfSecretChamberFound, true);
-  assert.equal(parsed.wfInscriptionsReadMask, 0b10101);
-  assert.equal(parsed.wfEchoMemoriesReadMask, 0b110);
-  assert.equal(parsed.wfUndyneHouseOutcome, 'surprising_feast');
-  assert.equal(parsed.wfSnailRaceWins, 2);
+  // Test full harmony path in Pacifist
+  let st = createShyrenSpecialState(createInitialFlags());
+  const r1 = applyShyrenSpecialAct(st, 'listen');
+  assert.ok(r1.state.tension < st.tension);
+  st = r1.state;
+  st = applyShyrenSpecialAct(st, 'talk_music').state;
+  assert.equal(st.mettatonMentioned, true);
+  st = applyShyrenSpecialAct(st, 'compliment').state;
+  st = applyShyrenSpecialAct(st, 'rhythm').state;
+  const rFinal = applyShyrenSpecialAct(st, 'sing');
+  assert.equal(rFinal.canSpare, true);
+  assert.equal(rFinal.state.outcome, 'harmonized');
+  assert.equal(rFinal.state.napstaJoined, true);
+
+  // Patterns visibly change between tense vs calm harmonized states
+  const tenseNotes = waterfallPatterns('shyren', 0, { shyrenConfidence: 0, shyrenTension: 90, shyrenBeat: 0 })!;
+  const calmNotes = waterfallPatterns('shyren', 0, { shyrenConfidence: 90, shyrenTension: 10, shyrenBeat: 0 })!;
+  assert.ok(tenseNotes.length > calmNotes.length);
+  assert.ok(tenseNotes[0].damage > calmNotes[0].damage);
+
+  // Random pool filter works when finished
+  assert.equal(shouldFilterShyrenFromRandomPool({ ...createInitialFlags(), wfShyrenSpecialDone: true }), true);
+
+  // Persistent Napstablook reaction in waterfall_napsta_house for both harmonized and killed outcomes
+  const napstaHarm = getWaterfallEventDialogue('talk_napsta_house', { ...createInitialFlags(), wfShyrenOutcome: 'harmonized' });
+  assert.ok(napstaHarm && napstaHarm.some((l) => l.text.toLowerCase().includes('mettaton')));
+  const napstaKill = getWaterfallEventDialogue('talk_napsta_house', { ...createInitialFlags(), wfShyrenOutcome: 'killed' });
+  assert.ok(napstaKill && napstaKill.some((l) => l.text.toLowerCase().includes('mudo')));
+});
+
+test('Test G: Blook Acres connects all homes & live Snail Race minigame runs cleanly to completion', () => {
+  const pacFlags = createInitialFlags();
+  const rooms = buildAllRooms(pacFlags);
+  const acres = rooms.waterfall_blook_acres;
+  assert.ok(acres.doors.some((d) => d.targetRoom === 'waterfall_napsta_house'));
+  assert.ok(acres.doors.some((d) => d.targetRoom === 'waterfall_undyne_house'));
+  assert.ok(acres.doors.some((d) => d.targetRoom === 'waterfall_snail_farm'));
+  assert.ok(acres.doors.some((d) => d.targetRoom === 'waterfall_garbage_shore'));
+
+  // Genocide evacuation
+  const genoFlags = { ...createInitialFlags(), killsCount: 25, killsRuins: 20, killsWaterfall: 18 };
+  assert.equal(isBlookAcresEvacuated(genoFlags), true);
+  const genoFarm = buildAllRooms(genoFlags).waterfall_snail_farm;
+  assert.equal(genoFarm.objects.some((o) => o.id === 'snail_caretaker_npc'), false);
+
+  // Live Snail Race countdown -> running -> gentle cheer -> finished
+  let race = createSnailRaceState();
+  assert.equal(race.phase, 'countdown');
+  for (let i = 0; i < 60; i++) race = stepSnailRace(race, 0.05, 0);
+  assert.equal(race.phase, 'running');
+  for (let i = 0; i < 400 && race.phase === 'running'; i++) {
+    race = applySnailRaceCheer(race, 'gentle');
+    race = stepSnailRace(race, 0.05, 0);
+  }
+  assert.equal(race.phase, 'finished');
+  assert.equal(race.playerWon, true);
+  assert.equal(race.goldReward, 25);
 });

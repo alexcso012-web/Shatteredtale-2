@@ -322,6 +322,27 @@ export function getCharaComment(
     pool.push({ text: '* Cogumelos que ligam quando você toca. Pelo menos dá pra enxergar o próprio pé.', portrait: 'chara_neutral' });
   } else if (roomId === 'waterfall_secret_chamber') {
     pool.push({ text: '* ...Você realmente foi parar atrás da cachoeira. Admiro quem procura onde ninguém olha.', portrait: 'chara_amused' });
+  } else if (roomId === 'waterfall_chase_crystals') {
+    pool.push({
+      text: route === 'genocide'
+        ? '* Cristais partidos no caminho. Ela corre mais rápido quando sente medo.'
+        : '* Corredores estreitos e lanças voando. Olhe bem antes de atravessar cada abertura.',
+      portrait: route === 'genocide' ? 'chara_cold' : 'chara_neutral',
+    });
+  } else if (roomId === 'waterfall_chase_platforms') {
+    pool.push({
+      text: route === 'genocide'
+        ? '* Passarela rangendo sobre o abismo. Não escorregue agora.'
+        : '* Essas tábuas vibram antes de ceder. Escolha o tempo certo ou pegue o desvio.',
+      portrait: route === 'genocide' ? 'chara_cold' : 'chara_neutral',
+    });
+  } else if (roomId === 'waterfall_chase_bridge') {
+    pool.push({
+      text: route === 'genocide'
+        ? '* A ponte inteira vibra. Ela não vai abrir espaço dessa vez.'
+        : '* Um passo em falso aqui molha bastante. Os juncos nas laterais ajudam a respirar.',
+      portrait: route === 'genocide' ? 'chara_cold' : 'chara_neutral',
+    });
   } else if (roomId === 'waterfall_chase_ravine') {
     pool.push({ text: '* Um desfiladeiro estreito e lanças no ar. Excelente lugar pra não tropeçar.', portrait: 'chara_cold' });
   } else if (roomId === 'waterfall_blook_acres') {

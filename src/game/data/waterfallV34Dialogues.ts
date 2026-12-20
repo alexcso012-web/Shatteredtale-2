@@ -175,36 +175,75 @@ export function getWaterfallV34Dialogue(eventId: string, flags: StoryFlags): Dia
     case 'wf_river_sign_guide':
       return [
         {
-          text: '* "BALSA DE WATERFALL — Três canais descem pela correnteza: Oeste (calmo), Central (veloz) e uma curva escondida sob os cristais a Leste."',
+          text: '* "BALSA DE WATERFALL — Reme com as setas / WASD / D-pad. A corrente central puxa mais forte; pedras e troncos dão rebote!"',
+          voice: 'narrator',
+        },
+        {
+          text: '* "Três pontos interessantes marcam o rio: a Ilhota Antiga a oeste, o Arco do Eco ao norte e uma Enseada Cristalina a leste."',
           voice: 'narrator',
         },
       ];
-    case 'wf_river_crossing_ride':
+    case 'wf_river_crossing_ride': {
+      const seen = Boolean(flags.wfRiverIntroSeen);
       return [
         {
           text: genocide
-            ? '* A balsa balança vazia no silêncio. Uma corrente fria aponta três canais escuros.'
-            : '* "Tra la la... A água sabe para onde quer ir. Escolha seu canal, viajante — segure o remo quando a correnteza puxar!"',
+            ? '* A balsa vazia balança na água escura. A correnteza espera silenciosa.'
+            : seen
+            ? '* "Tra la la... De volta ao rio? Embarque quando quiser explorar cada curva!"'
+            : '* "Tra la la... Esta balsa é sua pra navegar! Reme contra a correnteza, desvie das pedras e procure o que o rio esconde!"',
           speaker: genocide ? undefined : 'Barqueiro',
           portrait: genocide ? undefined : 'river_person',
           voice: genocide ? 'narrator' : 'monster',
           choices: [
             {
-              label: 'Canal Oeste (calmo)',
-              triggerAction: 'wf_river_lane_0',
-              reply: [{ text: getRiverCrossingOutcome(flags, 0).message, voice: 'narrator' }],
+              label: 'Embarcar e navegar o rio',
+              triggerAction: 'wf_river_board_boat',
+              reply: [
+                {
+                  text: '* Você embarca na balsa! (Setas / WASD / D-pad para remar. Volte ao píer sul ou aperte X/Cancel no cais para desembarcar.)',
+                  voice: 'narrator',
+                },
+              ],
             },
             {
-              label: 'Corrente Central (rápida)',
-              triggerAction: 'wf_river_lane_1',
-              reply: [{ text: getRiverCrossingOutcome(flags, 1).message, voice: 'narrator' }],
-            },
-            {
-              label: 'Enseada Leste (desvio)',
-              triggerAction: 'wf_river_lane_2',
-              reply: [{ text: getRiverCrossingOutcome(flags, 2).message, voice: 'narrator' }],
+              label: 'Só perguntar sobre os canais',
+              reply: [
+                {
+                  text: '* "Oeste é calmo, o centro tem corredeira, e leste esconde cristais que brilham debaixo da água."',
+                  speaker: 'Barqueiro',
+                  portrait: 'river_person',
+                  voice: 'monster',
+                },
+              ],
             },
           ],
+        },
+      ];
+    }
+    case 'wf_river_poi_islet':
+      return [
+        {
+          text: '* [POI — Ilhota Antiga] Uma lanterna de pedra gasta marca o caminho dos antigos barqueiros. Ainda dá para sentir o calor fraco de uma vela antiga.',
+          voice: 'narrator',
+        },
+      ];
+    case 'wf_river_poi_echo':
+      return [
+        {
+          text: genocide
+            ? '* [POI — Arco do Eco] Só o som da água batendo no vazio responde.'
+            : '* [POI — Arco do Eco] A água amplifica uma frase antiga: "Quem navega com calma ouve o que a caverna quer contar."',
+          voice: 'narrator',
+        },
+      ];
+    case 'wf_river_poi_cove':
+      return [
+        {
+          text: genocide
+            ? '* [POI — Enseada Cristalina] A enseada está muda. Algo brilha frio perto do cais sul agora.'
+            : '* [POI — Enseada Cristalina] Você remou até a enseada secreta sob os cristais! Uma Pérola do Rio apareceu no píer sul para você recolher!',
+          voice: 'narrator',
         },
       ];
     case 'wf_river_pickup_pearl':
@@ -222,12 +261,20 @@ export function getWaterfallV34Dialogue(eventId: string, flags: StoryFlags): Dia
     case 'wf_maze_hint_sign':
       return [
         {
-          text: '* "Três cogumelos antigos guardam o ritmo da trilha para a Vila Temmie: os que crescem junto às bordas Norte, Centro e Leste."',
+          text: '* "As raízes se bifurcam em vários becos. Três cogumelos-lanterna guardam o ritmo até o atalho nordeste da Vila Temmie."',
           voice: 'narrator',
         },
         {
-          text: '* "Os demais acendem o resto das runas... só não pise onde a luz apaga."',
+          text: '* "Alguns cogumelos pulsam sozinhos; outros ficam acesos ao seu toque. Procure uma alcova escondida além da curva leste."',
           voice: 'narrator',
+        },
+      ];
+    case 'wf_maze_secret_alcove':
+      return [
+        {
+          text: '* Atrás de uma curva escura, você encontrou uma alcova secreta cheia de pó brilhante! Um pequeno medalhão antigo guarda 35G em moedas esquecidas.',
+          voice: 'narrator',
+          onCompleteAction: 'wf_maze_claim_secret',
         },
       ];
     case 'wf_maze_toggle_0':
@@ -241,8 +288,8 @@ export function getWaterfallV34Dialogue(eventId: string, flags: StoryFlags): Dia
       return [
         {
           text: litNow
-            ? `* O cogumelo-lanterna #${idx + 1} diminui sua luz. A neblina avança um pouco.`
-            : `* O cogumelo-lanterna #${idx + 1} pulsa com um brilho turquesa forte, revelando pedras e inscrições escondidas!`,
+            ? `* O cogumelo-lanterna #${idx + 1} diminui sua luz. A escuridão da caverna volta a se fechar por perto.`
+            : `* O cogumelo-lanterna #${idx + 1} acende com um halo turquesa forte, abrindo a visão dos corredores ao redor!`,
           voice: 'narrator',
           onCompleteAction: `wf_maze_flip_${idx}`,
         },
@@ -250,12 +297,24 @@ export function getWaterfallV34Dialogue(eventId: string, flags: StoryFlags): Dia
     }
 
     // =========================================================================
-    // 4. CÂMARA ESCONDIDA ATRÁS DA CACHOEIRA
+    // 4. CÂMARA ESCONDIDA ATRÁS DA CACHOEIRA (MECANISMO DE 3 RUNAS)
     // =========================================================================
+    case 'wf_secret_toggle_1':
+    case 'wf_secret_toggle_2':
+    case 'wf_secret_toggle_3': {
+      const n = Number(eventId.slice(-1));
+      return [
+        {
+          text: `* Você pressiona a Runa Antiga #${n}. Um eco grave vibra por trás da cortina d'água!`,
+          voice: 'narrator',
+          onCompleteAction: `wf_secret_flip_${n}`,
+        },
+      ];
+    }
     case 'wf_secret_pickup_tea':
       return [
         {
-          text: '* Sobre um altar seco atrás da queda d\'água repousa uma garrafa ainda morna de Chá do Eco! (Adicionado ao inventário.)',
+          text: '* Com o selo das três runas aberto, o altar seco revela uma garrafa ainda morna de Chá do Eco! (Adicionado ao inventário.)',
           voice: 'narrator',
           onCompleteAction: 'wf_secret_claim_tea',
         },
@@ -272,6 +331,11 @@ export function getWaterfallV34Dialogue(eventId: string, flags: StoryFlags): Dia
           speaker: 'Chara',
           portrait: 'chara_cold',
           voice: 'chara',
+        },
+        {
+          text: '* (Gerson costumava dizer que água parada esconde histórias que o vento já esqueceu.)',
+          voice: 'narrator',
+          onCompleteAction: 'wf_secret_mark_bonus',
         },
       ];
 
@@ -344,6 +408,64 @@ export function getWaterfallV34Dialogue(eventId: string, flags: StoryFlags): Dia
     // =========================================================================
     // 6. DESFILADEIRO DA PERSEGUIÇÃO (UNDYNE)
     // =========================================================================
+    case 'wf_chase_crystals_note':
+      return [
+        {
+          text: '* Os cristais refletem o brilho das lanças. Abrigue-se nos juncos laterais enquanto a rajada atravessa o corredor!',
+          voice: 'narrator',
+        },
+      ];
+    case 'wf_chase_plat_hint':
+      return [
+        {
+          text: '* Cuidado! As tábuas centrais tremem antes de ceder. Espere estabilizar, use a rota elevada ao norte ou procure o desvio sul!',
+          voice: 'narrator',
+        },
+      ];
+    case 'wf_chase_secret_pickup':
+      return [
+        {
+          text: '* Na plataforma isolada ao sul você encontra uma pedrinha brilhante presa no musgo! (+30G)',
+          voice: 'narrator',
+          onCompleteAction: 'wf_chase_claim_secret',
+        },
+      ];
+    case 'wf_chase_seg2_event':
+      return [
+        {
+          text: genocide
+            ? '* Lanças raspam as paredes de cristal! Passos firmes ecoam logo atrás.'
+            : '* Uma lança parte o cristal ao lado! "Você escapou do primeiro corredor — mas a queda d\'água tá logo à frente!"',
+          speaker: genocide ? undefined : 'Undyne',
+          portrait: genocide ? undefined : 'undyne_fierce',
+          voice: genocide ? 'narrator' : 'undyne',
+          onCompleteAction: 'wf_chase_seg2_complete',
+        },
+      ];
+    case 'wf_chase_seg3_event':
+      return [
+        {
+          text: genocide
+            ? '* Você cruza a última tábua instável enquanto a madeira range atrás de você.'
+            : '* As tábuas estalam sob suas botas! "NGAH! Como você corre rápido nessas plataformas?!"',
+          speaker: genocide ? undefined : 'Undyne',
+          portrait: genocide ? undefined : 'undyne_fierce',
+          voice: genocide ? 'narrator' : 'undyne',
+          onCompleteAction: 'wf_chase_seg3_complete',
+        },
+      ];
+    case 'wf_chase_seg4_event':
+      return [
+        {
+          text: genocide
+            ? '* A ponte inteira vibra sob o impacto da barragem. Ninguém vai se esconder agora.'
+            : '* Undyne bate a bota no final da ponte! "Quase lá em cima! Não para de correr agora!"',
+          speaker: genocide ? undefined : 'Undyne',
+          portrait: genocide ? undefined : 'undyne_fierce',
+          voice: genocide ? 'narrator' : 'undyne',
+          onCompleteAction: 'wf_chase_seg4_complete',
+        },
+      ];
     case 'wf_chase_hide_reeds':
       return [
         {
@@ -461,31 +583,39 @@ export function getWaterfallV34Dialogue(eventId: string, flags: StoryFlags): Dia
           voice: 'narrator',
         },
       ];
+    case 'wf_snail_inspect_pens':
+      return [
+        {
+          text: evacuated
+            ? '* Os cercados de caracóis estão vazios e cobertos de folhas úmidas.'
+            : '* Três caracóis bem alimentados descansam sob folhas de alface antes da próxima bateria: Tropeço, Relâmpago e Musgo!',
+          voice: 'narrator',
+        },
+      ];
     case 'wf_snail_farm_race': {
       if (evacuated) {
         return [{ text: '* Os cercados estão vazios. Um bilhete diz: "Evacuados pela Guarda."', voice: 'narrator' }];
       }
-      const prevWins = Number(flags.wfSnailRaceWins ?? 0);
       return [
         {
-          text: '* "Quer apostar numa corrida amistosa de caracóis? O de casco azul responde bem a quem incentiva com calma!"',
+          text: '* "Vai entrar na pista agora?! Você torce pro Relâmpago (casco azul) — aperte [Z] para incentivar com calma ou [↑] pra arriscar velocidade!"',
           speaker: 'Criador',
           voice: 'monster',
           choices: [
             {
-              label: 'Torcer com calma (incentivo suave)',
-              triggerAction: 'wf_snail_race_cheer',
-              reply: [{ text: resolveSnailRace('cheer', prevWins).message, voice: 'narrator' }],
+              label: 'Iniciar corrida ao vivo!',
+              triggerAction: 'wf_snail_start_live_race',
+              reply: [{ text: '* Todos nas marcas... preparaaaar...!', voice: 'narrator' }],
             },
             {
-              label: 'Manter ritmo constante',
-              triggerAction: 'wf_snail_race_steady',
-              reply: [{ text: resolveSnailRace('steady', prevWins).message, voice: 'narrator' }],
-            },
-            {
-              label: 'Gritar "VAI RÁPIDO!"',
-              triggerAction: 'wf_snail_race_sprint',
-              reply: [{ text: resolveSnailRace('sprint', prevWins).message, voice: 'narrator' }],
+              label: 'Ouvir regras rápidas',
+              reply: [
+                {
+                  text: '* "Incentivo suave ([Z]/Confirmar) dá um empurrão constante. Apertar rápido demais ([↑]/Acelerar) pode fazer o caracol se recolher na concha!"',
+                  speaker: 'Criador',
+                  voice: 'monster',
+                },
+              ],
             },
           ],
         },
@@ -601,10 +731,69 @@ export function getWaterfallV34Dialogue(eventId: string, flags: StoryFlags): Dia
           voice: 'undyne',
         },
         {
-          text: '* pra comemorar sem ninguém explodir nada... o que a gente vai fazer agora?',
+          text: '* Ei, lembra quando a gente corria atrás dos caracóis lá fora depois do treino? A Undyne sempre caía na vala primeiro!',
+          speaker: 'Zack',
+          portrait: 'zack_happy',
+          voice: 'zack',
+        },
+        {
+          text: '* E-EI! Era uma queda TÁTICA! ...Mas eu lembro do Blue rindo escondido atrás do cachecol.',
+          speaker: 'Undyne',
+          portrait: 'undyne_blush',
+          voice: 'undyne',
+        },
+        {
+          text: '* pra comemorar sem ninguém explodir nada... diz aí, frisk: o que você achou da nossa pequena equipe?',
           speaker: 'Blue Natsuki',
           portrait: 'blue_flustered',
           voice: 'blue',
+          choices: [
+            {
+              label: 'Vocês três formam uma família incrível',
+              reply: [
+                {
+                  text: '* ...ah. ei. não fala assim de repente que até a armadura da capitã brilha de vergonha.',
+                  speaker: 'Blue Natsuki',
+                  portrait: 'blue_smirk',
+                  voice: 'blue',
+                },
+                {
+                  text: '* N-não brilha nada! É só o reflexo da lanterna!',
+                  speaker: 'Undyne',
+                  portrait: 'undyne_blush',
+                  voice: 'undyne',
+                },
+              ],
+            },
+            {
+              label: 'Notei o jeito de vocês dois se olharem',
+              reply: [
+                {
+                  text: '* O QUÊ?! Que história é essa?! Blue, faz alguma coisa!!',
+                  speaker: 'Undyne',
+                  portrait: 'undyne_blush',
+                  voice: 'undyne',
+                },
+                {
+                  text: '* ...tô olhando pro teto. o teto tá ótimo hoje.',
+                  speaker: 'Blue Natsuki',
+                  portrait: 'blue_flustered',
+                  voice: 'blue',
+                },
+              ],
+            },
+            {
+              label: 'Quero ouvir mais histórias da Guarda!',
+              reply: [
+                {
+                  text: '* Agora você falou a minha língua!! Depois da comida eu mostro o Espaço da Guarda ali no corredor!',
+                  speaker: 'Zack',
+                  portrait: 'zack_proud',
+                  voice: 'zack',
+                },
+              ],
+            },
+          ],
         },
         {
           text: '* DESAFIO DE COZINHA DOS QUATRO!! Cada um escolhe um jeito — e a Frisk dá a ordem final!',
@@ -773,6 +962,21 @@ export function getWaterfallV34Dialogue(eventId: string, flags: StoryFlags): Dia
           speaker: 'Chara',
           portrait: 'chara_neutral',
           voice: 'chara',
+        },
+      ];
+    case 'wf_undyne_house_guard_corner':
+      return [
+        {
+          text: '* [Espaço da Guarda Real] Um suporte de lanças brilhantes, capas dobradas e um manual de patrulha com anotações de Zack e comentários preguiçosos de Blue nas margens.',
+          voice: 'narrator',
+          onCompleteAction: 'wf_uh_mark_guard_corner',
+        },
+      ];
+    case 'wf_undyne_house_guard_log':
+      return [
+        {
+          text: '* Quadro de escalas: "TERÇA — Treino de Snowdin. QUARTA — Revisão da Ponte. QUINTA — Jantar em Blook Acres (OBRIGATÓRIO)."',
+          voice: 'narrator',
         },
       ];
 
