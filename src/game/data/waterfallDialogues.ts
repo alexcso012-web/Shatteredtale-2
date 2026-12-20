@@ -381,7 +381,9 @@ export function getWaterfallEventDialogue(eventId: string, flags: StoryFlags): D
     case 'inspect_wf_cascade':
       return [
         {
-          text: '* Água luminosa despenca do teto da caverna, tingindo a névoa de ciano.',
+          text: flags.wfSecretChamberFound
+            ? '* A cortina d\'água se abriu levemente, revelando um vão estreito de pedra seca.'
+            : '* Água luminosa despenca do teto da caverna. O eco aqui soa oco... como se a queda d\'água fosse apenas uma cortina.',
           voice: 'narrator',
         },
       ];
@@ -2093,9 +2095,29 @@ export function getWaterfallEventDialogue(eventId: string, flags: StoryFlags): D
           },
         ];
       }
+      if (flags.wfShyrenOutcome === 'fled') {
+        return [
+          {
+            text: '* oh... a shyren passou por aqui bem nervosa... disse que queria cantar, mas saiu correndo cedo demais...',
+            speaker: 'Napstablook',
+            portrait: 'napstablook',
+            voice: 'napstablook',
+          },
+          {
+            text: flags.wfBlookTapeLinked
+              ? '* se quiser tentar de novo no palco do eco... leva aquela batida calma na cabeça...'
+              : '* talvez da próxima vez, se for devagar com o ritmo, ela fique até o fim...',
+            speaker: 'Napstablook',
+            portrait: 'napstablook',
+            voice: 'napstablook',
+          },
+        ];
+      }
       return [
         {
-          text: '* oh... você veio mesmo me visitar... desculpa a bagunça...',
+          text: flags.wfBlookTapeLinked
+            ? '* oh... você achou a fita na minha caixa de correio... eu fiz aquela batida pra ajudar a shyren a não ter vergonha...'
+            : '* oh... você veio mesmo me visitar... desculpa a bagunça...',
           speaker: 'Napstablook',
           portrait: 'napstablook',
           voice: 'napstablook',

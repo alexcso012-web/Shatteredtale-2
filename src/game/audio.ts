@@ -1213,6 +1213,46 @@ class SoundEngine {
       }
     }, p.tempoMs);
   }
+
+  public playShyrenChord(
+    confidence: number,
+    tension: number,
+    beatStep: number,
+    actId: string
+  ): void {
+    const ctx = this.ensureContext();
+    if (!ctx || this.muted) return;
+    const baseRoots = [261.63, 293.66, 329.63, 392.0];
+    const root = baseRoots[Math.abs(beatStep) % baseRoots.length];
+    const isTense = tension > 60 || actId === 'check';
+    const notes =
+      actId === 'sing' || confidence >= 65
+        ? [root, root * 1.25, root * 1.5, root * 2]
+        : actId === 'rhythm'
+        ? [root * 0.5, root, root * 1.5]
+        : isTense
+        ? [root, root * 1.189, root * 1.498]
+        : [root, root * 1.25, root * 1.5];
+    const now = ctx.currentTime;
+    const vol = 0.045 * this.sfxVolume;
+    notes.forEach((freq, i) => {
+      try {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = i === 0 ? 'triangle' : 'sine';
+        osc.frequency.setValueAtTime(freq, now + i * 0.055);
+        gain.gain.setValueAtTime(0.0001, now + i * 0.055);
+        gain.gain.exponentialRampToValueAtTime(Math.max(0.0005, vol), now + i * 0.055 + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.055 + 0.42);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + i * 0.055);
+        osc.stop(now + i * 0.055 + 0.45);
+      } catch {
+        // Ignore transient oscillator failures
+      }
+    });
+  }
 }
 
 export const audio = new SoundEngine();

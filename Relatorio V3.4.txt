@@ -1,358 +1,150 @@
-================================================================================
+========================================================================
 SHATTEREDTALE V3.4 — RELATÓRIO DA CORREÇÃO OBRIGATÓRIA DE WATERFALL
-================================================================================
+========================================================================
+Arquivo principal: Shatteredtale V3.4.html
+Pacote entregue:   Shatteredtale V3.4.zip
 
-Data de emissão: 2026-12-20
-Escopo: Implementação integral e verificação dos 7 conteúdos obrigatórios de
-        Waterfall que estavam ausentes ou incompletos.
-Total de salas no jogo: 126 (28 salas com prefixo waterfall_*)
-Artefato standalone: Shatteredtale V3.4.html (1.482.301 bytes)
-Pacote fonte + build: Shatteredtale V3.4.zip
+AVISO: Este relatório NÃO contém spoilers de soluções de puzzles,
+combinações ou instruções para revelar áreas secretas.
 
---------------------------------------------------------------------------------
-1. RESUMO DA AUDITORIA E METODOLOGIA DE VERIFICAÇÃO
---------------------------------------------------------------------------------
-Esta entrega separa rigorosamente quatro níveis de evidência:
+------------------------------------------------------------------------
+1. RESUMO DAS CORREÇÕES EXECUTADAS
+------------------------------------------------------------------------
+1.1 Acesso a Blook Acres e Fazenda de Caracóis
+- Corrigida a parede sólida que bloqueava a passagem leste entre a
+  Margem dos Destroços (waterfall_garbage_shore) e Blook Acres
+  (waterfall_blook_acres).
+- Estendida a passarela de madeira diretamente até a saída leste e
+  adicionadas sinalizações ambientais discretas (placa direcional e
+  marcadores luminosos de caminho).
+- Confirmadas placas direcionais em Blook Acres para a casa de
+  Napstablook, a Fazenda de Caracóis e a residência de Undyne.
+- Preservadas a fazenda, cercados, caracóis animados, cuidador, corrida
+  em tempo real com controles, resultado, repetição e evacuação na rota
+  Genocida.
 
-(a) INSPEÇÃO ESTÁTICA
-    - Revisão direta de mapas, portas bidirecionais, colisões, spawns, flags de
-      salvamento, regras de batalha, diálogos e rotas em src/game/.
-    - Verificação por SHA-256 de que os 6 arquivos protegidos permaneceram
-      inalterados byte a byte (seção 4).
-    - Checagem de tipos com `tsc --noEmit` (lint_applet): 0 erros.
-    - Compilação do app (`compile_applet`): sucesso.
-    - Geração do standalone (`node build-standalone.mjs` -> `Shatteredtale V3.4.html`).
+1.2 Casa de Undyne em 5 Cômodos Separados e Primeira Visita
+- A residência de Undyne em Blook Acres foi reestruturada em 5 salas
+  distintas e conectadas bidirecionalmente:
+  * Sala de Estar (waterfall_undyne_house)
+  * Cozinha (waterfall_undyne_kitchen)
+  * Sala de Jantar (waterfall_undyne_dining)
+  * Quarto de Undyne (waterfall_undyne_bedroom — protegido por permissão
+    contextual concedida durante a visita)
+  * Área de Treinamento (waterfall_undyne_training)
+- Visual interno ajustado para usar paredes de pedra de Waterfall e
+  pisos amadeirados/pedra limpos (sem bordas nevadas ou piso poluído).
+- Implementada a sequência completa de convite e caminhada com Zack e
+  Blue, chegada animada na sala, conversa tranquila de amizade entre
+  Blue e Undyne (mantendo personalidades e sem romance forçado),
+  encerramento com 4 escolhas finais de Frisk e revisitas reativas que
+  não duplicam bônus de vínculo.
+- Regras de rota respeitadas:
+  * Pacifista: acesso completo após amizade com Undyne.
+  * Neutra: acesso condicionado estritamente a vínculo estabelecido
+    (não concedido automaticamente).
+  * Genocida: nunca desbloqueia nem dispara a visita.
 
-(b) TESTES AUTOMATIZADOS (`npx tsx --test src/game/*.test.ts src/game/maps/*.test.ts`)
-    - Resultado final: 141 testes executados, 141 aprovados, 0 falhas.
-    - Inclui a suíte dedicada `src/game/waterfallV34.test.ts` (Testes A–G),
-      além das validações de integridade de mapas, combate, justiça da batalha
-      de Blue, batalha de Zack V3.3 e roundtrip de salvamento.
+1.3 Três Minigames Reais na Casa de Undyne
+- Desafio de Precisão (Área de Treinamento): 3 tentativas, barra móvel
+  com zonas de pontuação, temporizador, placar e reações por faixa.
+- Desastre Culinário (Cozinha): 3 etapas (escolha de ingredientes,
+  mistura no ritmo e controle de calor com intervenção de Blue em caso
+  de superaquecimento) e reações por faixa.
+- Treinamento em Equipe (Área de Treinamento): convite opcional para
+  Blue e 2 etapas reais (esquiva de lanças simuladas com participação
+  visual da equipe e acerto de alvos dentro do tempo).
+- Nenhum minigame bloqueia a progressão; resultados são persistidos em
+  flags de salvamento.
 
-(c) EXECUÇÃO EM NAVEGADOR HEADLESS (`playwright-cli` + Chromium)
-    - Como o preview de desenvolvimento em `localhost:3000` opera com HMR
-      desabilitado e manteve cache de código anterior, a versão final foi
-      servida diretamente a partir de `Shatteredtale V3.4.html` em servidor HTTP
-      local efêmero (`127.0.0.1:4173`).
-    - Telas verificadas visualmente via captura de tela com SaveData válido:
-      * Tela de título (`v34-title.png`)
-      * Labirinto dos Cogumelos Luminosos (`v34-final-maze.png`)
-      * Travessia Navegável pelo Rio (`v34-final-river.png`)
-      * Perseguição Expandida da Undyne — segmento de cristais (`v34-final-chase.png`)
-      * Casa da Undyne em Waterfall (`v34-final-undyne.png`)
-    - Erros de JavaScript em runtime no carregamento final standalone: 0 exceções.
-    - Avisos esperados no console: 404 para arquivos externos opcionais de áudio
-      (`/audio/*.ogg` e `/audio/*.mp3`), ausentes no pacote; o fallback por
-      sintetizador Web Audio continua operando.
+1.4 Câmara Atrás da Cachoeira (Segredo Verdadeiro)
+- Removida a porta sempre aberta que expunha diretamente a câmara
+  secreta na entrada de Waterfall (waterfall_entry).
+- A passagem agora permanece oculta atrás da cortina d'água até que o
+  jogador a descubra por exploração atenta.
+- Preservados o mecanismo de 3 runas, inscrição, área bônus, item
+  Chá do Eco, Tutu Velho na Margem dos Destroços e retorno seguro.
 
-(d) PLAYTEST MANUAL COMPLETO PONTA A PONTA
-    - NÃO EXECUTADO nesta sessão (não foi feita uma campanha humana contínua do
-      início das Ruínas até o final de Waterfall nem o teste manual de todas as
-      ramificações de rota e diálogos dentro do navegador).
+1.5 Encontro Especial de Shyren e Consequências
+- Mantidos todos os 6 ACTs (listen, compliment, sing, rhythm, encourage,
+  talk_music) e padrões musicais reativos.
+- Adicionados acordes Web Audio reativos ao progresso musical, notas
+  flutuantes, barra de confiança e aparição visual de Napstablook
+  quando acompanha o dueto.
+- Conectada a fita na caixa de correio de Blook Acres aos diálogos de
+  Napstablook e Shyren.
+- Fuga em rota não genocida agora permite tentar novamente sem registrar
+  amizade falsa; eliminação silencia o palco e altera permanentemente
+  os diálogos de Napstablook.
 
---------------------------------------------------------------------------------
-2. OS 7 CONTEÚDOS CORRIGIDOS EM WATERFALL
---------------------------------------------------------------------------------
+1.6 Sistemas Preservados
+- Mantidos intactos a perseguição em 5 segmentos da Undyne, o Labirinto
+  dos Cogumelos Luminosos (30x20), a travessia navegável de barco pelo
+  rio e a lógica principal da corrida de caracóis.
 
---------------------------------------------------------------------------------
-2.1. PERSEGUIÇÃO EXPANDIDA DA UNDYNE
---------------------------------------------------------------------------------
-- Salas envolvidas:
-  * `waterfall_crystal_puzzle` (conexão leste integrada)
-  * `waterfall_chase_crystals` (28x16 — corredor de cristais)
-  * `waterfall_chase_platforms` (28x16 — plataformas instáveis)
-  * `waterfall_chase_bridge` (30x16 — ponte sob ataque)
-  * `waterfall_chase_ravine` (28x16 — desfiladeiro final)
-  * Música mapeada para `undyne_chase` no `musicManifest.ts`.
-- Mecânicas implementadas:
-  * Cadeia física de 5 segmentos jogáveis conectados por portas reais com spawns
-    seguros.
-  * Zonas dinâmicas de lanças telegrafadas (aviso visual antes do impacto e
-    dano ao jogador com invulnerabilidade temporária e som de dano).
-  * Áreas de junco alto que concedem proteção contra as lanças enquanto o
-    jogador permanece escondido.
-  * Plataformas instáveis pulsantes com transição de estado (estável, alerta,
-    queda/vazio), exigindo leitura de tempo para atravessar.
-  * Diferenciação de tom e reações conforme a rota (Pacifista, Neutra e
-    Genocida), incluindo falas contextuais de Chara nas 3 novas salas.
-- Eventos e diálogos:
-  * Gatilhos de conclusão de cada segmento intermediário e de conteúdo extra
-    opcional ao longo da perseguição (sem spoilers de localização).
-- Variáveis / flags de persistência:
-  * `wfChaseSeg2Done`, `wfChaseSeg3Done`, `wfChaseSeg4Done`,
-    `wfChaseSecretFound`.
-- Como acessar (sem spoilers):
-  * Avançar normalmente pela sequência de salas de Waterfall após a área do
-    puzzle de cristais.
-- Testes executados:
-  * Automatizado: `Test A` em `waterfallV34.test.ts` (conectividade dos
-    segmentos, hazards dinâmicos e spawns caminháveis).
-  * Navegador headless: segmento `waterfall_chase_crystals` renderizado e
-    inspecionado (`v34-final-chase.png`), exibindo corredor, juncos, feixe de
-    lança ativo e zona de aviso.
-- Limitações / pendências honestas:
-  * Os segmentos `platforms`, `bridge` e `ravine` foram validados por código e
-    testes automatizados, mas não foram percorridos quadro a quadro em sessão
-    manual completa.
+------------------------------------------------------------------------
+2. VERIFICAÇÕES REALIZADAS (SEPARAÇÃO HONESTA POR CATEGORIA)
+------------------------------------------------------------------------
+[A] Inspeção Estática & Compilação
+- `compile_applet` (Vite build): SUCESSO.
+- `lint_applet` (`tsc --noEmit`): SUCESSO (0 erros).
+- Standalone `Shatteredtale V3.4.html`: gerado via `build-standalone.mjs`
+  (aprox. 1,5 MB).
+- Integridade SHA-256 verificada em disco para os 8 arquivos protegidos
+  (todos idênticos ao baseline).
 
---------------------------------------------------------------------------------
-2.2. CASA DA UNDYNE EM WATERFALL
---------------------------------------------------------------------------------
-- Salas envolvidas:
-  * `waterfall_undyne_house` (30x20, situada fisicamente em `waterfall_blook_acres`,
-    ao lado da casa de Napstablook e da fazenda de caracóis).
-  * Snowdin permanece apenas com o posto de treinamento da Guarda Real.
-- Mecânicas implementadas:
-  * Acesso estritamente condicionado à amizade Pacifista ou vínculo Neutro
-    válido; bloqueado na rota Genocida.
-  * Interior expandido em 6 zonas físicas: Sala de Estar, Cozinha, Área de
-    Jantar, Corredor de Transição, Quarto de Undyne e Espaço da Guarda Real.
-  * Presença e escolta de Blue e Zack na primeira visita, com escolhas de
-    diálogo para Frisk.
-  * Desafio culinário, memórias de infância, bônus de vínculo sem duplicação e
-    diálogos diferenciados em revisitas.
-- Eventos e diálogos:
-  * Eventos de exploração por cômodo, incluindo interação do Espaço da Guarda
-    Real (`wf_undyne_house_guard_corner`, `wf_undyne_house_guard_log`).
-- Variáveis / flags de persistência:
-  * `wfUndyneHouseGuardCornerSeen` (somada às flags existentes de visita/vínculo
-    da casa de Undyne).
-- Como acessar (sem spoilers):
-  * Em rotas elegíveis, visitar Blook Acres a partir da área da costa do lixo
-    em Waterfall e aproximar-se da residência de Undyne.
-- Testes executados:
-  * Automatizado: `Test B` em `waterfallV34.test.ts` (realocação para Blook
-    Acres, 6 zonas, bloqueio por rota e primeira visita com Blue/Zack).
-  * Navegador headless: renderização do interior completo verificada em
-    `v34-final-undyne.png`, com Undyne, Blue, Zack e Frisk visíveis.
-- Limitações / pendências honestas:
-  * Observação visual: o tile de parede reaproveitado da base existente
-    (`tile 19`) apresenta borda superior esbranquiçada semelhante à neve;
-    funcional e legível, mas pode ser trocado por variante rochosa de Waterfall
-    em polimento futuro.
-  * A sequência culinária completa e todas as variantes de revisita não foram
-    jogadas manualmente do início ao fim nesta sessão.
+[B] Testes Automatizados (`npx tsx --test`)
+- Total: 141 testes | 141 aprovados | 0 falhas.
+- Cobertura V3.4 atualizada para:
+  * Navegabilidade real por BFS na Margem dos Destroços até a porta de
+    Blook Acres e presença das sinalizações.
+  * 5 salas separadas e bidirecionais da casa de Undyne + trava do quarto
+    + bloqueio em Neutro sem vínculo e em Genocida.
+  * Máquinas de estado puras dos 3 minigames (Precisão, Cozinha e
+    Treinamento em Equipe).
+  * Ausência de porta aberta direta para a câmara secreta em
+    waterfall_entry e retorno caminhável.
+  * Fluxo de Shyren (6 ACTs, retry após fuga não genocida, vínculo com
+    a fita em Blook Acres e reações persistentes de Napstablook).
+  * Contagem total de salas atualizada para 130 (128 no subconjunto sem
+    salas de sistema do teste de refinamento).
 
---------------------------------------------------------------------------------
-2.3. CÂMARA ESCONDIDA ATRÁS DA CACHOEIRA
---------------------------------------------------------------------------------
-- Salas envolvidas:
-  * `waterfall_entry` (pista visual animada na cortina de água).
-  * `waterfall_secret_chamber` (22x15 — santuário de pedra distinto).
-- Mecânicas implementadas:
-  * Pista visual animada na queda d'água em `waterfall_entry`.
-  * Mecanismo antigo com 3 interruptores/runas (`wf_secret_flip_1/2/3`) que
-    protege a recompensa principal da câmara (`echo_tea`).
-  * Conteúdo bônus opcional ligado à investigação do ambiente (`wf_secret_mark_bonus`).
-  * Preservação do item `old_tutu` em `waterfall_garbage_shore`.
-  * Saída com retorno seguro para `(120, 112)` na sala de entrada.
-- Eventos e diálogos:
-  * Inscrição antiga, ativação das runas, desbloqueio da recompensa e reações
-    contextuais opcionais.
-- Variáveis / flags de persistência:
-  * `wfSecretSwitch1`, `wfSecretSwitch2`, `wfSecretSwitch3`,
-    `wfSecretPuzzleSolved`, `wfSecretBonusFound`.
-- Como acessar (sem spoilers):
-  * Observar atentamente a queda d'água logo na entrada de Waterfall. (Solução
-    do mecanismo e localização do bônus omitidas propositalmente.)
-- Testes executados:
-  * Automatizado: `Test C` em `waterfallV34.test.ts` (mecanismo das 3 runas,
-    preservação de `old_tutu` e segurança do retorno).
-- Limitações / pendências honestas:
-  * Verificada via inspeção estática e teste automatizado; não houve captura de
-    tela dedicada à câmara interna nesta rodada.
+[C] Verificação em Navegador Headless (`playwright-cli` / Chromium)
+- Servido `Shatteredtale V3.4.html` localmente em 127.0.0.1:4173.
+- Screenshots inspecionados visualmente:
+  * Waterfall — Margem dos Destroços (passarela e sinalizações visíveis)
+  * Waterfall — Blook Acres (placas, Blue e Zack, lanterna e caminhos)
+  * Waterfall — Fazenda de Caracóis (pistas e caracóis animados)
+  * Casa de Undyne — Sala de Estar (sem bordas nevadas, NPCs visíveis)
+  * Casa de Undyne — Cozinha (sem bordas nevadas, fogão/panela/bancada)
+  * Casa de Undyne — Área de Treinamento (tatame limpo e alvos)
+  * Waterfall — Entrada das Cavernas (cortina d'água com pista discreta)
+- Transições reais por teclado verificadas ao vivo:
+  * Margem dos Destroços -> ArrowRight -> Blook Acres: OK.
+  * Entrada das Cavernas -> ArrowUp na cortina d'água -> Câmara Atrás
+    da Cachoeira: OK.
+  * Abertura e carregamento das 5 salas distintas da Casa de Undyne: OK.
+- Erros de JavaScript em execução: 0.
+- Observação esperada no console: 4 erros 404 para arquivos externos
+  opcionais de áudio (.ogg/.mp3), pois o jogo utiliza fallback nativo
+  via Web Audio synth quando os arquivos não estão hospedados.
 
---------------------------------------------------------------------------------
-2.4. LABIRINTO DOS COGUMELOS LUMINOSOS
---------------------------------------------------------------------------------
-- Salas envolvidas:
-  * `waterfall_mushroom_maze` (30x20 — reconstruído como labirinto real).
-  * Conexões atualizadas com `waterfall_caverns` (spawn `(28, 176)`) e
-    `waterfall_temmie_village` (spawn `(376, 36)`).
-- Mecânicas implementadas:
-  * Geometria de labirinto real em grade 30x20 com paredes sólidas e corredores
-    caminháveis (não é corredor reto).
-  * Métricas estruturais verificadas por BFS (`analyzeMazeGraph()`):
-    - Células alcançáveis: 196
-    - Saída alcançável: sim
-    - Alcova secreta alcançável: sim
-    - Entrada e saída desalinhadas: sim
-    - Linha reta livre entre entrada e saída: não
-    - Bifurcações: 30
-    - Becos sem saída: 3
-    - Caminhos distintos registrados: 3
-  * Cogumelos interativos (alternáveis) e pulsantes posicionados em tiles
-    caminháveis (incluindo correção do cogumelo #1 para coordenada válida).
-  * Máscara real de escuridão bioluminescente renderizada em canvas com
-    recortes radiais de luz ao redor de Frisk e dos cogumelos ativos/pulsantes,
-    com proteção `Number.isFinite` para evitar falhas de gradiente.
-- Eventos e diálogos:
-  * Reivindicação de achado opcional no interior do labirinto (`wf_maze_claim_secret`).
-- Variáveis / flags de persistência:
-  * `wfMazeSecretFound` (somada ao estado dos cogumelos iluminados).
-- Como acessar (sem spoilers):
-  * Seguir pelas cavernas de Waterfall em direção à passagem que leva à Vila
-    Temmie. (Rotas e localização da alcova secreta omitidas.)
-- Testes executados:
-  * Automatizado: `Test D` em `waterfallV34.test.ts` (topologia BFS,
-    desalinhamento entrada/saída e cogumelos caminháveis) e validação de
-    spawns em `ruinsMaps.test.ts`.
-  * Navegador headless: `v34-final-maze.png` confirmou visualmente o
-    labirinto de múltiplos corredores e o recorte bioluminescente em funcionamento,
-    com 0 exceções JS.
-- Limitações / pendências honestas:
-  * Travessia manual completa da entrada até a saída e até a Vila Temmie não
-    foi executada nesta sessão.
+[D] Playtest Manual Completo (NÃO executado neste ambiente)
+- Uma campanha manual contínua do início ao fim jogada por um humano,
+  incluindo audição subjetiva dos acordes Web Audio e execução manual
+  das três rotas completas (Pacifista, Neutra e Genocida) do primeiro
+  ao último minigame e diálogo, NÃO foi realizada por este ambiente
+  automatizado. Recomenda-se playtest humano final antes de distribuição
+  pública.
 
---------------------------------------------------------------------------------
-2.5. TRAVESSIA NAVEGÁVEL PELO RIO
---------------------------------------------------------------------------------
-- Salas envolvidas:
-  * `waterfall_river_crossing` (30x20 — reconstruída com cais sul, corredeiras,
-    pedras, troncos e pontos de interesse).
-  * Spawn vindo de `waterfall_bridge_seeds` ajustado para `(232, 274)` (livre
-    do NPC barqueiro) e desembarque seguro no cais em `(204, 252)`.
-- Mecânicas implementadas:
-  * Substituição do antigo menu de 3 escolhas por navegação jogável real de
-    barco (`wfBoat` no `engine.ts`).
-  * Embarque e desembarque no cais sul, renderizando Frisk dentro do barco de
-    madeira.
-  * Controle pelas setas, WASD ou D-pad touch.
-  * Vetores de correnteza reais (mais intensos nas corredeiras centrais).
-  * Colisão sólida com pedras e troncos, incluindo rebote físico.
-  * 3 pontos de interesse (POIs) descobertos por navegação física (sem spoilers
-    do que cada ponto contém; inclui recompensa única).
-  * Rejogável sem repetir a introdução após a primeira travessia.
-- Eventos e diálogos:
-  * Diálogo de embarque (`wf_river_board_boat`), reações únicas para cada um dos
-    3 POIs e variação para visitas repetidas.
-- Variáveis / flags de persistência:
-  * `wfRiverIntroSeen`, `wfRiverPoiIslet`, `wfRiverPoiEcho`, `wfRiverPoiCove`.
-- Como acessar (sem spoilers):
-  * A partir da área de `waterfall_bridge_seeds`, seguir para a travessia do
-    rio e falar com o barqueiro no cais.
-- Testes executados:
-  * Automatizado: `Test E` em `waterfallV34.test.ts` (correntezas, colisões
-    sólidas, 3 POIs e desembarque seguro).
-  * Navegador headless: `v34-final-river.png` confirmou o rio amplo, linhas de
-    correnteza animadas, obstáculos, marcadores de POI, cais sul, barqueiro e
-    Frisk posicionada corretamente.
-- Limitações / pendências honestas:
-  * A pilotagem prolongada até todos os 3 POIs e o ciclo completo de
-    embarque/desembarque em tempo real não foram feitos manualmente no teclado.
-
---------------------------------------------------------------------------------
-2.6. ENCONTRO ESPECIAL DE SHYREN
---------------------------------------------------------------------------------
-- Salas envolvidas:
-  * `waterfall_shyren_stage` (sala acústica dedicada).
-  * Reações persistentes em `waterfall_napsta_house`.
-- Mecânicas implementadas:
-  * Presença de `check` e de todos os 6 ACTs obrigatórios em `ENEMIES.shyren`:
-    `listen`, `compliment`, `sing`, `rhythm`, `encourage`, `talk_music`.
-  * Cada ACT altera confiança, tensão, intensidade e respostas de batalha.
-  * Padrões musicais sincronizados em `waterfallPatterns('shyren', ...)` que
-    reagem à confiança, tensão e compasso.
-  * Desfechos distintos persistidos: `harmonized`, `spared`, `fled` e `killed`
-    (incluindo evolução `spared` -> `harmonized` com participação de Napstablook
-    ao cantar com confiança suficiente).
-  * Filtragem do pool de encontros aleatórios conforme o estado do encontro.
-- Eventos e diálogos:
-  * Falas de Napstablook em `waterfall_napsta_house` reagem de modo persistente
-    ao desfecho de Shyren (`killed`, `harmonized`, `spared`).
-  * Marcação de atenção de Mettaton para consequências futuras.
-- Variáveis / flags de persistência:
-  * `wfShyrenOutcome`, `wfShyrenNapstaReacted`, `wfShyrenMettatonNoted`.
-- Como acessar (sem spoilers):
-  * Explorar a sala acústica dedicada a Shyren em Waterfall.
-- Testes executados:
-  * Automatizado: `Test F` em `waterfallV34.test.ts` (todos os 6 ACTs, padrões
-    reativos, desfecho `harmonized` e consequências em Napstablook/Mettaton).
-- Limitações / pendências honestas:
-  * Testado integralmente por unidade/integração em Node; a batalha completa
-    não foi jogada manualmente no navegador nesta rodada.
-
---------------------------------------------------------------------------------
-2.7. BLOOK ACRES E FAZENDA DE CARACÓIS
---------------------------------------------------------------------------------
-- Salas envolvidas:
-  * `waterfall_blook_acres` (26x18 — bairro conectando `waterfall_garbage_shore`,
-    `waterfall_napsta_house`, `waterfall_undyne_house` e `waterfall_snail_farm`).
-  * `waterfall_snail_farm` (24x16 — cercados visíveis e caracóis animados).
-- Mecânicas implementadas:
-  * Ambiente habitado com cercados e caracóis animados se deslocando na fazenda.
-  * Minigame visual ao vivo de Corrida de Caracóis renderizado em canvas:
-    - Contagem regressiva inicial.
-    - Entrada em tempo real (`[Z]` incentivo suave / `[↑]` impulso arriscado).
-    - Mecânica de retração na concha em excesso de pressão.
-    - Faixa de vencedor, melhor tempo salvo, prêmio único não duplicável
-      (`snail_pie_bit`) e recompensa em ouro repetível.
-  * Evacuação coerente na rota Genocida.
-- Eventos e diálogos:
-  * Abertura da corrida ao vivo (`wf_snail_start_live_race`), inspeção dos
-    cercados e integração com a vizinhança de Blook Acres.
-- Variáveis / flags de persistência:
-  * `wfSnailRaceBestTime` (somada às flags existentes de corrida/prêmio da
-    fazenda).
-- Como acessar (sem spoilers):
-  * A partir de `waterfall_garbage_shore`, seguir para Blook Acres e entrar na
-    Fazenda de Caracóis.
-- Testes executados:
-  * Automatizado: `Test G` em `waterfallV34.test.ts` (conectividade de Blook
-    Acres entre todas as casas e execução completa do estado da corrida ao vivo).
-- Limitações / pendências honestas:
-  * O minigame visual não recebeu uma captura de tela dedicada em andamento no
-    navegador headless nem jogatina manual completa nesta sessão.
-
---------------------------------------------------------------------------------
-3. ARQUIVOS PRINCIPAIS MODIFICADOS
---------------------------------------------------------------------------------
-- `src/game/types.ts`
-- `src/game/constants.ts`
-- `src/game/musicManifest.ts`
-- `src/game/charaReactions.ts`
-- `src/game/data/enemies.ts`
-- `src/game/waterfallRules.ts`
-- `src/game/waterfallV34.ts`
-- `src/game/maps/waterfallV34Maps.ts`
-- `src/game/maps/waterfallMaps.ts`
-- `src/game/data/waterfallDialogues.ts`
-- `src/game/data/waterfallV34Dialogues.ts`
-- `src/game/engine.ts`
-- `src/game/maps/ruinsMaps.test.ts` (contagem total de salas atualizada: 123 -> 126)
-- `src/game/refinementFixes.test.ts` (contagem atualizada: 121 -> 124)
-- `src/game/waterfallV34.test.ts` (Testes A–G)
-
---------------------------------------------------------------------------------
-4. INTEGRIDADE DOS ARQUIVOS PROTEGIDOS (SHA-256 CONFIRMADOS)
---------------------------------------------------------------------------------
-Todos os arquivos protegidos permanecem idênticos ao estado de referência:
-
-- `src/game/blueBattle.ts`
-  81b6450f1eae66f98dd7cdf493eb6c750cb04fe0827d1a1cb750523ea0b45708
-- `src/game/blueFairness.test.ts`
-  8c175e3d2fe34954fac9b400d1c537c17f4601e385605792eae5e0d795829e10
-- `src/game/data/newHomeDialogues.ts`
-  5414ca0caf7646c32419832b3e517881db808926e341f14f0e47509660ab270c
-- `src/game/arsenal.ts`
-  b7b9e78c5f99767b080ebea3c6978f4cc845887f1168418675012eeb75322811
-- `src/game/difficulty.ts`
-  73a1341b8f97c88bb9b36523096569bd5d7a3646c1182bfa98c40522cfaf2376
-- `src/game/zackBattleV33.ts`
-  a0ed2199df5a4f315ed51a1337c54f694230cd80265800325915953fda855a89
-
---------------------------------------------------------------------------------
-5. PENDÊNCIAS E OBSERVAÇÕES AMBIENTAIS CONHECIDAS
---------------------------------------------------------------------------------
-1. Áudios externos opcionais (`/audio/*.ogg` e `/audio/*.mp3`) não estão
-   incluídos no bundle; requisições retornam 404 inofensivos no console do
-   navegador, com fallback automático para o sintetizador Web Audio.
-2. O servidor de preview `localhost:3000` (com HMR desabilitado no ambiente)
-   precisa de reinicialização do container para servir o build mais recente; o
-   arquivo standalone `Shatteredtale V3.4.html` já contém todas as correções.
-3. O tile visual de parede da Casa da Undyne em Waterfall reaproveita um tile
-   existente com borda superior clara (`tile 19`).
-4. Um playtest manual contínuo (das Ruínas ao fim de Waterfall, testando todas
-   as rotas, a corrida de caracóis ao vivo, a travessia completa do barco e o
-   encontro de Shyren em tempo real) ainda não foi realizado.
-================================================================================
+------------------------------------------------------------------------
+3. ARQUIVOS PROTEGIDOS (SHA-256 VERIFICADO)
+------------------------------------------------------------------------
+src/game/blueBattle.ts          81b6450f1eae66f98dd7cdf493eb6c750cb04fe0827d1a1cb750523ea0b45708
+src/game/blueFairness.test.ts   8c175e3d2fe34954fac9b400d1c537c17f4601e385605792eae5e0d795829e10
+src/game/data/newHomeDialogues.ts 5414ca0caf7646c32419832b3e517881db808926e341f14f0e47509660ab270c
+src/game/arsenal.ts             b7b9e78c5f99767b080ebea3c6978f4cc845887f1168418675012eeb75322811
+src/game/difficulty.ts          73a1341b8f97c88bb9b36523096569bd5d7a3646c1182bfa98c40522cfaf2376
+src/game/zackBattleV33.ts       a0ed2199df5a4f315ed51a1337c54f694230cd80265800325915953fda855a89
+Blue Last Breath.html           d993daed4348114dcd76940dcec4f6a5e1c849783650a28801c7582dcfeee50d
+metadata.json                   a9971475e563d9372873a6212312f1c94efabf48c8b1cc4f1f9014839c29b46d

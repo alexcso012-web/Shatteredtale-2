@@ -48,7 +48,11 @@ export type WaterfallV34RoomId =
   | 'waterfall_chase_ravine'
   | 'waterfall_blook_acres'
   | 'waterfall_snail_farm'
-  | 'waterfall_undyne_house';
+  | 'waterfall_undyne_house'
+  | 'waterfall_undyne_kitchen'
+  | 'waterfall_undyne_dining'
+  | 'waterfall_undyne_bedroom'
+  | 'waterfall_undyne_training';
 
 export function buildWaterfallV34Rooms(flags: StoryFlags): Record<WaterfallV34RoomId, RoomDef> {
   const tone = getStoryRouteTone(flags);
@@ -153,23 +157,37 @@ export function buildWaterfallV34Rooms(flags: StoryFlags): Record<WaterfallV34Ro
   paintRect(snailGrid, 15, 12, 7, 2, 23); // Cercado molhado direito
   paintRect(snailGrid, 9, 12, 6, 2, 25); // Passarela entre cercados
 
-  // 11. waterfall_undyne_house (30x20) — Casa de Undyne (6 ZONAS INTERNAS!)
-  //   1. Sala de estar (centro-sul)
-  //   2. Cozinha (norte-oeste)
-  //   3. Área de jantar (norte-centro)
-  //   4. Corredor de transição (centro-leste)
-  //   5. Quarto de Undyne (leste-sul)
-  //   6. Espaço da Guarda Real (leste-norte)
-  const undyneGrid = makeGrid(30, 20, 20, 19);
-  paintRect(undyneGrid, 13, 18, 4, 2, 20); // Saída sul para Blook Acres
-  paintRect(undyneGrid, 3, 9, 13, 7, 10); // Tapete carmesim da Sala de Estar
-  paintRect(undyneGrid, 2, 1, 10, 5, 25); // Piso da Cozinha
-  paintRect(undyneGrid, 12, 1, 6, 5, 20); // Área de Jantar
-  paintRect(undyneGrid, 19, 1, 1, 7, 19); // Divisória superior
-  paintRect(undyneGrid, 19, 11, 1, 8, 19); // Divisória inferior (corredor em y=8..10!)
-  paintRect(undyneGrid, 18, 8, 4, 3, 25); // Corredor de transição
-  paintRect(undyneGrid, 21, 1, 8, 7, 25); // Espaço da Guarda Real (norte-leste)
-  paintRect(undyneGrid, 21, 11, 7, 7, 10); // Quarto de Undyne (sul-leste)
+  // 11. CASA DE UNDYNE — 5 CÔMODOS SEPARADOS E EXPLORÁVEIS
+  // 11a. Sala de Estar (22x15)
+  const undyneLivingGrid = makeGrid(22, 15, 25, 22);
+  paintRect(undyneLivingGrid, 9, 13, 4, 2, 25); // Saída sul -> Blook Acres
+  paintRect(undyneLivingGrid, 0, 6, 2, 4, 25); // Oeste -> Cozinha
+  paintRect(undyneLivingGrid, 9, 0, 4, 2, 25); // Norte -> Sala de Jantar
+  paintRect(undyneLivingGrid, 20, 6, 2, 4, 25); // Leste -> Área de Treinamento
+  paintRect(undyneLivingGrid, 15, 0, 3, 2, 25); // Norte-Leste -> Quarto de Undyne (requer autorização!)
+  paintRect(undyneLivingGrid, 5, 5, 11, 6, 10); // Tapete carmesim acolhedor
+
+  // 11b. Cozinha (20x14)
+  const undyneKitchenGrid = makeGrid(20, 14, 21, 22);
+  paintRect(undyneKitchenGrid, 18, 5, 2, 4, 25); // Leste -> Sala de Estar
+  paintRect(undyneKitchenGrid, 2, 2, 15, 3, 25); // Piso amadeirado perto da bancada/fogão
+  paintRect(undyneKitchenGrid, 4, 7, 8, 4, 25); // Área de preparo central
+
+  // 11c. Sala de Jantar (20x14)
+  const undyneDiningGrid = makeGrid(20, 14, 25, 22);
+  paintRect(undyneDiningGrid, 8, 12, 4, 2, 25); // Sul -> Sala de Estar
+  paintRect(undyneDiningGrid, 5, 4, 10, 6, 10); // Tapete de jantar
+
+  // 11d. Quarto de Undyne (20x14)
+  const undyneBedroomGrid = makeGrid(20, 14, 21, 22);
+  paintRect(undyneBedroomGrid, 8, 12, 4, 2, 25); // Sul -> Sala de Estar
+  paintRect(undyneBedroomGrid, 3, 3, 14, 8, 10); // Tapete mais calmo do quarto
+  paintRect(undyneBedroomGrid, 14, 2, 4, 2, 24); // Janelinha/reflexo da lagoa
+
+  // 11e. Área de Treinamento (24x16)
+  const undyneTrainingGrid = makeGrid(24, 16, 21, 22);
+  paintRect(undyneTrainingGrid, 0, 6, 2, 4, 25); // Oeste -> Sala de Estar
+  paintRect(undyneTrainingGrid, 6, 4, 12, 8, 25); // Tatame limpo de madeira para treino e alvos
 
   return {
     waterfall_shyren_stage: {
@@ -183,18 +201,21 @@ export function buildWaterfallV34Rooms(flags: StoryFlags): Record<WaterfallV34Ro
         { x: 0, y: 96, w: 18, h: 64, targetRoom: 'waterfall_echo_grotto', spawnX: 28, spawnY: 112, spawnFacing: 'right' },
       ],
       objects: [
-        {
-          id: 'shyren_stage_npc',
-          x: 168,
-          y: 72,
-          w: 18,
-          h: 22,
-          solid: true,
-          sprite: 'town_kid',
-          hiddenIfFlag: 'wfShyrenSpecialDone',
-          onInteractId: 'wf_shyren_special_event',
-        },
-        ...(flags.wfShyrenSpecialDone && !genocide && flags.wfShyrenOutcome !== 'killed'
+        ...(flags.wfShyrenOutcome !== 'killed' && !flags.wfShyrenSpecialDone
+          ? [
+              {
+                id: 'shyren_stage_npc',
+                x: 168,
+                y: 72,
+                w: 18,
+                h: 22,
+                solid: true,
+                sprite: 'town_kid' as const,
+                onInteractId: flags.wfShyrenOutcome === 'fled' && !genocide ? 'wf_shyren_retry_event' : 'wf_shyren_special_event',
+              },
+            ]
+          : []),
+        ...(flags.wfShyrenSpecialDone && !genocide && flags.wfShyrenOutcome !== 'killed' && flags.wfShyrenOutcome !== 'fled'
           ? [
               {
                 id: 'shyren_stage_post_npc',
@@ -567,8 +588,8 @@ export function buildWaterfallV34Rooms(flags: StoryFlags): Record<WaterfallV34Ro
           w: 64,
           h: 18,
           targetRoom: 'waterfall_undyne_house',
-          spawnX: 232,
-          spawnY: 256,
+          spawnX: 168,
+          spawnY: 196,
           spawnFacing: 'up',
           requiredFlag: undyneHouseOpen ? undefined : 'wfUndyneHouseUnlocked',
           lockedMessage: genocide
@@ -580,7 +601,9 @@ export function buildWaterfallV34Rooms(flags: StoryFlags): Record<WaterfallV34Ro
       ],
       objects: [
         { id: 'blook_mailbox_napsta', x: 148, y: 44, w: 16, h: 20, solid: true, sprite: 'mailbox_ghost', onInteractId: 'wf_blook_inspect_napsta_mail' },
+        { id: 'blook_sign_napsta', x: 76, y: 44, w: 16, h: 16, solid: true, sprite: 'sign', onInteractId: 'wf_blook_sign_napsta_house' },
         { id: 'blook_sign_undyne', x: 256, y: 44, w: 16, h: 16, solid: true, sprite: 'sign', onInteractId: 'wf_blook_sign_undyne_house' },
+        { id: 'blook_sign_snail_farm', x: 234, y: 214, w: 16, h: 16, solid: true, sprite: 'sign', onInteractId: 'wf_blook_sign_snail_farm' },
         { id: 'blook_lantern', x: 204, y: 120, w: 14, h: 24, solid: true, sprite: 'lantern_post', onInteractId: 'wf_blook_inspect_lantern' },
         ...(!evacuated
           ? [
@@ -622,45 +645,56 @@ export function buildWaterfallV34Rooms(flags: StoryFlags): Record<WaterfallV34Ro
       triggers: [],
     },
 
+    // 11a. Casa de Undyne — Sala de Estar (22x15)
     waterfall_undyne_house: {
       id: 'waterfall_undyne_house',
-      name: 'Casa de Undyne — Blook Acres',
-      width: 30,
-      height: 20,
-      tiles: undyneGrid,
-      music: 'town',
+      name: 'Casa de Undyne — Sala de Estar',
+      width: 22,
+      height: 15,
+      tiles: undyneLivingGrid,
+      music: 'home',
       doors: [
-        { x: 208, y: 288, w: 64, h: 20, targetRoom: 'waterfall_blook_acres', spawnX: 312, spawnY: 36, spawnFacing: 'down' },
+        { x: 144, y: 222, w: 64, h: 18, targetRoom: 'waterfall_blook_acres', spawnX: 312, spawnY: 36, spawnFacing: 'down' },
+        { x: 0, y: 96, w: 18, h: 64, targetRoom: 'waterfall_undyne_kitchen', spawnX: 274, spawnY: 102, spawnFacing: 'left' },
+        { x: 144, y: 0, w: 64, h: 18, targetRoom: 'waterfall_undyne_dining', spawnX: 152, spawnY: 178, spawnFacing: 'up' },
+        { x: 334, y: 96, w: 18, h: 64, targetRoom: 'waterfall_undyne_training', spawnX: 32, spawnY: 120, spawnFacing: 'right' },
+        {
+          x: 240,
+          y: 0,
+          w: 48,
+          h: 18,
+          targetRoom: 'waterfall_undyne_bedroom',
+          spawnX: 152,
+          spawnY: 178,
+          spawnFacing: 'up',
+          requiredFlag: 'wfUhBedroomAllowed',
+          lockedMessage: 'O quarto de Undyne está fechado. Converse com ela durante a visita primeiro!',
+        },
       ],
       objects: [
-        // Cozinha (norte-oeste)
-        { id: 'wf_uh_stove', x: 56, y: 24, w: 22, h: 20, solid: true, sprite: 'stove', onInteractId: 'wf_undyne_house_stove' },
-        { id: 'wf_uh_pot', x: 94, y: 26, w: 18, h: 18, solid: true, sprite: 'cooking_pot', onInteractId: 'inspect_undyne_cooking_pot' },
-        { id: 'wf_uh_fridge', x: 136, y: 24, w: 20, h: 24, solid: true, sprite: 'fridge', onInteractId: 'wf_undyne_house_fridge' },
-        // Área de jantar (norte-centro)
-        { id: 'wf_uh_dining_table', x: 208, y: 40, w: 44, h: 22, solid: true, sprite: 'dining_table', onInteractId: 'wf_undyne_house_dining' },
-        // Sala de estar (centro-sul)
-        { id: 'wf_uh_couch', x: 92, y: 174, w: 36, h: 18, solid: true, sprite: 'sofa_cozy', onInteractId: 'wf_undyne_house_couch' },
-        { id: 'wf_uh_photo', x: 164, y: 112, w: 18, h: 16, solid: true, sprite: 'wall_photo', onInteractId: 'inspect_undyne_brothers_photo' },
-        // Espaço da Guarda Real (norte-leste)
-        { id: 'wf_uh_spear_rack', x: 356, y: 28, w: 24, h: 22, solid: true, sprite: 'bookshelf', onInteractId: 'wf_undyne_house_guard_corner' },
-        { id: 'wf_uh_dummy', x: 408, y: 48, w: 18, h: 22, solid: true, sprite: 'dummy', onInteractId: 'inspect_undyne_training_dummy' },
-        { id: 'wf_uh_guard_board', x: 356, y: 80, w: 18, h: 18, solid: true, sprite: 'bulletin_board', onInteractId: 'wf_undyne_house_guard_log' },
-        // Quarto de Undyne (sul-leste)
-        { id: 'wf_uh_bed', x: 404, y: 192, w: 24, h: 32, solid: true, sprite: 'bed', onInteractId: 'wf_undyne_house_bed' },
-        { id: 'wf_uh_trophy_shelf', x: 356, y: 224, w: 24, h: 20, solid: true, sprite: 'bookshelf_small', onInteractId: 'wf_undyne_house_bedroom_note' },
-        // Personagens
+        { id: 'wf_uh_couch', x: 54, y: 96, w: 36, h: 18, solid: true, sprite: 'sofa_cozy', onInteractId: 'wf_undyne_house_couch' },
+        { id: 'wf_uh_photo', x: 104, y: 30, w: 18, h: 16, solid: true, sprite: 'wall_photo', onInteractId: 'inspect_undyne_brothers_photo' },
+        { id: 'wf_uh_decor', x: 294, y: 40, w: 20, h: 18, solid: true, sprite: 'lantern_post', onInteractId: 'wf_undyne_house_decor' },
+        { id: 'wf_uh_living_table', x: 230, y: 156, w: 28, h: 16, solid: true, sprite: 'village_bench', onInteractId: 'wf_undyne_house_living_memories' },
         ...(undyneHouseOpen
           ? [
               {
                 id: 'wf_uh_undyne_npc',
-                x: 212,
-                y: 168,
+                x: 166,
+                y: 88,
                 w: 18,
                 h: 22,
                 solid: true,
                 sprite: 'undyne_npc' as const,
-                onInteractId: flags.wfUndyneHouseVisited ? 'talk_undyne_house' : 'wf_undyne_house_first_visit',
+                onInteractId: flags.wfUndyneHouseVisited
+                  ? 'talk_undyne_house'
+                  : !flags.wfUhArrivalSeen
+                  ? 'wf_undyne_house_arrival'
+                  : flags.wfUhMg1Done && flags.wfUhMg2Done && flags.wfUhMg3Done && !flags.wfUhBlueUndyneTalkDone
+                  ? 'wf_uh_blue_undyne_talk'
+                  : flags.wfUhBlueUndyneTalkDone
+                  ? 'wf_uh_finalize_visit'
+                  : 'wf_uh_host_progress',
               },
             ]
           : []),
@@ -668,40 +702,141 @@ export function buildWaterfallV34Rooms(flags: StoryFlags): Record<WaterfallV34Ro
           ? [
               {
                 id: 'wf_uh_blue_npc',
-                x: 164,
-                y: 200,
+                x: 118,
+                y: 120,
                 w: 16,
                 h: 20,
                 solid: true,
                 sprite: 'blue_npc' as const,
-                onInteractId: flags.wfUndyneHouseVisited ? 'wf_undyne_house_talk_blue' : 'wf_undyne_house_first_visit',
+                onInteractId: flags.wfUndyneHouseVisited
+                  ? 'wf_undyne_house_talk_blue'
+                  : flags.wfUhMg1Done && flags.wfUhMg2Done && flags.wfUhMg3Done && !flags.wfUhBlueUndyneTalkDone
+                  ? 'wf_uh_blue_undyne_talk'
+                  : 'wf_uh_blue_visit_chat',
               },
               {
                 id: 'wf_uh_zack_npc',
-                x: 262,
-                y: 200,
+                x: 214,
+                y: 120,
                 w: 16,
                 h: 20,
                 solid: true,
                 sprite: 'zack_npc' as const,
-                onInteractId: flags.wfUndyneHouseVisited ? 'wf_undyne_house_talk_zack' : 'wf_undyne_house_first_visit',
+                onInteractId: flags.wfUndyneHouseVisited ? 'wf_undyne_house_talk_zack' : 'wf_uh_zack_visit_chat',
               },
             ]
           : []),
       ],
-      triggers: undyneHouseOpen && !flags.wfUndyneHouseVisited
+      triggers: undyneHouseOpen && !flags.wfUhArrivalSeen
         ? [
             {
-              id: 'wf_undyne_house_first_visit_trigger',
-              x: 160,
-              y: 220,
-              w: 128,
-              h: 52,
-              onceFlag: 'wfUndyneHouseVisited',
-              eventId: 'wf_undyne_house_first_visit',
+              id: 'wf_undyne_house_arrival_trigger',
+              x: 128,
+              y: 170,
+              w: 96,
+              h: 44,
+              onceFlag: 'wfUhArrivalSeen',
+              eventId: 'wf_undyne_house_arrival',
             },
           ]
         : [],
+    },
+
+    // 11b. Casa de Undyne — Cozinha (20x14)
+    waterfall_undyne_kitchen: {
+      id: 'waterfall_undyne_kitchen',
+      name: 'Casa de Undyne — Cozinha',
+      width: 20,
+      height: 14,
+      tiles: undyneKitchenGrid,
+      music: 'home',
+      doors: [
+        { x: 302, y: 80, w: 18, h: 64, targetRoom: 'waterfall_undyne_house', spawnX: 30, spawnY: 112, spawnFacing: 'right' },
+      ],
+      objects: [
+        { id: 'wf_uh_stove', x: 52, y: 24, w: 22, h: 20, solid: true, sprite: 'stove', onInteractId: 'wf_uh_kitchen_cooking_launch' },
+        { id: 'wf_uh_pot', x: 90, y: 26, w: 18, h: 18, solid: true, sprite: 'cooking_pot', onInteractId: 'wf_uh_kitchen_cooking_launch' },
+        { id: 'wf_uh_fridge', x: 132, y: 24, w: 20, h: 24, solid: true, sprite: 'fridge', onInteractId: 'wf_undyne_house_fridge' },
+        { id: 'wf_uh_cabinets', x: 184, y: 24, w: 28, h: 20, solid: true, sprite: 'bookshelf_small', onInteractId: 'wf_uh_inspect_cabinets' },
+        { id: 'wf_uh_counter', x: 228, y: 28, w: 48, h: 16, solid: true, sprite: 'counter', onInteractId: 'wf_uh_inspect_utensils' },
+        { id: 'wf_uh_prep_table', x: 100, y: 122, w: 44, h: 22, solid: true, sprite: 'dining_table', onInteractId: 'wf_uh_inspect_ingredients' },
+        ...(undyneHouseOpen
+          ? [
+              { id: 'wf_uh_kitchen_undyne', x: 170, y: 114, w: 18, h: 22, solid: true, sprite: 'undyne_npc' as const, onInteractId: 'wf_uh_kitchen_cooking_launch' },
+            ]
+          : []),
+      ],
+      triggers: [],
+    },
+
+    // 11c. Casa de Undyne — Sala de Jantar (20x14)
+    waterfall_undyne_dining: {
+      id: 'waterfall_undyne_dining',
+      name: 'Casa de Undyne — Sala de Jantar',
+      width: 20,
+      height: 14,
+      tiles: undyneDiningGrid,
+      music: 'home',
+      doors: [
+        { x: 128, y: 206, w: 64, h: 18, targetRoom: 'waterfall_undyne_house', spawnX: 168, spawnY: 34, spawnFacing: 'down' },
+      ],
+      objects: [
+        { id: 'wf_uh_dining_table', x: 136, y: 88, w: 44, h: 22, solid: true, sprite: 'dining_table', onInteractId: 'wf_undyne_house_dining' },
+        { id: 'wf_uh_chair_n', x: 150, y: 60, w: 16, h: 16, solid: true, sprite: 'village_bench', onInteractId: 'wf_uh_inspect_chairs' },
+        { id: 'wf_uh_chair_s', x: 150, y: 122, w: 16, h: 16, solid: true, sprite: 'village_bench', onInteractId: 'wf_uh_inspect_chairs' },
+        { id: 'wf_uh_chair_w', x: 102, y: 92, w: 16, h: 16, solid: true, sprite: 'village_bench', onInteractId: 'wf_uh_inspect_chairs' },
+        { id: 'wf_uh_chair_e', x: 198, y: 92, w: 16, h: 16, solid: true, sprite: 'village_bench', onInteractId: 'wf_uh_inspect_chairs' },
+        { id: 'wf_uh_dining_photo', x: 64, y: 34, w: 18, h: 16, solid: true, sprite: 'wall_photo', onInteractId: 'wf_uh_dining_memory' },
+        { id: 'wf_uh_meal_shelf', x: 224, y: 34, w: 28, h: 20, solid: true, sprite: 'bookshelf_small', onInteractId: 'wf_uh_dining_tableware' },
+      ],
+      triggers: [],
+    },
+
+    // 11d. Casa de Undyne — Quarto de Undyne (20x14)
+    waterfall_undyne_bedroom: {
+      id: 'waterfall_undyne_bedroom',
+      name: 'Casa de Undyne — Quarto de Undyne',
+      width: 20,
+      height: 14,
+      tiles: undyneBedroomGrid,
+      music: 'home',
+      doors: [
+        { x: 128, y: 206, w: 64, h: 18, targetRoom: 'waterfall_undyne_house', spawnX: 256, spawnY: 34, spawnFacing: 'down' },
+      ],
+      objects: [
+        { id: 'wf_uh_bed', x: 56, y: 48, w: 24, h: 32, solid: true, sprite: 'bed', onInteractId: 'wf_undyne_house_bed' },
+        { id: 'wf_uh_trophy_shelf', x: 120, y: 36, w: 28, h: 20, solid: true, sprite: 'bookshelf_small', onInteractId: 'wf_undyne_house_bedroom_note' },
+        { id: 'wf_uh_personal_notes', x: 176, y: 78, w: 20, h: 18, solid: true, sprite: 'terminal', onInteractId: 'wf_uh_bedroom_personal_notes' },
+        { id: 'wf_uh_bedroom_decor', x: 60, y: 128, w: 18, h: 16, solid: true, sprite: 'wall_photo', onInteractId: 'wf_uh_bedroom_decor' },
+        { id: 'wf_uh_anime_shelf', x: 232, y: 112, w: 28, h: 20, solid: true, sprite: 'bookshelf', onInteractId: 'wf_uh_bedroom_outside_guard' },
+      ],
+      triggers: [],
+    },
+
+    // 11e. Casa de Undyne — Área de Treinamento (24x16)
+    waterfall_undyne_training: {
+      id: 'waterfall_undyne_training',
+      name: 'Casa de Undyne — Área de Treinamento',
+      width: 24,
+      height: 16,
+      tiles: undyneTrainingGrid,
+      music: 'home',
+      doors: [
+        { x: 0, y: 96, w: 18, h: 64, targetRoom: 'waterfall_undyne_house', spawnX: 300, spawnY: 112, spawnFacing: 'left' },
+      ],
+      objects: [
+        { id: 'wf_uh_spear_rack', x: 68, y: 28, w: 28, h: 22, solid: true, sprite: 'bookshelf', onInteractId: 'wf_undyne_house_guard_corner' },
+        { id: 'wf_uh_guard_board', x: 140, y: 28, w: 18, h: 18, solid: true, sprite: 'bulletin_board', onInteractId: 'wf_undyne_house_guard_log' },
+        { id: 'wf_uh_targets', x: 256, y: 54, w: 22, h: 22, solid: true, sprite: 'crystal_pillar', onInteractId: 'wf_uh_mg1_launch' },
+        { id: 'wf_uh_dummy', x: 256, y: 142, w: 18, h: 22, solid: true, sprite: 'dummy', onInteractId: 'wf_uh_mg3_launch' },
+        { id: 'wf_uh_gear_crate', x: 84, y: 182, w: 22, h: 18, solid: true, sprite: 'tackle_bucket', onInteractId: 'wf_uh_inspect_gear' },
+        ...(undyneHouseOpen
+          ? [
+              { id: 'wf_uh_train_undyne', x: 182, y: 96, w: 18, h: 22, solid: true, sprite: 'undyne_npc' as const, onInteractId: 'wf_uh_training_hub' },
+            ]
+          : []),
+      ],
+      triggers: [],
     },
   };
 }

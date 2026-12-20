@@ -904,6 +904,21 @@ export function drawFlowey(
   }
 }
 
+export function drawBlueWalking(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  bottom: number,
+  facing: Direction,
+  walkPhase: number,
+  time: number
+): void {
+  const isMoving = Math.abs(walkPhase) > 0.01;
+  const step = isMoving ? (Math.sin(walkPhase) >= 0 ? 1 : -1) : 0;
+  const bob = isMoving ? (Math.abs(Math.sin(walkPhase)) > 0.5 ? -1 : 0) : (Math.sin(time * 2.5) > 0.35 ? -1 : 0);
+  const tailWag = Math.sin(time * (isMoving ? 9 : 3.2)) * (isMoving ? 1.5 : 0.8);
+  drawArt(ctx, 'blue', cx, bottom + bob, facing, step, tailWag);
+}
+
 export function drawRoomObject(
   ctx: CanvasRenderingContext2D,
   obj: RoomObject,
@@ -2802,6 +2817,156 @@ export function drawRoomObject(
       px(ctx, x + 4, y + 5, 8, 4, '#d99e57');
       break;
     }
+    case 'cookie_stand': {
+      // Wooden market awning & Blue's handmade cookie display
+      px(ctx, x, y + 8, obj.w, obj.h - 8, '#6e4228');
+      px(ctx, x + 2, y + 10, obj.w - 4, 8, '#8d5a38');
+      px(ctx, x - 2, y, obj.w + 4, 6, '#34528a');
+      for (let i = 0; i < obj.w; i += 8) px(ctx, x + i, y, 4, 6, '#5ff0ff');
+      // Cookie packages on counter
+      px(ctx, x + 4, y + 6, 7, 5, '#e8b976');
+      px(ctx, x + 14, y + 6, 7, 5, '#d99152');
+      px(ctx, x + 24, y + 6, 7, 5, '#ffe08a');
+      px(ctx, x + 34, y + 6, 6, 5, '#c97e48');
+      break;
+    }
+    case 'cookie_crate': {
+      px(ctx, x + 1, y + 2, obj.w - 2, obj.h - 2, '#2d4473');
+      px(ctx, x + 3, y + 4, obj.w - 6, obj.h - 6, '#4f74b8');
+      px(ctx, x + 5, y + 7, obj.w - 10, 4, '#f2d08f');
+      break;
+    }
+    case 'foundry_valve':
+    case 'foundry_valve_on': {
+      const on = sprite === 'foundry_valve_on';
+      px(ctx, x + 2, y + 2, 16, 16, '#2e2228');
+      px(ctx, x + 4, y + 4, 12, 12, on ? '#39c27e' : '#c94c4c');
+      px(ctx, x + 8, y + 2, 4, 16, on ? '#9effc8' : '#ff9d7a');
+      px(ctx, x + 2, y + 8, 16, 4, on ? '#9effc8' : '#ff9d7a');
+      px(ctx, x + 8, y + 8, 4, 4, '#1c1518');
+      break;
+    }
+    case 'foundry_machine':
+    case 'foundry_machine_off': {
+      const off = sprite === 'foundry_machine_off';
+      const pulse = off ? 0 : Math.sin(time * 8) > 0 ? 1 : 0;
+      px(ctx, x + 2, y + 2, obj.w - 4, obj.h - 4, '#3d3440');
+      px(ctx, x + 4, y + 4, obj.w - 8, 10, '#5a4e60');
+      px(ctx, x + 7, y + 7, obj.w - 14, 5, off ? '#45b884' : pulse ? '#ff944d' : '#d9483b');
+      px(ctx, x + 4, y + 16, obj.w - 8, 5, '#251e29');
+      break;
+    }
+    case 'push_crate': {
+      px(ctx, x + 1, y + 1, obj.w - 2, obj.h - 2, '#593320');
+      px(ctx, x + 3, y + 3, obj.w - 6, obj.h - 6, '#c77f3c');
+      px(ctx, x + 4, y + 8, obj.w - 8, 2, '#754124');
+      px(ctx, x + 7, y + 5, 2, obj.h - 10, '#ffd485');
+      break;
+    }
+    case 'energy_node_off':
+    case 'energy_node_on': {
+      const on = sprite === 'energy_node_on';
+      const pulse = on && Math.sin(time * 6) > 0;
+      px(ctx, x + 1, y + 1, 20, 20, '#1e2438');
+      px(ctx, x + 4, y + 4, 14, 14, on ? (pulse ? '#7dffdf' : '#35e0c1') : '#5d4766');
+      px(ctx, x + 8, y + 8, 6, 6, on ? '#ffffff' : '#2a1f30');
+      break;
+    }
+    case 'art_easel': {
+      px(ctx, x + 5, y + 18, 3, 8, '#7a4d2c');
+      px(ctx, x + 18, y + 18, 3, 8, '#7a4d2c');
+      px(ctx, x + 3, y + 2, 20, 17, '#5a3820');
+      px(ctx, x + 5, y + 4, 16, 13, '#f7f3eb');
+      // Colorful miniature strokes
+      px(ctx, x + 6, y + 6, 6, 4, '#ff5a7a');
+      px(ctx, x + 13, y + 7, 6, 5, '#45d9c6');
+      px(ctx, x + 8, y + 11, 9, 4, '#ffca3a');
+      break;
+    }
+    case 'art_sculpture': {
+      px(ctx, x + 3, y + 18, 16, 7, '#4f4659');
+      px(ctx, x + 8, y + 6, 6, 13, '#9ba2b8');
+      px(ctx, x + 4, y + 10, 5, 4, '#ff8e52');
+      px(ctx, x + 13, y + 4, 5, 6, '#5ff0ff');
+      break;
+    }
+    case 'art_mina_npc': {
+      px(ctx, x + 3, y + 2, 12, 8, '#a63c5e'); // Beret/hair
+      px(ctx, x + 4, y + 8, 10, 7, '#f5d0b5');
+      px(ctx, x + 6, y + 10, 2, 2, '#1f1620');
+      px(ctx, x + 10, y + 10, 2, 2, '#1f1620');
+      px(ctx, x + 3, y + 15, 12, 7, '#e86a88');
+      break;
+    }
+    case 'art_teo_npc': {
+      px(ctx, x + 2, y + 2, 14, 7, '#d97a2b'); // Spiky amber hair
+      px(ctx, x + 4, y + 8, 10, 7, '#e8c499');
+      px(ctx, x + 6, y + 10, 2, 2, '#1f1620');
+      px(ctx, x + 10, y + 10, 2, 2, '#1f1620');
+      px(ctx, x + 2, y + 15, 14, 7, '#4b5c82'); // Apron
+      break;
+    }
+    case 'art_luma_npc': {
+      px(ctx, x + 3, y + 1, 12, 10, '#4f4199'); // Deep indigo hair
+      px(ctx, x + 4, y + 8, 10, 7, '#d8d4f0');
+      px(ctx, x + 6, y + 10, 2, 2, '#1c152e');
+      px(ctx, x + 10, y + 10, 2, 2, '#1c152e');
+      px(ctx, x + 3, y + 15, 12, 7, '#45d9c6'); // Cyan scarf/sweater
+      break;
+    }
+    case 'market_stall_food':
+    case 'market_stall_tea': {
+      const tea = sprite === 'market_stall_tea';
+      px(ctx, x, y + 8, obj.w, obj.h - 8, '#5c3c28');
+      px(ctx, x - 2, y, obj.w + 4, 6, tea ? '#3a7a6a' : '#a83c32');
+      for (let i = 0; i < obj.w; i += 8) px(ctx, x + i, y, 4, 6, '#fff2d6');
+      px(ctx, x + 6, y + 8, 8, 5, tea ? '#64ffca' : '#ffab40');
+      px(ctx, x + 18, y + 8, 8, 5, tea ? '#c8ffea' : '#ffe066');
+      break;
+    }
+    case 'cafe_table': {
+      px(ctx, x + 2, y + 4, obj.w - 4, obj.h - 6, '#7a4b2e');
+      px(ctx, x + 4, y + 6, obj.w - 8, obj.h - 10, '#9e6844');
+      px(ctx, x + 7, y + 6, 4, 4, '#fff8e8'); // Mug
+      px(ctx, x + obj.w - 11, y + 6, 4, 4, '#ffce6b');
+      break;
+    }
+    case 'jukebox_fancy': {
+      const glow = Math.sin(time * 5) > 0;
+      px(ctx, x + 2, y + 2, 18, 22, '#6e283b');
+      px(ctx, x + 4, y + 4, 14, 10, glow ? '#ffda66' : '#ff914d');
+      px(ctx, x + 6, y + 16, 10, 6, '#261822');
+      px(ctx, x + 8, y + 18, 6, 2, '#5ff0ff');
+      break;
+    }
+    case 'spider_baker_npc': {
+      px(ctx, x + 4, y + 3, 10, 10, '#b584d6');
+      px(ctx, x + 6, y + 6, 2, 2, '#1c1026');
+      px(ctx, x + 10, y + 6, 2, 2, '#1c1026');
+      px(ctx, x + 3, y + 1, 12, 3, '#fff7f0'); // Chef hat
+      px(ctx, x + 3, y + 13, 12, 7, '#752b54');
+      break;
+    }
+    case 'guard_helper_npc': {
+      px(ctx, x + 4, y + 2, 10, 10, '#9eabc4');
+      px(ctx, x + 6, y + 6, 6, 2, '#1a2030');
+      px(ctx, x + 3, y + 12, 12, 8, '#697896');
+      break;
+    }
+    case 'resort_bellhop_npc': {
+      px(ctx, x + 4, y + 1, 10, 4, '#b83244'); // Bellhop cap
+      px(ctx, x + 4, y + 5, 10, 8, '#f0d2b6');
+      px(ctx, x + 6, y + 8, 2, 2, '#1f1620');
+      px(ctx, x + 10, y + 8, 2, 2, '#1f1620');
+      px(ctx, x + 3, y + 13, 12, 7, '#8f2438');
+      break;
+    }
+    case 'music_spot': {
+      const pulse = Math.sin(time * 7) > 0;
+      px(ctx, x + 2, y + 2, obj.w - 4, obj.h - 4, pulse ? 'rgba(255,92,184,0.45)' : 'rgba(94,242,255,0.45)');
+      px(ctx, x + 6, y + 6, obj.w - 12, obj.h - 12, pulse ? '#ffca3a' : '#ffffff');
+      break;
+    }
     default:
       break;
   }
@@ -3244,6 +3409,36 @@ export function drawPortrait(
     px(ctx, gx + 21, y + 14, 3, 3, '#1f1712');
     px(ctx, gx + 15, y + 21, 8, 2, '#5c2d16');
     px(ctx, gx + 10, y + 26, 18, 10, '#4a3052');
+    return;
+  }
+
+  if (portrait === 'mina') {
+    px(ctx, gx + 8, y + 4, 22, 10, '#a63c5e'); // Beret
+    px(ctx, gx + 10, y + 12, 18, 14, '#f5d0b5');
+    px(ctx, gx + 14, y + 16, 3, 3, '#241720');
+    px(ctx, gx + 21, y + 16, 3, 3, '#241720');
+    px(ctx, gx + 16, y + 22, 6, 2, '#b8425e');
+    px(ctx, gx + 9, y + 26, 20, 10, '#e86a88');
+    return;
+  }
+
+  if (portrait === 'teo') {
+    px(ctx, gx + 7, y + 4, 24, 9, '#d97a2b'); // Spiky hair
+    px(ctx, gx + 10, y + 12, 18, 14, '#e8c499');
+    px(ctx, gx + 14, y + 16, 3, 3, '#1f1620');
+    px(ctx, gx + 21, y + 16, 3, 3, '#1f1620');
+    px(ctx, gx + 15, y + 22, 8, 2, '#3d2515');
+    px(ctx, gx + 9, y + 26, 20, 10, '#4b5c82');
+    return;
+  }
+
+  if (portrait === 'luma') {
+    px(ctx, gx + 8, y + 3, 22, 13, '#4f4199'); // Indigo hair
+    px(ctx, gx + 10, y + 12, 18, 14, '#d8d4f0');
+    px(ctx, gx + 14, y + 16, 3, 3, '#1c152e');
+    px(ctx, gx + 21, y + 16, 3, 3, '#1c152e');
+    px(ctx, gx + 16, y + 22, 6, 2, '#4a3d73');
+    px(ctx, gx + 9, y + 26, 20, 10, '#45d9c6');
     return;
   }
 

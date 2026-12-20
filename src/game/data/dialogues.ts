@@ -7,6 +7,7 @@ import { DialogueLine, StoryFlags } from '../types';
 import { getSnowdinEventDialogue } from './snowdinDialogues';
 import { getWaterfallEventDialogue } from './waterfallDialogues';
 import { getHotlandEventDialogue } from './hotlandDialogues';
+import { getHotlandV35EventDialogue } from './hotlandV35Dialogues';
 import { getNewHomeEventDialogue } from './newHomeDialogues';
 import { getVilaFdsEventDialogue } from './vilaFdsDialogues';
 import {
@@ -66,6 +67,9 @@ function baseEventDialogue(eventId: string, flags: StoryFlags): DialogueLine[] {
 
   const waterfall = getWaterfallEventDialogue(eventId, flags);
   if (waterfall) return waterfall;
+
+  const hotlandV35 = getHotlandV35EventDialogue(eventId, flags);
+  if (hotlandV35) return hotlandV35;
 
   const hotland = getHotlandEventDialogue(eventId, flags);
   if (hotland) return hotland;

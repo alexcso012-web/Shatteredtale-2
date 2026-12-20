@@ -355,6 +355,14 @@ export function getCharaComment(
         ? { text: '* A casa de verdade da Undyne. Metade quartel da Guarda, metade cozinha prestes a virar lenda urbana.', portrait: 'chara_amused' }
         : { text: '* Casa com cheiro de ferro, macarrão queimado e gente determinada.', portrait: 'chara_neutral' }
     );
+  } else if (roomId === 'waterfall_undyne_kitchen') {
+    pool.push({ text: '* Uma cozinha reforçada para sobreviver a quem cozinha como quem luta.', portrait: 'chara_amused' });
+  } else if (roomId === 'waterfall_undyne_dining') {
+    pool.push({ text: '* Quatro cadeiras e uma mesa simples. Quase dá pra esquecer o resto do Subsolo.', portrait: 'chara_neutral' });
+  } else if (roomId === 'waterfall_undyne_bedroom') {
+    pool.push({ text: '* Bem mais calmo aqui dentro. Até capitães precisam de um canto sem armadura.', portrait: 'chara_neutral' });
+  } else if (roomId === 'waterfall_undyne_training') {
+    pool.push({ text: '* Marcas de lança por todo lado. Excelente lugar pra testar reflexos.', portrait: 'chara_amused' });
   } else if (roomId === 'waterfall_echo_grotto') {
     pool.push({ text: '* Esses cristais repetem até o silêncio. Cuidado com o que sussurra por aqui.', portrait: 'chara_neutral' });
   } else if (roomId === 'waterfall_napsta_house') {

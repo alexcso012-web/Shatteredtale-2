@@ -141,6 +141,41 @@ export function getWaterfallV34Dialogue(eventId: string, flags: StoryFlags): Dia
         },
       ];
     }
+    case 'wf_shyren_retry_event': {
+      return [
+        {
+          text: '* As ondas ainda balançam baixinho. Shyren espreita de trás do cristal — ela parece mais calma, mas ainda insegura para cantar sozinha.',
+          voice: 'narrator',
+        },
+        {
+          text: '* "...V-você voltou? Eu... ainda não consigo terminar a melodia sem alguém pra segurar o compasso..."',
+          speaker: 'Shyren',
+          voice: 'monster',
+          choices: [
+            {
+              label: 'Tentar o recital novamente',
+              triggerAction: 'wf_shyren_retry_battle',
+              reply: [
+                {
+                  text: '* Shyren respira fundo e ergue notas suaves perto da água!',
+                  voice: 'narrator',
+                },
+              ],
+            },
+            {
+              label: 'Deixá-la ensaiar em paz por enquanto',
+              reply: [
+                {
+                  text: '* "...T-tudo bem... o palco vai continuar aqui se você mudar de ideia."',
+                  speaker: 'Shyren',
+                  voice: 'monster',
+                },
+              ],
+            },
+          ],
+        },
+      ];
+    }
     case 'wf_shyren_post_talk':
       return [
         {
@@ -155,7 +190,9 @@ export function getWaterfallV34Dialogue(eventId: string, flags: StoryFlags): Dia
     case 'wf_shyren_napsta_talk':
       return [
         {
-          text: '* oh... você voltou pro ensaio... eu só cuido da batida... ela faz a parte bonita...',
+          text: flags.wfBlookTapeLinked
+            ? '* oh... você achou a fita na minha caixa de correio... é a faixa que eu gravei pra ela não ter medo do silêncio...'
+            : '* oh... você voltou pro ensaio... eu só cuido da batida... ela faz a parte bonita...',
           speaker: 'Napstablook',
           portrait: 'napstablook',
           voice: 'napstablook',
@@ -532,17 +569,52 @@ export function getWaterfallV34Dialogue(eventId: string, flags: StoryFlags): Dia
     // =========================================================================
     // 8. BLOOK ACRES & FAZENDA DE CARACÓIS
     // =========================================================================
+    case 'wf_shore_sign_blook':
+      return [
+        {
+          text: '* "LESTE → BLOOK ACRES: Casa de Napstablook • Fazenda de Caracóis • Residência da Capitã Undyne."',
+          voice: 'narrator',
+        },
+        {
+          text: '* (A passarela de madeira continua logo ao leste, entre as lanternas azuis.)',
+          voice: 'narrator',
+        },
+      ];
     case 'wf_blook_inspect_napsta_mail':
       return [
         {
           text: '* Caixa de correio fantasmagórica. Dentro há uma fita cassete com o rótulo "Para Shyren — batidas calmas".',
+          voice: 'narrator',
+          onCompleteAction: 'wf_blook_link_tape',
+        },
+        {
+          text:
+            flags.wfShyrenOutcome === 'killed'
+              ? '* ...A fita parece fria e fora do lugar agora. Ninguém vai cantá-la.'
+              : flags.wfShyrenOutcome === 'harmonized'
+              ? '* (Essa é a mesma batida suave que Napstablook tocou durante o dueto com Shyren!)'
+              : '* (Um bilhete minúsculo diz: "se precisar ensaiar de novo no palco do eco, aperta play — sem pressa".)',
+          voice: 'narrator',
+        },
+      ];
+    case 'wf_blook_sign_napsta_house':
+      return [
+        {
+          text: '* "↑ CASA DE NAPSTABLOOK — Silêncio bem-vindo. Se quiser ouvir fitas tristes e olhar o teto, pode entrar."',
+          voice: 'narrator',
+        },
+      ];
+    case 'wf_blook_sign_snail_farm':
+      return [
+        {
+          text: '* "↓ FAZENDA DE CARACÓIS DE BLOOK ACRES — Pistas abertas para corridas e torcida!"',
           voice: 'narrator',
         },
       ];
     case 'wf_blook_sign_undyne_house':
       return [
         {
-          text: '* "RESIDÊNCIA DE UNDYNE — Capitã da Guarda Real. Atenção: treinos de culinária acontecem sem aviso prévio."',
+          text: '* "↑ RESIDÊNCIA DE UNDYNE — Capitã da Guarda Real. Atenção: treinos de culinária acontecem sem aviso prévio."',
           voice: 'narrator',
         },
       ];
@@ -676,181 +748,34 @@ export function getWaterfallV34Dialogue(eventId: string, flags: StoryFlags): Dia
       ];
 
     // =========================================================================
-    // 11. CASA DE UNDYNE EM BLOOK ACRES — PRIMEIRA VISITA COM BLUE E ZACK!
+    // 11. CASA DE UNDYNE EM BLOOK ACRES — 5 CÔMODOS, VISITA, 3 MINIGAMES E FINAL
     // =========================================================================
     case 'wf_undyne_house_invite':
       return [
         {
-          text: '* Ei! Você chegou na hora exata! A Undyne finalmente concordou em receber visita — e eu convenci o Blue a vir junto!',
+          text: '* Ei! Você chegou na hora exata! A Undyne mandou recado — ela topou receber a gente em casa hoje!',
           speaker: 'Zack',
           portrait: 'zack_happy',
           voice: 'zack',
         },
         {
-          text: '* ...eu só vim porque você disse que tinha chá. e porque alguém precisa garantir que a cozinha não vire uma cratera.',
-          speaker: 'Blue Natsuki',
-          portrait: 'blue_smirk',
-          voice: 'blue',
-        },
-        {
-          text: '* Bora entrar! Como você já é oficialmente amiga da Capitã, merece o tour completo da casa dela!',
-          speaker: 'Zack',
-          portrait: 'zack_proud',
-          voice: 'zack',
-          onCompleteAction: 'wf_enter_undyne_house',
-        },
-      ];
-
-    case 'wf_undyne_house_first_visit': {
-      if (!isUndyneHouseUnlocked(flags)) {
-        return [{ text: '* A casa está trancada e silenciosa.', voice: 'narrator' }];
-      }
-      return [
-        {
-          text: '* NGAAAH! ENTRA LOGO! Se o Blue tropeçar no tapete de novo, eu conto pra todo mundo que ele dormiu na aula de defesa!',
-          speaker: 'Undyne',
-          portrait: 'undyne_confident',
-          voice: 'undyne',
-        },
-        {
-          text: '* primeiro: foi um cochilo tático. segundo: oi de novo, undyne.',
+          text: '* ...espera, "a gente"? eu falei que talvez passasse depois. não que eu fosse ser arrastado pro almoço.',
           speaker: 'Blue Natsuki',
           portrait: 'blue_calm',
           voice: 'blue',
         },
         {
-          text: '* Olha esse sorriso bobo de vocês dois se cumprimentando! Eu falei que ia ser legal trazer a Frisk aqui!',
-          speaker: 'Zack',
-          portrait: 'zack_happy',
-          voice: 'zack',
-        },
-        {
-          text: '* E-ei! Que sorriso bobo o quê, recruta?! Eu sou a Capitã da Guarda Real! Só... é bom ter os três aqui de verdade.',
-          speaker: 'Undyne',
-          portrait: 'undyne_blush',
-          voice: 'undyne',
-        },
-        {
-          text: '* Ei, lembra quando a gente corria atrás dos caracóis lá fora depois do treino? A Undyne sempre caía na vala primeiro!',
-          speaker: 'Zack',
-          portrait: 'zack_happy',
-          voice: 'zack',
-        },
-        {
-          text: '* E-EI! Era uma queda TÁTICA! ...Mas eu lembro do Blue rindo escondido atrás do cachecol.',
-          speaker: 'Undyne',
-          portrait: 'undyne_blush',
-          voice: 'undyne',
-        },
-        {
-          text: '* pra comemorar sem ninguém explodir nada... diz aí, frisk: o que você achou da nossa pequena equipe?',
-          speaker: 'Blue Natsuki',
-          portrait: 'blue_flustered',
-          voice: 'blue',
-          choices: [
-            {
-              label: 'Vocês três formam uma família incrível',
-              reply: [
-                {
-                  text: '* ...ah. ei. não fala assim de repente que até a armadura da capitã brilha de vergonha.',
-                  speaker: 'Blue Natsuki',
-                  portrait: 'blue_smirk',
-                  voice: 'blue',
-                },
-                {
-                  text: '* N-não brilha nada! É só o reflexo da lanterna!',
-                  speaker: 'Undyne',
-                  portrait: 'undyne_blush',
-                  voice: 'undyne',
-                },
-              ],
-            },
-            {
-              label: 'Notei o jeito de vocês dois se olharem',
-              reply: [
-                {
-                  text: '* O QUÊ?! Que história é essa?! Blue, faz alguma coisa!!',
-                  speaker: 'Undyne',
-                  portrait: 'undyne_blush',
-                  voice: 'undyne',
-                },
-                {
-                  text: '* ...tô olhando pro teto. o teto tá ótimo hoje.',
-                  speaker: 'Blue Natsuki',
-                  portrait: 'blue_flustered',
-                  voice: 'blue',
-                },
-              ],
-            },
-            {
-              label: 'Quero ouvir mais histórias da Guarda!',
-              reply: [
-                {
-                  text: '* Agora você falou a minha língua!! Depois da comida eu mostro o Espaço da Guarda ali no corredor!',
-                  speaker: 'Zack',
-                  portrait: 'zack_proud',
-                  voice: 'zack',
-                },
-              ],
-            },
-          ],
-        },
-        {
-          text: '* DESAFIO DE COZINHA DOS QUATRO!! Cada um escolhe um jeito — e a Frisk dá a ordem final!',
+          text: '* Para com isso, Blue! Ela literalmente deixou o sofá limpo e tudo! O que você diz, Frisk?',
           speaker: 'Zack',
           portrait: 'zack_proud',
           voice: 'zack',
           choices: [
             {
-              label: 'Ajudar Undyne a "temperar no soco"',
-              triggerAction: 'wf_uh_choice_chaos',
+              label: 'Vamos!',
+              triggerAction: 'wf_uh_invite_go',
               reply: [
                 {
-                  text: '* Undyne e Zack gritam em uníssono enquanto partem tomates com cabos de madeira. Um pouco de molho para no teto — e os três caem na gargalhada!',
-                  voice: 'narrator',
-                },
-                {
-                  text: '* ...ok, admito: macarrão voador tem personalidade. dá aqui o pano, capitã.',
-                  speaker: 'Blue Natsuki',
-                  portrait: 'blue_calm',
-                  voice: 'blue',
-                },
-                {
-                  text: '* Hah! Viu só?! Você fica bem menos chato quando para de fingir que não tá se divertindo!',
-                  speaker: 'Undyne',
-                  portrait: 'undyne_blush',
-                  voice: 'undyne',
-                },
-                {
-                  text: '* Eu sempre soube que esse jantar ia virar história da Guarda Real!',
-                  speaker: 'Zack',
-                  portrait: 'zack_proud',
-                  voice: 'zack',
-                },
-              ],
-            },
-            {
-              label: 'Seguir a receita improvisada de Zack',
-              triggerAction: 'wf_uh_choice_feast',
-              reply: [
-                {
-                  text: '* Zack organiza cada tempero em fila militar enquanto Undyne mexe a panela com cuidado exagerado. O cheiro fica... absurdamente bom!',
-                  voice: 'narrator',
-                },
-                {
-                  text: '* ...ESPERA. Isso tá bom DEMAIS! Quem deixou vocês aprenderem a cozinhar sem mim?!',
-                  speaker: 'Undyne',
-                  portrait: 'undyne_confident',
-                  voice: 'undyne',
-                },
-                {
-                  text: '* viu? meu irmãozinho é um gênio quando sai do posto de vigia.',
-                  speaker: 'Blue Natsuki',
-                  portrait: 'blue_calm',
-                  voice: 'blue',
-                },
-                {
-                  text: '* Valeu, Blue! E... valeu por confiar na gente hoje, Undyne. De verdade.',
+                  text: '* Isso aí! Esse é o espírito da equipe!',
                   speaker: 'Zack',
                   portrait: 'zack_happy',
                   voice: 'zack',
@@ -858,29 +783,37 @@ export function getWaterfallV34Dialogue(eventId: string, flags: StoryFlags): Dia
               ],
             },
             {
-              label: 'Pedir pro Blue vigiar o fogo enquanto os três competem',
-              triggerAction: 'wf_uh_choice_blue',
+              label: 'Vocês parecem bem próximos dela.',
+              triggerAction: 'wf_uh_invite_close',
               reply: [
                 {
-                  text: '* Enquanto Undyne e Zack discutem quem corta a cenoura mais rápido, Blue abaixa o fogo em silêncio e salva o jantar inteirinho.',
-                  voice: 'narrator',
+                  text: '* Claro! A Undyne literalmente ensinou metade dos golpes que eu uso na Guarda!',
+                  speaker: 'Zack',
+                  portrait: 'zack_proud',
+                  voice: 'zack',
                 },
                 {
-                  text: '* ...pronto. sem incêndio, sem alarme, sem relatório pra alphys. só um prato honesto.',
+                  text: '* ...e eu tive que ouvir os dois derrubando placa de treino por três anos seguidos.',
                   speaker: 'Blue Natsuki',
                   portrait: 'blue_smirk',
                   voice: 'blue',
                 },
+              ],
+            },
+            {
+              label: 'Blue está nervoso?',
+              triggerAction: 'wf_uh_invite_tease',
+              reply: [
                 {
-                  text: '* ...Blue. Você sempre percebe antes de todo mundo quando as coisas vão sair do controle. Obrigada.',
-                  speaker: 'Undyne',
-                  portrait: 'undyne_blush',
-                  voice: 'undyne',
+                  text: '* ...nervoso? não. só cauteloso com o conceito de "cozinha improvisada".',
+                  speaker: 'Blue Natsuki',
+                  portrait: 'blue_flustered',
+                  voice: 'blue',
                 },
                 {
-                  text: '* Opa! Alguém ficou muda por dois segundos! Vou fingir que não vi pra não estragar o clima!',
+                  text: '* HAHA! Ele só fica assim quando a Capitã resolve cozinhar!',
                   speaker: 'Zack',
-                  portrait: 'zack_proud',
+                  portrait: 'zack_happy',
                   voice: 'zack',
                 },
               ],
@@ -888,8 +821,683 @@ export function getWaterfallV34Dialogue(eventId: string, flags: StoryFlags): Dia
           ],
         },
         {
-          text: '* (A primeira visita à casa de Undyne em Blook Acres ficou marcada na memória — agora você pode explorar cada cômodo e voltar quando quiser!)',
+          text: '* (Vocês seguem pelo caminho de lanternas até a porta da casa de Undyne.)',
           voice: 'narrator',
+        },
+        {
+          text: '* Lembra daquela vez que a gente era menor e você tentou pular o cercado dos caracóis pra fugir da chuva, Blue? Voou uns dez metros!',
+          speaker: 'Zack',
+          portrait: 'zack_happy',
+          voice: 'zack',
+        },
+        {
+          text: '* foram dois metros, zack. e eu escorreguei na lama porque você gritou "cuidado com o dragão de musgo".',
+          speaker: 'Blue Natsuki',
+          portrait: 'blue_smirk',
+          voice: 'blue',
+        },
+        {
+          text: '* E mesmo assim a Undyne te segurou antes de você cair na vala! Ah, ela sempre agiu como a mais velha do grupo...',
+          speaker: 'Zack',
+          portrait: 'zack_happy',
+          voice: 'zack',
+          choices: [
+            {
+              label: 'Acho legal vocês se apoiarem assim.',
+              reply: [
+                {
+                  text: '* ...é. é raro achar gente que não desiste fácil. vamos entrar logo antes que ela venha abrir a porta no chute.',
+                  speaker: 'Blue Natsuki',
+                  portrait: 'blue_calm',
+                  voice: 'blue',
+                },
+              ],
+            },
+            {
+              label: 'Pronta pra ver essa casa!',
+              reply: [
+                {
+                  text: '* Prepara os ouvidos, Frisk — a Undyne nunca sabe falar baixo quando recebe visita!',
+                  speaker: 'Zack',
+                  portrait: 'zack_proud',
+                  voice: 'zack',
+                },
+              ],
+            },
+          ],
+          onCompleteAction: 'wf_enter_undyne_house',
+        },
+      ];
+
+    case 'wf_undyne_house_arrival': {
+      if (!isUndyneHouseUnlocked(flags)) {
+        return [{ text: '* A casa está trancada e silenciosa.', voice: 'narrator' }];
+      }
+      return [
+        {
+          text: '* (Lanças, capas e caixas de treino estão meio empilhadas perto da parede — Undyne estava arrumando tudo às pressas!)',
+          voice: 'narrator',
+        },
+        {
+          text: '* NGAAAH! FINALMENTE! Achei que o Blue ia inventar uma soneca no meio da rua!',
+          speaker: 'Undyne',
+          portrait: 'undyne_confident',
+          voice: 'undyne',
+        },
+        {
+          text: '* foi só um ritmo de caminhada saudável, capitã.',
+          speaker: 'Blue Natsuki',
+          portrait: 'blue_calm',
+          voice: 'blue',
+        },
+        {
+          text: '* A gente trouxe a Frisk pro tour oficial! Olha só essa sala — a cozinha fica à esquerda, jantar ao norte e o treino tá ali à direita!',
+          speaker: 'Zack',
+          portrait: 'zack_happy',
+          voice: 'zack',
+        },
+        {
+          text: '* Exatamente! E hoje não tem visita de braços cruzados: quero ver o que vocês fazem na Cozinha e na Área de Treinamento — Desafio de Precisão E Treino em Equipe!',
+          speaker: 'Undyne',
+          portrait: 'undyne_confident',
+          voice: 'undyne',
+        },
+        {
+          text: '* Pode explorar cada cômodo à vontade — deixei até o meu quarto aberto pro caso de você querer ver as coisas da Guarda lá em cima.',
+          speaker: 'Undyne',
+          portrait: 'undyne_blush',
+          voice: 'undyne',
+          onCompleteAction: 'wf_uh_grant_bedroom',
+        },
+      ];
+    }
+
+    case 'wf_uh_host_progress': {
+      const m1 = flags.wfUhMg1Done ? 'OK' : 'Pendente';
+      const m2 = flags.wfUhMg2Done ? 'OK' : 'Pendente';
+      const m3 = flags.wfUhMg3Done ? 'OK' : 'Pendente';
+      return [
+        {
+          text: `* "Ainda temos atividades antes do encerramento! [Cozinha — Desastre Culinário: ${m2}] | [Treino — Precisão: ${m1} | Equipe: ${m3}]"`,
+          speaker: 'Undyne',
+          portrait: 'undyne_confident',
+          voice: 'undyne',
+        },
+        {
+          text: '* "Quando acabar as três, volta aqui pra sala que eu quero conversar um pouco com vocês dois."',
+          speaker: 'Undyne',
+          portrait: 'undyne_blush',
+          voice: 'undyne',
+        },
+      ];
+    }
+
+    case 'wf_uh_blue_visit_chat':
+      return [
+        {
+          text: '* a cozinha fica à esquerda e o treino à direita. ...se ela sugerir "usar uma lança como colher", por favor, escolhe outra opção.',
+          speaker: 'Blue Natsuki',
+          portrait: 'blue_smirk',
+          voice: 'blue',
+        },
+      ];
+
+    case 'wf_uh_zack_visit_chat':
+      return [
+        {
+          text: '* Essa casa é o máximo! Não esquece de checar os alvos lá no Treino e ajudar na panela lá na Cozinha!',
+          speaker: 'Zack',
+          portrait: 'zack_happy',
+          voice: 'zack',
+        },
+      ];
+
+    case 'wf_undyne_house_decor':
+      return [
+        {
+          text: '* Uma estatueta de guerreiro aquático, um vaso ligeiramente rachado e um troféu de "Capitã do Ano" lustrado com cuidado.',
+          voice: 'narrator',
+        },
+      ];
+
+    case 'wf_undyne_house_living_memories':
+      return [
+        {
+          text: '* Sobre a mesinha: um jogo de cartas gasto, dois copos combinando e um terceiro copo com rachadura colada com fita azul.',
+          voice: 'narrator',
+        },
+      ];
+
+    case 'wf_uh_inspect_cabinets':
+      return [
+        {
+          text: '* Armários lotados de potes de macarrão, temperos fortes e tampas que claramente não pertencem a nenhuma panela aqui.',
+          voice: 'narrator',
+        },
+      ];
+
+    case 'wf_uh_inspect_utensils':
+      return [
+        {
+          text: '* Colheres de pau, espátulas reforçadas e uma faca de cozinha tão grande que parece parente distante de uma espada.',
+          voice: 'narrator',
+        },
+      ];
+
+    case 'wf_uh_inspect_ingredients':
+      return [
+        {
+          text: '* Tomates frescos, ervas da caverna, pimentas azuis brilhantes... e um pacote misterioso escrito "USAR EM EMERGÊNCIA".',
+          voice: 'narrator',
+        },
+      ];
+
+    case 'wf_uh_kitchen_cooking_launch': {
+      const doneBefore = Boolean(flags.wfUhMg2Done);
+      return [
+        {
+          text: doneBefore
+            ? '* "E aí, quer outra rodada na cozinha?! Prometo que dessa vez o teto sobrevive!"'
+            : '* "HORA DO DESASTRE CULINÁRIO! Escolhe os ingredientes, mistura no ritmo e tira do fogo antes que vire fumaça!"',
+          speaker: 'Undyne',
+          portrait: 'undyne_confident',
+          voice: 'undyne',
+          choices: [
+            {
+              label: 'Começar Desafio de Cozinha!',
+              triggerAction: 'wf_uh_start_mg2',
+            },
+            {
+              label: 'Agora não',
+              reply: [
+                {
+                  text: '* "...obrigado por adiar o inevitável."',
+                  speaker: 'Blue Natsuki',
+                  portrait: 'blue_smirk',
+                  voice: 'blue',
+                },
+              ],
+            },
+          ],
+        },
+      ];
+    }
+
+    case 'wf_uh_mg2_result_excellent':
+      return [
+        {
+          text: '* O prato brilha e cheira maravilhosamente bem! Nem um respingo no teto!',
+          voice: 'narrator',
+        },
+        {
+          text: '* ...ESPERA. Isso tá INCRÍVEL!! Vocês dois têm talento real pra cozinhar com fogo de verdade!',
+          speaker: 'Undyne',
+          portrait: 'undyne_confident',
+          voice: 'undyne',
+        },
+        {
+          text: '* EU DISSE! A nossa equipe é imbatível até na cozinha!',
+          speaker: 'Zack',
+          portrait: 'zack_proud',
+          voice: 'zack',
+        },
+        {
+          text: flags.wfUhMg2BlueSaved
+            ? '* ...claro, eu só baixei o fogo no último segundo. de nada.'
+            : '* ...admito que não precisei chamar os bombeiros hoje. bom trabalho.',
+          speaker: 'Blue Natsuki',
+          portrait: 'blue_smirk',
+          voice: 'blue',
+        },
+      ];
+
+    case 'wf_uh_mg2_result_decent':
+      return [
+        {
+          text: flags.wfUhMg2BlueSaved
+            ? '* Quase virou fumaça preta — mas Blue girou o botão no último instante e salvou o jantar!'
+            : '* Ficou um pouco rústico e bem apimentado, mas perfeitamente comestível!',
+          voice: 'narrator',
+        },
+        {
+          text: flags.wfUhMg2BlueSaved
+            ? '* ...Blue. Você sempre percebe antes de todo mundo quando vai sair do controle. Valeu.'
+            : '* Nada mal! Um pouquinho mais de fogo da próxima vez e fica épico!',
+          speaker: 'Undyne',
+          portrait: flags.wfUhMg2BlueSaved ? 'undyne_blush' : 'undyne_confident',
+          voice: 'undyne',
+        },
+        {
+          text: '* Eu comeria dois pratos fácil! Com um copo de água junto...',
+          speaker: 'Zack',
+          portrait: 'zack_happy',
+          voice: 'zack',
+        },
+      ];
+
+    case 'wf_uh_mg2_result_disaster':
+      return [
+        {
+          text: '* PUF! Uma nuvem de fumaça roxa sobe até o teto e a panela estala dramática!',
+          voice: 'narrator',
+        },
+        {
+          text: '* ...Aham. ISSO foi só aquecimento! A verdadeira culinária envolve risco!',
+          speaker: 'Undyne',
+          portrait: 'undyne_blush',
+          voice: 'undyne',
+        },
+        {
+          text: '* pelo menos agora a gente tem desculpa pra pedir lanche.',
+          speaker: 'Blue Natsuki',
+          portrait: 'blue_calm',
+          voice: 'blue',
+        },
+        {
+          text: '* Eu acho que o cheiro tá... corajoso! Valeu a aventura!',
+          speaker: 'Zack',
+          portrait: 'zack_happy',
+          voice: 'zack',
+        },
+      ];
+
+    case 'wf_uh_inspect_chairs':
+      return [
+        {
+          text: '* Cadeiras simples de madeira firme. Uma delas está meio bamboleante — claramente a favorita de Zack quando conta histórias.',
+          voice: 'narrator',
+        },
+      ];
+
+    case 'wf_uh_dining_memory':
+      return [
+        {
+          text: '* Um retrato emoldurado de um jantar improvisado anos atrás: pratos meio tortos, risadas verdadeiras e zero armadura na mesa.',
+          voice: 'narrator',
+        },
+      ];
+
+    case 'wf_uh_dining_tableware':
+      return [
+        {
+          text: '* Pratos fundos e tigelas grandes — tudo pronto para quem aparece de surpresa depois da patrulha.',
+          voice: 'narrator',
+        },
+      ];
+
+    case 'wf_uh_bedroom_personal_notes':
+      return [
+        {
+          text: '* Anotações rápidas: "Não esquecer: revisar escala de Waterfall / comprar mais chá pro Blue / treinar paciência com os recrutas."',
+          voice: 'narrator',
+        },
+      ];
+
+    case 'wf_uh_bedroom_decor':
+      return [
+        {
+          text: '* Conchas polidas, um cachecol de treino dobrado e uma foto de Snowdin ao pôr da lanterna.',
+          voice: 'narrator',
+        },
+      ];
+
+    case 'wf_uh_bedroom_outside_guard':
+      return [
+        {
+          text: '* Uma coleção bem cuidada de DVDs antigos e mangás emprestados de Hotland — o lado tranquilo da Capitã fora do turno.',
+          voice: 'narrator',
+        },
+      ];
+
+    case 'wf_uh_inspect_gear':
+      return [
+        {
+          text: '* Caixote com escudos de espuma, lanças de treino sem ponta e almofadas marcadas por muitos treinos em dupla.',
+          voice: 'narrator',
+        },
+      ];
+
+    case 'wf_uh_training_hub':
+      return [
+        {
+          text: '* "Área de Treinamento pronta! Os ALVOS ao nordeste testam sua precisão. O BONECO ao sudeste abre o treino em equipe!"',
+          speaker: 'Undyne',
+          portrait: 'undyne_confident',
+          voice: 'undyne',
+        },
+      ];
+
+    case 'wf_uh_mg1_launch':
+      return [
+        {
+          text: '* "Quero ver se essa precisão é de verdade! Três tentativas — acerta o centro quando a barra passar!"',
+          speaker: 'Undyne',
+          portrait: 'undyne_confident',
+          voice: 'undyne',
+        },
+        {
+          text: '* Vai lá, Frisk! Mostra pra ela!',
+          speaker: 'Zack',
+          portrait: 'zack_happy',
+          voice: 'zack',
+        },
+        {
+          text: '* só tenta não acertar a minha xícara.',
+          speaker: 'Blue Natsuki',
+          portrait: 'blue_smirk',
+          voice: 'blue',
+          choices: [
+            {
+              label: 'Começar Desafio de Precisão!',
+              triggerAction: 'wf_uh_start_mg1',
+            },
+            {
+              label: 'Mais tarde',
+            },
+          ],
+        },
+      ];
+
+    case 'wf_uh_mg1_result_great':
+      return [
+        {
+          text: `* [Precisão: ${flags.wfUhMg1Score ?? 0} pts] "NGAAAH! Você acertou em cheio!! Eu sabia que você tinha reflexo de guarda!"`,
+          speaker: 'Undyne',
+          portrait: 'undyne_confident',
+          voice: 'undyne',
+        },
+        {
+          text: '* UAU!! Vou ter que treinar em dobro pra acompanhar você!',
+          speaker: 'Zack',
+          portrait: 'zack_proud',
+          voice: 'zack',
+        },
+        {
+          text: '* ...minha xícara sobreviveu. impressionante.',
+          speaker: 'Blue Natsuki',
+          portrait: 'blue_smirk',
+          voice: 'blue',
+        },
+      ];
+
+    case 'wf_uh_mg1_result_ok':
+      return [
+        {
+          text: `* [Precisão: ${flags.wfUhMg1Score ?? 0} pts] "Nada mal! Mais algumas repetições e você vira craque!"`,
+          speaker: 'Undyne',
+          portrait: 'undyne_confident',
+          voice: 'undyne',
+        },
+        {
+          text: '* Muito bom! Quase igual meu primeiro dia com a Capitã!',
+          speaker: 'Zack',
+          portrait: 'zack_happy',
+          voice: 'zack',
+        },
+      ];
+
+    case 'wf_uh_mg1_result_bad':
+      return [
+        {
+          text: `* [Precisão: ${flags.wfUhMg1Score ?? 0} pts] "HAH! Pelo menos o alvo tá inteiro! Quer tentar de novo quando quiser — faz parte do treino!"`,
+          speaker: 'Undyne',
+          portrait: 'undyne_blush',
+          voice: 'undyne',
+        },
+        {
+          text: '* ei... pelo menos você acertou a sala certa. já é um começo.',
+          speaker: 'Blue Natsuki',
+          portrait: 'blue_smirk',
+          voice: 'blue',
+        },
+      ];
+
+    case 'wf_uh_mg3_launch':
+      return [
+        {
+          text: '* "TREINO EM EQUIPE! Primeiro desvia das lanças simuladas comigo e com o Zack; depois toca nos alvos da equipe antes do tempo acabar!"',
+          speaker: 'Undyne',
+          portrait: 'undyne_confident',
+          voice: 'undyne',
+          choices: [
+            {
+              label: 'Chamar o Blue pro time também!',
+              triggerAction: 'wf_uh_start_mg3_blue',
+              reply: [
+                {
+                  text: '* "...tá bom, eu entro. mas só porque alguém tem que avisar o ritmo pra vocês dois não se esbarrarem."',
+                  speaker: 'Blue Natsuki',
+                  portrait: 'blue_calm',
+                  voice: 'blue',
+                },
+              ],
+            },
+            {
+              label: 'Ir com Frisk, Zack e Undyne',
+              triggerAction: 'wf_uh_start_mg3_solo',
+            },
+            {
+              label: 'Voltar depois',
+            },
+          ],
+        },
+      ];
+
+    case 'wf_uh_mg3_result_success':
+      return [
+        {
+          text: `* [Treino em Equipe: ${flags.wfUhMg3Score ?? 0} pts] "ISSO SIM é sincronia! A Guarda Real ia tremer com uma dupla — quer dizer, grupo — desses!"`,
+          speaker: 'Undyne',
+          portrait: 'undyne_confident',
+          voice: 'undyne',
+        },
+        {
+          text: '* Isso foi ÉPICO! Olha o Blue até sorrindo de canto!',
+          speaker: 'Zack',
+          portrait: 'zack_proud',
+          voice: 'zack',
+        },
+        ...(flags.wfUhMg3BlueJoined
+          ? [
+              {
+                text: '* ...é. foi divertido. não espalha por aí.',
+                speaker: 'Blue Natsuki',
+                portrait: 'blue_smirk' as const,
+                voice: 'blue' as const,
+              },
+            ]
+          : []),
+      ];
+
+    case 'wf_uh_mg3_result_mid':
+      return [
+        {
+          text: `* [Treino em Equipe: ${flags.wfUhMg3Score ?? 0} pts] "Boa coordenação! Um pouco mais de prática e fica impecável!"`,
+          speaker: 'Undyne',
+          portrait: 'undyne_confident',
+          voice: 'undyne',
+        },
+        {
+          text: '* A gente cobriu as costas um do outro direitinho!',
+          speaker: 'Zack',
+          portrait: 'zack_happy',
+          voice: 'zack',
+        },
+      ];
+
+    case 'wf_uh_mg3_result_fail':
+      return [
+        {
+          text: `* [Treino em Equipe: ${flags.wfUhMg3Score ?? 0} pts] "Tudo bem tropeçar no primeiro round! O que importa é levantar juntos!"`,
+          speaker: 'Undyne',
+          portrait: 'undyne_blush',
+          voice: 'undyne',
+        },
+        {
+          text: '* ...eu até que ri com a gente quase esbarrando no boneco.',
+          speaker: 'Blue Natsuki',
+          portrait: 'blue_calm',
+          voice: 'blue',
+        },
+      ];
+
+    case 'wf_uh_blue_undyne_talk':
+      return [
+        {
+          text: '* (Mais tarde, na sala de estar. A casa acalma um pouco. Zack percebe o clima e recua com discrição para perto da janela.)',
+          voice: 'narrator',
+        },
+        {
+          text: '* ...Eu vou lá olhar se o caracol do vizinho tá dormindo. Já volto, gente.',
+          speaker: 'Zack',
+          portrait: 'zack_happy',
+          voice: 'zack',
+        },
+        {
+          text: '* Blue... você faz piada pra tudo desde que era menor, né? Mas eu reparo quando você tá cansado e tentando carregar coisa demais sozinho.',
+          speaker: 'Undyne',
+          portrait: 'undyne_empathetic',
+          voice: 'undyne',
+        },
+        {
+          text: '* ...não é nada demais, capitã. eu só gosto de deixar as coisas leves pra ninguém se preocupar à toa.',
+          speaker: 'Blue Natsuki',
+          portrait: 'blue_calm',
+          voice: 'blue',
+        },
+        {
+          text: '* Pois para de achar que precisa esconder tudo. Você já segurou a barra por mim e pelo Zack mil vezes — agora deixa a gente segurar pra você também.',
+          speaker: 'Undyne',
+          portrait: 'undyne_blush',
+          voice: 'undyne',
+          choices: [
+            {
+              label: 'Você tem ótimos amigos, Blue.',
+              reply: [
+                {
+                  text: '* ...é. acho que sim. obrigado por perceber, undyne. ...de verdade.',
+                  speaker: 'Blue Natsuki',
+                  portrait: 'blue_smirk',
+                  voice: 'blue',
+                },
+              ],
+            },
+            {
+              label: 'Ficar em silêncio e sorrir',
+              reply: [
+                {
+                  text: '* (Por alguns segundos, só o som distante da cachoeira preenche a sala — um silêncio confortável de confiança verdadeira.)',
+                  voice: 'narrator',
+                },
+              ],
+            },
+            {
+              label: 'Vocês realmente se entendem.',
+              reply: [
+                {
+                  text: '* Hah... são anos cuidando um do outro. Não tem segredo nenhum nisso.',
+                  speaker: 'Undyne',
+                  portrait: 'undyne_confident',
+                  voice: 'undyne',
+                },
+              ],
+            },
+          ],
+          onCompleteAction: 'wf_uh_mark_blue_undyne_talk',
+        },
+      ];
+
+    case 'wf_uh_finalize_visit':
+      return [
+        {
+          text: '* (Zack volta da janela e os quatro se reúnem na sala antes da despedida.)',
+          voice: 'narrator',
+        },
+        {
+          text: '* Foi um dia e tanto! Ei, Frisk — o que você achou da visita?',
+          speaker: 'Zack',
+          portrait: 'zack_happy',
+          voice: 'zack',
+          choices: [
+            {
+              label: 'Foi divertido!',
+              triggerAction: 'wf_uh_final_fun',
+              reply: [
+                {
+                  text: '* NGAAAH! Aí sim! Essa casa tá sempre aberta pra você!',
+                  speaker: 'Undyne',
+                  portrait: 'undyne_confident',
+                  voice: 'undyne',
+                },
+              ],
+            },
+            {
+              label: 'Vocês são muito próximos.',
+              triggerAction: 'wf_uh_final_close',
+              reply: [
+                {
+                  text: '* ...é bom ter gente assim quando o mundo fica barulhento lá fora.',
+                  speaker: 'Blue Natsuki',
+                  portrait: 'blue_calm',
+                  voice: 'blue',
+                },
+              ],
+            },
+            {
+              label: 'Quero voltar algum dia.',
+              triggerAction: 'wf_uh_final_return',
+              reply: [
+                {
+                  text: '* Combinado! Da próxima eu deixo os alvos prontos — e prometo tentar não explodir a cozinha!',
+                  speaker: 'Undyne',
+                  portrait: 'undyne_blush',
+                  voice: 'undyne',
+                },
+              ],
+            },
+            {
+              label: 'A comida foi... interessante.',
+              triggerAction: 'wf_uh_final_food',
+              reply: [
+                {
+                  text: '* "INTERESSANTE"?! Vou encarar isso como elogio épico!!',
+                  speaker: 'Undyne',
+                  portrait: 'undyne_confident',
+                  voice: 'undyne',
+                },
+                {
+                  text: '* você tem muita coragem de dizer isso em voz alta, pivete.',
+                  speaker: 'Blue Natsuki',
+                  portrait: 'blue_smirk',
+                  voice: 'blue',
+                },
+              ],
+            },
+          ],
+        },
+        {
+          text: '* (A primeira visita à casa de Undyne em Blook Acres foi concluída! Você pode revisitar qualquer cômodo e repetir os minigames quando quiser.)',
+          voice: 'narrator',
+        },
+      ];
+
+    case 'talk_undyne_house': {
+      const choiceNote =
+        flags.wfUhFinalChoice === 'food'
+          ? ' E eu ainda lembro que você chamou a minha receita de "interessante"!'
+          : flags.wfUhFinalChoice === 'return'
+          ? ' Sabia que você ia voltar — as portas continuam abertas!'
+          : flags.wfUhFinalChoice === 'close'
+          ? ' É bom ter os amigos por perto sem pressão nenhuma.'
+          : '';
+      return [
+        {
+          text: flags.wfUndyneHouseVisited
+            ? `* "E aí, de volta pra casa?!${choiceNote} Se quiser revanche na Cozinha ou nos Alvos lá no Treino, é só chamar!"`
+            : '* "Pode ficar à vontade pra explorar a casa!"',
+          speaker: 'Undyne',
+          portrait: 'undyne_confident',
+          voice: 'undyne',
         },
       ];
     }
@@ -898,23 +1506,30 @@ export function getWaterfallV34Dialogue(eventId: string, flags: StoryFlags): Dia
       return [
         {
           text:
-            flags.wfUndyneHouseOutcome === 'blue_saved_dinner'
-              ? '* eu ainda não vou deixar a undyne esquecer que quem salvou o fogão fui eu. só não fala muito alto que ela ainda tem lança perto da pia.'
+            flags.wfUhMg2BlueSaved
+              ? '* eu ainda não vou deixar a undyne esquecer que quem salvou o fogão fui eu. só não fala alto demais.'
+              : flags.wfUhMg3BlueJoined
+              ? '* ...valeu por me chamar pro treino. fazia tempo que não me mexia sem parecer obrigação.'
               : '* é bom ver esse lugar barulhento do jeito certo. o zack e a undyne combinam bem quando resolvem competir por nada.',
           speaker: 'Blue Natsuki',
           portrait: 'blue_calm',
           voice: 'blue',
         },
       ];
+
     case 'wf_undyne_house_talk_zack':
       return [
         {
-          text: '* Viu só como a casa da Undyne é incrível?! E o Blue nem reclamou de ficar em pé mais de cinco minutos — isso é recorde mundial!',
+          text:
+            flags.wfUhMg1Tier === 'great'
+              ? '* Você ainda tá imbatível naquele alvo! Qualquer hora quero uma revanche justa!'
+              : '* Viu só como a casa da Undyne é incrível?! Ainda tô rindo do nosso dia aqui!',
           speaker: 'Zack',
           portrait: 'zack_happy',
           voice: 'zack',
         },
       ];
+
     case 'wf_undyne_house_stove':
       return [
         {
@@ -922,6 +1537,7 @@ export function getWaterfallV34Dialogue(eventId: string, flags: StoryFlags): Dia
           voice: 'narrator',
         },
       ];
+
     case 'wf_undyne_house_fridge':
       return [
         {
@@ -929,6 +1545,7 @@ export function getWaterfallV34Dialogue(eventId: string, flags: StoryFlags): Dia
           voice: 'narrator',
         },
       ];
+
     case 'wf_undyne_house_dining':
       return [
         {
@@ -936,13 +1553,15 @@ export function getWaterfallV34Dialogue(eventId: string, flags: StoryFlags): Dia
           voice: 'narrator',
         },
       ];
+
     case 'wf_undyne_house_couch':
       return [
         {
-          text: '* Um sofá firme demais para o gosto do Blue, mas perfeito para maratonar relatórios da Guarda Real.',
+          text: '* Um sofá firme demais para o gosto do Blue, mas perfeito para descansar depois dos treinos.',
           voice: 'narrator',
         },
       ];
+
     case 'wf_undyne_house_bed':
       return [
         {
@@ -951,6 +1570,7 @@ export function getWaterfallV34Dialogue(eventId: string, flags: StoryFlags): Dia
           onCompleteAction: 'wf_uh_mark_bedroom',
         },
       ];
+
     case 'wf_undyne_house_bedroom_note':
       return [
         {
@@ -964,6 +1584,7 @@ export function getWaterfallV34Dialogue(eventId: string, flags: StoryFlags): Dia
           voice: 'chara',
         },
       ];
+
     case 'wf_undyne_house_guard_corner':
       return [
         {
@@ -972,6 +1593,7 @@ export function getWaterfallV34Dialogue(eventId: string, flags: StoryFlags): Dia
           onCompleteAction: 'wf_uh_mark_guard_corner',
         },
       ];
+
     case 'wf_undyne_house_guard_log':
       return [
         {

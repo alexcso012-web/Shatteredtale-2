@@ -241,7 +241,9 @@ export function applyShyrenSpecialAct(
 }
 
 export function shouldFilterShyrenFromRandomPool(flags: StoryFlags): boolean {
-  return Boolean(flags.wfShyrenSpecialDone || flags.wfShyrenOutcome !== 'none');
+  if (flags.wfShyrenSpecialDone) return true;
+  const o = flags.wfShyrenOutcome;
+  return o === 'harmonized' || o === 'spared' || o === 'killed';
 }
 
 // =============================================================================
@@ -993,4 +995,430 @@ export function getWaterfallV34StatusSummary(flags: StoryFlags) {
     undyneHouseVisited: Boolean(flags.wfUndyneHouseVisited),
     undyneHouseActivityDone: Boolean(flags.wfUndyneHouseActivityDone),
   };
+}
+
+// =============================================================================
+// 12. OS TRÊS MINIGAMES REAIS DA CASA DE UNDYNE (PUROS E TESTÁVEIS EM NODE)
+// =============================================================================
+export function areAllUndyneHouseMinigamesDone(flags: StoryFlags): boolean {
+  return Boolean(flags.wfUhMg1Done && flags.wfUhMg2Done && flags.wfUhMg3Done);
+}
+
+// --- MINIGAME 1: DESAFIO DE PRECISÃO (3 TENTATIVAS, ZONAS DE PONTUAÇÃO) ---
+export interface PrecisionGameState {
+  phase: 'playing' | 'feedback' | 'done';
+  attempt: number; // 1..3
+  maxAttempts: 3;
+  cursor: number; // 0..100
+  dir: 1 | -1;
+  speed: number;
+  timer: number;
+  score: number;
+  lastPoints: number;
+  lastLabel: string;
+  feedbackTimer: number;
+  hits: number[];
+  tier: 'none' | 'bad' | 'ok' | 'great';
+}
+
+export function createPrecisionGameState(): PrecisionGameState {
+  return {
+    phase: 'playing',
+    attempt: 1,
+    maxAttempts: 3,
+    cursor: 10,
+    dir: 1,
+    speed: 62,
+    timer: 4.5,
+    score: 0,
+    lastPoints: 0,
+    lastLabel: '',
+    feedbackTimer: 0,
+    hits: [],
+    tier: 'none',
+  };
+}
+
+export function stepPrecisionGame(state: PrecisionGameState, dt: number): PrecisionGameState {
+  const cdt = Math.min(0.05, Math.max(0, dt));
+  if (state.phase === 'done') return state;
+  if (state.phase === 'feedback') {
+    const left = state.feedbackTimer - cdt;
+    if (left <= 0) {
+      if (state.attempt >= state.maxAttempts) {
+        const tier = state.score >= 220 ? 'great' : state.score >= 100 ? 'ok' : 'bad';
+        return { ...state, phase: 'done', feedbackTimer: 0, tier };
+      }
+      return {
+        ...state,
+        phase: 'playing',
+        attempt: state.attempt + 1,
+        cursor: state.attempt % 2 === 1 ? 90 : 12,
+        dir: state.attempt % 2 === 1 ? -1 : 1,
+        speed: 62 + state.attempt * 14,
+        timer: 4.5,
+        feedbackTimer: 0,
+      };
+    }
+    return { ...state, feedbackTimer: left };
+  }
+  let cursor = state.cursor + state.dir * state.speed * cdt;
+  let dir = state.dir;
+  if (cursor >= 96) {
+    cursor = 96;
+    dir = -1;
+  } else if (cursor <= 4) {
+    cursor = 4;
+    dir = 1;
+  }
+  const timer = state.timer - cdt;
+  if (timer <= 0) {
+    return {
+      ...state,
+      phase: 'feedback',
+      cursor,
+      dir,
+      timer: 0,
+      lastPoints: 0,
+      lastLabel: 'TEMPO ESGOTADO!',
+      feedbackTimer: 1.0,
+      hits: [...state.hits, 0],
+    };
+  }
+  return { ...state, cursor, dir, timer };
+}
+
+export function firePrecisionAttempt(state: PrecisionGameState): PrecisionGameState {
+  if (state.phase !== 'playing') return state;
+  const dist = Math.abs(state.cursor - 50);
+  let pts = 0;
+  let label = 'ERROU!';
+  if (dist <= 9) {
+    pts = 100;
+    label = 'NO ALVO!! (+100)';
+  } else if (dist <= 20) {
+    pts = 50;
+    label = 'BOM TIRO! (+50)';
+  } else if (dist <= 32) {
+    pts = 25;
+    label = 'DE RASPÃO (+25)';
+  }
+  return {
+    ...state,
+    phase: 'feedback',
+    score: state.score + pts,
+    lastPoints: pts,
+    lastLabel: label,
+    feedbackTimer: 1.05,
+    hits: [...state.hits, pts],
+  };
+}
+
+// --- MINIGAME 2: DESASTRE CULINÁRIO (3 ETAPAS + SALVAMENTO DO BLUE) ---
+export interface CookingGameState {
+  stage: 'ingredients' | 'mix' | 'cook' | 'blue_save' | 'done';
+  selectedIdx: number; // 0..2
+  ingredientScore: number;
+  mixCursor: number; // 0..100
+  mixDir: 1 | -1;
+  mixHitsDone: number;
+  mixTotal: 4;
+  mixScore: number;
+  heat: number; // 0..100
+  heatSpeed: number;
+  cookScore: number;
+  blueSaved: boolean;
+  totalScore: number;
+  tier: 'none' | 'disaster' | 'decent' | 'excellent';
+  statusText: string;
+}
+
+export const COOKING_INGREDIENTS = [
+  { name: 'Tomate fresco + ervas', bonus: 35, desc: 'Clássico seguro!' },
+  { name: 'Pimenta azul de Waterfall', bonus: 20, desc: 'Picante mas possível!' },
+  { name: 'Sopa instantânea + lança?', bonus: 5, desc: 'Ideia MUITO da Undyne!' },
+] as const;
+
+export function createCookingGameState(): CookingGameState {
+  return {
+    stage: 'ingredients',
+    selectedIdx: 0,
+    ingredientScore: 0,
+    mixCursor: 10,
+    mixDir: 1,
+    mixHitsDone: 0,
+    mixTotal: 4,
+    mixScore: 0,
+    heat: 12,
+    heatSpeed: 28,
+    cookScore: 0,
+    blueSaved: false,
+    totalScore: 0,
+    tier: 'none',
+    statusText: 'Escolha os ingredientes [←/→] e confirme [Z]!',
+  };
+}
+
+export function moveCookingChoice(state: CookingGameState, delta: -1 | 1): CookingGameState {
+  if (state.stage !== 'ingredients') return state;
+  const idx = (state.selectedIdx + delta + 3) % 3;
+  return { ...state, selectedIdx: idx };
+}
+
+export function stepCookingGame(state: CookingGameState, dt: number): CookingGameState {
+  const cdt = Math.min(0.05, Math.max(0, dt));
+  if (state.stage === 'mix') {
+    let cur = state.mixCursor + state.mixDir * (68 + state.mixHitsDone * 10) * cdt;
+    let dir = state.mixDir;
+    if (cur >= 96) {
+      cur = 96;
+      dir = -1;
+    } else if (cur <= 4) {
+      cur = 4;
+      dir = 1;
+    }
+    return { ...state, mixCursor: cur, mixDir: dir };
+  }
+  if (state.stage === 'cook') {
+    const heat = Math.min(100, state.heat + state.heatSpeed * cdt);
+    if (heat >= 92) {
+      return {
+        ...state,
+        heat,
+        stage: 'blue_save',
+        statusText: 'FUMAÇA! [Z] Deixar Blue salvar o fogo | [X] Tentar sozinha!',
+      };
+    }
+    return { ...state, heat };
+  }
+  return state;
+}
+
+export function confirmCookingAction(state: CookingGameState, cancelPressed = false): CookingGameState {
+  if (state.stage === 'ingredients') {
+    const chosen = COOKING_INGREDIENTS[state.selectedIdx];
+    return {
+      ...state,
+      stage: 'mix',
+      ingredientScore: chosen.bonus,
+      mixCursor: 10,
+      mixDir: 1,
+      statusText: `Etapa 2/3: Misture na zona verde! (${0}/${state.mixTotal})`,
+    };
+  }
+  if (state.stage === 'mix') {
+    const inSweet = Math.abs(state.mixCursor - 50) <= 17;
+    const add = inSweet ? 15 : 4;
+    const done = state.mixHitsDone + 1;
+    if (done >= state.mixTotal) {
+      return {
+        ...state,
+        mixHitsDone: done,
+        mixScore: state.mixScore + add,
+        stage: 'cook',
+        heat: 10,
+        statusText: 'Etapa 3/3: Aperte [Z] na zona dourada (60–82)!',
+      };
+    }
+    return {
+      ...state,
+      mixHitsDone: done,
+      mixScore: state.mixScore + add,
+      statusText: `${inSweet ? 'Perfeito!' : 'Respingou!'} Mistura ${done}/${state.mixTotal}`,
+    };
+  }
+  if (state.stage === 'cook') {
+    const ideal = state.heat >= 58 && state.heat <= 84;
+    const warm = state.heat >= 38 && state.heat <= 91;
+    const cookScore = ideal ? 40 : warm ? 22 : 5;
+    const total = state.ingredientScore + state.mixScore + cookScore;
+    const tier = total >= 95 ? 'excellent' : total >= 55 ? 'decent' : 'disaster';
+    return {
+      ...state,
+      cookScore,
+      totalScore: total,
+      tier,
+      stage: 'done',
+      statusText:
+        tier === 'excellent'
+          ? 'PRATO EXCELENTE!'
+          : tier === 'decent'
+          ? 'PRATO RAZOÁVEL!'
+          : 'DESASTRE CULINÁRIO!',
+    };
+  }
+  if (state.stage === 'blue_save') {
+    const saved = !cancelPressed;
+    const cookScore = saved ? 24 : 0;
+    const total = state.ingredientScore + state.mixScore + cookScore;
+    const tier = saved ? (total >= 95 ? 'excellent' : 'decent') : total >= 55 ? 'decent' : 'disaster';
+    return {
+      ...state,
+      blueSaved: saved,
+      cookScore,
+      totalScore: total,
+      tier,
+      stage: 'done',
+      statusText: saved ? 'BLUE SALVOU O JANTAR!' : 'PANELA CHAMUSCADA!',
+    };
+  }
+  return state;
+}
+
+// --- MINIGAME 3: TREINAMENTO EM EQUIPE (ESQUIVA + ALVOS EM EQUIPE) ---
+export interface TeamHazard {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  w: number;
+  h: number;
+}
+
+export interface TeamTarget {
+  x: number;
+  y: number;
+  active: boolean;
+}
+
+export interface TeamTrainingState {
+  stage: 'dodge' | 'targets' | 'done';
+  blueJoined: boolean;
+  timer: number;
+  px: number; // arena 0..220
+  py: number; // arena 0..88
+  invuln: number;
+  score: number;
+  hitsTaken: number;
+  targetsHit: number;
+  hazards: TeamHazard[];
+  target: TeamTarget;
+  spawnTimer: number;
+  tier: 'none' | 'fail' | 'mid' | 'success';
+  callout: string;
+}
+
+export function createTeamTrainingState(blueJoined: boolean): TeamTrainingState {
+  return {
+    stage: 'dodge',
+    blueJoined,
+    timer: 7.0,
+    px: 108,
+    py: 44,
+    invuln: 0,
+    score: 50,
+    hitsTaken: 0,
+    targetsHit: 0,
+    hazards: [{ x: 224, y: 20, vx: -86, vy: 0, w: 18, h: 6 }],
+    target: { x: 164, y: 36, active: false },
+    spawnTimer: 1.0,
+    tier: 'none',
+    callout: 'Etapa 1/2: Desvie das lanças simuladas!',
+  };
+}
+
+export function stepTeamTraining(
+  state: TeamTrainingState,
+  inputX: number,
+  inputY: number,
+  actionPressed: boolean,
+  dt: number
+): TeamTrainingState {
+  const cdt = Math.min(0.05, Math.max(0, dt));
+  if (state.stage === 'done') return state;
+
+  const px = Math.max(8, Math.min(212, state.px + inputX * 105 * cdt));
+  const py = Math.max(8, Math.min(80, state.py + inputY * 95 * cdt));
+  const invuln = Math.max(0, state.invuln - cdt);
+  const timer = state.timer - cdt;
+
+  if (state.stage === 'dodge') {
+    let spawnTimer = state.spawnTimer - cdt;
+    let hazards = state.hazards
+      .map((h) => ({ ...h, x: h.x + h.vx * cdt, y: h.y + h.vy * cdt }))
+      .filter((h) => h.x > -30 && h.x < 250 && h.y > -20 && h.y < 110);
+    if (spawnTimer <= 0) {
+      const idx = Math.floor((state.timer * 13) % 4);
+      const fromLeft = idx % 2 === 0;
+      hazards.push({
+        x: fromLeft ? -16 : 228,
+        y: 12 + idx * 18,
+        vx: fromLeft ? 92 : -92,
+        vy: 0,
+        w: 18,
+        h: 6,
+      });
+      spawnTimer = state.blueJoined ? 1.05 : 0.85;
+    }
+    let score = state.score;
+    let hitsTaken = state.hitsTaken;
+    let nextInvuln = invuln;
+    if (invuln <= 0) {
+      for (const h of hazards) {
+        if (px + 6 > h.x && px - 6 < h.x + h.w && py + 6 > h.y && py - 6 < h.y + h.h) {
+          score = Math.max(0, score - 10);
+          hitsTaken += 1;
+          nextInvuln = 0.75;
+          break;
+        }
+      }
+    }
+    if (timer <= 0) {
+      return {
+        ...state,
+        stage: 'targets',
+        timer: 8.5,
+        px,
+        py,
+        invuln: 0,
+        score,
+        hitsTaken,
+        hazards: [],
+        target: { x: 170, y: 24, active: true },
+        callout: 'Etapa 2/2: Toque ou aperte [Z] nos alvos da equipe!',
+      };
+    }
+    return { ...state, px, py, invuln: nextInvuln, timer, score, hitsTaken, hazards, spawnTimer };
+  }
+
+  // Stage 2: targets
+  let target = { ...state.target };
+  let targetsHit = state.targetsHit;
+  let score = state.score;
+  const dist = Math.hypot(px - target.x, py - target.y);
+  if (target.active && (dist <= 16 || (actionPressed && dist <= 32))) {
+    targetsHit += 1;
+    score += 15;
+    const spots = [
+      { x: 40, y: 24 },
+      { x: 180, y: 62 },
+      { x: 112, y: 20 },
+      { x: 52, y: 64 },
+      { x: 172, y: 26 },
+      { x: 110, y: 62 },
+    ];
+    const nextSpot = spots[targetsHit % spots.length];
+    target = { ...nextSpot, active: true };
+  }
+  if (timer <= 0 || targetsHit >= 5) {
+    const tier = score >= 85 ? 'success' : score >= 45 ? 'mid' : 'fail';
+    return {
+      ...state,
+      stage: 'done',
+      px,
+      py,
+      timer: Math.max(0, timer),
+      score,
+      targetsHit,
+      target: { ...target, active: false },
+      tier,
+      callout:
+        tier === 'success'
+          ? 'TREINO DE ELITE CONCLUÍDO!'
+          : tier === 'mid'
+          ? 'BOM TRABALHO EM EQUIPE!'
+          : 'PRECISA DE MAIS TREINO!',
+    };
+  }
+  return { ...state, px, py, timer, score, targetsHit, target };
 }

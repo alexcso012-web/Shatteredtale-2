@@ -406,9 +406,11 @@ export function buildWaterfallRooms(flags: StoryFlags): Partial<Record<RoomId, R
   const garbageGrid = makeGrid(24, 16, 21, 22);
   paintRect(garbageGrid, 10, 0, 4, 2, 21); // North back to hub
   paintRect(garbageGrid, 2, 10, 8, 4, 23); // Shallow dump water
-  paintRect(garbageGrid, 10, 2, 4, 8, 25);
+  paintRect(garbageGrid, 10, 2, 4, 12, 25); // Central boardwalk spine
   paintRect(garbageGrid, 22, 6, 2, 4, 21); // East door to Napstablook's House
-  paintRect(garbageGrid, 14, 7, 8, 2, 25);
+  paintRect(garbageGrid, 14, 7, 8, 2, 25); // Path to Napstablook's House
+  paintRect(garbageGrid, 22, 10, 2, 4, 21); // Open east passage to Blook Acres!
+  paintRect(garbageGrid, 14, 10, 10, 3, 25); // Boardwalk extending straight to Blook Acres doorway
 
   // 8b. waterfall_napsta_house (20x14) — Casa de Napstablook
   const napstaHouseGrid = makeGrid(20, 14, 21, 22);
@@ -473,16 +475,6 @@ export function buildWaterfallRooms(flags: StoryFlags): Partial<Record<RoomId, R
           spawnY: 112,
           spawnFacing: 'right',
         },
-        {
-          x: 34,
-          y: 44,
-          w: 50,
-          h: 32,
-          targetRoom: 'waterfall_secret_chamber',
-          spawnX: 152,
-          spawnY: 176,
-          spawnFacing: 'up',
-        },
       ],
       objects: [
         {
@@ -501,7 +493,7 @@ export function buildWaterfallRooms(flags: StoryFlags): Partial<Record<RoomId, R
           y: 18,
           w: 36,
           h: 34,
-          solid: true,
+          solid: false,
           sprite: 'waterfall_cascade',
           onInteractId: 'inspect_wf_cascade',
         },
@@ -1510,12 +1502,12 @@ export function buildWaterfallRooms(flags: StoryFlags): Partial<Record<RoomId, R
         },
         {
           x: 366,
-          y: 168,
+          y: 160,
           w: 18,
-          h: 56,
+          h: 64,
           targetRoom: 'waterfall_blook_acres',
           spawnX: 28,
-          spawnY: 148,
+          spawnY: 152,
           spawnFacing: 'right',
         },
       ],
@@ -1555,7 +1547,7 @@ export function buildWaterfallRooms(flags: StoryFlags): Partial<Record<RoomId, R
         },
         {
           id: 'old_tutu_obj',
-          x: 316,
+          x: 278,
           y: 204,
           w: 16,
           h: 16,
@@ -1563,6 +1555,16 @@ export function buildWaterfallRooms(flags: StoryFlags): Partial<Record<RoomId, R
           sprite: 'ribbon_sparkle',
           hiddenIfFlag: 'oldTutuTaken',
           onInteractId: 'pickup_old_tutu',
+        },
+        {
+          id: 'shore_sign_blook_acres',
+          x: 306,
+          y: 140,
+          w: 16,
+          h: 16,
+          solid: true,
+          sprite: 'sign',
+          onInteractId: 'wf_shore_sign_blook',
         },
         {
           id: 'echo_shore_flower',

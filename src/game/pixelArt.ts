@@ -23,7 +23,15 @@ const ART: Record<string, Art> = {
     r: '.nn..... nn...g.g n....ggg nn..bbbb .nnbbbbb ..bbffff ..bffeef .bbfffFf .bbbfFFF bbbbbbff bBbbbbbb aaBbbbbb aaaaBbbb ppaaaBBB pPpaaaag pPppaagg pPpppaag pPppppaa PPpppppa PPpppppp PPPpppPP ...aaa.. ..aaaa..' },
 };
 
-export function drawArt(ctx: CanvasRenderingContext2D, name: string, cx: number, bottom: number, view = 'down', step = 0): boolean {
+export function drawArt(
+  ctx: CanvasRenderingContext2D,
+  name: string,
+  cx: number,
+  bottom: number,
+  view = 'down',
+  step = 0,
+  tailWag = 0
+): boolean {
   const art = ART[name];
   if (!art) return false;
   const rows = art.r.split(' ').map((half) => [...half, ...[...half].reverse()]);
@@ -31,12 +39,54 @@ export function drawArt(ctx: CanvasRenderingContext2D, name: string, cx: number,
     for (let y = 0; y < 10; y++) rows[y] = rows[y].map((p) => ('sSe'.includes(p) ? 'h' : p));
   if (name === 'frisk' && (view === 'left' || view === 'right'))
     rows[6] = rows[6].map((p, x) => (p === 'e' && (view === 'left' ? x > 7 : x < 8) ? 's' : p));
+  if (name === 'blue') {
+    if (view === 'up') {
+      // Back of head & hoodie (keep pointed wolf ears & dark hair visible)
+      for (let y = 4; y < 11; y++) {
+        if (rows[y]) rows[y] = rows[y].map((p) => ('sSe'.includes(p) ? 'h' : p));
+      }
+      for (let y = 11; y < 17; y++) {
+        if (rows[y]) rows[y] = rows[y].map((p) => (p === 'w' ? 'j' : p));
+      }
+    } else if (view === 'left' || view === 'right') {
+      const hideRightEye = view === 'left';
+      if (rows[8]) {
+        rows[8] = rows[8].map((p, x) => (p === 'e' && (hideRightEye ? x > 7 : x < 8) ? 's' : p));
+      }
+      // Subtle cyan glint on visible eye
+      const eyeX = hideRightEye ? 3 : 12;
+      if (rows[8]?.[eyeX] === 'e') rows[8][eyeX] = 'c';
+    }
+    if (step) {
+      // Alternate both legs and shoes for crisp stride
+      for (let y = rows.length - 3; y < rows.length; y++) {
+        if (rows[y]) rows[y] = rows[y].map((p, x) => ((step > 0 ? x < 8 : x >= 8) ? '.' : p));
+      }
+    }
+  }
   if (name === 'undyne') { rows[6][9] = 'd'; rows[6][10] = 'd'; rows[7][9] = 'd'; rows[7][10] = 'd'; rows[5][11] = 'd'; }
-  if (step) rows[rows.length - 1] = rows[rows.length - 1].map((p, x) => ((step > 0 ? x < 8 : x >= 8) ? '.' : p));
+  if (step && name !== 'blue') rows[rows.length - 1] = rows[rows.length - 1].map((p, x) => ((step > 0 ? x < 8 : x >= 8) ? '.' : p));
   const left = Math.round(cx) - 8;
   const top = Math.round(bottom) - rows.length;
   ctx.fillStyle = 'rgba(0,0,0,0.4)';
   ctx.fillRect(left + 2, top + rows.length - 1, 12, 2);
+  // On 'up' or 'right'/'left', draw wolf tail behind or offset cleanly
+  const drawTail = (offsetX: number, offsetY: number) => {
+    for (const [color, x, y, w, h] of [
+      ['#120c18', 13, 12, 6, 7],
+      ['#2b2745', 14, 14, 3, 4],
+      ['#3d3866', 15, 13, 3, 3],
+      ['#d8d8e4', 16, 13, 2, 2],
+    ] as const) {
+      ctx.fillStyle = color;
+      ctx.fillRect(left + x + offsetX, top + y + offsetY, w, h);
+    }
+  };
+  const wagY = Math.round(tailWag);
+  if (name === 'blue' && view === 'left') {
+    // Facing left -> tail streams nicely out the right side behind Blue
+    drawTail(1, wagY);
+  }
   const solid = (x: number, y: number) => !!art.c[rows[y]?.[x] ?? '.'];
   for (let y = -1; y <= rows.length; y++)
     for (let x = -1; x <= 16; x++) {
@@ -44,9 +94,31 @@ export function drawArt(ctx: CanvasRenderingContext2D, name: string, cx: number,
         : solid(x - 1, y) || solid(x + 1, y) || solid(x, y - 1) || solid(x, y + 1) ? '#120c18' : '';
       if (color) { ctx.fillStyle = color; ctx.fillRect(left + x, top + y, 1, 1); }
     }
-  if (name === 'blue') { // cauda de lobo
-    for (const [color, x, y, w, h] of [['#120c18', 13, 12, 6, 7], ['#2b2745', 14, 14, 3, 4], ['#3d3866', 15, 13, 3, 3], ['#d8d8e4', 16, 13, 2, 2]] as const) {
-      ctx.fillStyle = color; ctx.fillRect(left + x, top + y, w, h);
+  if (name === 'blue') {
+    if (view === 'right') {
+      // Facing right -> mirror tail to left back
+      for (const [color, x, y, w, h] of [
+        ['#120c18', -3, 12, 6, 7],
+        ['#2b2745', -1, 14, 3, 4],
+        ['#3d3866', -2, 13, 3, 3],
+        ['#d8d8e4', -2, 13, 2, 2],
+      ] as const) {
+        ctx.fillStyle = color;
+        ctx.fillRect(left + x, top + y + wagY, w, h);
+      }
+    } else if (view === 'up') {
+      // Centered bushy tail peeking over lower back of hoodie
+      for (const [color, x, y, w, h] of [
+        ['#120c18', 5, 13, 6, 6],
+        ['#2b2745', 6, 14, 4, 4],
+        ['#3d3866', 6, 13, 4, 3],
+        ['#d8d8e4', 7, 13, 2, 2],
+      ] as const) {
+        ctx.fillStyle = color;
+        ctx.fillRect(left + x + Math.round(tailWag), top + y, w, h);
+      }
+    } else if (view === 'down') {
+      drawTail(0, wagY);
     }
   }
   return true;

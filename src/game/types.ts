@@ -99,15 +99,32 @@ export type RoomId =
   | 'waterfall_blook_acres'
   | 'waterfall_snail_farm'
   | 'waterfall_undyne_house'
+  | 'waterfall_undyne_kitchen'
+  | 'waterfall_undyne_dining'
+  | 'waterfall_undyne_bedroom'
+  | 'waterfall_undyne_training'
   | 'hotland_entry'
   | 'hotland_lab'
   | 'hotland_lab_annex'
   | 'hotland_vent_corridor'
+  | 'hotland_foundry_valves'
+  | 'hotland_foundry_platforms'
+  | 'hotland_foundry_machines'
   | 'hotland_box_puzzle'
   | 'hotland_cooking_studio'
   | 'hotland_guards_bridge'
+  | 'hotland_transport_hub'
+  | 'hotland_art_club'
+  | 'hotland_transport_crates'
+  | 'hotland_transport_elevators'
+  | 'hotland_market_district'
+  | 'hotland_research_wing'
+  | 'hotland_blue_walk'
+  | 'hotland_energy_grid'
   | 'hotland_news_studio'
+  | 'hotland_musical_stage'
   | 'hotland_conveyor_puzzle'
+  | 'hotland_security_gauntlet'
   | 'hotland_muffet_lair'
   | 'mtt_resort_lobby'
   | 'mtt_resort_alley'
@@ -116,6 +133,8 @@ export type RoomId =
   | 'core_crossroads'
   | 'core_branch_west'
   | 'core_branch_east'
+  | 'core_cooling_duct'
+  | 'core_archive_room'
   | 'core_sage_chamber'
   | 'core_warrior_arena'
   | 'core_laser_bridge'
@@ -222,6 +241,9 @@ export type PortraitId =
   | 'loox_npc'
   | 'librarian'
   | 'angler'
+  | 'mina'
+  | 'teo'
+  | 'luma'
   | 'frisk';
 
 export type SpeakerVoice =
@@ -522,6 +544,24 @@ export interface StoryFlags {
   wfUndyneHouseBondGranted: boolean;
   wfUndyneHouseBedroomSeen: boolean;
   wfUndyneHouseGuardCornerSeen: boolean;
+  wfUhInviteChoice: 'none' | 'lets_go' | 'close_friends' | 'blue_nervous';
+  wfUhWalkTalkDone: boolean;
+  wfUhArrivalSeen: boolean;
+  wfUhMg1Done: boolean;
+  wfUhMg1Score: number;
+  wfUhMg1Tier: 'none' | 'bad' | 'ok' | 'great';
+  wfUhMg2Done: boolean;
+  wfUhMg2Score: number;
+  wfUhMg2Tier: 'none' | 'disaster' | 'decent' | 'excellent';
+  wfUhMg2BlueSaved: boolean;
+  wfUhMg3Done: boolean;
+  wfUhMg3Score: number;
+  wfUhMg3Tier: 'none' | 'fail' | 'mid' | 'success';
+  wfUhMg3BlueJoined: boolean;
+  wfUhBlueUndyneTalkDone: boolean;
+  wfUhBedroomAllowed: boolean;
+  wfUhFinalChoice: 'none' | 'fun' | 'close' | 'return' | 'food';
+  wfBlookTapeLinked: boolean;
   // Act 4: Hotland & CORE flags
   hotlandEntered: boolean;
   alphysLabVisited: boolean;
@@ -572,6 +612,67 @@ export interface StoryFlags {
   hotlandCompleted: boolean;
   hotlandKillsCount: number;
   hotlandSparesCount: number;
+  // Hotland V3.5 complete expansion flags
+  hlFoundryValveStep: number;
+  hlFoundryValvesSolved: boolean;
+  hlFoundryPlatformsVisited: boolean;
+  hlFoundryPlatformsCleared: boolean;
+  hlFoundryMachineAOff: boolean;
+  hlFoundryMachineBOff: boolean;
+  hlFoundryFlowDiverted: boolean;
+  hlFoundryMachinesSolved: boolean;
+  hlTransportHubVisited: boolean;
+  hlTransportConveyorDir: number;
+  hlTransportHubSolved: boolean;
+  hlTransportCratesSolved: boolean;
+  hlTransportPlate1: boolean;
+  hlTransportPlate2: boolean;
+  hlTransportElevStep: number;
+  hlTransportElevSolved: boolean;
+  hlMarketVisited: boolean;
+  hlMarketNpcChattedMask: number;
+  hlResearchVisited: boolean;
+  hlResearchLogsMask: number;
+  hlResearchDoorOpen: boolean;
+  hlResearchKeyTaken: boolean;
+  hlArtClubVisited: boolean;
+  hlArtTalkMask: number;
+  hlArtPaintingsDone: number;
+  hlArtPrizeTaken: boolean;
+  hlArtArcChoice: 'none' | 'harmony' | 'bold' | 'abstract';
+  hlEnergyNodesMask: number;
+  hlEnergyGridSolved: boolean;
+  hlMusicalShowDone: boolean;
+  hlMusicalShowScore: number;
+  hlMusicalShowTier: 'none' | 'low' | 'mid' | 'high';
+  hlSecurityCrateDone: boolean;
+  hlSecuritySensorOff: boolean;
+  hlSecuritySolved: boolean;
+  // Blue Pacifist Exclusive Event 1: Cookie Stand
+  hlCookieVisits: number;
+  hlCookieTopicsMask: number;
+  hlCookieBoughtCount: number;
+  hlCookieDeclined: boolean;
+  // Blue Pacifist Exclusive Event 2: Walk & Grillby's + Toriel Story
+  hlBlueWalkOffered: boolean;
+  hlBlueWalkDeclined: boolean;
+  hlBlueWalkActive: boolean;
+  hlBlueWalkDone: boolean;
+  hlBlueGrillbysGreetMask: number;
+  hlBlueTorielStoryDone: boolean;
+  hlBlueTorielVariant: 'none' | 'alive' | 'dead';
+  // Enhanced Date tracking
+  hlDateArrivalDone: boolean;
+  hlDateMgDone: boolean;
+  hlDateMgScore: number;
+  hlDateMgTier: 'none' | 'chaos' | 'fun' | 'great';
+  // Resort / Guards / Muffet / CORE expansions
+  hlResortExtrasMask: number;
+  hlMuffetExtrasMask: number;
+  coreCoolingSolved: boolean;
+  coreCoolingStep: number;
+  coreArchiveMask: number;
+  coreArchiveVisited: boolean;
   // Act 5: True Lab, New Home, Judgement, Asgore & Endings
   trueLabUnlocked: boolean;
   trueLabEntered: boolean;
@@ -898,9 +999,31 @@ export interface RoomObject {
     | 'honor_medal'
     | 'display_shelf'
     | 'guest_book'
-    | 'patrol_crate'
-    | 'dog_bowl'
-    | 'none';
+  | 'patrol_crate'
+  | 'dog_bowl'
+  | 'cookie_stand'
+  | 'cookie_crate'
+  | 'foundry_valve'
+  | 'foundry_valve_on'
+  | 'foundry_machine'
+  | 'foundry_machine_off'
+  | 'push_crate'
+  | 'energy_node_off'
+  | 'energy_node_on'
+  | 'art_easel'
+  | 'art_sculpture'
+  | 'art_mina_npc'
+  | 'art_teo_npc'
+  | 'art_luma_npc'
+  | 'market_stall_food'
+  | 'market_stall_tea'
+  | 'cafe_table'
+  | 'jukebox_fancy'
+  | 'spider_baker_npc'
+  | 'guard_helper_npc'
+  | 'resort_bellhop_npc'
+  | 'music_spot'
+  | 'none';
   hiddenIfFlag?: keyof StoryFlags;
   shownIfFlag?: keyof StoryFlags;
   onInteractId: string;
