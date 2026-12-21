@@ -50,10 +50,10 @@ function rectSignature(rects: RectCall[]) {
 
 const DIRECTIONS: SpriteDirection[] = ['down', 'up', 'left', 'right'];
 
-test('V4.3 sprites: matrix integrity, exact dimensions, and palette fidelity for Frisk and Blue', () => {
+test('Reforma Visual sprites: integridade de matrizes, dimensões e paleta oficial de Frisk e Blue', () => {
   assert.equal(PROTAGONIST_SHEETS.frisk.width, 18);
   assert.equal(PROTAGONIST_SHEETS.frisk.height, 24);
-  assert.equal(PROTAGONIST_SHEETS.blue.width, 18);
+  assert.equal(PROTAGONIST_SHEETS.blue.width, 22);
   assert.equal(PROTAGONIST_SHEETS.blue.height, 26);
 
   for (const name of ['frisk', 'blue'] as const) {
@@ -75,23 +75,24 @@ test('V4.3 sprites: matrix integrity, exact dimensions, and palette fidelity for
     }
   }
 
-  // Palette checks against official references
-  assert.equal(PROTAGONIST_SHEETS.frisk.palette.h, '#6b3e1c');
-  assert.equal(PROTAGONIST_SHEETS.frisk.palette.b, '#129cf0');
-  assert.equal(PROTAGONIST_SHEETS.frisk.palette.p, '#ff3898');
-  assert.equal(PROTAGONIST_SHEETS.frisk.palette.l, '#1c326e');
-  assert.equal(PROTAGONIST_SHEETS.frisk.palette.k, '#522f1c');
+  // Paletas oficiais das referências anexadas
+  assert.equal(PROTAGONIST_SHEETS.frisk.palette.h, '#734029');
+  assert.equal(PROTAGONIST_SHEETS.frisk.palette.s, '#f8cc92');
+  assert.equal(PROTAGONIST_SHEETS.frisk.palette.b, '#3b9be0');
+  assert.equal(PROTAGONIST_SHEETS.frisk.palette.p, '#cc44d4');
+  assert.equal(PROTAGONIST_SHEETS.frisk.palette.l, '#6d4d35'); // shorts marrom oficial
+  assert.equal(PROTAGONIST_SHEETS.frisk.palette.k, '#523228');
 
-  assert.equal(PROTAGONIST_SHEETS.blue.palette.h, '#1972db');
-  assert.equal(PROTAGONIST_SHEETS.blue.palette.e, '#ffffff');
-  assert.equal(PROTAGONIST_SHEETS.blue.palette.i, '#ff96b4');
-  assert.equal(PROTAGONIST_SHEETS.blue.palette.j, '#155cd4');
-  assert.equal(PROTAGONIST_SHEETS.blue.palette.w, '#f2f6ff');
-  assert.equal(PROTAGONIST_SHEETS.blue.palette.k, '#1a1a22');
-  assert.equal(PROTAGONIST_SHEETS.blue.palette.f, '#ff96b4');
+  assert.equal(PROTAGONIST_SHEETS.blue.palette.h, '#246cd8');
+  assert.equal(PROTAGONIST_SHEETS.blue.palette.e, '#f8f8fc');
+  assert.equal(PROTAGONIST_SHEETS.blue.palette.i, '#f6a0b4');
+  assert.equal(PROTAGONIST_SHEETS.blue.palette.j, '#245cd4');
+  assert.equal(PROTAGONIST_SHEETS.blue.palette.w, '#9aa4b4');
+  assert.equal(PROTAGONIST_SHEETS.blue.palette.k, '#22222a');
+  assert.equal(PROTAGONIST_SHEETS.blue.palette.f, '#f49cb8');
 });
 
-test('V4.3 sprites: all 4 directions are genuinely distinct (not mirrored front) and all walk cycles animate', () => {
+test('Reforma Visual sprites: 4 direções distintas e 3 quadros animados para Frisk e Blue', () => {
   for (const name of ['frisk', 'blue'] as const) {
     const sh = PROTAGONIST_SHEETS[name];
     const downIdle = sh.frames.down.idle.join('\n');
@@ -104,7 +105,7 @@ test('V4.3 sprites: all 4 directions are genuinely distinct (not mirrored front)
     assert.notEqual(downIdle, rightIdle, `${name}: right must differ from down`);
     assert.notEqual(leftIdle, rightIdle, `${name}: left and right must face opposite sides`);
 
-    // Back view must contain zero face skin pixels in the head region
+    // Vista de costas não deve exibir pele do rosto na cabeça
     const headEnd = name === 'blue' ? 11 : 10;
     for (let y = 0; y < headEnd; y++) {
       assert.equal(
@@ -114,26 +115,24 @@ test('V4.3 sprites: all 4 directions are genuinely distinct (not mirrored front)
       );
     }
 
-    // Blue back view must NOT show front white zipper/undershirt
+    // Blue vista de costas não deve exibir interior rosa das orelhas nem camiseta branca frontal
     if (name === 'blue') {
       for (let y = 12; y <= 18; y++) {
         assert.equal(
-          sh.frames.up.idle[y].includes('w') || sh.frames.up.idle[y].includes('e'),
+          sh.frames.up.idle[y].includes('e'),
           false,
           `Blue back view row ${y} must not show front white shirt/zipper`
         );
       }
-      // Blue back view ears must NOT show pink inner face
       for (let y = 0; y <= 4; y++) {
         assert.equal(
-          sh.frames.up.idle[y].includes('i') || sh.frames.up.idle[y].includes('I'),
+          sh.frames.up.idle[y].includes('i'),
           false,
           `Blue back view ear row ${y} should show white ear back`
         );
       }
     }
 
-    // Every direction has 3 distinct frames (idle, walkA, walkB)
     for (const dir of DIRECTIONS) {
       const idle = sh.frames[dir].idle.join('\n');
       const walkA = sh.frames[dir].walkA.join('\n');
@@ -145,7 +144,7 @@ test('V4.3 sprites: all 4 directions are genuinely distinct (not mirrored front)
   }
 });
 
-test('V4.3 sprites: grounded feet, proportional shadows, zero tail on Blue, and stable idle', () => {
+test('Reforma Visual sprites: pés ancorados no chão, sombra proporcional, cauda azul do Blue e idle estável', () => {
   const cx = 100;
   const bottom = 120;
 
@@ -158,14 +157,11 @@ test('V4.3 sprites: grounded feet, proportional shadows, zero tail on Blue, and 
         assert.equal(ok, true);
         const { minX, maxX, minY, maxY } = solidBounds(rects);
 
-        // Strictly inside expected bounds (zero stray tail/pixels extending outside!)
         assert.ok(minX >= cx - Math.floor(sh.width / 2), `${name}.${dir}.${step} minX ${minX}`);
         assert.ok(maxX <= cx + Math.ceil(sh.width / 2), `${name}.${dir}.${step} maxX ${maxX}`);
         assert.ok(minY >= bottom - sh.height - 1, `${name}.${dir}.${step} minY ${minY}`);
-        // Feet strictly planted at ground line `bottom` (no floating, no sinking)
         assert.equal(maxY, bottom, `${name}.${dir}.${step} feet must touch bottom=${bottom}`);
 
-        // Shadow directly centered under feet
         const shadows = rects.filter((r) => r.color.startsWith('rgba('));
         assert.ok(shadows.length >= 1, `${name} must draw ground shadow`);
         assert.equal(shadows[0].y, bottom - 1);
@@ -173,7 +169,14 @@ test('V4.3 sprites: grounded feet, proportional shadows, zero tail on Blue, and 
     }
   }
 
-  // Blue NPC rendered through drawRoomObject must have rock-solid idle across timestamps
+  // Verifica que Blue apresenta a cauda azul peluda à direita na vista frontal (referência oficial)
+  const blueTailRegion = PROTAGONIST_SHEETS.blue.frames.down.idle
+    .slice(18, 23)
+    .map((r) => r.slice(16))
+    .join('');
+  assert.ok(blueTailRegion.includes('h') || blueTailRegion.includes('H'), 'Blue down view must include official blue tail on viewer right');
+
+  // Blue NPC via drawRoomObject com idle estável
   const blueNpc: RoomObject = {
     id: 'blue_test_npc',
     x: 64,
@@ -193,7 +196,6 @@ test('V4.3 sprites: grounded feet, proportional shadows, zero tail on Blue, and 
   });
   assert.ok(sigs.every((s) => s === sigs[0]), 'blue_npc idle must remain completely stable (no jitter/bob)');
 
-  // Blue walking matches Blue NPC visual identity & stays strictly grounded
   const walkIdle = makeMockCtx();
   drawBlueWalking(walkIdle.ctx, blueNpc.x + 8, blueNpc.y + 18, 'down', 0, 1.7);
   assert.equal(rectSignature(walkIdle.rects), sigs[0], 'Blue walking idle and Blue NPC must be pixel-identical');
@@ -203,7 +205,6 @@ test('V4.3 sprites: grounded feet, proportional shadows, zero tail on Blue, and 
   assert.equal(solidBounds(walkStep.rects).maxY, blueNpc.y + 18);
   assert.notEqual(rectSignature(walkStep.rects), sigs[0]);
 
-  // Frisk via drawFrisk alternates crisply and settles to exact idle at walkPhase=0
   const fIdle = makeMockCtx();
   drawFrisk(fIdle.ctx, 40, 60, 'down', 0);
   const fDirect = makeMockCtx();
@@ -217,7 +218,6 @@ test('V4.3 sprites: grounded feet, proportional shadows, zero tail on Blue, and 
   assert.notEqual(rectSignature(fIdle.rects), rectSignature(fStepA.rects));
   assert.notEqual(rectSignature(fStepA.rects), rectSignature(fStepB.rects));
 
-  // Other characters remain fully intact in drawArt
   for (const other of ['toriel', 'flowey', 'zack', 'undyne', 'alphys', 'mettaton', 'asgore']) {
     const o = makeMockCtx();
     assert.equal(drawArt(o.ctx, other, 100, 120), true, `${other} must still render via drawArt`);

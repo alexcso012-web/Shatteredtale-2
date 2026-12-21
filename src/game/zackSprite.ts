@@ -1,11 +1,11 @@
-// Sprite oficial V4.4 do Zack para exploração (overworld).
-// Garoto humano (~15 anos) da Guarda Real com uniforme inspirado em Papyrus:
-// pele clara, cabelo castanho bagunçado, cachecol vermelho com nó e pontas à esquerda dele,
-// armadura branca/cinza-clara com ombreiras, cinto escuro com fivela dourada,
-// túnica branca com barra dourada, luvas/manoplas e botas escuras.
+// Sprite oficial atualizado do Zack para exploração (overworld).
+// Garoto humano da Guarda Real com design oficial aprovado para Shatteredtale:
+// cabelo castanho bagunçado/espetado, olhos castanhos determinados com brilho branco,
+// cachecol vermelho enrolado com nó e pontas à esquerda dele (direita de quem vê),
+// armadura branca/prata com ombreiras, detalhes dourados, cinto preto com fivela dourada,
+// mangas e calça cinza média, luvas e botas cinza-chumbo escuras.
 //
 // Dimensões: 20 x 27 px — 4 direções distintas (down, up, left, right) e 3 quadros (idle, walkA, walkB).
-// Incorporado diretamente ao código/HTML final sem imagens externas e sem alterar Frisk/Blue.
 
 export type ZackDirection = 'down' | 'up' | 'left' | 'right';
 export type ZackFrameKey = 'idle' | 'walkA' | 'walkB';
@@ -31,32 +31,30 @@ function assertZackRows(rows: readonly string[], w: number, h: number): readonly
 }
 
 const ZACK_PALETTE: Record<string, string> = {
-  o: '#110b0a', // contorno escuro / olhos verticais
-  h: '#5b331d', // cabelo castanho base
-  H: '#7d4a2d', // brilho quente do cabelo
-  d: '#3a1f12', // sombra do cabelo / franja
-  s: '#ffd8b8', // pele clara
-  S: '#e2ad86', // sombra da pele
-  r: '#c91f28', // cachecol vermelho base
-  R: '#e8434a', // brilho do cachecol
-  q: '#86131a', // sombra do cachecol
-  w: '#f3f6fa', // armadura / ombreira branca (luz)
-  a: '#d5dde8', // armadura cinza-clara (base)
-  A: '#99a5b8', // sombra da armadura
-  g: '#f2c43a', // dourado (fivela / barra da túnica)
-  G: '#c28818', // dourado sombra
-  m: '#7c8594', // manga / calça cinza média
-  M: '#5a6270', // sombra da manga / calça
-  k: '#3d424d', // manoplas / botas cinza-escuras
-  K: '#24272f', // sola / sombra das botas e cinto
-  b: '#5c6372', // brilho sutil das botas / manoplas
+  o: '#1a1218', // contorno escuro / olhos
+  h: '#6c4028', // cabelo castanho base
+  H: '#965d3b', // brilho quente do cabelo
+  d: '#462618', // sombra do cabelo / franja
+  s: '#f8ccaa', // pele clara
+  S: '#d89b78', // sombra da pele
+  e: '#ffffff', // brilho branco dos olhos
+  r: '#c8282c', // cachecol vermelho base
+  R: '#e84844', // brilho do cachecol
+  q: '#8c161c', // sombra do cachecol
+  w: '#f2f4f8', // armadura / ombreira branca (luz)
+  a: '#cfd4de', // armadura prata base
+  A: '#969eab', // sombra da armadura
+  g: '#f0c446', // dourado (fivela / barra da túnica)
+  G: '#be8820', // dourado sombra
+  m: '#7c828e', // manga / calça cinza média
+  M: '#565c68', // sombra da manga / calça
+  k: '#3a3e48', // manoplas / botas / cinto cinza-chumbo
+  K: '#22242c', // sola / sombra das botas
+  b: '#5c6372', // brilho sutil das botas
 };
 
 // -----------------------------------------------------------------------------
 // FRENTE (down) — 20 x 27 px
-// Olhos verticais simétricos (1x2 px em x=7 e x=12), cachecol vermelho com nó/pontas
-// à esquerda do Zack (direita de quem vê), ombreiras brancas, cinto preto c/ fivela
-// dourada, túnica branca c/ barra dourada, luvas e botas escuras!
 // -----------------------------------------------------------------------------
 const ZACK_DOWN_IDLE = assertZackRows([
   '.......oooooo.......',
@@ -67,10 +65,10 @@ const ZACK_DOWN_IDLE = assertZackRows([
   '..ohhhdhhddhhdhhho..',
   '...odhsSssssSshdo...',
   '...odssssssssssdo...',
-  '...odssossssossdo...',
-  '...odssossssossdo...',
+  '...odsoesssseosdo...',
+  '...odsoesssseosdo...',
   '...oSssssssssssSo...',
-  '....oSSssssssSSo....',
+  '....oSSsSoosSSoo....',
   '....oorRRRRRRroo....',
   '..ooaoqRRRRRrqoaoo..',
   '.owwaooqRRrqRroawwo.',
@@ -97,10 +95,10 @@ const ZACK_DOWN_WALK_A = assertZackRows([
   '..ohhhdhhddhhdhhho..',
   '...odhsSssssSshdo...',
   '...odssssssssssdo...',
-  '...odssossssossdo...',
-  '...odssossssossdo...',
+  '...odsoesssseosdo...',
+  '...odsoesssseosdo...',
   '...oSssssssssssSo...',
-  '....oSSssssssSSo....',
+  '....oSSsSoosSSoo....',
   '....oorRRRRRRroo....',
   '..ooaoqRRRRRrqoaoo..',
   '.owwaooqRRrqRroawwo.',
@@ -127,10 +125,10 @@ const ZACK_DOWN_WALK_B = assertZackRows([
   '..ohhhdhhddhhdhhho..',
   '...odhsSssssSshdo...',
   '...odssssssssssdo...',
-  '...odssossssossdo...',
-  '...odssossssossdo...',
+  '...odsoesssseosdo...',
+  '...odsoesssseosdo...',
   '...oSssssssssssSo...',
-  '....oSSssssssSSo....',
+  '....oSSsSoosSSoo....',
   '....oorRRRRRRroo....',
   '..ooaoqRRRRRrqoaoo..',
   '.owwaooqRRrqRroawwo.',
@@ -150,8 +148,6 @@ const ZACK_DOWN_WALK_B = assertZackRows([
 
 // -----------------------------------------------------------------------------
 // COSTAS (up) — 20 x 27 px
-// Sem rosto, cabelo castanho completo, cachecol cobrindo a nuca com ponta caída à direita,
-// armadura traseira branca, cinto escuro e túnica branca com barra dourada!
 // -----------------------------------------------------------------------------
 const ZACK_UP_IDLE = assertZackRows([
   '.......oooooo.......',
@@ -245,9 +241,6 @@ const ZACK_UP_WALK_B = assertZackRows([
 
 // -----------------------------------------------------------------------------
 // PERFIL ESQUERDO (left) — 20 x 27 px
-// Ombreira branca redonda, peitoral branco projetado à frente, cinto preto com fivela
-// dourada na borda frontal, túnica branca limpa com barra dourada, manopla escura ao lado,
-// calça cinza e bota escura apontando para a esquerda!
 // -----------------------------------------------------------------------------
 const ZACK_LEFT_IDLE = assertZackRows([
   '......ooooooo.......',
@@ -259,7 +252,7 @@ const ZACK_LEFT_IDLE = assertZackRows([
   '...oSdshhhhhhdhho...',
   '...ossshhhhhddhho...',
   '...ososhhhhhddhho...',
-  '...ososhhhhddhdho...',
+  '...oseshhhhddhdho...',
   '...oSSshhddhhddo....',
   '....ooSSddddooo.....',
   '.....orRRRRRroo.....',
@@ -289,7 +282,7 @@ const ZACK_LEFT_WALK_A = assertZackRows([
   '...oSdshhhhhhdhho...',
   '...ossshhhhhddhho...',
   '...ososhhhhhddhho...',
-  '...ososhhhhddhdho...',
+  '...oseshhhhddhdho...',
   '...oSSshhddhhddo....',
   '....ooSSddddooo.....',
   '.....orRRRRRroo.....',
@@ -319,7 +312,7 @@ const ZACK_LEFT_WALK_B = assertZackRows([
   '...oSdshhhhhhdhho...',
   '...ossshhhhhddhho...',
   '...ososhhhhhddhho...',
-  '...ososhhhhddhdho...',
+  '...oseshhhhddhdho...',
   '...oSSshhddhhddo....',
   '....ooSSddddooo.....',
   '.....orRRRRRroo.....',
@@ -341,9 +334,6 @@ const ZACK_LEFT_WALK_B = assertZackRows([
 
 // -----------------------------------------------------------------------------
 // PERFIL DIREITO (right) — 20 x 27 px
-// Ombreira branca redonda, peitoral branco projetado à frente, cinto preto com fivela
-// dourada na borda frontal, túnica branca limpa com barra dourada, manopla escura ao lado,
-// calça cinza e bota escura apontando para a direita!
 // -----------------------------------------------------------------------------
 const ZACK_RIGHT_IDLE = assertZackRows([
   '.......ooooooo......',
@@ -355,7 +345,7 @@ const ZACK_RIGHT_IDLE = assertZackRows([
   '...ohhdhhhhhsdSo....',
   '...ohhddhhhhsssso...',
   '...ohhddhhhhsoso....',
-  '...ohdhddhhhsoso....',
+  '...ohdhddhhhseso....',
   '....oddhhddhsSSo....',
   '.....oooddddSSoo....',
   '.....oorRRRRRro.....',
@@ -385,7 +375,7 @@ const ZACK_RIGHT_WALK_A = assertZackRows([
   '...ohhdhhhhhsdSo....',
   '...ohhddhhhhsssso...',
   '...ohhddhhhhsoso....',
-  '...ohdhddhhhsoso....',
+  '...ohdhddhhhseso....',
   '....oddhhddhsSSo....',
   '.....oooddddSSoo....',
   '.....oorRRRRRro.....',
@@ -415,7 +405,7 @@ const ZACK_RIGHT_WALK_B = assertZackRows([
   '...ohhdhhhhhsdSo....',
   '...ohhddhhhhsssso...',
   '...ohhddhhhhsoso....',
-  '...ohdhddhhhsoso....',
+  '...ohdhddhhhseso....',
   '....oddhhddhsSSo....',
   '.....oooddddSSoo....',
   '.....oorRRRRRro.....',
@@ -460,9 +450,8 @@ function normalizeZackFrame(step: number): ZackFrameKey {
 }
 
 /**
- * Desenha o sprite oficial V4.4 de Zack diretamente na grade de pixels lógica.
- * Mantém os pés firmes em `bottom - 1`, idle totalmente estável (sem jitter)
- * e animação de caminhada fluida sem fendas no pescoço/armadura.
+ * Desenha o sprite oficial atualizado do Zack diretamente na grade de pixels lógica.
+ * Pés firmes em `bottom - 1`, idle totalmente estável (sem jitter).
  */
 export function drawZackSprite(
   ctx: CanvasRenderingContext2D,
@@ -480,14 +469,12 @@ export function drawZackSprite(
   const left = Math.round(cx) - halfW;
   const top = Math.round(bottom) - sheet.height;
 
-  // Sombra proporcional centralizada sob os pés (sempre ancorada ao chão)
   ctx.fillStyle = 'rgba(0,0,0,0.42)';
   const shadowLeft = Math.round(cx) - Math.floor(sheet.shadowWidth / 2);
   ctx.fillRect(shadowLeft, Math.round(bottom) - 1, sheet.shadowWidth, 2);
   ctx.fillStyle = 'rgba(0,0,0,0.22)';
   ctx.fillRect(shadowLeft + 1, Math.round(bottom) - 2, sheet.shadowWidth - 2, 1);
 
-  // Sem fenda vertical: cada quadro já anima braços, pernas e botas com nitidez 1:1
   for (let y = 0; y < sheet.height; y++) {
     const row = rows[y];
     let x = 0;

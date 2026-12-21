@@ -3517,12 +3517,15 @@ export function drawPortrait(
   }
 
   if (portrait === 'frisk') {
-    px(ctx, gx + 10, y + 4, 18, 12, '#4a2d1b'); // Hair
-    px(ctx, gx + 11, y + 12, 16, 13, '#f2ca52'); // Face
-    px(ctx, gx + 13, y + 17, 4, 2, '#241811'); // Calm eyes
-    px(ctx, gx + 21, y + 17, 4, 2, '#241811');
-    px(ctx, gx + 10, y + 25, 18, 11, '#4b6ec7'); // Striped sweater
-    px(ctx, gx + 10, y + 29, 18, 3, '#c44da3');
+    px(ctx, gx + 9, y + 4, 20, 14, '#734029'); // Warm brown bob
+    px(ctx, gx + 10, y + 5, 18, 4, '#9c5b38'); // Highlight
+    px(ctx, gx + 11, y + 12, 16, 13, '#f8cc92'); // Peach face
+    px(ctx, gx + 13, y + 17, 4, 2, '#2c181d'); // Gentle closed eyes
+    px(ctx, gx + 21, y + 17, 4, 2, '#2c181d');
+    px(ctx, gx + 17, y + 21, 4, 1, '#2c181d'); // Soft smile
+    px(ctx, gx + 10, y + 25, 18, 11, '#3b9be0'); // Sky-blue sweater
+    px(ctx, gx + 10, y + 28, 18, 2, '#cc44d4'); // Magenta stripes
+    px(ctx, gx + 10, y + 32, 18, 2, '#cc44d4');
     return;
   }
 
@@ -5374,84 +5377,94 @@ export function drawTorielEmbraceBlue(
   fillEllipseSafe(ctx, torX, gy + 1, 11, 3);
   fillEllipseSafe(ctx, blueX, gy + 1, 8.5, 2.6);
 
-  // Toriel base (robe/body)
+  // Toriel base (purple tunic + wide white sleeves + indigo Delta Rune shield)
   const tx = torX;
   const ty = gy + Math.round(breathe);
-  px(ctx, tx - 8, ty - 22, 16, 22, '#f0e9f7');
-  px(ctx, tx - 7, ty - 22, 14, 10, '#5a32a8');
-  px(ctx, tx - 4, ty - 19, 8, 12, '#7848cc');
-  px(ctx, tx - 2, ty - 18, 4, 4, '#ffe44d'); // Delta rune emblem hint
-  // Toriel head & ears
-  px(ctx, tx - 6, ty - 33, 12, 11, '#ffffff');
-  px(ctx, tx - 8, ty - 32, 3, 9, '#f0e9f7');
-  px(ctx, tx + 5, ty - 32, 3, 9, '#f0e9f7');
+  px(ctx, tx - 8, ty - 22, 16, 22, '#724496');
+  px(ctx, tx - 8, ty - 22, 3, 13, '#fbf7f2');
+  px(ctx, tx + 5, ty - 22, 3, 13, '#fbf7f2');
+  px(ctx, tx - 4, ty - 19, 8, 8, '#38468a'); // Indigo Delta Rune shield
+  px(ctx, tx - 2, ty - 17, 4, 2, '#fbf7f2'); // White rune emblem
+  px(ctx, tx - 1, ty - 14, 2, 2, '#fbf7f2');
+  px(ctx, tx - 5, ty - 2, 4, 2, '#fbf7f2'); // White feet
+  px(ctx, tx + 1, ty - 2, 4, 2, '#fbf7f2');
+  // Toriel head & floppy ears
+  px(ctx, tx - 6, ty - 33, 12, 11, '#fbf7f2');
+  px(ctx, tx - 8, ty - 32, 3, 9, '#e6dad6');
+  px(ctx, tx + 5, ty - 32, 3, 9, '#e6dad6');
   // Horns
-  px(ctx, tx - 5, ty - 36, 2, 3, '#fff0c8');
-  px(ctx, tx + 3, ty - 36, 2, 3, '#fff0c8');
-  // Kind gentle eyes (slightly bowed/soft during embrace)
+  px(ctx, tx - 5, ty - 36, 2, 3, '#efe0c8');
+  px(ctx, tx + 3, ty - 36, 2, 3, '#efe0c8');
+  // Red eyes & gentle blush
   if (embracing) {
-    px(ctx, tx - 3, ty - 28, 3, 1, '#3b2454');
-    px(ctx, tx + 1, ty - 28, 3, 1, '#3b2454');
-    px(ctx, tx - 1, ty - 25, 3, 1, '#7c3f68');
+    px(ctx, tx - 3, ty - 28, 3, 1, '#2c1824');
+    px(ctx, tx + 1, ty - 28, 3, 1, '#2c1824');
+    px(ctx, tx - 1, ty - 25, 3, 1, '#2c1824');
   } else {
-    px(ctx, tx - 3, ty - 29, 2, 2, '#2d1c3d');
-    px(ctx, tx + 2, ty - 29, 2, 2, '#2d1c3d');
-    px(ctx, tx - 1, ty - 25, 3, 1, '#6f355c');
+    px(ctx, tx - 3, ty - 29, 2, 2, '#b81c2c');
+    px(ctx, tx + 2, ty - 29, 2, 2, '#b81c2c');
+    px(ctx, tx - 4, ty - 27, 1, 1, '#f4c4c8');
+    px(ctx, tx + 4, ty - 27, 1, 1, '#f4c4c8');
+    px(ctx, tx - 1, ty - 25, 3, 1, '#2c1824');
   }
 
-  // Blue Natsuki base (hoodie/shorts/slippers)
+  // Blue base (royal-blue hoodie, white tee, black shorts w/ white stripe, blue tail, pink slippers)
   const bx = blueX;
   const by = gy + Math.round(breathe * 0.8);
-  // Legs & slippers
-  px(ctx, bx - 4, by - 5, 3, 5, '#1d273b');
-  px(ctx, bx + 1, by - 5, 3, 5, '#1d273b');
+  // Fluffy blue tail on viewer right
+  px(ctx, bx + 5, by - 7, 5, 3, '#246cd8');
+  px(ctx, bx + 8, by - 8, 3, 2, '#4898f2');
+  // Black shorts & white side stripe + pink slippers
+  px(ctx, bx - 4, by - 7, 8, 4, '#22222a');
+  px(ctx, bx - 4, by - 7, 1, 4, '#f8f8fc');
+  px(ctx, bx + 3, by - 7, 1, 4, '#f8f8fc');
+  px(ctx, bx - 3, by - 3, 2, 2, '#f8cfa6');
+  px(ctx, bx + 1, by - 3, 2, 2, '#f8cfa6');
   px(ctx, bx - 5, by - 1, 4, 2, '#f49cb8');
   px(ctx, bx + 1, by - 1, 4, 2, '#f49cb8');
-  // Hoodie torso
-  px(ctx, bx - 6, by - 17, 12, 12, '#3d7be0');
-  px(ctx, bx - 4, by - 16, 8, 10, '#eef4ff');
-  px(ctx, bx - 6, by - 17, 3, 12, '#2e61b8');
-  px(ctx, bx + 3, by - 17, 3, 12, '#2e61b8');
-  // Head
-  px(ctx, bx - 5, by - 26, 10, 9, '#f2f7ff');
-  px(ctx, bx - 3, by - 22, 6, 4, '#f2f7ff');
+  // Open royal-blue hoodie + white tee + grey hem
+  px(ctx, bx - 6, by - 18, 12, 11, '#245cd4');
+  px(ctx, bx - 2, by - 17, 4, 9, '#f8f8fc');
+  px(ctx, bx - 6, by - 8, 12, 2, '#9aa4b4');
+  // Head & spiky royal-blue hair + white ears with pink inner
+  px(ctx, bx - 5, by - 25, 10, 7, '#f8cfa6');
+  px(ctx, bx - 6, by - 29, 12, 5, '#246cd8');
+  px(ctx, bx - 5, by - 32, 3, 4, '#f8f8fc');
+  px(ctx, bx + 2, by - 32, 3, 4, '#f8f8fc');
+  px(ctx, bx - 4, by - 31, 1, 2, '#f6a0b4');
+  px(ctx, bx + 3, by - 31, 1, 2, '#f6a0b4');
   // Flustered/relieved eyes
   if (embracing) {
-    px(ctx, bx - 3, by - 22, 2, 1, '#263859');
-    px(ctx, bx + 1, by - 22, 2, 1, '#263859');
-    px(ctx, bx - 1, by - 19, 3, 1, '#31496e');
+    px(ctx, bx - 3, by - 22, 2, 1, '#181426');
+    px(ctx, bx + 1, by - 22, 2, 1, '#181426');
+    px(ctx, bx - 1, by - 19, 3, 1, '#181426');
   } else {
-    px(ctx, bx - 3, by - 23, 2, 2, '#1f2d47');
-    px(ctx, bx + 1, by - 23, 2, 2, '#1f2d47');
+    px(ctx, bx - 3, by - 23, 2, 2, '#181426');
+    px(ctx, bx + 1, by - 23, 2, 2, '#181426');
     if (stage === 'approach' || stage === 'hand_on_shoulder' || stage === 'release_embrace') {
-      px(ctx, bx - 4, by - 20, 2, 1, '#ff99b8');
-      px(ctx, bx + 2, by - 20, 2, 1, '#ff99b8');
+      px(ctx, bx - 4, by - 20, 2, 1, '#f6a0b4');
+      px(ctx, bx + 2, by - 20, 2, 1, '#f6a0b4');
     }
-    px(ctx, bx - 1, by - 19, 3, 1, '#2e466b');
+    px(ctx, bx - 1, by - 19, 3, 1, '#181426');
   }
-  // Short blue scarf tail
-  px(ctx, bx + 4, by - 18, 4, 2, '#6ec5ff');
 
   // Expressive foreground arms drawn on top so embrace reads cleanly
   if (embracing) {
-    // Toriel wraps both white paws gently across Blue's shoulders and upper back
-    px(ctx, tx + 2, ty - 20, 11, 4, '#5a32a8');
-    px(ctx, tx + 11, ty - 19, 4, 4, '#ffffff');
-    px(ctx, tx + 4, ty - 15, 10, 3, '#7848cc');
-    px(ctx, tx + 12, ty - 15, 3, 3, '#ffffff');
-    // Blue relaxes and brings one hand lightly against Toriel's sleeve
+    px(ctx, tx + 2, ty - 20, 11, 4, '#fbf7f2');
+    px(ctx, tx + 11, ty - 19, 4, 4, '#fbf7f2');
+    px(ctx, tx + 4, ty - 15, 10, 3, '#e6dad6');
+    px(ctx, tx + 12, ty - 15, 3, 3, '#fbf7f2');
     if (blueHandOnTor) {
-      px(ctx, bx - 9, by - 15, 7, 3, '#3d7be0');
-      px(ctx, bx - 11, by - 14, 3, 3, '#f2f7ff');
+      px(ctx, bx - 9, by - 15, 7, 3, '#245cd4');
+      px(ctx, bx - 11, by - 14, 3, 3, '#f8cfa6');
     }
   } else if (armOut) {
-    // Toriel gently sets one hand on Blue's shoulder
-    px(ctx, tx + 4, ty - 20, 11, 3, '#5a32a8');
-    px(ctx, tx + 14, ty - 20, 3, 3, '#ffffff');
-    px(ctx, bx - 6, by - 15, 2, 5, '#3d7be0');
+    px(ctx, tx + 4, ty - 20, 11, 3, '#fbf7f2');
+    px(ctx, tx + 14, ty - 20, 3, 3, '#fbf7f2');
+    px(ctx, bx - 6, by - 15, 2, 5, '#245cd4');
   } else {
-    px(ctx, tx + 5, ty - 19, 3, 8, '#5a32a8');
-    px(ctx, bx - 7, by - 15, 2, 6, '#3d7be0');
+    px(ctx, tx + 5, ty - 19, 3, 8, '#fbf7f2');
+    px(ctx, bx - 7, by - 15, 2, 6, '#245cd4');
   }
 }
 

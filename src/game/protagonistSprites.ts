@@ -1,12 +1,13 @@
-// Sprites oficiais V4.3 de Frisk e Blue para exploração (overworld).
-// Matrizes pixel-a-pixel completas (sem espelhamento preguiçoso da frente),
-// incorporadas diretamente ao código/HTML final sem imagens externas.
+// Sprites oficiais atualizados de Frisk e Blue para exploração (overworld).
+// Matrizes pixel-a-pixel completas em 4 direções (down, up, left, right) e 3 quadros
+// (idle, walkA, walkB), fiéis às referências oficiais aprovadas para Shatteredtale.
 //
-// Frisk: 18 x 24 px (cabelo castanho arredondado, suéter azul com 2 listras rosas,
-//        calça azul-escura com barra, sapatos marrons).
-// Blue:  18 x 26 px (cabelo azul espetado, orelhas de lobo brancas c/ interior rosa,
-//        moletom azul com zíper branco fino e barra branca, camiseta branca no colarinho,
-//        shorts pretos com listra lateral branca, chinelos rosa). SEM cauda e SEM acessórios extras.
+// Frisk: 18 x 24 px (bob castanho quente sombreado, olhos fechados gentis e sorriso,
+//        suéter azul-celeste com 2 listras magenta-roxa, shorts marrom com barra dobrada,
+//        sapatos marrom-escuro).
+// Blue:  22 x 26 px (cabelo azul royal espetado, orelhas brancas com interior rosa,
+//        moletom azul aberto com zíper, camiseta branca, punhos/barra cinza,
+//        shorts preto com listra lateral branca, cauda azul peluda, pantufas rosa).
 
 export type ProtagonistName = 'frisk' | 'blue';
 export type SpriteDirection = 'down' | 'up' | 'left' | 'right';
@@ -33,24 +34,22 @@ function assertSpriteRows(rows: readonly string[], w: number, h: number): readon
 }
 
 const FRISK_PALETTE: Record<string, string> = {
-  o: '#110a08', // contorno escuro / olhos fechados
-  m: '#4a2515', // boca suave
-  h: '#6b3e1c', // cabelo castanho base
-  H: '#a06434', // brilho quente do cabelo
-  d: '#45240e', // sombra do cabelo / franja
-  s: '#ffd2a6', // pele
-  S: '#e4a678', // sombra da pele
-  b: '#129cf0', // suéter azul
-  B: '#36c2ff', // brilho do suéter
-  c: '#0b70b8', // sombra do suéter / costura
-  p: '#ff3898', // listra rosa
-  P: '#d41d74', // sombra da listra rosa
-  l: '#1c326e', // calça azul-escura
-  L: '#2f4fa0', // barra / brilho da calça
-  n: '#111d45', // sombra da calça
-  k: '#522f1c', // sapato marrom
-  K: '#2f190d', // sola / sombra do sapato
-  u: '#75462b', // brilho do sapato
+  o: '#2c181d', // contorno escuro / olhos fechados / sorriso
+  h: '#734029', // cabelo castanho base
+  H: '#9c5b38', // brilho quente do cabelo
+  d: '#4e271c', // sombra do cabelo / franja
+  s: '#f8cc92', // pele pêssego
+  S: '#df9e6e', // sombra da pele
+  b: '#3b9be0', // suéter azul-celeste
+  B: '#63b8f2', // brilho do suéter
+  c: '#296ea8', // sombra / gola / punho / barra do suéter
+  p: '#cc44d4', // listra magenta-roxa
+  P: '#9c2da8', // sombra da listra magenta
+  l: '#6d4d35', // shorts marrom
+  L: '#8d6847', // barra dobrada do shorts
+  n: '#493122', // sombra do shorts
+  k: '#523228', // sapato marrom
+  K: '#321c18', // sola / sombra do sapato
 };
 
 // -----------------------------------------------------------------------------
@@ -58,7 +57,7 @@ const FRISK_PALETTE: Record<string, string> = {
 // -----------------------------------------------------------------------------
 const FRISK_DOWN_IDLE = assertSpriteRows([
   '.....oooooooo.....',
-  '...ooHhhhhhhHoo...',
+  '...ooHHhhhhHHoo...',
   '..oHhhHHhhHHhhHo..',
   '.oHHhhHhhhhHhhHHo.',
   '.ohhhHhhhhhhHhhho.',
@@ -67,25 +66,25 @@ const FRISK_DOWN_IDLE = assertSpriteRows([
   'ohhdssssssssssdhho',
   'ohhdsoossssoosdhho',
   'ohhdssssssssssdhho',
-  '.ohdssssmmssssdho.',
+  '.ohdssssoossssdho.',
   '..oooSSSSSSSSooo..',
-  '..ooBBbbbbbbBBoo..',
-  '.oBbbBBBBBBBBbbBo.',
+  '..ooBcbbbbbbccoo..',
+  '.oBbBBBBBBBBbbBo..',
   '.obppppppppppppbo.',
   '.obcbbbbbbbbbbcbo.',
   '.obcpPPPPPPPPpcbo.',
-  '.osocbbccccbbcoso.',
-  '..ooooollllooooo..',
-  '...ollloonolllo...',
-  '...ollLo..oLllo...',
+  '.osoccccccccccoso.',
+  '..ooollllllllooo..',
+  '...olllonolllo....',
   '...oLLLo..oLLLo...',
-  '..okkkuo..oukkko..',
+  '...osSso..osSso...',
+  '..okkkko..okkkko..',
   '..oKKKKo..oKKKKo..',
 ], 18, 24);
 
 const FRISK_DOWN_WALK_A = assertSpriteRows([
   '.....oooooooo.....',
-  '...ooHhhhhhhHoo...',
+  '...ooHHhhhhHHoo...',
   '..oHhhHHhhHHhhHo..',
   '.oHHhhHhhhhHhhHHo.',
   '.ohhhHhhhhhhHhhho.',
@@ -94,25 +93,25 @@ const FRISK_DOWN_WALK_A = assertSpriteRows([
   'ohhdssssssssssdhho',
   'ohhdsoossssoosdhho',
   'ohhdssssssssssdhho',
-  '.ohdssssmmssssdho.',
+  '.ohdssssoossssdho.',
   '..oooSSSSSSSSooo..',
-  '..ooBBbbbbbbBBoo..',
-  '.oBbbBBBBBBBBbbBo.',
+  '..ooBcbbbbbbccoo..',
+  '.oBbBBBBBBBBbbBo..',
   '.obppppppppppppbo.',
   '.osocbbbbbbbbbcbo.',
   '.oo.cpPPPPPPPPcbo.',
-  '....ocbccccbbcoso.',
+  '....occcccccccoso.',
   '...oollllllllooo..',
-  '...ollLoonolllo...',
-  '..okkkuo..oLllo...',
-  '..oKKKKo..oLLLo...',
-  '...oooo...oukkko..',
-  '..........oKKKKo..',
+  '...oLLLo..olllo...',
+  '...osSso..oLLLo...',
+  '..okkkko..osSso...',
+  '..oKKKKo..okkkko..',
+  '...oooo...oKKKKo..',
 ], 18, 24);
 
 const FRISK_DOWN_WALK_B = assertSpriteRows([
   '.....oooooooo.....',
-  '...ooHhhhhhhHoo...',
+  '...ooHHhhhhHHoo...',
   '..oHhhHHhhHHhhHo..',
   '.oHHhhHhhhhHhhHHo.',
   '.ohhhHhhhhhhHhhho.',
@@ -121,25 +120,25 @@ const FRISK_DOWN_WALK_B = assertSpriteRows([
   'ohhdssssssssssdhho',
   'ohhdsoossssoosdhho',
   'ohhdssssssssssdhho',
-  '.ohdssssmmssssdho.',
+  '.ohdssssoossssdho.',
   '..oooSSSSSSSSooo..',
-  '..ooBBbbbbbbBBoo..',
-  '.oBbbBBBBBBBBbbBo.',
+  '..ooBcbbbbbbccoo..',
+  '.oBbBBBBBBBBbbBo..',
   '.obppppppppppppbo.',
   '.obcbbbbbbbbbcoso.',
   '.obcpPPPPPPPPc.oo.',
-  '.osocbbccccbco....',
+  '.osoccccccccco....',
   '..ooolllllllloo...',
-  '...olllonooLLlo...',
-  '...oLLLo..oukko...',
-  '...oLLLo..oKKKKo..',
-  '..okkkuo...oooo...',
-  '..oKKKKo..........',
+  '...olllo..oLLLo...',
+  '...oLLLo..osSso...',
+  '...osSso..okkkko..',
+  '..okkkko..oKKKKo..',
+  '..oKKKKo...oooo...',
 ], 18, 24);
 
 const FRISK_UP_IDLE = assertSpriteRows([
   '.....oooooooo.....',
-  '...ooHhhhhhhHoo...',
+  '...ooHHhhhhHHoo...',
   '..oHhhHHhhHHhhHo..',
   '.oHHhhHhhhhHhhHHo.',
   '.ohhhhhhhhhhhhhho.',
@@ -151,22 +150,22 @@ const FRISK_UP_IDLE = assertSpriteRows([
   '.ohddddddddddddho.',
   '..oooBBBBBBBBooo..',
   '..ooBBbbbbbbBBoo..',
-  '.oBbbBBBBBBBBbbBo.',
+  '.oBbBBBBBBBBbbBo..',
   '.obppppppppppppbo.',
   '.obcbbbbbbbbbbcbo.',
   '.obcpPPPPPPPPpcbo.',
-  '.osocbbccccbbcoso.',
-  '..ooooollllooooo..',
-  '...ollloonolllo...',
-  '...ollLo..oLllo...',
+  '.osoccccccccccoso.',
+  '..ooollllllllooo..',
+  '...olllonolllo....',
   '...oLLLo..oLLLo...',
-  '..okkkuo..oukkko..',
+  '...osSso..osSso...',
+  '..okkkko..okkkko..',
   '..oKKKKo..oKKKKo..',
 ], 18, 24);
 
 const FRISK_UP_WALK_A = assertSpriteRows([
   '.....oooooooo.....',
-  '...ooHhhhhhhHoo...',
+  '...ooHHhhhhHHoo...',
   '..oHhhHHhhHHhhHo..',
   '.oHHhhHhhhhHhhHHo.',
   '.ohhhhhhhhhhhhhho.',
@@ -178,22 +177,22 @@ const FRISK_UP_WALK_A = assertSpriteRows([
   '.ohddddddddddddho.',
   '..oooBBBBBBBBooo..',
   '..ooBBbbbbbbBBoo..',
-  '.oBbbBBBBBBBBbbBo.',
+  '.oBbBBBBBBBBbbBo..',
   '.obppppppppppppbo.',
   '.osocbbbbbbbbbcbo.',
   '.oo.cpPPPPPPPPcbo.',
-  '....ocbccccbbcoso.',
+  '....occcccccccoso.',
   '...oollllllllooo..',
-  '...ollLoonolllo...',
-  '..okkkuo..oLllo...',
-  '..oKKKKo..oLLLo...',
-  '...oooo...oukkko..',
-  '..........oKKKKo..',
+  '...oLLLo..olllo...',
+  '...osSso..oLLLo...',
+  '..okkkko..osSso...',
+  '..oKKKKo..okkkko..',
+  '...oooo...oKKKKo..',
 ], 18, 24);
 
 const FRISK_UP_WALK_B = assertSpriteRows([
   '.....oooooooo.....',
-  '...ooHhhhhhhHoo...',
+  '...ooHHhhhhHHoo...',
   '..oHhhHHhhHHhhHo..',
   '.oHHhhHhhhhHhhHHo.',
   '.ohhhhhhhhhhhhhho.',
@@ -205,20 +204,19 @@ const FRISK_UP_WALK_B = assertSpriteRows([
   '.ohddddddddddddho.',
   '..oooBBBBBBBBooo..',
   '..ooBBbbbbbbBBoo..',
-  '.oBbbBBBBBBBBbbBo.',
+  '.oBbBBBBBBBBbbBo..',
   '.obppppppppppppbo.',
   '.obcbbbbbbbbbcoso.',
   '.obcpPPPPPPPPc.oo.',
-  '.osocbbccccbco....',
+  '.osoccccccccco....',
   '..ooolllllllloo...',
-  '...olllonooLLlo...',
-  '...oLLLo..oukko...',
-  '...oLLLo..oKKKKo..',
-  '..okkkuo...oooo...',
-  '..oKKKKo..........',
+  '...olllo..oLLLo...',
+  '...oLLLo..osSso...',
+  '...osSso..okkkko..',
+  '..okkkko..oKKKKo..',
+  '..oKKKKo...oooo...',
 ], 18, 24);
 
-// Perfil esquerdo (vista lateral genuína, franja para esquerda, bob curvo atrás, sapato apontando esquerda)
 const FRISK_LEFT_IDLE = assertSpriteRows([
   '.....ooooooo......',
   '...ooHhhhhhHoo....',
@@ -230,7 +228,7 @@ const FRISK_LEFT_IDLE = assertSpriteRows([
   '.osssshhhhhhddhho.',
   '.osooShhhhhhddhho.',
   '.osssshhdddddhdho.',
-  '..oSSssmdldddooo..'.replace('l', 'd'),
+  '..oSSssodddddooo..',
   '...oooSSSddooo....',
   '.....oBBBBBoo.....',
   '....oBbbbbBBoo....',
@@ -239,10 +237,10 @@ const FRISK_LEFT_IDLE = assertSpriteRows([
   '....obpPppPPbo....',
   '....ocbosobcco....',
   '.....oolllloo.....',
-  '.....olLLlllo.....',
-  '.....ollLlllo.....',
+  '.....ollllllo.....',
   '.....oLLLLLlo.....',
-  '...ookkkkkuoo.....',
+  '.....osSSSso......',
+  '...ookkkkkooo.....',
   '...oKKKKKKKKo.....',
 ], 18, 24);
 
@@ -257,19 +255,19 @@ const FRISK_LEFT_WALK_A = assertSpriteRows([
   '.osssshhhhhhddhho.',
   '.osooShhhhhhddhho.',
   '.osssshhdddddhdho.',
-  '..oSSssmddlddooo..'.replace('l', 'd'),
+  '..oSSssodddddooo..',
   '...oooSSSddooo....',
   '.....oBBBBBoo.....',
   '....oBbbbbbBo.....',
   '...obpPppPPpbo....',
   '..obcbcbobcbcco...',
   '..osocpPppPPcoso..',
-  '...ooocbcccbooo...',
+  '...oooccccccooo...',
   '....oolllllloo....',
   '...ollloonlllo....',
   '...oLLLo..oLLLo...',
-  '...oLLLo..oLLLo...',
-  '..oukko...oukkko..',
+  '...osSso..osSso...',
+  '..okkko...okkkko..',
   '..oKKKKo..oKKKKo..',
 ], 18, 24);
 
@@ -284,23 +282,22 @@ const FRISK_LEFT_WALK_B = assertSpriteRows([
   '.osssshhhhhhddhho.',
   '.osooShhhhhhddhho.',
   '.osssshhdddddhdho.',
-  '..oSSssmdddddooo..',
+  '..oSSssodddddooo..',
   '...oooSSSddooo....',
   '.....oBBBBBoo.....',
   '....oBbbbbbBo.....',
   '....obpPppPPbo....',
   '....ocbbcbcbbo....',
   '....ocbpPppPso....',
-  '.....ocbcccbo.....',
+  '.....occcccco.....',
   '.....oolllloo.....',
   '....olllo.olllo...',
   '...oLLLo..oLLLo...',
-  '...oLLLo...oLLLo..',
-  '..oukko...oukkko..',
+  '...osSso..osSso...',
+  '..okkko...okkkko..',
   '..oKKKKo..oKKKKo..',
 ], 18, 24);
 
-// Perfil direito (vista lateral genuína, franja para direita, bob curvo atrás, sapato apontando direita)
 const FRISK_RIGHT_IDLE = assertSpriteRows([
   '......ooooooo.....',
   '....ooHhhhhhHoo...',
@@ -312,7 +309,7 @@ const FRISK_RIGHT_IDLE = assertSpriteRows([
   '.ohhddhhhhhhsssso.',
   '.ohhddhhhhhhSooso.',
   '.ohdhdddddhhsssso.',
-  '..ooodddddmssSSo..',
+  '..ooodddddossSSo..',
   '....oooddSSSooo...',
   '.....ooBBBBBo.....',
   '....ooBBbbbbBo....',
@@ -321,10 +318,10 @@ const FRISK_RIGHT_IDLE = assertSpriteRows([
   '....obPPppPpbo....',
   '....occbosobco....',
   '.....oolllloo.....',
-  '.....olllLLlo.....',
-  '.....olllLllo.....',
+  '.....ollllllo.....',
   '.....olLLLLLo.....',
-  '.....ooukkkkoo....',
+  '......osSSSso.....',
+  '.....oookkkkkoo...',
   '.....oKKKKKKKKo...',
 ], 18, 24);
 
@@ -339,19 +336,19 @@ const FRISK_RIGHT_WALK_A = assertSpriteRows([
   '.ohhddhhhhhhsssso.',
   '.ohhddhhhhhhSooso.',
   '.ohdhdddddhhsssso.',
-  '..ooodddddmssSSo..',
+  '..ooodddddossSSo..',
   '....oooddSSSooo...',
   '.....ooBBBBBo.....',
   '.....oBbbbbbBo....',
   '....obpPPppPpbo...',
   '...occbcbobcbcbo..',
   '..osocPPppPpcoso..',
-  '...ooobcccbcooo...',
+  '...oooccccccooo...',
   '....oolllllloo....',
   '....olllnoolllo...',
   '...oLLLo..oLLLo...',
-  '...oLLLo..oLLLo...',
-  '..okkkuo...okkku..',
+  '...osSso..osSso...',
+  '..okkko...okkkko..',
   '..oKKKKo..oKKKKo..',
 ], 18, 24);
 
@@ -366,442 +363,407 @@ const FRISK_RIGHT_WALK_B = assertSpriteRows([
   '.ohhddhhhhhhsssso.',
   '.ohhddhhhhhhSooso.',
   '.ohdhdddddhhsssso.',
-  '..ooodddddmssSSo..',
+  '..ooodddddossSSo..',
   '....oooddSSSooo...',
   '.....ooBBBBBo.....',
   '.....oBbbbbbBo....',
   '....obPPppPpbo....',
   '....obbcbcbbco....',
   '....osPppPpbco....',
-  '.....obcccbco.....',
+  '.....occcccco.....',
   '.....oolllloo.....',
   '...olllo.olllo....',
   '...oLLLo..oLLLo...',
-  '..oLLLo...oLLLo...',
-  '..okkkuo...okkku..',
+  '...osSso..osSso...',
+  '..okkko...okkkko..',
   '..oKKKKo..oKKKKo..',
 ], 18, 24);
 
 // -----------------------------------------------------------------------------
-// BLUE — 18 x 26 px
-// (Orelhas de lobo BRANCAS simétricas c/ interior ROSA, cabelo azul espetado,
-//  moletom azul c/ zíper branco fino e barra branca, camiseta branca no colarinho,
-//  shorts pretos c/ listra lateral branca, pernas à mostra, chinelos rosa. ZERO cauda!)
+// BLUE — 22 x 26 px
+// (Orelhas brancas com interior rosa, cabelo azul espetado, moletom azul aberto
+//  com zíper e cordões brancos, camiseta branca, barra/punhos cinza,
+//  shorts preto com listras laterais brancas, cauda azul peluda, pantufas rosa!)
 // -----------------------------------------------------------------------------
 const BLUE_PALETTE: Record<string, string> = {
-  o: '#100b18', // contorno escuro / olhos
-  m: '#5a3228', // sorriso suave
-  e: '#ffffff', // orelha branca / camiseta branca / listra branca do shorts / esclera
-  E: '#cfd9ea', // sombra branca da orelha
-  i: '#ff96b4', // interior rosa da orelha
-  I: '#ffd4e1', // brilho rosa da orelha
-  h: '#1972db', // cabelo azul base
-  H: '#44a3ff', // brilho do cabelo azul
-  d: '#0e4594', // sombra do cabelo azul
-  s: '#ffd4ae', // pele
-  S: '#e4a77d', // sombra da pele
-  j: '#155cd4', // moletom azul base
-  J: '#3182f5', // brilho do moletom / capuz
-  n: '#0c3a8c', // sombra do moletom / dobras
-  w: '#f2f6ff', // zíper branco / barra do moletom
-  W: '#c3cde0', // sombra da barra / zíper
-  k: '#1a1a22', // shorts preto base
-  K: '#2f2f3c', // destaque do shorts
-  f: '#ff96b4', // chinelo rosa base
-  F: '#db6389', // sombra/sola do chinelo rosa
-  r: '#ffc7d8', // brilho do chinelo rosa
+  o: '#181426', // contorno escuro / olhos
+  h: '#246cd8', // cabelo / cauda azul base
+  H: '#4898f2', // brilho do cabelo / cauda
+  d: '#16469c', // sombra do cabelo / cauda
+  e: '#f8f8fc', // orelha branca / camiseta / zíper / listra shorts / esclera
+  E: '#cbd4e4', // sombra branca
+  i: '#f6a0b4', // interior rosa da orelha
+  I: '#d87892', // sombra rosa da orelha
+  s: '#f8cfa6', // pele
+  S: '#dfa178', // sombra da pele
+  j: '#245cd4', // moletom azul base
+  J: '#4888f0', // brilho do moletom / capuz
+  n: '#153a90', // sombra do moletom
+  w: '#9aa4b4', // barra / punho cinza
+  W: '#6d7686', // sombra cinza
+  k: '#22222a', // shorts preto
+  K: '#3b3b48', // brilho shorts
+  f: '#f49cb8', // pantufa rosa
+  F: '#cc6b8c', // sola pantufa
+  r: '#ffc8d8', // brilho pantufa
 };
 
 const BLUE_DOWN_IDLE = assertSpriteRows([
-  '..oo...oo...oo....',
-  '.oeEo.ohHo.oEeo...',
-  '.oeiioHhhHoiieo...',
-  '.oEIihhhhhhiIEo...',
-  '..oHHhHHhhHHhHo...',
-  '.ohhhHhhhhHhhhho..',
-  '..oHhdhhhhhdhHo...',
-  '.oHhdssSssSsdhHo..',
-  '..odsssssssssdo...',
-  '..odsEossssoEdo...',
-  '..odsssosssosdo...',
-  '...oSSssmmSSSo....',
-  '...ooJnoeeonJoo...',
-  '..oJJjnoeeonjJJo..',
-  '.oJJjjnoewonjjJJo.',
-  '.oJjjjjnjwnjjjjJo.',
-  '.ojjjjnjjwjjnjjjo.',
-  '.ojjjsnjjwnjsjjjo.',
-  '.oJnnjnjjwnjnjnJo.',
-  '..oowwwwwwwwwwoo..',
-  '..oekkkko.okkkeo..',
-  '..oekkKko.okKkeo..',
-  '..oekkkko.okkkeo..',
-  '...osSso...osSso..',
-  '..orrrfo..ofrrro..',
-  '..oFFFFo..oFFFFo..',
-], 18, 26);
-
-// Corrigindo os olhos relaxados (2px de largura cada, bem espaçados com esclera branca!)
-const BLUE_DOWN_FACE_ROWS = {
-  r8: '..odsssssssssdo...',
-  r9: '..odEoosssoosEdo..',
-  r10: '..odsSSssSSssdo...',
-  r11: '...oSSssmmssSo....',
-} as const;
-
-const BLUE_DOWN_IDLE_V2 = assertSpriteRows([
-  '..oo...oo...oo....',
-  '.oeEo.ohHo.oEeo...',
-  '.oeiioHhhHoiieo...',
-  '.oEIihhhhhhiIEo...',
-  '..oHHhHHhhHHhHo...',
-  '.ohhhHhhhhHhhhho..',
-  '..oHhdhhhhhdhHo...',
-  '.oHhdssSssSsdhHo..',
-  BLUE_DOWN_FACE_ROWS.r8,
-  BLUE_DOWN_FACE_ROWS.r9,
-  BLUE_DOWN_FACE_ROWS.r10,
-  BLUE_DOWN_FACE_ROWS.r11,
-  '...ooJnoeeonJoo...',
-  '..oJJjnoeeonjJJo..',
-  '.oJJjjnowwonjjJJo.',
-  '.oJjjjjnjwnjjjjJo.',
-  '.ojjjjnjjwnjjjjjo.',
-  '.ojjjsnjjwnjsjjjo.',
-  '.oJnnjnjjWnjnjnJo.',
-  '..oowwwwwwwwwwoo..',
-  '..oekkkko.okkkeo..',
-  '..oekkKko.okKkeo..',
-  '..oekkkko.okkkeo..',
-  '...osSso...osSso..',
-  '..orrrfo..ofrrro..',
-  '..oFFFFo..oFFFFo..',
-], 18, 26);
+  '....oo...oo...oo......',
+  '...oeEo.ohHo.oEeo.....',
+  '...oeiioHhhHoiieo.....',
+  '...oEIihhhhhhiIEo.....',
+  '....oHHhHHhhHHhHo.....',
+  '...ohhhHhhhhHhhhho....',
+  '....oHhdhhhhhdhHo.....',
+  '...oHhdssSssSsdhHo....',
+  '....odsssssssssdo.....',
+  '....odEoosssoosEdo....',
+  '....odsSSssSSssdo.....',
+  '.....oSSssoossSo......',
+  '.....ooJnoeeonJoo.....',
+  '....oJJjnoeeonjJJo....',
+  '...oJJjjneewenjjJJo...',
+  '...oJjjjnjewenjnjJo...',
+  '...ojjjjnjjwnjjnjjo...',
+  '...oWjjjnjjwnjjjWWo...',
+  '...osonjnjjwnjnjoso...',
+  '....oowwwwwwwwwwoo.o..',
+  '....oekkkko.okkkeoHo..',
+  '....oekkKko.okKkeHho..',
+  '....oekkkko.okkkdhdo..',
+  '.....osSso...osSsooo..',
+  '....orrrfo..ofrrro....',
+  '....oFFFFo..oFFFFo....',
+], 22, 26);
 
 const BLUE_DOWN_WALK_A = assertSpriteRows([
-  '..oo...oo...oo....',
-  '.oeEo.ohHo.oEeo...',
-  '.oeiioHhhHoiieo...',
-  '.oEIihhhhhhiIEo...',
-  '..oHHhHHhhHHhHo...',
-  '.ohhhHhhhhHhhhho..',
-  '..oHhdhhhhhdhHo...',
-  '.oHhdssSssSsdhHo..',
-  BLUE_DOWN_FACE_ROWS.r8,
-  BLUE_DOWN_FACE_ROWS.r9,
-  BLUE_DOWN_FACE_ROWS.r10,
-  BLUE_DOWN_FACE_ROWS.r11,
-  '...ooJnoeeonJoo...',
-  '..oJJjnoeeonjJJo..',
-  '.oJJjjnowwonjjJJo.',
-  '.oJjjjjnjwnjjjjJo.',
-  '.osjnjnjjwnjjjjjo.',
-  '.oo.onnjjwnjnjjso.',
-  '...oonnnjWnjnnno..',
-  '..oowwwwwwwwwwoo..',
-  '..oekkkko.okkkeo..',
-  '..oekkKko.okKkeo..',
-  '..osSso...okkkeo..',
-  '..orrffo...osSso..',
-  '..oFFFFo..ofrrro..',
-  '...oooo...oFFFFo..',
-], 18, 26);
+  '....oo...oo...oo......',
+  '...oeEo.ohHo.oEeo.....',
+  '...oeiioHhhHoiieo.....',
+  '...oEIihhhhhhiIEo.....',
+  '....oHHhHHhhHHhHo.....',
+  '...ohhhHhhhhHhhhho....',
+  '....oHhdhhhhhdhHo.....',
+  '...oHhdssSssSsdhHo....',
+  '....odsssssssssdo.....',
+  '....odEoosssoosEdo....',
+  '....odsSSssSSssdo.....',
+  '.....oSSssoossSo......',
+  '.....ooJnoeeonJoo.....',
+  '....oJJjnoeeonjJJo....',
+  '...oJJjjneewenjjJJo...',
+  '...oJjjjnjewenjnjJo...',
+  '...osnjjnjjwnjjnjjo...',
+  '...oo.njnjjwnjjjWWo...',
+  '.....onnnyywnjnjoso...',
+  '....oowwwwwwwwwwoo.o..',
+  '....oekkkko.okkkeoHo..',
+  '....oekkKko.okKkeHho..',
+  '....osSso...okkkdhdo..',
+  '....orrffo...osSsooo..',
+  '....oFFFFo..ofrrro....',
+  '.....oooo...oFFFFo....',
+], 22, 26);
 
 const BLUE_DOWN_WALK_B = assertSpriteRows([
-  '..oo...oo...oo....',
-  '.oeEo.ohHo.oEeo...',
-  '.oeiioHhhHoiieo...',
-  '.oEIihhhhhhiIEo...',
-  '..oHHhHHhhHHhHo...',
-  '.ohhhHhhhhHhhhho..',
-  '..oHhdhhhhhdhHo...',
-  '.oHhdssSssSsdhHo..',
-  BLUE_DOWN_FACE_ROWS.r8,
-  BLUE_DOWN_FACE_ROWS.r9,
-  BLUE_DOWN_FACE_ROWS.r10,
-  BLUE_DOWN_FACE_ROWS.r11,
-  '...ooJnoeeonJoo...',
-  '..oJJjnoeeonjJJo..',
-  '.oJJjjnowwonjjJJo.',
-  '.oJjjjjnjwnjjjjJo.',
-  '.ojjjjnjjwnjnjjso.',
-  '.osjnjnjjwnno.oo..',
-  '..onnnjjWnjnno....',
-  '..oowwwwwwwwwwoo..',
-  '..oekkkko.okkkeo..',
-  '..oekkKko.okKkeo..',
-  '..oekkkko..osSso..',
-  '...osSso..ofrrro..',
-  '..orrffo..oFFFFo..',
-  '..oFFFFo...oooo...',
-], 18, 26);
+  '....oo...oo...oo......',
+  '...oeEo.ohHo.oEeo.....',
+  '...oeiioHhhHoiieo.....',
+  '...oEIihhhhhhiIEo.....',
+  '....oHHhHHhhHHhHo.....',
+  '...ohhhHhhhhHhhhho....',
+  '....oHhdhhhhhdhHo.....',
+  '...oHhdssSssSsdhHo....',
+  '....odsssssssssdo.....',
+  '....odEoosssoosEdo....',
+  '....odsSSssSSssdo.....',
+  '.....oSSssoossSo......',
+  '.....ooJnoeeonJoo.....',
+  '....oJJjnoeeonjJJo....',
+  '...oJJjjneewenjjJJo...',
+  '...oJjjjnjewenjnjJo...',
+  '...ojjjjnjjwnjnjjso...',
+  '...oWjjjnjjwnjno.oo...',
+  '...osonjnjjwnnno..oo..',
+  '....oowwwwwwwwwwooHo..',
+  '....oekkkko.okkkeHho..',
+  '....oekkKko.okKkdhdo..',
+  '....oekkkko..osSsooo..',
+  '.....osSso..ofrrro....',
+  '....orrffo..oFFFFo....',
+  '....oFFFFo...oooo.....',
+], 22, 26);
 
-// Costas de Blue: capuz azul caído nas costas, SEM zíper, orelhas brancas simétricas vistas por trás!
 const BLUE_UP_IDLE = assertSpriteRows([
-  '..oo...oo...oo....',
-  '.oeeo.ohHo.oeeo...',
-  '.oeEEoHhhHoEEeo...',
-  '.oEehhhhhhheEo....',
-  '..oHHhHHhhHHhHo...',
-  '.ohhhHhhhhHhhhho..',
-  '..oHhdhhhhhdhHo...',
-  '.oHhdhhhhhhhdhHo..',
-  '..odhhhdhhdhhdo...',
-  '..odddhhhhddhdo...',
-  '...ooddddddoodo...',
-  '...oooJJJJJooo....',
-  '..ooJJJjjjJJJoo...',
-  '.oJJJjjjnnjjJJJo..',
-  '.oJJjjjJnnJjjJJo..',
-  '.oJjjjjnJJnjjjjJo.',
-  '.ojjjjjnjjnjjjjjo.',
-  '.ojjjjnnjjnnjjjjo.',
-  '.oJnnnnjnnjnnnnJo.',
-  '..oowwwwwwwwwwoo..',
-  '..oekkkko.okkkeo..',
-  '..oekkKko.okKkeo..',
-  '..oekkkko.okkkeo..',
-  '...osSso...osSso..',
-  '..offffo..offffo..',
-  '..oFFFFo..oFFFFo..',
-], 18, 26);
+  '....oo...oo...oo......',
+  '...oeeo.ohHo.oeeo.....',
+  '...oeEEoHhhHoEEeo.....',
+  '...oEehhhhhhheEo......',
+  '....oHHhHHhhHHhHo.....',
+  '...ohhhHhhhhHhhhho....',
+  '....oHhdhhhhhdhHo.....',
+  '...oHhdhhhhhhhdhHo....',
+  '....odhhhdhhdhhdo.....',
+  '....odddhhhhddhdo.....',
+  '.....ooddddddoodo.....',
+  '.....oooJJJJJooo......',
+  '....ooJJJjjjJJJoo.....',
+  '...oJJJjjjnnjjJJJo....',
+  '...oJJjjjJnnJjjJJo....',
+  '...oJjjjjnJJnjjjjJo...',
+  '...ojjjjjnjjnjjjjjo...',
+  '...oWjjjnnjjnnjjWWo...',
+  '...osonnnjnnjnnjoso...',
+  '....oowwwwwwwwHhoo....',
+  '....oekkkko.oHhhHo....',
+  '....oekkKko.oHhhdo....',
+  '....oekkkko..oddo.....',
+  '.....osSso...osSso....',
+  '....offffo..offffo....',
+  '....oFFFFo..oFFFFo....',
+], 22, 26);
 
 const BLUE_UP_WALK_A = assertSpriteRows([
-  '..oo...oo...oo....',
-  '.oeeo.ohHo.oeeo...',
-  '.oeEEoHhhHoEEeo...',
-  '.oEehhhhhhheEo....',
-  '..oHHhHHhhHHhHo...',
-  '.ohhhHhhhhHhhhho..',
-  '..oHhdhhhhhdhHo...',
-  '.oHhdhhhhhhhdhHo..',
-  '..odhhhdhhdhhdo...',
-  '..odddhhhhddhdo...',
-  '...ooddddddoodo...',
-  '...oooJJJJJooo....',
-  '..ooJJJjjjJJJoo...',
-  '.oJJJjjjnnjjJJJo..',
-  '.oJJjjjJnnJjjJJo..',
-  '.oJjjjjnJJnjjjjJo.',
-  '.osjnjjnjjnjjjjjo.',
-  '.oo.onnjnnjnnjjso.',
-  '...oonnnjnnjnnno..',
-  '..oowwwwwwwwwwoo..',
-  '..oekkkko.okkkeo..',
-  '..oekkKko.okKkeo..',
-  '..osSso...okkkeo..',
-  '..offffo...osSso..',
-  '..oFFFFo..offffo..',
-  '...oooo...oFFFFo..',
-], 18, 26);
+  '....oo...oo...oo......',
+  '...oeeo.ohHo.oeeo.....',
+  '...oeEEoHhhHoEEeo.....',
+  '...oEehhhhhhheEo......',
+  '....oHHhHHhhHHhHo.....',
+  '...ohhhHhhhhHhhhho....',
+  '....oHhdhhhhhdhHo.....',
+  '...oHhdhhhhhhhdhHo....',
+  '....odhhhdhhdhhdo.....',
+  '....odddhhhhddhdo.....',
+  '.....ooddddddoodo.....',
+  '.....oooJJJJJooo......',
+  '....ooJJJjjjJJJoo.....',
+  '...oJJJjjjnnjjJJJo....',
+  '...oJJjjjJnnJjjJJo....',
+  '...oJjjjjnJJnjjjjJo...',
+  '...osnjjnjjnjjjjjjo...',
+  '...oo.nnjnnjnnjjWWo...',
+  '.....onnnjnnjnnjoso...',
+  '....oowwwwwwwwHhoo....',
+  '....oekkkko.oHhhHo....',
+  '....oekkKko.oHhhdo....',
+  '....osSso...odddo.....',
+  '....offffo...osSso....',
+  '....oFFFFo..offffo....',
+  '.....oooo...oFFFFo....',
+], 22, 26);
 
 const BLUE_UP_WALK_B = assertSpriteRows([
-  '..oo...oo...oo....',
-  '.oeeo.ohHo.oeeo...',
-  '.oeEEoHhhHoEEeo...',
-  '.oEehhhhhhheEo....',
-  '..oHHhHHhhHHhHo...',
-  '.ohhhHhhhhHhhhho..',
-  '..oHhdhhhhhdhHo...',
-  '.oHhdhhhhhhhdhHo..',
-  '..odhhhdhhdhhdo...',
-  '..odddhhhhddhdo...',
-  '...ooddddddoodo...',
-  '...oooJJJJJooo....',
-  '..ooJJJjjjJJJoo...',
-  '.oJJJjjjnnjjJJJo..',
-  '.oJJjjjJnnJjjJJo..',
-  '.oJjjjjnJJnjjjjJo.',
-  '.ojjjjjnjjnjnjjso.',
-  '.osjnjnnjjnnno.oo.',
-  '..onnnjnnjnnno....',
-  '..oowwwwwwwwwwoo..',
-  '..oekkkko.okkkeo..',
-  '..oekkKko.okKkeo..',
-  '..oekkkko..osSso..',
-  '...osSso..offffo..',
-  '..offffo..oFFFFo..',
-  '..oFFFFo...oooo...',
-], 18, 26);
+  '....oo...oo...oo......',
+  '...oeeo.ohHo.oeeo.....',
+  '...oeEEoHhhHoEEeo.....',
+  '...oEehhhhhhheEo......',
+  '....oHHhHHhhHHhHo.....',
+  '...ohhhHhhhhHhhhho....',
+  '....oHhdhhhhhdhHo.....',
+  '...oHhdhhhhhhhdhHo....',
+  '....odhhhdhhdhhdo.....',
+  '....odddhhhhddhdo.....',
+  '.....ooddddddoodo.....',
+  '.....oooJJJJJooo......',
+  '....ooJJJjjjJJJoo.....',
+  '...oJJJjjjnnjjJJJo....',
+  '...oJJjjjJnnJjjJJo....',
+  '...oJjjjjnJJnjjjjJo...',
+  '...ojjjjjnjjnjnjjso...',
+  '...oWjjjnnjjnnno.oo...',
+  '...osonnnjnnjno..oo...',
+  '....oowwwwwwwwooHHo...',
+  '....oekkkko.okHhhdo...',
+  '....oekkKko.oHhhddo...',
+  '....oekkkko..osSso....',
+  '.....osSso..offffo....',
+  '....offffo..oFFFFo....',
+  '....oFFFFo...oooo.....',
+], 22, 26);
 
-// Perfil esquerdo genuíno: orelha branca c/ interior rosa, cabelo espetado atrás,
-// capuz azul caído nas costas, zíper branco fino na frente, listra branca no shorts, chinelo rosa!
+// Perfil esquerdo: cauda azul peluda sai para trás (direita)!
 const BLUE_LEFT_IDLE = assertSpriteRows([
-  '......ooo.........',
-  '.....oeiEo........',
-  '....oeIhHEo.......',
-  '....oEihhhho......',
-  '...oHHhhHhhHoo....',
-  '..ohhhHhhhhhHho...',
-  '...odhhhhhHhdho...',
-  '..oSdsshhhHhdhho..',
-  '..osssshhhhddho...',
-  '..oEosshhhhdhho...',
-  '..omssshhddhhdo...',
-  '...oSSsodddooo....',
-  '....oeojJJJJoo....',
-  '....owojJJjjJJo...',
-  '....owojjjjnnJo...',
-  '....owojjJjjnjo...',
-  '....owojjjsnjo....',
-  '....oWnjnnjjoo....',
-  '....owwwwwWWo.....',
-  '....okkkeKKko.....',
-  '....okkkeKKko.....',
-  '....okkkeKKko.....',
-  '.....osSSso.......',
-  '.....osSSso.......',
-  '...oorrrffo.......',
-  '...oFFFFFFo.......',
-], 18, 26);
+  '........ooo...........',
+  '.......oeiEo..........',
+  '......oeIhHEo.........',
+  '......oEihhhho........',
+  '.....oHHhhHhhHoo......',
+  '....ohhhHhhhhhHho.....',
+  '.....odhhhhhHhdho.....',
+  '....oSdsshhhHhdhho....',
+  '....osssshhhhddho.....',
+  '....oEosshhhhdhho.....',
+  '....oossshhddhhdo.....',
+  '.....oSSsodddooo......',
+  '......oeojJJJJoo......',
+  '......owojJJjjJJo.....',
+  '......owojjjjnnJo.....',
+  '......owojjJjjnjo.....',
+  '......owojjjsnjo......',
+  '......oWnjnnjjoo.oo...',
+  '......owwwwwWWo.oHHo..',
+  '......okkkeKKko.oHho..',
+  '......okkkeKKkoohddo..',
+  '......okkkeKKkooooo...',
+  '.......osSSso.........',
+  '.......osSSso.........',
+  '.....oorrrffo.........',
+  '.....oFFFFFFo.........',
+], 22, 26);
 
 const BLUE_LEFT_WALK_A = assertSpriteRows([
-  '......ooo.........',
-  '.....oeiEo........',
-  '....oeIhHEo.......',
-  '....oEihhhho......',
-  '...oHHhhHhhHoo....',
-  '..ohhhHhhhhhHho...',
-  '...odhhhhhHhdho...',
-  '..oSdsshhhHhdhho..',
-  '..osssshhhhddho...',
-  '..oEosshhhhdhho...',
-  '..omssshhddhhdo...',
-  '...oSSsodddooo....',
-  '....oeojJJJJoo....',
-  '....owojJJjjJJo...',
-  '...owojjjjjnnJo...',
-  '...owojjJjjjnjo...',
-  '..osowjjsjjnjo....',
-  '...oWnjnnjjjoo....',
-  '....owwwwwWWo.....',
-  '...okkkeokKKko....',
-  '...okkke.okKko....',
-  '..osSso...osSso...',
-  '..osSso...osSso...',
-  '.orrffo...orrffo..',
-  '.oFFFFo...oFFFFo..',
-  '.oooooo...oooooo..',
-], 18, 26);
+  '........ooo...........',
+  '.......oeiEo..........',
+  '......oeIhHEo.........',
+  '......oEihhhho........',
+  '.....oHHhhHhhHoo......',
+  '....ohhhHhhhhhHho.....',
+  '.....odhhhhhHhdho.....',
+  '....oSdsshhhHhdhho....',
+  '....osssshhhhddho.....',
+  '....oEosshhhhdhho.....',
+  '....oossshhddhhdo.....',
+  '.....oSSsodddooo......',
+  '......oeojJJJJoo......',
+  '......owojJJjjJJo.....',
+  '.....owojjjjjnnJo.....',
+  '.....owojjJjjjnjo.....',
+  '....osowjjsjjnjo.oo...',
+  '.....oWnjnnjjjoooHHo..',
+  '......owwwwwWWo.oHho..',
+  '.....okkkeokKKkoohdo..',
+  '.....okkke.okKkoooo...',
+  '....osSso...osSso.....',
+  '....osSso...osSso.....',
+  '...orrffo...orrffo....',
+  '...oFFFFo...oFFFFo....',
+  '...oooooo...oooooo....',
+], 22, 26);
 
 const BLUE_LEFT_WALK_B = assertSpriteRows([
-  '......ooo.........',
-  '.....oeiEo........',
-  '....oeIhHEo.......',
-  '....oEihhhho......',
-  '...oHHhhHhhHoo....',
-  '..ohhhHhhhhhHho...',
-  '...odhhhhhHhdho...',
-  '..oSdsshhhHhdhho..',
-  '..osssshhhhddho...',
-  '..oEosshhhhdhho...',
-  '..omssshhddhhdo...',
-  '...oSSsodddooo....',
-  '....oeojJJJJoo....',
-  '....owojJJjjJJo...',
-  '....owojjjjnnJo...',
-  '....owojjjJjnjo...',
-  '....owojjnnjso....',
-  '....oWnjnnjooo....',
-  '....owwwwwWWo.....',
-  '....okkeokkkko....',
-  '...okkke..okKko...',
-  '..osSso...osSso...',
-  '..osSso...osSso...',
-  '.orrffo...orrffo..',
-  '.oFFFFo...oFFFFo..',
-  '.oooooo...oooooo..',
-], 18, 26);
+  '........ooo...........',
+  '.......oeiEo..........',
+  '......oeIhHEo.........',
+  '......oEihhhho........',
+  '.....oHHhhHhhHoo......',
+  '....ohhhHhhhhhHho.....',
+  '.....odhhhhhHhdho.....',
+  '....oSdsshhhHhdhho....',
+  '....osssshhhhddho.....',
+  '....oEosshhhhdhho.....',
+  '....oossshhddhhdo.....',
+  '.....oSSsodddooo......',
+  '......oeojJJJJoo......',
+  '......owojJJjjJJo.....',
+  '......owojjjjnnJo.....',
+  '......owojjjJjnjo.....',
+  '......owojjnnjso..oo..',
+  '......oWnjnnjooo.oHHo.',
+  '......owwwwwWWo..oHho.',
+  '......okkeokkkkoohddo.',
+  '.....okkke..okKkoooo..',
+  '....osSso...osSso.....',
+  '....osSso...osSso.....',
+  '...orrffo...orrffo....',
+  '...oFFFFo...oFFFFo....',
+  '...oooooo...oooooo....',
+], 22, 26);
 
-// Perfil direito genuíno (cabelo espetado atrás à esquerda, rosto/zíper fino/chinelo rosa à direita!)
+// Perfil direito: cauda azul peluda sai para trás (esquerda)!
 const BLUE_RIGHT_IDLE = assertSpriteRows([
-  '.........ooo......',
-  '........oEieo.....',
-  '.......oEHhIeo....',
-  '......ohhhhiEo....',
-  '....ooHhhHhhHHo...',
-  '...ohHhhhhhHhhho..',
-  '...ohdhHhhhhhdo...',
-  '..ohhdhHhhhssdSo..',
-  '...ohddhhhhsssso..',
-  '...ohhdhhhhsoEso..',
-  '...odhhddhhssmo...',
-  '....ooodddosSSo...',
-  '....ooJJJJjoeo....',
-  '...oJJjjJJjowo....',
-  '...oJnnjjjjowo....',
-  '...ojnjjJjjowo....',
-  '....ojnsjjjowo....',
-  '....oojjnnjnWo....',
-  '.....oWWwwwwwo....',
-  '.....okKKekkko....',
-  '.....okKKekkko....',
-  '.....okKKekkko....',
-  '.......osSSso.....',
-  '.......osSSso.....',
-  '.......offrrroo...',
-  '.......oFFFFFFo...',
-], 18, 26);
+  '...........ooo........',
+  '..........oEieo.......',
+  '.........oEHhIeo......',
+  '........ohhhhiEo......',
+  '......ooHhhHhhHHo.....',
+  '.....ohHhhhhhHhhho....',
+  '.....ohdhHhhhhhdo.....',
+  '....ohhdhHhhhssdSo....',
+  '.....ohddhhhhsssso....',
+  '.....ohhdhhhhsoEso....',
+  '.....odhhddhhssoso....',
+  '......ooodddosSSo.....',
+  '......ooJJJJjoeo......',
+  '.....oJJjjJJjowo......',
+  '.....oJnnjjjjowo......',
+  '.....ojnjjJjjowo......',
+  '......ojnsjjjowo......',
+  '...oo.oojjnnjnWo......',
+  '..oHHo.oWWwwwwwo......',
+  '..oHho.okKKekkko......',
+  '..oddoookKKekkko......',
+  '...oooo.okKekkko......',
+  '.........osSSso.......',
+  '.........osSSso.......',
+  '.........offrrroo.....',
+  '.........oFFFFFFo.....',
+], 22, 26);
 
 const BLUE_RIGHT_WALK_A = assertSpriteRows([
-  '.........ooo......',
-  '........oEieo.....',
-  '.......oEHhIeo....',
-  '......ohhhhiEo....',
-  '....ooHhhHhhHHo...',
-  '...ohHhhhhhHhhho..',
-  '...ohdhHhhhhhdo...',
-  '..ohhdhHhhhssdSo..',
-  '...ohddhhhhsssso..',
-  '...ohhdhhhhsoEso..',
-  '...odhhddhhssmo...',
-  '....ooodddosSSo...',
-  '....ooJJJJjoeo....',
-  '...oJJjjJJjowo....',
-  '...oJnnjjjjjowo...',
-  '...ojnjjjJjjowo...',
-  '....ojnjjsjwoso...',
-  '....oojjjnnjnWo...',
-  '.....oWWwwwwwo....',
-  '....okKKkoekkko...',
-  '....okKko.ekkko...',
-  '...osSso...osSso..',
-  '...osSso...osSso..',
-  '..offrro...offrro.',
-  '..oFFFFo...oFFFFo.',
-  '..oooooo...oooooo.',
-], 18, 26);
+  '...........ooo........',
+  '..........oEieo.......',
+  '.........oEHhIeo......',
+  '........ohhhhiEo......',
+  '......ooHhhHhhHHo.....',
+  '.....ohHhhhhhHhhho....',
+  '.....ohdhHhhhhhdo.....',
+  '....ohhdhHhhhssdSo....',
+  '.....ohddhhhhsssso....',
+  '.....ohhdhhhhsoEso....',
+  '.....odhhddhhssoso....',
+  '......ooodddosSSo.....',
+  '......ooJJJJjoeo......',
+  '.....oJJjjJJjowo......',
+  '.....oJnnjjjjjowo.....',
+  '.....ojnjjjJjjowo.....',
+  '...oo.ojnjjsjwoso.....',
+  '..oHHooojjjnnjnWo.....',
+  '..oHho.oWWwwwwwo......',
+  '..oddoookKkoekkko.....',
+  '...ooooookKko.ekkko...',
+  '.....osSso...osSso....',
+  '.....osSso...osSso....',
+  '....offrro...offrro...',
+  '....oFFFFo...oFFFFo...',
+  '....oooooo...oooooo...',
+], 22, 26);
 
 const BLUE_RIGHT_WALK_B = assertSpriteRows([
-  '.........ooo......',
-  '........oEieo.....',
-  '.......oEHhIeo....',
-  '......ohhhhiEo....',
-  '....ooHhhHhhHHo...',
-  '...ohHhhhhhHhhho..',
-  '...ohdhHhhhhhdo...',
-  '..ohhdhHhhhssdSo..',
-  '...ohddhhhhsssso..',
-  '...ohhdhhhhsoEso..',
-  '...odhhddhhssmo...',
-  '....ooodddosSSo...',
-  '....ooJJJJjoeo....',
-  '...oJJjjJJjowo....',
-  '...oJnnjjjjowo....',
-  '...ojnjJjjjowo....',
-  '....osjnnjjowo....',
-  '....ooojnnjnWo....',
-  '.....oWWwwwwwo....',
-  '....okkkkoekko....',
-  '...okKko..ekkko...',
-  '...osSso...osSso..',
-  '...osSso...osSso..',
-  '..offrro...offrro.',
-  '..oFFFFo...oFFFFo.',
-  '..oooooo...oooooo.',
-], 18, 26);
+  '...........ooo........',
+  '..........oEieo.......',
+  '.........oEHhIeo......',
+  '........ohhhhiEo......',
+  '......ooHhhHhhHHo.....',
+  '.....ohHhhhhhHhhho....',
+  '.....ohdhHhhhhhdo.....',
+  '....ohhdhHhhhssdSo....',
+  '.....ohddhhhhsssso....',
+  '.....ohhdhhhhsoEso....',
+  '.....odhhddhhssoso....',
+  '......ooodddosSSo.....',
+  '......ooJJJJjoeo......',
+  '.....oJJjjJJjowo......',
+  '.....oJnnjjjjowo......',
+  '.....ojnjJjjjowo......',
+  '..oo..osjnnjjowo......',
+  '.oHHo.ooojnnjnWo......',
+  '.oHho..oWWwwwwwo......',
+  '.oddhoookkkkoekko.....',
+  '..oooo.okKko..ekkko...',
+  '.....osSso...osSso....',
+  '.....osSso...osSso....',
+  '....offrro...offrro...',
+  '....oFFFFo...oFFFFo...',
+  '....oooooo...oooooo...',
+], 22, 26);
 
-void BLUE_DOWN_IDLE;
+// Fix single typo 'y' in BLUE_DOWN_WALK_A row 18
+const BLUE_DOWN_WALK_A_FIXED = assertSpriteRows(
+  BLUE_DOWN_WALK_A.map((r) => r.replace(/y/g, 'j')),
+  22,
+  26
+);
 
 export const PROTAGONIST_SHEETS: Record<ProtagonistName, ProtagonistSheet> = {
   frisk: {
@@ -817,12 +779,12 @@ export const PROTAGONIST_SHEETS: Record<ProtagonistName, ProtagonistSheet> = {
     },
   },
   blue: {
-    width: 18,
+    width: 22,
     height: 26,
     shadowWidth: 14,
     palette: BLUE_PALETTE,
     frames: {
-      down: { idle: BLUE_DOWN_IDLE_V2, walkA: BLUE_DOWN_WALK_A, walkB: BLUE_DOWN_WALK_B },
+      down: { idle: BLUE_DOWN_IDLE, walkA: BLUE_DOWN_WALK_A_FIXED, walkB: BLUE_DOWN_WALK_B },
       up: { idle: BLUE_UP_IDLE, walkA: BLUE_UP_WALK_A, walkB: BLUE_UP_WALK_B },
       left: { idle: BLUE_LEFT_IDLE, walkA: BLUE_LEFT_WALK_A, walkB: BLUE_LEFT_WALK_B },
       right: { idle: BLUE_RIGHT_IDLE, walkA: BLUE_RIGHT_WALK_A, walkB: BLUE_RIGHT_WALK_B },
@@ -842,7 +804,7 @@ export function normalizeSpriteFrame(step: number): 'idle' | 'walkA' | 'walkB' {
 }
 
 /**
- * Desenha o sprite oficial V4.3 de Frisk ou Blue diretamente na grade de pixels lógica.
+ * Desenha o sprite oficial atualizado de Frisk ou Blue diretamente na grade de pixels lógica.
  * Os pés ficam rigorosamente alinhados em `bottom - 1` (zero flutuação ou afundamento).
  */
 export function drawProtagonistSprite(
@@ -863,20 +825,17 @@ export function drawProtagonistSprite(
   const left = Math.round(cx) - halfW;
   const top = Math.round(bottom) - sheet.height;
 
-  // Sombra proporcional centralizada sob os pés (sempre ancorada ao chão!)
+  // Sombra proporcional centralizada sob os pés (sempre ancorada ao chão)
   ctx.fillStyle = 'rgba(0,0,0,0.42)';
   const shadowLeft = Math.round(cx) - Math.floor(sheet.shadowWidth / 2);
   ctx.fillRect(shadowLeft, Math.round(bottom) - 1, sheet.shadowWidth, 2);
   ctx.fillStyle = 'rgba(0,0,0,0.22)';
   ctx.fillRect(shadowLeft + 1, Math.round(bottom) - 2, sheet.shadowWidth - 2, 1);
 
-  // Movimento sutil de 1px do tronco/cabelo/orelhas exclusivamente durante a caminhada
-  // (pés permanecem 100% firmes na altura do chão — idle 100% estável).
   const subtleLiftY = frameKey === 'idle' ? 0 : -1;
   const hairSplitY = name === 'blue' ? 11 : 10;
   const bodySplitY = sheet.height - 6;
 
-  // Mescla trechos horizontais da mesma cor para máxima nitidez e performance
   for (let y = 0; y < sheet.height; y++) {
     const row = rows[y];
     const drawY =

@@ -67,19 +67,19 @@ function solidBounds(rects: RectCall[]) {
 const DIRS: ZackDirection[] = ['down', 'up', 'left', 'right'];
 const FRAMES: ZackFrameKey[] = ['idle', 'walkA', 'walkB'];
 
-test('V4.4 Zack sprite: exact dimensions, official human Royal Guard palette, and valid matrices', () => {
+test('Reforma Visual Zack sprite: dimensões exatas, paleta oficial e matrizes válidas', () => {
   const s = ZACK_SPRITE_SHEET;
   assert.equal(s.width, 20);
   assert.equal(s.height, 27);
   assert.equal(s.shadowWidth, 14);
 
-  // Required official palette colors present
-  assert.equal(s.palette.h, '#5b331d'); // cabelo castanho
-  assert.equal(s.palette.s, '#ffd8b8'); // pele clara humana
-  assert.equal(s.palette.r, '#c91f28'); // cachecol vermelho
-  assert.equal(s.palette.w, '#f3f6fa'); // armadura branca
-  assert.equal(s.palette.g, '#f2c43a'); // detalhes dourados
-  assert.equal(s.palette.k, '#3d424d'); // botas/manoplas escuras
+  // Paleta oficial da referência anexada
+  assert.equal(s.palette.h, '#6c4028'); // cabelo castanho
+  assert.equal(s.palette.s, '#f8ccaa'); // pele clara humana
+  assert.equal(s.palette.r, '#c8282c'); // cachecol vermelho
+  assert.equal(s.palette.w, '#f2f4f8'); // armadura branca/prateada
+  assert.equal(s.palette.g, '#f0c446'); // detalhes dourados
+  assert.equal(s.palette.k, '#3a3e48'); // botas/manoplas escuras
 
   for (const d of DIRS) {
     for (const f of FRAMES) {
@@ -94,32 +94,25 @@ test('V4.4 Zack sprite: exact dimensions, official human Royal Guard palette, an
     }
   }
 
-  // Front view has symmetric 1px vertical eyes at x=7 and x=12
-  for (const eyeRow of [8, 9]) {
-    assert.equal(s.frames.down.idle[eyeRow][7], 'o');
-    assert.equal(s.frames.down.idle[eyeRow][12], 'o');
-    assert.equal(s.frames.down.idle[eyeRow][6], 's');
-    assert.equal(s.frames.down.idle[eyeRow][8], 's');
-    assert.equal(s.frames.down.idle[eyeRow][11], 's');
-    assert.equal(s.frames.down.idle[eyeRow][13], 's');
-  }
+  // Vista frontal com olhos simétricos definidos e brilho branco
+  assert.equal(s.frames.down.idle[8][6], 'o');
+  assert.equal(s.frames.down.idle[8][7], 'e');
+  assert.equal(s.frames.down.idle[8][12], 'e');
+  assert.equal(s.frames.down.idle[8][13], 'o');
 });
 
-test('V4.4 Zack sprite: 4 genuinely distinct directions and real walk animation frames', () => {
+test('Reforma Visual Zack sprite: 4 direções distintas e quadros de caminhada reais', () => {
   const s = ZACK_SPRITE_SHEET;
   const idleFront = s.frames.down.idle.join('\n');
   const idleBack = s.frames.up.idle.join('\n');
   const idleLeft = s.frames.left.idle.join('\n');
   const idleRight = s.frames.right.idle.join('\n');
 
-  // All 4 views distinct (not a mirrored front copy)
   assert.equal(new Set([idleFront, idleBack, idleLeft, idleRight]).size, 4);
 
-  // Back view hides skin/eyes completely (pure hair + scarf + armor)
   const backHead = s.frames.up.idle.slice(0, 11).join('');
   assert.ok(!backHead.includes('s') && !backHead.includes('S'), 'back head must not show skin/face');
 
-  // Every direction has 3 distinct frames (idle, walkA, walkB)
   for (const d of DIRS) {
     const a = s.frames[d].idle.join('\n');
     const b = s.frames[d].walkA.join('\n');
@@ -127,14 +120,13 @@ test('V4.4 Zack sprite: 4 genuinely distinct directions and real walk animation 
     assert.equal(new Set([a, b, c]).size, 3, `${d} must have 3 distinct animation frames`);
   }
 
-  // Left and right profiles are genuinely oriented (not identical)
   const frontCountLeft = s.frames.left.idle.slice(6, 10).map((r) => r.indexOf('s')).filter((i) => i >= 0);
   const frontCountRight = s.frames.right.idle.slice(6, 10).map((r) => r.indexOf('s')).filter((i) => i >= 0);
   assert.ok(frontCountLeft.every((i) => i < 10), 'left profile face sits on left side');
   assert.ok(frontCountRight.every((i) => i >= 10), 'right profile face sits on right side');
 });
 
-test('V4.4 Zack sprite: grounded feet, stable idle, walk helper, and drawArt delegation', () => {
+test('Reforma Visual Zack sprite: pés ancorados, idle estável, caminhada e delegação drawArt', () => {
   const cx = 100;
   const bottom = 140;
 
@@ -154,7 +146,6 @@ test('V4.4 Zack sprite: grounded feet, stable idle, walk helper, and drawArt del
     }
   }
 
-  // zack_npc idle via drawRoomObject is rock-solid across time (zero vertical jitter)
   const zackNpc: RoomObject = {
     id: 'zack_test_npc',
     x: 64,
@@ -173,7 +164,6 @@ test('V4.4 Zack sprite: grounded feet, stable idle, walk helper, and drawArt del
   });
   assert.ok(idleSigs.every((s) => s === idleSigs[0]), 'zack_npc idle must stay completely stable');
 
-  // Optional facing + walkPhase on RoomObject animates Zack cleanly
   const leftWalkA = makeMockCtx();
   drawRoomObject(leftWalkA.ctx, { ...zackNpc, facing: 'left', walkPhase: Math.PI / 2 }, 1.0);
   const leftWalkB = makeMockCtx();
@@ -185,7 +175,6 @@ test('V4.4 Zack sprite: grounded feet, stable idle, walk helper, and drawArt del
   assert.notEqual(sig(rightIdle.rects), idleSigs[0]);
   assert.equal(solidBounds(leftWalkA.rects).maxY, zackNpc.y + 18);
 
-  // drawZackWalking matches drawArt idle and steps cleanly
   const zwIdle = makeMockCtx();
   drawZackWalking(zwIdle.ctx, zackNpc.x + 8, zackNpc.y + 18, 'down', 0);
   assert.equal(sig(zwIdle.rects), idleSigs[0]);
@@ -195,7 +184,7 @@ test('V4.4 Zack sprite: grounded feet, stable idle, walk helper, and drawArt del
   assert.notEqual(sig(zwMove.rects), idleSigs[0]);
 });
 
-test('V4.4 Zack integration: real maps spawn zack_npc with intact collisions and Frisk/Blue stay untouched', () => {
+test('Reforma Visual Zack integração: mapas reais, colisões e hierarquia de altura', () => {
   const flags = createInitialFlags();
   const allRooms = {
     ...buildSnowdinRooms(flags),
@@ -219,10 +208,9 @@ test('V4.4 Zack integration: real maps spawn zack_npc with intact collisions and
   }
   assert.ok(foundCount >= 7, `expected at least 7 active Zack map spawns, found ${foundCount}`);
 
-  // Frisk and Blue remain 100% intact with their official V4.3 sheets
   assert.equal(PROTAGONIST_SHEETS.frisk.width, 18);
   assert.equal(PROTAGONIST_SHEETS.frisk.height, 24);
-  assert.equal(PROTAGONIST_SHEETS.blue.width, 18);
+  assert.equal(PROTAGONIST_SHEETS.blue.width, 22);
   assert.equal(PROTAGONIST_SHEETS.blue.height, 26);
 
   const f1 = makeMockCtx();
@@ -237,7 +225,6 @@ test('V4.4 Zack integration: real maps spawn zack_npc with intact collisions and
   drawProtagonistSprite(b2.ctx, 'blue', 80, 100, 'right', 0);
   assert.equal(sig(b1.rects), sig(b2.rects));
 
-  // Verify Zack is taller than Frisk and Blue (15yo human teenager proportions)
   const zB = makeMockCtx();
   drawArt(zB.ctx, 'zack', 100, 120, 'down', 0);
   const bB = makeMockCtx();
