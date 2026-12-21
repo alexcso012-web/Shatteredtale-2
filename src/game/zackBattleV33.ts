@@ -805,25 +805,26 @@ function buildGenocideRounds(): ZackRoundDef[] {
     });
   }
 
-  // ROUND 3 — Ossos em formação (14.5s)
+  // ROUND 3 — Ossos em formação (15.5s)
   {
     const ev: ZackBoneEvent[] = [];
+    const vertXs = [L + 20, L + 92, L + 38, L + 78, L + 26, L + 90];
     for (let i = 0; i < 6; i++) {
-      const gx = L + 18 + ((i * 29) % (W - 36));
-      verticalBone(ev, 0.3 + i * 1.05, gx, i % 2 === 0, 58 + i * 2, 10, 42, D, 'normal', 0.44);
-      boneGateFromSide(ev, 0.65 + i * 1.05, i % 2 === 1, 76, CY + (i % 2 ? -14 : 14), 26, D, 'normal', 8, 0.42);
+      const gx = vertXs[i];
+      verticalBone(ev, 0.3 + i * 1.22, gx, i % 2 === 0, 42 + i * 1.5, 10, 32, D, 'normal', 0.58);
+      boneGateFromSide(ev, 0.82 + i * 1.22, i % 2 === 1, 70, CY + (i % 2 ? -14 : 14), 28, D, 'normal', 8, 0.48);
     }
-    // Fecho com brecha azul exigente mas justa
-    colorSweep(ev, 7.6, true, 78, 'blue', D, H - 6, 0.5);
-    ev.push(bone(8.6, L - 8, CY - 16, 72, 0, 10, 26, 'normal', D, 2.8, 0.44));
-    colorSweep(ev, 9.5, false, 82, 'orange', D, H - 6, 0.48);
-    boneGateFromSide(ev, 10.9, true, 82, CY + 10, 24, D, 'normal', 8, 0.4);
-    colorSweep(ev, 12.1, false, 82, 'blue', D, H - 6, 0.48);
+    // Fecho com brecha azul exigente mas justa (sem cruzamento azul × normal)
+    colorSweep(ev, 8.2, true, 76, 'blue', D, H - 6, 0.56);
+    ev.push(bone(9.5, L - 8, CY - 16, 70, 0, 10, 26, 'normal', D, 2.8, 0.5));
+    colorSweep(ev, 10.6, false, 78, 'orange', D, H - 6, 0.54);
+    boneGateFromSide(ev, 12.0, true, 76, CY + 10, 26, D, 'normal', 8, 0.46);
+    colorSweep(ev, 13.45, false, 78, 'blue', D, H - 6, 0.54);
     rounds.push({
       index: 2,
       number: 3,
       title: 'Movimento!',
-      duration: 14.5,
+      duration: 16.2,
       initialSoulMode: 'red',
       introLine: 'Ah, sim! Essa parte é importante!',
       extraIntroLines: [
@@ -952,27 +953,27 @@ function buildGenocideRounds(): ZackRoundDef[] {
     });
   }
 
-  // ROUND 7 — Não vou recuar (17.0s)
+  // ROUND 7 — Não vou recuar (18.2s)
   {
     const ev: ZackBoneEvent[] = [];
     for (let i = 0; i < 6; i++) {
       const gy = CY + (i % 2 === 0 ? -16 : 16);
       boneGateFromSide(ev, 0.3 + i * 1.15, i % 2 === 0, 80 + i * 2, gy, 24, D, 'normal', 8, 0.4);
     }
-    // Pares azul/laranja rápidos
+    // Pares azul/laranja rápidos (sem cruzamento azul × laranja ou azul × normal dentro da arena)
     colorSweep(ev, 7.6, true, 84, 'blue', D, H - 6, 0.46);
-    colorSweep(ev, 8.65, false, 86, 'orange', D, H - 6, 0.44);
-    colorSweep(ev, 9.75, true, 86, 'orange', D, H - 6, 0.44);
-    colorSweep(ev, 10.8, false, 88, 'blue', D, H - 6, 0.44);
-    // Pequenas brechas brancas no final
+    colorSweep(ev, 8.95, false, 86, 'orange', D, H - 6, 0.44);
+    colorSweep(ev, 10.05, true, 86, 'orange', D, H - 6, 0.44);
+    colorSweep(ev, 11.4, false, 88, 'blue', D, H - 6, 0.44);
+    // Pequenas brechas brancas no final (entram após o osso azul sair da borda esquerda)
     for (let i = 0; i < 4; i++) {
-      boneGateFromSide(ev, 12.0 + i * 0.95, i % 2 === 0, 86, CY + (i % 2 ? -10 : 10), 22, D, 'normal', 8, 0.38);
+      boneGateFromSide(ev, 13.05 + i * 0.95, i % 2 === 0, 86, CY + (i % 2 ? -10 : 10), 22, D, 'normal', 8, 0.38);
     }
     rounds.push({
       index: 6,
       number: 7,
       title: 'O irmão do Blue',
-      duration: 17.0,
+      duration: 18.2,
       initialSoulMode: 'red',
       introLine: 'Blue...',
       extraIntroLines: [
@@ -1020,34 +1021,34 @@ function buildGenocideRounds(): ZackRoundDef[] {
     });
   }
 
-  // ROUND 9 — O limite (18.5s) — alternância azul/vermelha
+  // ROUND 9 — O limite (21.0s) — alternância azul/vermelha justa (sem overlap azul×normal nem sweep durante troca de alma)
   {
     const ev: ZackBoneEvent[] = [];
     // Multidirecional rápido (vermelha)
-    boneGateFromSide(ev, 0.3, true, 84, CY - 14, 24, D, 'normal', 8, 0.4);
-    verticalBone(ev, 1.2, CX, true, 64, 10, 34, D, 'orange', 0.44);
-    boneGateFromSide(ev, 2.2, false, 86, CY + 14, 24, D, 'normal', 8, 0.4);
-    colorSweep(ev, 3.4, true, 86, 'blue', D, H - 6, 0.46);
-    // Alma azul (aterrissagens precisas)
-    lowJumpBone(ev, 5.2, true, 82, 22, D, 'normal', 8, 0.38);
-    lowJumpBone(ev, 6.0, false, 84, 28, D, 'normal', 8, 0.38);
-    colorSweep(ev, 7.1, false, 86, 'orange', D, H - 6, 0.44);
-    lowJumpBone(ev, 8.2, true, 86, 26, D, 'normal', 8, 0.38);
-    colorSweep(ev, 9.4, true, 86, 'blue', D, H - 6, 0.44);
-    // Volta pra vermelha
-    boneGateFromSide(ev, 11.2, false, 88, CY, 24, D, 'normal', 8, 0.38);
-    colorSweep(ev, 12.3, true, 88, 'orange', D, H - 6, 0.42);
-    boneGateFromSide(ev, 13.5, true, 88, CY - 14, 24, D, 'normal', 8, 0.38);
-    boneGateFromSide(ev, 14.7, false, 90, CY + 14, 24, D, 'normal', 8, 0.38);
+    boneGateFromSide(ev, 0.3, true, 82, CY - 14, 26, D, 'normal', 8, 0.44);
+    verticalBone(ev, 1.25, CX, true, 54, 10, 30, D, 'orange', 0.48);
+    boneGateFromSide(ev, 2.15, false, 84, CY + 14, 26, D, 'normal', 8, 0.44);
+    colorSweep(ev, 3.6, true, 84, 'blue', D, H - 6, 0.5);
+    // Alma azul (troca após o sweep azul sair completamente da arena em ~5.68s)
+    lowJumpBone(ev, 6.45, true, 78, 22, D, 'normal', 8, 0.44);
+    lowJumpBone(ev, 7.5, false, 80, 26, D, 'normal', 8, 0.44);
+    colorSweep(ev, 8.75, false, 84, 'orange', D, H - 6, 0.48);
+    lowJumpBone(ev, 10.3, true, 82, 24, D, 'normal', 8, 0.44);
+    colorSweep(ev, 11.4, true, 84, 'blue', D, H - 6, 0.48);
+    // Volta pra vermelha (após o sweep azul sair completamente da arena em ~13.46s)
+    boneGateFromSide(ev, 14.0, false, 86, CY, 26, D, 'normal', 8, 0.44);
+    colorSweep(ev, 15.45, true, 86, 'orange', D, H - 6, 0.46);
+    boneGateFromSide(ev, 16.8, true, 86, CY - 14, 26, D, 'normal', 8, 0.44);
+    boneGateFromSide(ev, 18.0, false, 88, CY + 14, 26, D, 'normal', 8, 0.44);
     rounds.push({
       index: 8,
       number: 9,
       title: 'Justiça',
-      duration: 18.5,
+      duration: 21.0,
       initialSoulMode: 'red',
       soulSwitches: [
-        { at: 4.8, mode: 'blue' },
-        { at: 10.8, mode: 'red' },
+        { at: 6.0, mode: 'blue' },
+        { at: 13.75, mode: 'red' },
       ],
       introLine: 'Eu acreditava que ser um herói significava derrotar pessoas ruins.',
       extraIntroLines: [
@@ -1060,31 +1061,33 @@ function buildGenocideRounds(): ZackRoundDef[] {
     });
   }
 
-  // ROUND 10 — Formação de contenção (19.0s) — arena reduz progressivamente e abre no final!
+  // ROUND 10 — Formação de contenção (21.0s) — arena reduz progressivamente e abre no final!
   {
     const ev: ZackBoneEvent[] = [];
+    const gateTimes = [0.4, 2.05, 4.35, 6.0, 7.65, 9.3];
     for (let i = 0; i < 6; i++) {
-      boneGateFromSide(ev, 0.4 + i * 1.45, i % 2 === 0, 80, CY + (i % 2 ? -10 : 10), Math.max(22, 30 - i * 1.5), D, 'normal', 9, 0.42);
-      if (i % 2 === 1) colorSweep(ev, 1.1 + i * 1.45, false, 84, i === 3 ? 'orange' : 'blue', D, H - 10, 0.46);
+      boneGateFromSide(ev, gateTimes[i], i % 2 === 0, 80, CY + (i % 2 ? -10 : 10), Math.max(22, 30 - i * 1.5), D, 'normal', 9, 0.42);
+      if (i === 1) colorSweep(ev, 3.65, true, 84, 'blue', D, H - 10, 0.46);
+      if (i === 3) colorSweep(ev, 6.8, true, 84, 'orange', D, H - 10, 0.46);
     }
     // Bloqueio dentro da arena reduzida
-    colorSweep(ev, 9.8, true, 84, 'blue', D, H - 18, 0.46);
-    colorSweep(ev, 11.0, false, 86, 'orange', D, H - 18, 0.44);
-    verticalBone(ev, 12.2, CX, true, 66, 12, 34, D, 'normal', 0.42);
+    colorSweep(ev, 11.4, true, 84, 'blue', D, H - 18, 0.46);
+    colorSweep(ev, 12.75, false, 86, 'orange', D, H - 18, 0.44);
+    verticalBone(ev, 13.9, CX, true, 66, 12, 34, D, 'normal', 0.42);
     // Abertura repentina final!
-    boneGateFromSide(ev, 14.5, true, 90, CY, 34, D, 'normal', 8, 0.4);
-    colorSweep(ev, 15.8, false, 88, 'orange', D, H - 6, 0.44);
+    boneGateFromSide(ev, 16.2, true, 90, CY, 34, D, 'normal', 8, 0.4);
+    colorSweep(ev, 17.5, false, 88, 'orange', D, H - 6, 0.44);
     rounds.push({
       index: 9,
       number: 10,
       title: 'Último aviso',
-      duration: 19.0,
+      duration: 21.0,
       initialSoulMode: 'red',
       arenaKeyframes: [
         { at: 0, x: L, y: T, w: W, h: H },
-        { at: 8.5, x: L + 18, y: T + 12, w: W - 36, h: H - 24 },
-        { at: 13.8, x: L + 18, y: T + 12, w: W - 36, h: H - 24 },
-        { at: 14.2, x: L, y: T, w: W, h: H },
+        { at: 10.1, x: L + 18, y: T + 12, w: W - 36, h: H - 24 },
+        { at: 15.5, x: L + 18, y: T + 12, w: W - 36, h: H - 24 },
+        { at: 15.9, x: L, y: T, w: W, h: H },
       ],
       introLine: 'Eu estou falando sério.',
       extraIntroLines: [
@@ -1098,27 +1101,28 @@ function buildGenocideRounds(): ZackRoundDef[] {
     });
   }
 
-  // ROUND 11 — O último pedido (19.5s)
+  // ROUND 11 — O último pedido (21.2s)
   {
     const ev: ZackBoneEvent[] = [];
     for (let i = 0; i < 8; i++) {
-      lowJumpBone(ev, 0.35 + i * 1.05, i % 2 === 0, 84 + i * 1.5, 18 + (i % 3) * 6, D, 'normal', 8, 0.38);
+      const sp = 0.35 + i * 1.05 + (i >= 6 ? 1.2 : 0);
+      lowJumpBone(ev, sp, i % 2 === 0, 84 + i * 1.5, 18 + (i % 3) * 6, D, 'normal', 8, 0.38);
       if (i === 2) colorSweep(ev, 3.0, false, 86, 'orange', D, H - 6, 0.44);
-      if (i === 5) colorSweep(ev, 6.2, true, 86, 'blue', D, H - 6, 0.44);
+      if (i === 5) colorSweep(ev, 6.2, false, 86, 'blue', D, H - 6, 0.44);
     }
-    // Reta final intensa e justa
-    colorSweep(ev, 9.6, true, 88, 'orange', D, H - 6, 0.44);
-    lowJumpBone(ev, 10.7, false, 88, 28, D, 'normal', 8, 0.38);
-    colorSweep(ev, 11.8, false, 88, 'blue', D, H - 6, 0.44);
-    lowJumpBone(ev, 13.0, true, 90, 24, D, 'normal', 8, 0.38);
-    lowJumpBone(ev, 13.9, false, 90, 30, D, 'normal', 8, 0.38);
-    colorSweep(ev, 15.1, true, 90, 'orange', D, H - 6, 0.42);
-    lowJumpBone(ev, 16.3, true, 90, 22, D, 'normal', 8, 0.38);
+    // Reta final intensa e justa (sem cruzamento azul × normal dentro da arena)
+    colorSweep(ev, 10.8, true, 88, 'orange', D, H - 6, 0.44);
+    lowJumpBone(ev, 11.9, false, 88, 28, D, 'normal', 8, 0.38);
+    colorSweep(ev, 13.0, false, 88, 'blue', D, H - 6, 0.44);
+    lowJumpBone(ev, 14.65, true, 90, 24, D, 'normal', 8, 0.38);
+    lowJumpBone(ev, 15.55, false, 90, 30, D, 'normal', 8, 0.38);
+    colorSweep(ev, 16.75, true, 90, 'orange', D, H - 6, 0.42);
+    lowJumpBone(ev, 17.95, true, 90, 22, D, 'normal', 8, 0.38);
     rounds.push({
       index: 10,
       number: 11,
       title: 'Eu acredito em você',
-      duration: 19.5,
+      duration: 21.2,
       initialSoulMode: 'blue',
       introLine: 'Sabe o que é estranho?',
       extraIntroLines: [
@@ -1132,37 +1136,38 @@ function buildGenocideRounds(): ZackRoundDef[] {
     });
   }
 
-  // ROUND 12 — A determinação do recruta (20.5s)
+  // ROUND 12 — A determinação do recruta (22.2s)
   {
     const ev: ZackBoneEvent[] = [];
     // Mistura de barreiras, alma azul precisa e pausas breves em vermelha
     boneGateFromSide(ev, 0.35, true, 84, CY - 14, 24, D, 'normal', 9, 0.4);
-    colorSweep(ev, 1.45, false, 86, 'blue', D, H - 6, 0.44);
-    lowJumpBone(ev, 3.2, true, 86, 28, D, 'normal', 8, 0.38);
-    lowJumpBone(ev, 4.1, false, 88, 20, D, 'normal', 8, 0.38);
-    colorSweep(ev, 5.2, true, 88, 'orange', D, H - 6, 0.44);
-    lowJumpBone(ev, 6.4, false, 88, 30, D, 'normal', 8, 0.38);
-    // Breve pausa vermelha
-    boneGateFromSide(ev, 8.2, true, 88, CY + 12, 24, D, 'normal', 9, 0.38);
-    verticalBone(ev, 9.2, CX - 18, true, 66, 10, 32, D, 'orange', 0.42);
-    verticalBone(ev, 9.2, CX + 18, false, 66, 10, 32, D, 'blue', 0.42);
-    // Retorna pra azul no desfecho longo
-    lowJumpBone(ev, 11.4, true, 90, 22, D, 'normal', 8, 0.38);
-    lowJumpBone(ev, 12.25, false, 90, 28, D, 'normal', 8, 0.38);
-    colorSweep(ev, 13.4, false, 90, 'blue', D, H - 6, 0.44);
-    lowJumpBone(ev, 14.6, true, 90, 24, D, 'normal', 8, 0.38);
-    colorSweep(ev, 15.8, true, 90, 'orange', D, H - 6, 0.42);
-    lowJumpBone(ev, 17.0, false, 92, 26, D, 'normal', 8, 0.38);
+    colorSweep(ev, 1.75, false, 86, 'blue', D, H - 6, 0.44);
+    // Troca para azul após o osso azul sair completamente da arena (~3.74s)
+    lowJumpBone(ev, 4.3, true, 86, 28, D, 'normal', 8, 0.38);
+    lowJumpBone(ev, 5.2, false, 88, 20, D, 'normal', 8, 0.38);
+    colorSweep(ev, 6.3, true, 88, 'orange', D, H - 6, 0.44);
+    lowJumpBone(ev, 7.5, false, 88, 30, D, 'normal', 8, 0.38);
+    // Breve pausa vermelha (após #6 sair da arena em ~9.38s)
+    boneGateFromSide(ev, 9.75, true, 88, CY + 12, 24, D, 'normal', 9, 0.38);
+    verticalBone(ev, 10.75, CX - 18, true, 66, 10, 32, D, 'orange', 0.42);
+    verticalBone(ev, 10.75, CX + 18, false, 66, 10, 32, D, 'blue', 0.42);
+    // Retorna pra azul no desfecho longo (após os ossos verticais saírem em ~12.86s)
+    lowJumpBone(ev, 13.35, true, 90, 22, D, 'normal', 8, 0.38);
+    lowJumpBone(ev, 14.2, false, 90, 28, D, 'normal', 8, 0.38);
+    colorSweep(ev, 15.35, false, 90, 'blue', D, H - 6, 0.44);
+    lowJumpBone(ev, 17.0, true, 90, 24, D, 'normal', 8, 0.38);
+    colorSweep(ev, 18.2, true, 90, 'orange', D, H - 6, 0.42);
+    lowJumpBone(ev, 19.4, false, 92, 26, D, 'normal', 8, 0.38);
     rounds.push({
       index: 11,
       number: 12,
       title: 'Não precisa terminar assim',
-      duration: 20.5,
+      duration: 22.2,
       initialSoulMode: 'red',
       soulSwitches: [
-        { at: 2.8, mode: 'blue' },
-        { at: 7.8, mode: 'red' },
-        { at: 11.0, mode: 'blue' },
+        { at: 4.0, mode: 'blue' },
+        { at: 9.6, mode: 'red' },
+        { at: 13.15, mode: 'blue' },
       ],
       introLine: 'Você já conseguiu chegar até aqui.',
       extraIntroLines: [
@@ -1176,43 +1181,43 @@ function buildGenocideRounds(): ZackRoundDef[] {
     });
   }
 
-  // ROUND 13 — O último ataque (23.0s) — exausto, mas AINDA DE PÉ!
+  // ROUND 13 — O último ataque (22.5s) — exausto, mas AINDA DE PÉ!
   {
     const ev: ZackBoneEvent[] = [];
     // Fase 1: Contenção vermelha
     boneGateFromSide(ev, 0.35, true, 86, CY - 12, 24, D, 'normal', 9, 0.4);
     boneGateFromSide(ev, 1.45, false, 88, CY + 12, 24, D, 'normal', 9, 0.4);
     colorSweep(ev, 2.7, true, 88, 'blue', D, H - 10, 0.44);
-    colorSweep(ev, 3.7, false, 90, 'orange', D, H - 10, 0.44);
-    // Fase 2: Alma azul estendida
-    lowJumpBone(ev, 5.4, true, 86, 22, D, 'normal', 8, 0.38);
-    lowJumpBone(ev, 6.2, false, 88, 30, D, 'normal', 8, 0.38);
-    colorSweep(ev, 7.3, true, 88, 'orange', D, H - 10, 0.42);
-    lowJumpBone(ev, 8.4, false, 90, 26, D, 'normal', 8, 0.38);
-    colorSweep(ev, 9.6, false, 90, 'blue', D, H - 10, 0.44);
-    lowJumpBone(ev, 10.9, true, 90, 24, D, 'normal', 8, 0.38);
-    lowJumpBone(ev, 11.75, false, 92, 30, D, 'normal', 8, 0.38);
-    // Fase 3: Alternância final de pulos e deslocamentos rápidos
-    colorSweep(ev, 13.0, true, 90, 'orange', D, H - 10, 0.42);
-    colorSweep(ev, 14.0, false, 92, 'blue', D, H - 10, 0.42);
-    lowJumpBone(ev, 15.2, true, 92, 20, D, 'normal', 8, 0.36);
-    lowJumpBone(ev, 16.05, false, 94, 28, D, 'normal', 8, 0.36);
-    colorSweep(ev, 17.2, true, 92, 'orange', D, H - 10, 0.4);
-    lowJumpBone(ev, 18.4, false, 92, 26, D, 'normal', 8, 0.38);
-    lowJumpBone(ev, 19.3, true, 90, 22, D, 'normal', 8, 0.38);
+    colorSweep(ev, 4.1, false, 90, 'orange', D, H - 10, 0.44);
+    // Fase 2: Alma azul estendida (troca após o sweep laranja sair da arena em ~5.85s)
+    lowJumpBone(ev, 6.25, true, 86, 22, D, 'normal', 8, 0.38);
+    lowJumpBone(ev, 7.05, false, 88, 30, D, 'normal', 8, 0.38);
+    colorSweep(ev, 8.15, true, 88, 'orange', D, H - 10, 0.42);
+    lowJumpBone(ev, 9.25, false, 90, 26, D, 'normal', 8, 0.38);
+    colorSweep(ev, 10.45, false, 90, 'blue', D, H - 10, 0.44);
+    lowJumpBone(ev, 11.75, true, 90, 24, D, 'normal', 8, 0.38);
+    lowJumpBone(ev, 12.6, false, 92, 30, D, 'normal', 8, 0.38);
+    // Fase 3: Alternância final de pulos e deslocamentos rápidos (sem cruzamento azul × laranja na arena)
+    colorSweep(ev, 13.85, true, 90, 'orange', D, H - 10, 0.42);
+    colorSweep(ev, 15.25, false, 92, 'blue', D, H - 10, 0.42);
+    lowJumpBone(ev, 16.45, true, 92, 20, D, 'normal', 8, 0.36);
+    lowJumpBone(ev, 17.3, false, 94, 28, D, 'normal', 8, 0.36);
+    colorSweep(ev, 18.45, true, 92, 'orange', D, H - 10, 0.4);
+    lowJumpBone(ev, 19.65, false, 92, 26, D, 'normal', 8, 0.38);
+    lowJumpBone(ev, 20.55, true, 90, 22, D, 'normal', 8, 0.38);
     rounds.push({
       index: 12,
       number: 13,
       title: 'Minha última tentativa',
-      duration: 21.5,
+      duration: 23.0,
       initialSoulMode: 'red',
       arenaKeyframes: [
         { at: 0, x: L, y: T, w: W, h: H },
         { at: 2.5, x: L + 12, y: T + 6, w: W - 24, h: H - 12 },
-        { at: 18.0, x: L + 12, y: T + 6, w: W - 24, h: H - 12 },
-        { at: 19.5, x: L, y: T, w: W, h: H },
+        { at: 19.0, x: L + 12, y: T + 6, w: W - 24, h: H - 12 },
+        { at: 20.5, x: L, y: T, w: W, h: H },
       ],
-      soulSwitches: [{ at: 5.0, mode: 'blue' }],
+      soulSwitches: [{ at: 6.15, mode: 'blue' }],
       postRoundFlag: 'round13_cleared',
       introLine: '...',
       extraIntroLines: [
@@ -1227,46 +1232,46 @@ function buildGenocideRounds(): ZackRoundDef[] {
     });
   }
 
-  // ROUND 14 — Você ainda pode escolher (23.0s) — clímax antes da Falsa Escolha de Mercy!
+  // ROUND 14 — Você ainda pode escolher (24.5s) — clímax antes da Falsa Escolha de Mercy!
   {
     const ev: ZackBoneEvent[] = [];
-    // Onda 1: Aberturas cruzadas + cores alternadas
+    // Onda 1: Aberturas cruzadas + cores alternadas (sem cruzamento laranja × azul na arena)
     boneGateFromSide(ev, 0.35, true, 88, CY - 14, 24, D, 'normal', 9, 0.4);
     boneGateFromSide(ev, 1.35, false, 90, CY + 14, 24, D, 'normal', 9, 0.4);
     colorSweep(ev, 2.5, true, 90, 'orange', D, H - 8, 0.42);
-    colorSweep(ev, 3.45, false, 92, 'blue', D, H - 8, 0.42);
-    // Onda 2: Alma azul precisa com saltos altos e baixos
-    lowJumpBone(ev, 5.2, true, 88, 22, D, 'normal', 8, 0.38);
-    lowJumpBone(ev, 6.0, false, 90, 30, D, 'normal', 8, 0.38);
-    colorSweep(ev, 7.1, true, 90, 'blue', D, H - 8, 0.42);
-    lowJumpBone(ev, 8.2, false, 92, 26, D, 'normal', 8, 0.38);
-    colorSweep(ev, 9.3, false, 92, 'orange', D, H - 8, 0.42);
-    // Onda 3: Formação vertical + varredura final
-    verticalBone(ev, 11.1, CX - 20, true, 68, 10, 36, D, 'normal', 0.42);
-    verticalBone(ev, 11.1, CX + 20, false, 68, 10, 36, D, 'normal', 0.42);
-    colorSweep(ev, 12.6, true, 92, 'orange', D, H - 8, 0.42);
-    colorSweep(ev, 13.7, false, 92, 'blue', D, H - 8, 0.42);
-    // Onda 4: Último esforço antes de Zack cair exausto
-    lowJumpBone(ev, 15.6, true, 92, 24, D, 'normal', 8, 0.38);
-    lowJumpBone(ev, 16.5, false, 94, 30, D, 'normal', 8, 0.38);
-    colorSweep(ev, 17.7, true, 92, 'orange', D, H - 8, 0.4);
-    lowJumpBone(ev, 18.9, false, 90, 22, D, 'normal', 8, 0.38);
+    colorSweep(ev, 3.85, false, 92, 'blue', D, H - 8, 0.42);
+    // Onda 2: Alma azul precisa com saltos altos e baixos (troca após azul sair em ~5.55s)
+    lowJumpBone(ev, 5.95, true, 88, 22, D, 'normal', 8, 0.38);
+    lowJumpBone(ev, 6.75, false, 90, 30, D, 'normal', 8, 0.38);
+    colorSweep(ev, 7.85, true, 90, 'blue', D, H - 8, 0.42);
+    lowJumpBone(ev, 9.25, false, 92, 26, D, 'normal', 8, 0.38);
+    colorSweep(ev, 10.35, false, 92, 'orange', D, H - 8, 0.42);
+    // Onda 3: Formação vertical + varredura final (troca após laranja sair em ~12.05s)
+    verticalBone(ev, 12.45, CX - 20, true, 68, 10, 36, D, 'normal', 0.42);
+    verticalBone(ev, 12.45, CX + 20, false, 68, 10, 36, D, 'normal', 0.42);
+    colorSweep(ev, 13.95, true, 92, 'orange', D, H - 8, 0.42);
+    colorSweep(ev, 15.25, false, 92, 'blue', D, H - 8, 0.42);
+    // Onda 4: Último esforço antes de Zack cair exausto (troca após azul sair em ~16.99s)
+    lowJumpBone(ev, 17.45, true, 92, 24, D, 'normal', 8, 0.38);
+    lowJumpBone(ev, 18.35, false, 94, 30, D, 'normal', 8, 0.38);
+    colorSweep(ev, 19.55, true, 92, 'orange', D, H - 8, 0.4);
+    lowJumpBone(ev, 20.75, false, 90, 22, D, 'normal', 8, 0.38);
     rounds.push({
       index: 13,
       number: 14,
       title: 'Você ainda pode escolher',
-      duration: 23.0,
+      duration: 24.5,
       initialSoulMode: 'red',
       arenaKeyframes: [
         { at: 0, x: L, y: T, w: W, h: H },
         { at: 2.5, x: L + 12, y: T + 6, w: W - 24, h: H - 12 },
-        { at: 18.5, x: L + 12, y: T + 6, w: W - 24, h: H - 12 },
-        { at: 20.5, x: L, y: T, w: W, h: H },
+        { at: 20.0, x: L + 12, y: T + 6, w: W - 24, h: H - 12 },
+        { at: 22.0, x: L, y: T, w: W, h: H },
       ],
       soulSwitches: [
-        { at: 4.8, mode: 'blue' },
-        { at: 10.6, mode: 'red' },
-        { at: 15.2, mode: 'blue' },
+        { at: 5.85, mode: 'blue' },
+        { at: 12.35, mode: 'red' },
+        { at: 17.25, mode: 'blue' },
       ],
       postRoundFlag: 'round14_cleared',
       introLine: '...',

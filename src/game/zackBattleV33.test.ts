@@ -173,8 +173,8 @@ test('Zack V3.3: all 12 Pacifist & 14 Genocide rounds use only the 4 canon power
   assert.ok(genRounds[0].events.some((e) => e.rule === 'blue'));
   assert.ok(genRounds[0].events.some((e) => e.rule === 'orange'));
   assert.ok(genRounds[9].arenaKeyframes && genRounds[9].arenaKeyframes.length >= 4);
-  const shrunk = interpolateZackArena(genRounds[9].arenaKeyframes, 10.0);
-  const reopened = interpolateZackArena(genRounds[9].arenaKeyframes, 15.0);
+  const shrunk = interpolateZackArena(genRounds[9].arenaKeyframes, 10.5);
+  const reopened = interpolateZackArena(genRounds[9].arenaKeyframes, 16.0);
   assert.ok(shrunk.w < ZACK_BASE_ARENA.w, 'Genocide R10 must shrink arena during containment');
   assert.equal(reopened.w, ZACK_BASE_ARENA.w, 'Genocide R10 must reopen arena at finale');
   assert.equal(genRounds[12].postRoundFlag, 'round13_cleared');
@@ -485,3 +485,54 @@ test('Zack V3.3: save/load preserves zackCaptures & zackBattleSkipped and resets
   assert.equal(anyEng.battle!.zackV33!.round9Interrupted, false);
   assert.equal(anyEng.battle!.zackV33!.hitsTakenThisRound, 0);
 });
+
+test('Zack V4.2: Genocide fairness audit — zero inside-arena blue×normal crossings & clean soul-switch windows on R3, R7, R9, R10–R14', () => {
+  const genRounds = getZackRoundsForRoute('genocide');
+  const auditedIndices = [2, 6, 8, 9, 10, 11, 12, 13]; // R3, R7, R9, R10, R11, R12, R13, R14
+
+  for (const idx of auditedIndices) {
+    const r = genRounds[idx];
+    for (let i = 0; i < r.events.length; i++) {
+      for (let j = i + 1; j < r.events.length; j++) {
+        const a = r.events[i];
+        const b = r.events[j];
+        const pair = [a.rule, b.rule].sort().join('+');
+        if (pair !== 'blue+normal') continue;
+        if (a.vx === 0 || b.vx === 0 || a.vx === b.vx) continue;
+        const ta = a.spawnAt + a.telegraph;
+        const tb = b.spawnAt + b.telegraph;
+        const tCross = (b.x - b.vx * tb - a.x + a.vx * ta) / (a.vx - b.vx);
+        if (tCross < Math.max(ta, tb) || tCross > Math.min(ta + a.life, tb + b.life)) continue;
+        const xCross = a.x + a.vx * (tCross - ta);
+        const arena = interpolateZackArena(r.arenaKeyframes, tCross);
+        const yOverlap = Math.abs(a.y - b.y) < (a.h + b.h) / 2 + 7.2;
+        if (yOverlap) {
+          assert.ok(
+            xCross < arena.x || xCross > arena.x + arena.w,
+            `Genocide R${r.number}: blue×normal crossing inside arena at t=${tCross.toFixed(2)}s x=${xCross.toFixed(1)}`
+          );
+        }
+      }
+    }
+    for (const sw of r.soulSwitches ?? []) {
+      const arena = interpolateZackArena(r.arenaKeyframes, sw.at);
+      for (let i = 0; i < r.events.length; i++) {
+        const e = r.events[i];
+        const ta = e.spawnAt + e.telegraph;
+        const tEnter =
+          e.vx !== 0
+            ? ta + Math.max(0, e.vx > 0 ? (arena.x - (e.x + e.w / 2 + 3.6)) / e.vx : (arena.x + arena.w - (e.x - e.w / 2 - 3.6)) / e.vx)
+            : ta + Math.max(0, e.vy > 0 ? (arena.y - (e.y + e.h / 2 + 3.6)) / e.vy : (arena.y + arena.h - (e.y - e.h / 2 - 3.6)) / e.vy);
+        const tExit =
+          e.vx !== 0
+            ? ta + (e.vx > 0 ? (arena.x + arena.w - (e.x - e.w / 2 - 3.6)) / e.vx : (arena.x - (e.x + e.w / 2 + 3.6)) / e.vx)
+            : ta + (e.vy > 0 ? (arena.y + arena.h - (e.y - e.h / 2 - 3.6)) / e.vy : (arena.y - (e.y + e.h / 2 + 3.6)) / e.vy);
+        assert.ok(
+          !(tExit > sw.at - 0.1 && tEnter < sw.at + 0.4),
+          `Genocide R${r.number}: soulSwitch at ${sw.at}s overlaps #${i} (${e.rule}) [${tEnter.toFixed(2)}..${tExit.toFixed(2)}]`
+        );
+      }
+    }
+  }
+});
+
