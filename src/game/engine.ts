@@ -160,6 +160,7 @@ import {
   UNDYNE_GENOCIDE_DEATH_LINES,
   UNDYNE_PHASE1_GENOCIDE_ROUNDS,
   UNDYNE_PHASE1_ROUND_LINES,
+  applyUndyingDamageMultiplier,
   createUndyingAdaptiveState,
   isUndyingRoundLimitReached,
   selectNextUndyingPattern,
@@ -7698,6 +7699,12 @@ export class ShatteredtaleEngine {
             this.flags.undyneUndyingDeathRegistered
           ) {
             dmg = b.enemyHp;
+          } else if (
+            b.enemyId === 'undyne_boss' &&
+            Boolean(b.undying) &&
+            routeTone(this.flags) === 'genocide'
+          ) {
+            dmg = applyUndyingDamageMultiplier(dmg);
           } else if (b.enemyId === 'blue_boss') {
             b.blueDidFightThisTurn = true;
             if (b.blueRound <= BLUE_TOTAL_ROUNDS) {

@@ -552,6 +552,29 @@ export const UNDYNE_UNDYING_STATS = {
   maxRounds: 30,
 } as const;
 
+export const UNDYING_DAMAGE_MULTIPLIER = 21;
+export const UNDYING_MIN_DAMAGE = 600;
+export const UNDYING_MIN_DAMAGE_MAX = 666;
+
+/**
+ * Regra especial de dano de Undyne the Undying (Fase 2, Rota Genocida):
+ * 1. Multiplica o dano normal final por 21.
+ * 2. Se o resultado for inferior a 600, substitui por um inteiro aleatório entre 600 e 666 (inclusivo).
+ * 3. Se o resultado for igual ou superior a 600, mantém exatamente o valor multiplicado por 21.
+ */
+export function applyUndyingDamageMultiplier(
+  baseDamage: number,
+  rng: () => number = Math.random
+): number {
+  const multiplied = baseDamage * UNDYING_DAMAGE_MULTIPLIER;
+  if (multiplied < UNDYING_MIN_DAMAGE) {
+    const r = Math.max(0, Math.min(0.999999, rng()));
+    const span = UNDYING_MIN_DAMAGE_MAX - UNDYING_MIN_DAMAGE + 1;
+    return UNDYING_MIN_DAMAGE + Math.floor(r * span);
+  }
+  return multiplied;
+}
+
 export type UndyingPatternId = 'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G' | 'H' | 'I' | 'J';
 
 export interface UndyingPatternDef {

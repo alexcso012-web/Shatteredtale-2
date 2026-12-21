@@ -4,6 +4,7 @@ import { createInitialFlags, SAVE_STORAGE_KEY } from './constants';
 import { ENEMIES } from './data/enemies';
 import { ShatteredtaleEngine } from './engine';
 import {
+  applyUndyingDamageMultiplier,
   createUndyingAdaptiveState,
   UNDYNE_UNDYING_STATS,
 } from './genocideBattles';
@@ -384,20 +385,27 @@ test('Undyne smart retry: full flow — Phase 2 death persists to active slot on
     assert.equal(reloaded.anyEng.flags.undyingSeen, true);
     assert.equal(reloaded.anyEng.flags.undyneUndyingDeathRegistered, true);
 
-    // Attacking Phase 2 MUST use normal damage calculation (no instant kill!)
+    // Attacking Phase 2 MUST apply the 21x Undying rule (and NOT Phase 1's instant kill!)
     performPlayerAttack(reloaded.eng, reloaded.anyEng, 0.5);
     const actualAccuracy = Math.max(
       0.05,
       1 - Math.abs(reloaded.anyEng.battle!.targetCursor - 0.5) * 2
     );
-    const expectedDmg = calculateFightDamage(
+    const baseExpectedDmg = calculateFightDamage(
       reloaded.anyEng.stats,
       UNDYNE_UNDYING_STATS.def,
       actualAccuracy
     );
+    const expectedDmg = applyUndyingDamageMultiplier(baseExpectedDmg);
+    assert.ok(baseExpectedDmg * 21 >= 600, `Expected base ${baseExpectedDmg} * 21 >= 600`);
+    assert.equal(expectedDmg, baseExpectedDmg * 21);
     assert.equal(reloaded.anyEng.battle!.lastDamage, expectedDmg);
     assert.equal(reloaded.anyEng.battle!.enemyHp, UNDYNE_UNDYING_STATS.maxHp - expectedDmg);
     assert.ok(reloaded.anyEng.battle!.enemyHp > 20000);
+    // Advancing fight_anim must NEVER re-apply the multiplier
+    stepSeconds(reloaded.eng, 0.3);
+    assert.equal(reloaded.anyEng.battle!.lastDamage, expectedDmg);
+    assert.equal(reloaded.anyEng.battle!.enemyHp, UNDYNE_UNDYING_STATS.maxHp - expectedDmg);
 
     // Dying AGAIN in Phase 2 keeps retry flag registered
     triggerLethalHitOnSoul(reloaded.eng, reloaded.anyEng);
@@ -519,5 +527,130 @@ test('Undyne smart retry: undyingSeen alone NEVER unlocks retry', () => {
     assert.equal(anyEng.battle!.enemySpeech, '');
     performPlayerAttack(eng, anyEng, 0.5);
     assert.ok(anyEng.battle!.enemyHp > 0, 'undyingSeen alone must not trigger instant kill');
+  });
+});
+
+test('Undyne the Undying 21x damage rule: exact table and 600-666 floor', () => {
+  // Below 600 after x21 -> random integer in [600, 666]
+  for (const low of [10, 20, 28]) {
+    assert.equal(applyUndyingDamageMultiplier(low, () => 0), 600);
+    assert.equal(applyUndyingDamageMultiplier(low, () => 0.5), 633);
+    assert.equal(applyUndyingDamageMultiplier(low, () => 0.999999), 666);
+    assert.equal(applyUndyingDamageMultiplier(low, () => 1), 666);
+    for (let i = 0; i < 40; i++) {
+      const val = applyUndyingDamageMultiplier(low);
+      assert.ok(Number.isInteger(val) && val >= 600 && val <= 666, `low=${low} -> ${val}`);
+    }
+  }
+
+  // At or above 600 after x21 -> exact base * 21 (never replaced by 600-666)
+  const exactCases: Array<[number, number]> = [
+    [29, 609],
+    [30, 630],
+    [40, 840],
+    [50, 1050],
+    [66, 1386],
+    [70, 1470],
+    [100, 2100],
+  ];
+  for (const [base, expected] of exactCases) {
+    assert.equal(applyUndyingDamageMultiplier(base, () => 0), expected, `base=${base} rng=0`);
+    assert.equal(applyUndyingDamageMultiplier(base, () => 0.99), expected, `base=${base} rng=0.99`);
+  }
+});
+
+test('Undyne the Undying 21x damage rule: engine integration, single application, no leak to other targets', () => {
+  withMockLocalStorage(() => {
+    setActiveSaveSlot('slot_1');
+    const gFlags = genoFlags({ undyingSeen: false, undyneUndyingDeathRegistered: false });
+
+    // Case A: Exact 66 base damage -> 1386 applied and displayed (23000 -> 21614)
+    // Choose stats/weapon where baseDmg at targetCursor ~0.524 is 66 (atk - 2 = 30 -> round(30*2.2) = 66)
+    const exact66Stats = makeBaseStats({
+      baseAtk: 32,
+      weaponId: 'none',
+    });
+    const { eng, anyEng } = makeEngine(gFlags, exact66Stats);
+    anyEng.startBattle('undyne_boss', 'undyne_boss_complete');
+    anyEng.battle!.undying = true;
+    anyEng.battle!.enemyMaxHp = UNDYNE_UNDYING_STATS.maxHp;
+    anyEng.battle!.enemyHp = UNDYNE_UNDYING_STATS.maxHp;
+
+    performPlayerAttack(eng, anyEng, 0.5);
+    const acc = Math.max(0.05, 1 - Math.abs(anyEng.battle!.targetCursor - 0.5) * 2);
+    const base = calculateFightDamage(anyEng.stats, UNDYNE_UNDYING_STATS.def, acc);
+    assert.equal(base, 66, `Expected normal damage 66, got ${base}`);
+    assert.equal(anyEng.battle!.lastDamage, 1386);
+    assert.equal(anyEng.battle!.enemyHp, 23000 - 1386);
+
+    // Ensure fight_anim completes cleanly without multiplying again
+    stepSeconds(eng, 0.6);
+    assert.equal(anyEng.battle!.lastDamage, 1386);
+    assert.equal(anyEng.battle!.enemyHp, 23000 - 1386);
+    if (anyEng.battle!.subPhase === 'enemy_speech') {
+      eng.triggerTouchButton('confirm');
+      eng.step(1 / 60);
+    }
+    assert.equal(anyEng.battle!.subPhase, 'dodge');
+    // Undyne's own spear damage to the player stays at ATK 12 (never x21!)
+    assert.ok(
+      anyEng.battle!.bullets.length > 0 && anyEng.battle!.bullets.every((bl) => bl.damage === 12),
+      'Undyne Phase 2 bullet damage must stay at 12, never x21'
+    );
+
+    // Case B: Low base damage in Phase 2 -> clamped to random [600, 666]
+    const lowStats = makeBaseStats({ baseAtk: 12, weaponId: 'none' });
+    const lowEng = makeEngine(gFlags, lowStats);
+    lowEng.anyEng.startBattle('undyne_boss', 'undyne_boss_complete');
+    lowEng.anyEng.battle!.undying = true;
+    lowEng.anyEng.battle!.enemyMaxHp = UNDYNE_UNDYING_STATS.maxHp;
+    lowEng.anyEng.battle!.enemyHp = UNDYNE_UNDYING_STATS.maxHp;
+    performPlayerAttack(lowEng.eng, lowEng.anyEng, 0.1);
+    const lowAcc = Math.max(0.05, 1 - Math.abs(lowEng.anyEng.battle!.targetCursor - 0.5) * 2);
+    const lowBase = calculateFightDamage(lowEng.anyEng.stats, UNDYNE_UNDYING_STATS.def, lowAcc);
+    assert.ok(lowBase * 21 < 600, `Expected lowBase ${lowBase} * 21 < 600`);
+    assert.ok(
+      lowEng.anyEng.battle!.lastDamage >= 600 && lowEng.anyEng.battle!.lastDamage <= 666,
+      `Expected [600, 666], got ${lowEng.anyEng.battle!.lastDamage}`
+    );
+    assert.equal(
+      lowEng.anyEng.battle!.enemyHp,
+      UNDYNE_UNDYING_STATS.maxHp - lowEng.anyEng.battle!.lastDamage
+    );
+
+    // Case C: Lethal blow in Phase 2 clamps HP to 0 (no negative HP) and enters undyne_death_seq
+    anyEng.battle!.subPhase = 'menu';
+    anyEng.battle!.enemyHp = 500;
+    performPlayerAttack(eng, anyEng, 0.5);
+    assert.equal(anyEng.battle!.lastDamage, 1386);
+    assert.equal(anyEng.battle!.enemyHp, 0);
+    stepSeconds(eng, 0.6);
+    assert.equal(anyEng.battle!.subPhase, 'undyne_death_seq');
+
+    // Case D: Phase 1 Undyne does NOT get x21
+    const p1 = makeEngine(gFlags, exact66Stats);
+    p1.anyEng.startBattle('undyne_boss', 'undyne_boss_complete');
+    performPlayerAttack(p1.eng, p1.anyEng, 0.5);
+    const p1Acc = Math.max(0.05, 1 - Math.abs(p1.anyEng.battle!.targetCursor - 0.5) * 2);
+    const p1Expected = calculateFightDamage(p1.anyEng.stats, ENEMIES.undyne_boss.def, p1Acc);
+    assert.equal(p1.anyEng.battle!.lastDamage, p1Expected);
+    assert.ok(p1.anyEng.battle!.lastDamage < 200);
+
+    // Case E: Neutral & Pacifist Undyne and other Genocide bosses do NOT get x21
+    const neut = makeEngine(neutralFlags(), exact66Stats);
+    neut.anyEng.startBattle('undyne_boss', 'undyne_boss_complete');
+    neut.anyEng.battle!.undying = true; // guard test: even if flag forced, non-genocide must not multiply
+    neut.anyEng.battle!.enemyMaxHp = 5000;
+    neut.anyEng.battle!.enemyHp = 5000;
+    performPlayerAttack(neut.eng, neut.anyEng, 0.5);
+    assert.equal(neut.anyEng.battle!.lastDamage, 66);
+
+    const otherBoss = makeEngine(gFlags, exact66Stats);
+    otherBoss.anyEng.startBattle('muffet_boss', 'muffet_complete');
+    performPlayerAttack(otherBoss.eng, otherBoss.anyEng, 0.5);
+    const otherAcc = Math.max(0.05, 1 - Math.abs(otherBoss.anyEng.battle!.targetCursor - 0.5) * 2);
+    const otherExpected = calculateFightDamage(otherBoss.anyEng.stats, ENEMIES.muffet_boss.def, otherAcc);
+    assert.equal(otherBoss.anyEng.battle!.lastDamage, otherExpected);
+    assert.ok(otherBoss.anyEng.battle!.lastDamage < 200);
   });
 });
