@@ -1,4 +1,7 @@
 // Sprites de exploração desenhados pixel a pixel. Cada linha é a metade esquerda (8 px), espelhada.
+import { drawProtagonistSprite } from './protagonistSprites';
+import { drawZackSprite } from './zackSprite';
+
 type Art = { c: Record<string, string>; r: string; fix?: [number, number, string][] };
 const base = { s: '#f4c48a', S: '#d89a66', e: '#24131c', w: '#ffffff' };
 
@@ -32,6 +35,12 @@ export function drawArt(
   step = 0,
   tailWag = 0
 ): boolean {
+  if (name === 'frisk' || name === 'blue') {
+    return drawProtagonistSprite(ctx, name, cx, bottom, view, step);
+  }
+  if (name === 'zack') {
+    return drawZackSprite(ctx, cx, bottom, view, step);
+  }
   const art = ART[name];
   if (!art) return false;
   const rows = art.r.split(' ').map((half) => [...half, ...[...half].reverse()]);

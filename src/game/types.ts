@@ -834,6 +834,8 @@ export interface RoomObject {
   w: number;
   h: number;
   solid: boolean;
+  facing?: Direction;
+  walkPhase?: number;
   sprite:
     | 'save_star'
     | 'switch_off'

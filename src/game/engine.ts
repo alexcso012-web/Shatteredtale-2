@@ -11708,7 +11708,7 @@ export class ShatteredtaleEngine {
       drawToriel(ctx, 116 + walkShift('toriel'), 82 + animBob('toriel'), 'right', activeFocus === 'toriel' ? t * 2 : 0);
       drawFrisk(ctx, 146, 93, activeGesture === 'look_horizon' ? 'up' : 'right', 0);
       drawRoomObject(ctx, { id: 's_blue', x: 182 - walkShift('blue'), y: 90 + animBob('blue'), w: 16, h: 20, solid: false, sprite: 'blue_npc', onInteractId: '' }, t);
-      drawRoomObject(ctx, { id: 's_zack', x: 210 - walkShift('zack'), y: 88 + animBob('zack'), w: 16, h: 22, solid: false, sprite: 'zack_npc', onInteractId: '' }, t);
+      drawRoomObject(ctx, { id: 's_zack', x: 210 - walkShift('zack'), y: 88 + animBob('zack'), w: 16, h: 22, solid: false, sprite: 'zack_npc', facing: activeFocus === 'zack' && activeGesture === 'approach' ? 'left' : 'down', walkPhase: activeFocus === 'zack' && activeGesture === 'approach' ? t * 8 : 0, onInteractId: '' }, t);
       drawRoomObject(ctx, { id: 's_undyne', x: 240 - walkShift('undyne'), y: 86 + animBob('undyne'), w: 18, h: 24, solid: false, sprite: 'undyne_npc', onInteractId: '' }, t);
 
       // Soft warm golden-hour rim light glaze uniting the scene
@@ -11761,7 +11761,7 @@ export class ShatteredtaleEngine {
         ctx.fillStyle = '#d92b48'; ctx.fillRect(cx, 112, 48, 16);
         ctx.fillStyle = '#ff6b84'; ctx.fillRect(cx + 2, 113, 44, 3);
         ctx.fillStyle = '#181818'; ctx.fillRect(cx + 6, 125, 10, 8); ctx.fillRect(cx + 32, 125, 10, 8);
-        drawRoomObject(ctx, { id: 'c_zack', x: cx + 22, y: 96, w: 16, h: 20, solid: false, sprite: 'zack_npc', onInteractId: '' }, t);
+        drawRoomObject(ctx, { id: 'c_zack', x: cx + 22, y: 96, w: 16, h: 20, solid: false, sprite: 'zack_npc', facing: 'right', onInteractId: '' }, t);
         drawRoomObject(ctx, { id: 'c_blue', x: cx + 6, y: 98, w: 16, h: 18, solid: false, sprite: 'blue_npc', onInteractId: '' }, t);
       } else if (idx === 1) {
         // Beach: Undyne, Alphys & Blue with playing humans
@@ -12346,7 +12346,7 @@ export class ShatteredtaleEngine {
           ctx.fillRect(0, 110, LOGICAL_WIDTH, 2);
           drawFrisk(ctx, 152, 92, 'right', 0);
           drawRoomObject(ctx, { id: 'bb_b', x: bx, y: 88 + bobB, w: 18, h: 24, solid: false, sprite: 'blue_npc', onInteractId: '' }, this.totalTime);
-          drawRoomObject(ctx, { id: 'bb_z', x: zx, y: 84 + bobZ, w: 18, h: 26, solid: false, sprite: 'zack_npc', onInteractId: '' }, this.totalTime);
+          drawRoomObject(ctx, { id: 'bb_z', x: zx, y: 84 + bobZ, w: 18, h: 26, solid: false, sprite: 'zack_npc', facing: 'left', walkPhase: p < 0.8 ? this.totalTime * 11 : 0, onInteractId: '' }, this.totalTime);
           if (p > 0.65) {
             ctx.fillStyle = '#ffe44d';
             ctx.font = 'bold 10px monospace';

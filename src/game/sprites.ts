@@ -768,42 +768,46 @@ export function drawFrisk(
   facing: Direction,
   walkPhase: number
 ): void {
-  const sw = Math.sin(walkPhase * 8);
-  if (drawArt(ctx, 'frisk', x + 8, y + 16, facing, sw > 0.3 ? 1 : sw < -0.3 ? -1 : 0)) return;
+  const isMoving = Math.abs(walkPhase) > 0.001;
+  const sw = isMoving ? Math.sin(walkPhase * 8) : 0;
+  const step = isMoving ? (sw > 0.35 ? 1 : sw < -0.35 ? -1 : 0) : 0;
+  if (drawArt(ctx, 'frisk', x + 8, y + 16, facing, step)) return;
   const rx = Math.round(x);
   const ry = Math.round(y);
-  const step = Math.sin(walkPhase * 8) > 0.3 ? 1 : Math.sin(walkPhase * 8) < -0.3 ? -1 : 0;
 
   // Shadow
   px(ctx, rx + 2, ry + 14, 12, 2, 'rgba(0,0,0,0.45)');
 
-  // Hair
-  px(ctx, rx + 3, ry - 4, 10, 8, '#4a2c18');
-  px(ctx, rx + 2, ry - 2, 12, 6, '#4a2c18');
+  // Hair (rounded brown bob)
+  px(ctx, rx + 3, ry - 4, 10, 8, '#6b3e1c');
+  px(ctx, rx + 2, ry - 2, 12, 6, '#6b3e1c');
 
   // Face
   if (facing !== 'up') {
-    px(ctx, rx + 4, ry + 1, 8, 5, '#f4c76b');
+    px(ctx, rx + 4, ry + 1, 8, 5, '#ffd2a6');
     if (facing === 'down') {
-      px(ctx, rx + 5, ry + 3, 2, 1, '#3b2110');
-      px(ctx, rx + 9, ry + 3, 2, 1, '#3b2110');
+      px(ctx, rx + 5, ry + 3, 2, 1, '#110a08');
+      px(ctx, rx + 9, ry + 3, 2, 1, '#110a08');
     } else if (facing === 'left') {
-      px(ctx, rx + 4, ry + 3, 2, 1, '#3b2110');
+      px(ctx, rx + 4, ry + 3, 2, 1, '#110a08');
     } else {
-      px(ctx, rx + 10, ry + 3, 2, 1, '#3b2110');
+      px(ctx, rx + 10, ry + 3, 2, 1, '#110a08');
     }
   }
 
-  // Sweater (Blue with violet/magenta stripes)
-  px(ctx, rx + 3, ry + 6, 10, 6, '#3955a3');
-  px(ctx, rx + 3, ry + 8, 10, 2, '#c44b8f');
+  // Sweater (Cyan-blue with two pink horizontal stripes)
+  px(ctx, rx + 3, ry + 6, 10, 6, '#129cf0');
+  px(ctx, rx + 3, ry + 8, 10, 1, '#ff3898');
+  px(ctx, rx + 3, ry + 10, 10, 1, '#ff3898');
   // Arms
-  px(ctx, rx + 2, ry + 7 + (step === 1 ? 1 : 0), 1, 4, '#3955a3');
-  px(ctx, rx + 13, ry + 7 + (step === -1 ? 1 : 0), 1, 4, '#3955a3');
+  px(ctx, rx + 2, ry + 7 + (step === 1 ? 1 : 0), 1, 4, '#129cf0');
+  px(ctx, rx + 13, ry + 7 + (step === -1 ? 1 : 0), 1, 4, '#129cf0');
 
-  // Shorts & Boots
-  px(ctx, rx + 4, ry + 12, 3, 2 + (step === 1 ? 1 : 0), '#3b2110');
-  px(ctx, rx + 9, ry + 12, 3, 2 + (step === -1 ? 1 : 0), '#3b2110');
+  // Dark navy pants & brown shoes
+  px(ctx, rx + 4, ry + 12, 3, 2 + (step === 1 ? 1 : 0), '#1c326e');
+  px(ctx, rx + 9, ry + 12, 3, 2 + (step === -1 ? 1 : 0), '#1c326e');
+  px(ctx, rx + 3, ry + 14 + (step === 1 ? 1 : 0), 4, 2, '#522f1c');
+  px(ctx, rx + 9, ry + 14 + (step === -1 ? 1 : 0), 4, 2, '#522f1c');
 }
 
 export function drawToriel(
@@ -910,13 +914,27 @@ export function drawBlueWalking(
   bottom: number,
   facing: Direction,
   walkPhase: number,
-  time: number
+  _time: number
 ): void {
   const isMoving = Math.abs(walkPhase) > 0.01;
-  const step = isMoving ? (Math.sin(walkPhase) >= 0 ? 1 : -1) : 0;
-  const bob = isMoving ? (Math.abs(Math.sin(walkPhase)) > 0.5 ? -1 : 0) : (Math.sin(time * 2.5) > 0.35 ? -1 : 0);
-  const tailWag = Math.sin(time * (isMoving ? 9 : 3.2)) * (isMoving ? 1.5 : 0.8);
-  drawArt(ctx, 'blue', cx, bottom + bob, facing, step, tailWag);
+  const sw = isMoving ? Math.sin(walkPhase) : 0;
+  const step = isMoving ? (sw > 0.3 ? 1 : sw < -0.3 ? -1 : 0) : 0;
+  // Mantém os pés sempre firmes na linha do chão (sem flutuação).
+  drawArt(ctx, 'blue', cx, bottom, facing, step, 0);
+}
+
+export function drawZackWalking(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  bottom: number,
+  facing: Direction,
+  walkPhase: number
+): void {
+  const isMoving = Math.abs(walkPhase) > 0.01;
+  const sw = isMoving ? Math.sin(walkPhase) : 0;
+  const step = isMoving ? (sw > 0.3 ? 1 : sw < -0.3 ? -1 : 0) : 0;
+  // Mantém os pés de Zack sempre firmes na linha do chão (sem flutuação).
+  drawArt(ctx, 'zack', cx, bottom, facing, step);
 }
 
 export function drawRoomObject(
@@ -929,7 +947,19 @@ export function drawRoomObject(
     undyne_npc: ['undyne', 9, 20], alphys_npc: ['alphys', 9, 19], mettaton_ex_npc: ['mettaton', 10, 22], asgore_npc: ['asgore', 12, 30],
   };
   const art = npc[obj.sprite as string];
-  if (art && drawArt(ctx, art[0], obj.x + art[1], obj.y + art[2] + (Math.sin(time * 2) > 0 ? 0 : 1))) return;
+  if (art) {
+    if (obj.sprite === 'zack_npc') {
+      const isMoving = Math.abs(obj.walkPhase ?? 0) > 0.001;
+      const sw = isMoving ? Math.sin(obj.walkPhase!) : 0;
+      const step = isMoving ? (sw > 0.3 ? 1 : sw < -0.3 ? -1 : 0) : 0;
+      // Zack NPC permanece com idle estável no chão e aceita direção/passo nas cutscenes.
+      if (drawArt(ctx, art[0], obj.x + art[1], obj.y + art[2], obj.facing ?? 'down', step)) return;
+    } else {
+      // Blue NPC permanece com idle estável no chão (sem deslocamento vertical dos pés).
+      const idleBob = obj.sprite === 'blue_npc' ? 0 : Math.sin(time * 2) > 0 ? 0 : 1;
+      if (drawArt(ctx, art[0], obj.x + art[1], obj.y + art[2] + idleBob)) return;
+    }
+  }
   const { x, y, w, h, sprite } = obj;
   switch (sprite) {
     case 'human_npc_0':
@@ -1298,57 +1328,56 @@ export function drawRoomObject(
       drawToriel(ctx, x, y, 'down', 0, false);
       break;
     case 'blue_npc': {
-      // Blue Natsuki (AU): 16yo human boy, wolf ears & fluffy tail, Sans-style expressive eye sockets, blue hoodie with white fur trim!
+      // Fallback visual fiel à referência oficial de Blue (sem cauda/acessórios extras).
       px(ctx, x + 2, y + 16, 12, 2, 'rgba(0,0,0,0.42)');
-      const wag = Math.round(Math.sin(time * 3.5) * 1.5);
-      // Fluffy wolf tail
-      px(ctx, x + 12, y + 10 + wag, 5, 4, '#3f5a87');
-      px(ctx, x + 15, y + 10 + wag, 2, 2, '#dce9fc');
-      // Wolf ears with inner fur
-      px(ctx, x + 2, y - 6, 4, 6, '#3f5a87');
-      px(ctx, x + 3, y - 4, 2, 3, '#b8d0f2');
-      px(ctx, x + 10, y - 6, 4, 6, '#3f5a87');
-      px(ctx, x + 11, y - 4, 2, 3, '#b8d0f2');
-      // Messy dark blue-black hair & human face
-      px(ctx, x + 2, y - 3, 12, 6, '#1f2b45');
-      px(ctx, x + 4, y + 1, 8, 5, '#f4dcc7');
-      // Sans-style dark eye sockets + lazy grin + subtle cyan half-soul glint
-      px(ctx, x + 4, y + 2, 3, 2, '#101624');
-      px(ctx, x + 9, y + 2, 3, 2, '#101624');
-      px(ctx, x + 10, y + 2, 1, 1, '#5cf2ff');
-      px(ctx, x + 6, y + 5, 4, 1, '#261f2e');
-      // Signature blue hoodie + fur collar + pocket trim
-      px(ctx, x + 2, y + 6, 12, 7, '#2759a8');
-      px(ctx, x + 4, y + 6, 8, 2, '#edf4ff');
-      px(ctx, x + 3, y + 10, 10, 1, '#1a3c75');
-      px(ctx, x + 4, y + 13, 3, 4, '#1b2233');
-      px(ctx, x + 9, y + 13, 3, 4, '#1b2233');
-      px(ctx, x + 4, y + 16, 3, 1, '#e8eefc');
-      px(ctx, x + 9, y + 16, 3, 1, '#e8eefc');
+      // Orelhas de lobo brancas com interior rosa
+      px(ctx, x + 2, y - 6, 4, 6, '#ffffff');
+      px(ctx, x + 3, y - 4, 2, 3, '#ff96b4');
+      px(ctx, x + 10, y - 6, 4, 6, '#ffffff');
+      px(ctx, x + 11, y - 4, 2, 3, '#ff96b4');
+      // Cabelo azul espetado & rosto
+      px(ctx, x + 2, y - 3, 12, 6, '#1972db');
+      px(ctx, x + 4, y + 1, 8, 5, '#ffd4ae');
+      px(ctx, x + 5, y + 2, 2, 1, '#100b18');
+      px(ctx, x + 9, y + 2, 2, 1, '#100b18');
+      px(ctx, x + 7, y + 4, 2, 1, '#5a3228');
+      // Moletom azul com camiseta branca, zíper branco e barra branca
+      px(ctx, x + 2, y + 6, 12, 7, '#155cd4');
+      px(ctx, x + 6, y + 6, 4, 2, '#ffffff');
+      px(ctx, x + 7, y + 8, 2, 4, '#f2f6ff');
+      px(ctx, x + 3, y + 12, 10, 1, '#f2f6ff');
+      // Shorts pretos com listra branca lateral & chinelos rosa
+      px(ctx, x + 4, y + 13, 3, 3, '#1a1a22');
+      px(ctx, x + 9, y + 13, 3, 3, '#1a1a22');
+      px(ctx, x + 3, y + 13, 1, 3, '#ffffff');
+      px(ctx, x + 12, y + 13, 1, 3, '#ffffff');
+      px(ctx, x + 4, y + 16, 3, 2, '#ff96b4');
+      px(ctx, x + 9, y + 16, 3, 2, '#ff96b4');
       break;
     }
     case 'zack_npc': {
-      // Zack (AU): 15yo Royal Guard rookie, energetic human face, bright red scarf, white armor & gold crest!
-      px(ctx, x + 2, y + 16, 12, 2, 'rgba(0,0,0,0.42)');
-      const flutter = Math.round(Math.sin(time * 5.2) * 1.5);
-      // Long flowing red scarf tail
-      px(ctx, x + 12, y + 6 + flutter, 5, 4, '#e84338');
-      px(ctx, x + 14, y + 9 + flutter, 3, 3, '#c4271d');
-      // Energetic dark brown hair & human face
-      px(ctx, x + 3, y - 4, 10, 5, '#3b2824');
-      px(ctx, x + 4, y, 8, 6, '#f6e0cc');
-      px(ctx, x + 5, y + 2, 2, 2, '#241814');
-      px(ctx, x + 9, y + 2, 2, 2, '#241814');
-      px(ctx, x + 6, y + 5, 4, 1, '#8c3d32'); // cheerful grin
-      // Red scarf & white Royal Guard armor chestplate with gold badge
-      px(ctx, x + 3, y + 5, 10, 3, '#e84338');
-      px(ctx, x + 3, y + 8, 10, 5, '#edf1f7');
-      px(ctx, x + 6, y + 9, 4, 2, '#ffe44d');
-      // Red gloves & sturdy boots
-      px(ctx, x + 1, y + 8, 2, 4, '#e84338');
-      px(ctx, x + 13, y + 8, 2, 4, '#e84338');
-      px(ctx, x + 4, y + 13, 3, 4, '#d13026');
-      px(ctx, x + 9, y + 13, 3, 4, '#d13026');
+      // Fallback alinhado ao design oficial V4.4 de Zack (15 anos, humano, Guarda Real).
+      px(ctx, x + 1, y + 17, 14, 2, 'rgba(0,0,0,0.42)');
+      // Cabelo castanho bagunçado e rosto humano claro com olhos verticais
+      px(ctx, x + 3, y - 5, 10, 5, '#5b331d');
+      px(ctx, x + 4, y, 8, 5, '#ffd8b8');
+      px(ctx, x + 5, y + 2, 1, 2, '#110b0a');
+      px(ctx, x + 10, y + 2, 1, 2, '#110b0a');
+      // Cachecol vermelho com nó/ponta à esquerda dele (direita na tela)
+      px(ctx, x + 3, y + 5, 10, 3, '#c91f28');
+      px(ctx, x + 11, y + 7, 2, 3, '#e8434a');
+      // Armadura branca/cinza-clara com ombreiras, cinto escuro/fivela dourada e barra dourada
+      px(ctx, x + 2, y + 8, 12, 5, '#f3f6fa');
+      px(ctx, x + 4, y + 11, 8, 1, '#24272f');
+      px(ctx, x + 6, y + 11, 4, 1, '#f2c43a');
+      px(ctx, x + 3, y + 13, 10, 1, '#c28818');
+      // Manoplas escuras, calça cinza e botas escuras
+      px(ctx, x + 1, y + 9, 2, 4, '#3d424d');
+      px(ctx, x + 13, y + 9, 2, 4, '#3d424d');
+      px(ctx, x + 4, y + 14, 3, 2, '#7c8594');
+      px(ctx, x + 9, y + 14, 3, 2, '#7c8594');
+      px(ctx, x + 4, y + 16, 3, 2, '#24272f');
+      px(ctx, x + 9, y + 16, 3, 2, '#24272f');
       break;
     }
     case 'doggo_npc':
