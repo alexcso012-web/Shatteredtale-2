@@ -1,5 +1,6 @@
 import { drawFighter, drawFighterPortrait } from './fighters';
 import { drawArt } from './pixelArt';
+import { drawOfficialAwakeningPose, type AwakeningPose } from './awakeningPoseSprites';
 import { COLORS, TILE_SIZE } from './constants';
 import { Direction, EnemyId, PortraitId, RoomObject, TileType } from './types';
 
@@ -5454,11 +5455,12 @@ export function drawTorielEmbraceBlue(
   }
 }
 
-export type AwakeningPose = 'kneeling' | 'reaching' | 'relieved' | 'helping_up' | 'standing';
+export type { AwakeningPose };
 
 /**
  * Dedicated Reunion Awakening poses matching the dialogue ("ajoelhados em volta de Frisk",
  * reaching out, relieved breath, helping Frisk stand back up).
+ * Composed directly from the official V4.3–V4.5 pixel-art sheets with outlined poses.
  */
 export function drawAwakeningPoseSprite(
   ctx: CanvasRenderingContext2D,
@@ -5468,141 +5470,7 @@ export function drawAwakeningPoseSprite(
   pose: AwakeningPose,
   time: number
 ): void {
-  const x = Math.round(centerX);
-  const breathe = Math.sin(time * 2.4 + x * 0.1) * 0.5;
-  const kneeDrop = pose === 'kneeling' ? 6 : pose === 'reaching' ? 5 : pose === 'helping_up' ? 3 : 0;
-  const y = Math.round(groundY + breathe);
-
-  ctx.fillStyle = 'rgba(0,0,0,0.3)';
-  fillEllipseSafe(ctx, x, groundY + 1, who === 'asgore' ? 12 : 8.5, 2.8);
-
-  if (who === 'frisk') {
-    if (pose === 'kneeling') {
-      // Resting/waking seated on golden flowers (paleta oficial V4.3)
-      px(ctx, x - 6, y - 4, 12, 4, '#24345c');
-      px(ctx, x - 5, y - 12, 10, 8, '#1fa6f2');
-      px(ctx, x - 5, y - 10, 10, 2, '#f05ea8');
-      px(ctx, x - 5, y - 7, 10, 1, '#f05ea8');
-      px(ctx, x - 5, y - 20, 10, 8, '#f5c79e');
-      px(ctx, x - 6, y - 21, 12, 4, '#5e371f');
-      px(ctx, x - 3, y - 16, 2, 1, '#1a1118');
-      px(ctx, x + 2, y - 16, 2, 1, '#1a1118');
-    } else if (pose === 'helping_up') {
-      // Rising halfway with one arm reaching upward (paleta oficial V4.3)
-      px(ctx, x - 4, y - 7, 3, 7, '#24345c');
-      px(ctx, x + 1, y - 5, 3, 5, '#24345c');
-      px(ctx, x - 5, y - 15, 10, 8, '#1fa6f2');
-      px(ctx, x - 5, y - 13, 10, 2, '#f05ea8');
-      px(ctx, x - 5, y - 10, 10, 1, '#f05ea8');
-      px(ctx, x + 4, y - 18, 3, 6, '#f5c79e');
-      px(ctx, x - 5, y - 23, 10, 8, '#f5c79e');
-      px(ctx, x - 6, y - 24, 12, 4, '#5e371f');
-      px(ctx, x - 3, y - 19, 2, 1, '#1a1118');
-      px(ctx, x + 2, y - 19, 2, 1, '#1a1118');
-    } else {
-      drawArt(ctx, 'frisk', x, y);
-    }
-    return;
-  }
-
-  const palette: Record<
-    Exclude<typeof who, 'frisk'>,
-    { body: string; trim: string; head: string; leg: string; eye: string; h: number }
-  > = {
-    toriel: { body: '#6836a3', trim: '#f4f0f7', head: '#faf7f2', leg: '#431e70', eye: '#5c182a', h: 20 },
-    asgore: { body: '#622b8c', trim: '#f5cb42', head: '#f7f3ed', leg: '#383e52', eye: '#5c2418', h: 24 },
-    blue: { body: '#2c76e0', trim: '#f4f8ff', head: '#f5c9a4', leg: '#1f212e', eye: '#1a1426', h: 16 },
-    zack: { body: '#e6ecf4', trim: '#d62834', head: '#f5c9a4', leg: '#3e4659', eye: '#1a1420', h: 18 },
-    undyne: { body: '#465475', trim: '#9aa8c4', head: '#3eace0', leg: '#283148', eye: '#ffe24a', h: 19 },
-    alphys: { body: '#f7f8fc', trim: '#c6cddb', head: '#f2d34e', leg: '#f2d34e', eye: '#1a1520', h: 15 },
-  };
-  const p = palette[who];
-  const bodyTop = y - p.h + kneeDrop;
-
-  // Kneeling folded legs / standing legs
-  if (kneeDrop > 0) {
-    px(ctx, x - 7, y - 4, 14, 4, p.leg);
-    px(ctx, x - 5, y - 3, 10, 2, who === 'blue' ? '#f49cbb' : p.trim);
-  } else {
-    px(ctx, x - 4, y - 6, 3, 6, p.leg);
-    px(ctx, x + 1, y - 6, 3, 6, p.leg);
-    if (who === 'blue') {
-      px(ctx, x - 4, y - 2, 3, 2, '#f49cbb'); // chinelos rosa
-      px(ctx, x + 1, y - 2, 3, 2, '#f49cbb');
-    } else if (who === 'zack') {
-      px(ctx, x - 4, y - 2, 3, 2, '#1f2430'); // botas escuras
-      px(ctx, x + 1, y - 2, 3, 2, '#1f2430');
-    }
-  }
-
-  // Torso
-  px(ctx, x - 6, bodyTop, 12, p.h - 4 - kneeDrop, p.body);
-  px(ctx, x - 3, bodyTop + 1, 6, Math.max(4, p.h - 7 - kneeDrop), p.trim);
-  if (who === 'toriel') {
-    px(ctx, x - 2, bodyTop + 5, 4, 2, '#f0ca55'); // detalhe dourado da runa
-  } else if (who === 'zack') {
-    px(ctx, x - 6, bodyTop, 12, 3, '#d62834'); // cachecol vermelho
-    px(ctx, x - 6, bodyTop + Math.max(4, p.h - 8 - kneeDrop), 12, 2, '#e8bc4a'); // cinto dourado
-  } else if (who === 'asgore') {
-    px(ctx, x - 5, bodyTop + 1, 10, Math.max(4, p.h - 8 - kneeDrop), '#69738c'); // peitoral de aço
-    px(ctx, x - 3, bodyTop + 2, 6, 2, '#f5cb42'); // brasão dourado
-  }
-
-  // Arms based on emotional pose
-  if (pose === 'reaching' || pose === 'helping_up') {
-    const dir = x > 160 ? -1 : 1;
-    px(ctx, x + (dir > 0 ? 5 : -11), bodyTop + 2, 6, 3, p.body);
-    px(ctx, x + (dir > 0 ? 10 : -13), bodyTop + 2, 3, 3, p.head);
-  } else if (pose === 'relieved') {
-    // Hand over heart / relaxed shoulders
-    px(ctx, x - 6, bodyTop + 3, 4, 4, p.head);
-    px(ctx, x + 4, bodyTop + 4, 3, 5, p.body);
-  } else {
-    px(ctx, x - 8, bodyTop + 2, 2, 6, p.body);
-    px(ctx, x + 6, bodyTop + 2, 2, 6, p.body);
-  }
-
-  // Head
-  const headY = bodyTop - 10;
-  px(ctx, x - 5, headY, 10, 10, p.head);
-  if (who === 'toriel' || who === 'asgore') {
-    px(ctx, x - 7, headY + 1, 2, 7, who === 'asgore' ? '#ebb543' : p.head);
-    px(ctx, x + 5, headY + 1, 2, 7, who === 'asgore' ? '#ebb543' : p.head);
-    px(ctx, x - 5, headY - 3, 2, 3, '#f2e6cc');
-    px(ctx, x + 3, headY - 3, 2, 3, '#f2e6cc');
-    if (who === 'asgore') {
-      px(ctx, x - 5, headY - 1, 10, 4, '#ebb543'); // juba loira
-      px(ctx, x - 4, headY - 4, 8, 3, '#f5cb42'); // coroa dourada
-      px(ctx, x - 1, headY - 3, 2, 2, '#d92838'); // gema rubi
-    }
-  } else if (who === 'blue') {
-    px(ctx, x - 6, headY - 1, 12, 5, '#2b6de0'); // cabelo azul
-    px(ctx, x - 5, headY - 4, 3, 3, '#f8fbff'); // orelha de lobo branca
-    px(ctx, x - 4, headY - 3, 1, 2, '#f29ab8'); // interior rosa
-    px(ctx, x + 2, headY - 4, 3, 3, '#f8fbff');
-    px(ctx, x + 3, headY - 3, 1, 2, '#f29ab8');
-  } else if (who === 'zack') {
-    px(ctx, x - 6, headY - 2, 12, 6, '#59331f'); // cabelo castanho
-    px(ctx, x - 4, headY + 3, 2, 1, '#3b2012');
-    px(ctx, x + 2, headY + 3, 2, 1, '#3b2012');
-  } else if (who === 'undyne') {
-    px(ctx, x - 3, headY - 5, 6, 5, '#d9262f'); // rabo de cavalo vermelho
-    px(ctx, x + 1, headY + 3, 3, 2, '#110c19'); // tapa-olho no olho esquerdo (direita do observador)
-  } else if (who === 'alphys') {
-    px(ctx, x - 4, headY + 2, 3, 3, '#3b374a'); // aro esquerdo
-    px(ctx, x - 3, headY + 3, 2, 1, '#ffffff'); // brilho óculos
-    px(ctx, x + 1, headY + 2, 3, 3, '#3b374a'); // aro direito
-    px(ctx, x + 2, headY + 3, 2, 1, '#ffffff');
-  }
-
-  // Eyes (soft happy arcs when relieved, alert warm dots when kneeling/reaching)
-  if (pose === 'relieved') {
-    px(ctx, x - 3, headY + 4, 2, 1, who === 'undyne' ? '#110c19' : p.eye);
-    if (who !== 'undyne') px(ctx, x + 1, headY + 4, 2, 1, p.eye);
-  } else {
-    px(ctx, x - 3, headY + 4, 2, 2, p.eye);
-    if (who !== 'undyne') px(ctx, x + 1, headY + 4, 2, 2, p.eye);
-  }
+  drawOfficialAwakeningPose(ctx, who, centerX, groundY, pose, time);
 }
 
 /** Pixel-art small white dog for the neutral_dog_ruler throne cameo. */

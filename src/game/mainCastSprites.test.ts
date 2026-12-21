@@ -158,23 +158,88 @@ test('drawToriel, drawFlowey, and drawRoomObject keep all 6 NPCs grounded with z
   }
 });
 
-test('drawAwakeningPoseSprite preserves all 5 poses and removes legacy orange Zack palette', () => {
+test('drawAwakeningPoseSprite uses official V4.3-V4.5 pixel art, outlines, breathing, and intact poses', () => {
   const poses: AwakeningPose[] = ['kneeling', 'reaching', 'relieved', 'helping_up', 'standing'];
   const whoList = ['toriel', 'asgore', 'blue', 'zack', 'undyne', 'alphys', 'frisk'] as const;
+  const expectedOutline: Record<(typeof whoList)[number], string> = {
+    toriel: '#160d1c',
+    asgore: '#130b1a',
+    blue: '#100b18',
+    zack: '#110b0a',
+    undyne: '#110c19',
+    alphys: '#15121c',
+    frisk: '#110a08',
+  };
   for (const who of whoList) {
     const outputs = poses.map((pose) => {
       const m = makeMockCtx();
       drawAwakeningPoseSprite(m.ctx, who, 120, 140, pose, 0);
-      assert.ok(m.rects.length > 5, `${who} ${pose} must draw`);
+      assert.ok(m.rects.length > 25, `${who} ${pose} must draw detailed pixel art (not legacy blocks)`);
+      assert.ok(
+        m.rects.some((r) => r.color.toLowerCase() === expectedOutline[who]),
+        `${who} ${pose} must use official dark outline ${expectedOutline[who]}`
+      );
       if (who === 'zack') {
         assert.ok(
           !m.rects.some((r) => r.color.toLowerCase() === '#ff7043'),
           'Zack awakening pose must not use legacy orange #ff7043'
         );
+        assert.ok(
+          m.rects.some((r) => r.color.toLowerCase() === ZACK_SPRITE_SHEET.palette.R.toLowerCase()),
+          'Zack must keep official red scarf color'
+        );
+      }
+      if (who === 'undyne') {
+        // Right side of viewer (x >= 121) must not have golden eye #ffe24a
+        assert.ok(
+          !m.rects.some((r) => r.color.toLowerCase() === '#ffe24a' && r.x >= 121),
+          `Undyne ${pose} must preserve black eyepatch on left eye (viewer right)`
+        );
       }
       return JSON.stringify(m.rects);
     });
-    assert.ok(new Set(outputs).size >= 3, `${who} must render distinct awakening poses`);
+    assert.equal(new Set(outputs).size, 5, `${who} must render 5 distinct awakening poses`);
+
+    // Standing pose must match official drawArt output (minus ground shadow ellipse)
+    const artM = makeMockCtx();
+    drawArt(artM.ctx, who, 120, 140, 'down', 0);
+    const awkM = makeMockCtx();
+    drawAwakeningPoseSprite(awkM.ctx, who, 120, 140, 'standing', 0);
+    assert.deepEqual(awkM.rects, artM.rects, `${who} standing pose must match official drawArt`);
+  }
+
+  // Helping rise scene check: Frisk (x=160) and Zack (x=186) hands meet near x=173..177
+  const friskM = makeMockCtx();
+  drawAwakeningPoseSprite(friskM.ctx, 'frisk', 160, 122, 'helping_up', 0);
+  const zackM = makeMockCtx();
+  drawAwakeningPoseSprite(zackM.ctx, 'zack', 186, 118, 'helping_up', 0);
+  const friskRightEdge = Math.max(...friskM.rects.map((r) => r.x + r.w));
+  const zackLeftEdge = Math.min(...zackM.rects.map((r) => r.x));
+  assert.ok(friskRightEdge >= zackLeftEdge - 2, `Frisk (${friskRightEdge}) and Zack (${zackLeftEdge}) hands should meet`);
+
+  // Breathing animation moves character 1px vertically between trough (-0.5) and peak (+0.5)
+  const b0 = makeMockCtx();
+  const b1 = makeMockCtx();
+  drawAwakeningPoseSprite(b0.ctx, 'toriel', 118, 118, 'kneeling', (1.5 * Math.PI - 11.8) / 2.4);
+  drawAwakeningPoseSprite(b1.ctx, 'toriel', 118, 118, 'kneeling', (0.5 * Math.PI - 11.8) / 2.4);
+  assert.notDeepEqual(b0.rects, b1.rects, 'breathing oscillation must remain active');
+});
+
+test('drawArt renders 4 genuinely distinct directions and 3 distinct frames for all 6 Stage 2 characters', () => {
+  for (const name of Object.keys(ALL_NEW)) {
+    const dirOutputs = new Set<string>();
+    for (const d of DIRS) {
+      const frameOutputs = new Set<string>();
+      for (const step of [0, 1, -1] as const) {
+        const m = makeMockCtx();
+        assert.equal(drawArt(m.ctx, name, 100, 100, d, step), true);
+        const key = JSON.stringify(m.rects);
+        frameOutputs.add(key);
+        if (step === 0) dirOutputs.add(key);
+      }
+      assert.equal(frameOutputs.size, 3, `${name} ${d} must actually render 3 distinct frames`);
+    }
+    assert.equal(dirOutputs.size, 4, `${name} must actually render 4 distinct directions`);
   }
 });
 
@@ -183,7 +248,6 @@ test('Asgore horns are connected to head/crown without floating gaps', () => {
   for (const d of ['down', 'up'] as const) {
     for (const f of FRAMES) {
       const rows = asg.frames[d][f];
-      // Row 4 connects both horn columns (left cols 4..6 and right cols 17..19) with mane/crown
       const row4 = rows[4];
       assert.ok(row4.slice(4, 20).indexOf('..') === -1, `Asgore ${d} ${f} row 4 must have no gap disconnecting horns`);
     }
