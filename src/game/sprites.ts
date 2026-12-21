@@ -818,7 +818,10 @@ export function drawToriel(
   walkPhase: number,
   anxious = false
 ): void {
-  if (drawArt(ctx, 'toriel', x + 9, y + 19 - (Math.sin(walkPhase * 7) > 0.3 ? 1 : 0))) return;
+  const isMoving = Math.abs(walkPhase) > 0.01;
+  const sw = isMoving ? Math.sin(walkPhase * 7) : 0;
+  const spriteStep = isMoving ? (sw > 0.3 ? 1 : sw < -0.3 ? -1 : 0) : 0;
+  if (drawArt(ctx, 'toriel', x + 9, y + 19, facing, spriteStep)) return;
   const rx = Math.round(x);
   const ry = Math.round(y);
   const step = Math.sin(walkPhase * 7) > 0.3 ? 1 : 0;
@@ -878,7 +881,9 @@ export function drawFlowey(
   time: number,
   mood: 'smug' | 'wicked' | 'hesitant' = 'smug'
 ): void {
-  if (drawArt(ctx, 'flowey', x + 8, y + 16 + (Math.sin(time * 3) > 0 ? 0 : 1))) return;
+  const sw = Math.sin(time * 2.2);
+  const step = sw > 0.35 ? 1 : sw < -0.35 ? -1 : 0;
+  if (drawArt(ctx, 'flowey', x + 8, y + 16, 'down', step)) return;
   const rx = Math.round(x);
   const ry = Math.round(y);
   const sway = Math.round(Math.sin(time * 3) * 1);
@@ -948,11 +953,19 @@ export function drawRoomObject(
   };
   const art = npc[obj.sprite as string];
   if (art) {
-    if (obj.sprite === 'zack_npc') {
+    const isCastNpc =
+      obj.sprite === 'zack_npc' ||
+      obj.sprite === 'toriel' ||
+      obj.sprite === 'flowey' ||
+      obj.sprite === 'undyne_npc' ||
+      obj.sprite === 'alphys_npc' ||
+      obj.sprite === 'mettaton_ex_npc' ||
+      obj.sprite === 'asgore_npc';
+    if (isCastNpc) {
       const isMoving = Math.abs(obj.walkPhase ?? 0) > 0.001;
       const sw = isMoving ? Math.sin(obj.walkPhase!) : 0;
       const step = isMoving ? (sw > 0.3 ? 1 : sw < -0.3 ? -1 : 0) : 0;
-      // Zack NPC permanece com idle estável no chão e aceita direção/passo nas cutscenes.
+      // Elenco principal permanece firme no chão (idleBob = 0) e aceita direção/passo nas cutscenes.
       if (drawArt(ctx, art[0], obj.x + art[1], obj.y + art[2], obj.facing ?? 'down', step)) return;
     } else {
       // Blue NPC permanece com idle estável no chão (sem deslocamento vertical dos pés).
@@ -5465,25 +5478,27 @@ export function drawAwakeningPoseSprite(
 
   if (who === 'frisk') {
     if (pose === 'kneeling') {
-      // Resting/waking seated on golden flowers
-      px(ctx, x - 6, y - 4, 12, 4, '#4e79c7');
-      px(ctx, x - 5, y - 12, 10, 8, '#6a5acd');
-      px(ctx, x - 5, y - 10, 10, 2, '#f086b0');
-      px(ctx, x - 5, y - 20, 10, 8, '#f1c29b');
-      px(ctx, x - 6, y - 21, 12, 4, '#4a2b1c');
-      px(ctx, x - 3, y - 16, 2, 1, '#2a1a12');
-      px(ctx, x + 2, y - 16, 2, 1, '#2a1a12');
+      // Resting/waking seated on golden flowers (paleta oficial V4.3)
+      px(ctx, x - 6, y - 4, 12, 4, '#24345c');
+      px(ctx, x - 5, y - 12, 10, 8, '#1fa6f2');
+      px(ctx, x - 5, y - 10, 10, 2, '#f05ea8');
+      px(ctx, x - 5, y - 7, 10, 1, '#f05ea8');
+      px(ctx, x - 5, y - 20, 10, 8, '#f5c79e');
+      px(ctx, x - 6, y - 21, 12, 4, '#5e371f');
+      px(ctx, x - 3, y - 16, 2, 1, '#1a1118');
+      px(ctx, x + 2, y - 16, 2, 1, '#1a1118');
     } else if (pose === 'helping_up') {
-      // Rising halfway with one arm reaching upward
-      px(ctx, x - 4, y - 7, 3, 7, '#2d4570');
-      px(ctx, x + 1, y - 5, 3, 5, '#2d4570');
-      px(ctx, x - 5, y - 15, 10, 8, '#6a5acd');
-      px(ctx, x - 5, y - 12, 10, 2, '#f086b0');
-      px(ctx, x + 4, y - 18, 3, 6, '#f1c29b');
-      px(ctx, x - 5, y - 23, 10, 8, '#f1c29b');
-      px(ctx, x - 6, y - 24, 12, 4, '#4a2b1c');
-      px(ctx, x - 3, y - 19, 2, 1, '#2a1a12');
-      px(ctx, x + 2, y - 19, 2, 1, '#2a1a12');
+      // Rising halfway with one arm reaching upward (paleta oficial V4.3)
+      px(ctx, x - 4, y - 7, 3, 7, '#24345c');
+      px(ctx, x + 1, y - 5, 3, 5, '#24345c');
+      px(ctx, x - 5, y - 15, 10, 8, '#1fa6f2');
+      px(ctx, x - 5, y - 13, 10, 2, '#f05ea8');
+      px(ctx, x - 5, y - 10, 10, 1, '#f05ea8');
+      px(ctx, x + 4, y - 18, 3, 6, '#f5c79e');
+      px(ctx, x - 5, y - 23, 10, 8, '#f5c79e');
+      px(ctx, x - 6, y - 24, 12, 4, '#5e371f');
+      px(ctx, x - 3, y - 19, 2, 1, '#1a1118');
+      px(ctx, x + 2, y - 19, 2, 1, '#1a1118');
     } else {
       drawArt(ctx, 'frisk', x, y);
     }
@@ -5492,30 +5507,46 @@ export function drawAwakeningPoseSprite(
 
   const palette: Record<
     Exclude<typeof who, 'frisk'>,
-    { body: string; trim: string; head: string; eye: string; h: number }
+    { body: string; trim: string; head: string; leg: string; eye: string; h: number }
   > = {
-    toriel: { body: '#5a32a8', trim: '#f0e9f7', head: '#ffffff', eye: '#2d1c3d', h: 20 },
-    asgore: { body: '#6e2a9e', trim: '#ffe44d', head: '#f8e6b8', eye: '#3b2416', h: 24 },
-    blue: { body: '#3d7be0', trim: '#eef4ff', head: '#f2f7ff', eye: '#1f2d47', h: 16 },
-    zack: { body: '#ff7043', trim: '#fff1d6', head: '#ffe3bd', eye: '#3d2214', h: 18 },
-    undyne: { body: '#2c3d59', trim: '#ff4f5a', head: '#4e8df0', eye: '#1b1d2e', h: 19 },
-    alphys: { body: '#f0ece1', trim: '#8fa3bd', head: '#f2d95c', eye: '#2f2718', h: 15 },
+    toriel: { body: '#6836a3', trim: '#f4f0f7', head: '#faf7f2', leg: '#431e70', eye: '#5c182a', h: 20 },
+    asgore: { body: '#622b8c', trim: '#f5cb42', head: '#f7f3ed', leg: '#383e52', eye: '#5c2418', h: 24 },
+    blue: { body: '#2c76e0', trim: '#f4f8ff', head: '#f5c9a4', leg: '#1f212e', eye: '#1a1426', h: 16 },
+    zack: { body: '#e6ecf4', trim: '#d62834', head: '#f5c9a4', leg: '#3e4659', eye: '#1a1420', h: 18 },
+    undyne: { body: '#465475', trim: '#9aa8c4', head: '#3eace0', leg: '#283148', eye: '#ffe24a', h: 19 },
+    alphys: { body: '#f7f8fc', trim: '#c6cddb', head: '#f2d34e', leg: '#f2d34e', eye: '#1a1520', h: 15 },
   };
   const p = palette[who];
   const bodyTop = y - p.h + kneeDrop;
 
   // Kneeling folded legs / standing legs
   if (kneeDrop > 0) {
-    px(ctx, x - 7, y - 4, 14, 4, p.body);
-    px(ctx, x - 5, y - 3, 10, 2, p.trim);
+    px(ctx, x - 7, y - 4, 14, 4, p.leg);
+    px(ctx, x - 5, y - 3, 10, 2, who === 'blue' ? '#f49cbb' : p.trim);
   } else {
-    px(ctx, x - 4, y - 6, 3, 6, p.body);
-    px(ctx, x + 1, y - 6, 3, 6, p.body);
+    px(ctx, x - 4, y - 6, 3, 6, p.leg);
+    px(ctx, x + 1, y - 6, 3, 6, p.leg);
+    if (who === 'blue') {
+      px(ctx, x - 4, y - 2, 3, 2, '#f49cbb'); // chinelos rosa
+      px(ctx, x + 1, y - 2, 3, 2, '#f49cbb');
+    } else if (who === 'zack') {
+      px(ctx, x - 4, y - 2, 3, 2, '#1f2430'); // botas escuras
+      px(ctx, x + 1, y - 2, 3, 2, '#1f2430');
+    }
   }
 
   // Torso
   px(ctx, x - 6, bodyTop, 12, p.h - 4 - kneeDrop, p.body);
   px(ctx, x - 3, bodyTop + 1, 6, Math.max(4, p.h - 7 - kneeDrop), p.trim);
+  if (who === 'toriel') {
+    px(ctx, x - 2, bodyTop + 5, 4, 2, '#f0ca55'); // detalhe dourado da runa
+  } else if (who === 'zack') {
+    px(ctx, x - 6, bodyTop, 12, 3, '#d62834'); // cachecol vermelho
+    px(ctx, x - 6, bodyTop + Math.max(4, p.h - 8 - kneeDrop), 12, 2, '#e8bc4a'); // cinto dourado
+  } else if (who === 'asgore') {
+    px(ctx, x - 5, bodyTop + 1, 10, Math.max(4, p.h - 8 - kneeDrop), '#69738c'); // peitoral de aço
+    px(ctx, x - 3, bodyTop + 2, 6, 2, '#f5cb42'); // brasão dourado
+  }
 
   // Arms based on emotional pose
   if (pose === 'reaching' || pose === 'helping_up') {
@@ -5535,23 +5566,39 @@ export function drawAwakeningPoseSprite(
   const headY = bodyTop - 10;
   px(ctx, x - 5, headY, 10, 10, p.head);
   if (who === 'toriel' || who === 'asgore') {
-    px(ctx, x - 7, headY + 1, 2, 7, p.head);
-    px(ctx, x + 5, headY + 1, 2, 7, p.head);
-    px(ctx, x - 4, headY - 3, 2, 3, '#fff0c8');
-    px(ctx, x + 2, headY - 3, 2, 3, '#fff0c8');
-    if (who === 'asgore') px(ctx, x - 5, headY - 4, 10, 3, '#ffe44d');
+    px(ctx, x - 7, headY + 1, 2, 7, who === 'asgore' ? '#ebb543' : p.head);
+    px(ctx, x + 5, headY + 1, 2, 7, who === 'asgore' ? '#ebb543' : p.head);
+    px(ctx, x - 5, headY - 3, 2, 3, '#f2e6cc');
+    px(ctx, x + 3, headY - 3, 2, 3, '#f2e6cc');
+    if (who === 'asgore') {
+      px(ctx, x - 5, headY - 1, 10, 4, '#ebb543'); // juba loira
+      px(ctx, x - 4, headY - 4, 8, 3, '#f5cb42'); // coroa dourada
+      px(ctx, x - 1, headY - 3, 2, 2, '#d92838'); // gema rubi
+    }
+  } else if (who === 'blue') {
+    px(ctx, x - 6, headY - 1, 12, 5, '#2b6de0'); // cabelo azul
+    px(ctx, x - 5, headY - 4, 3, 3, '#f8fbff'); // orelha de lobo branca
+    px(ctx, x - 4, headY - 3, 1, 2, '#f29ab8'); // interior rosa
+    px(ctx, x + 2, headY - 4, 3, 3, '#f8fbff');
+    px(ctx, x + 3, headY - 3, 1, 2, '#f29ab8');
+  } else if (who === 'zack') {
+    px(ctx, x - 6, headY - 2, 12, 6, '#59331f'); // cabelo castanho
+    px(ctx, x - 4, headY + 3, 2, 1, '#3b2012');
+    px(ctx, x + 2, headY + 3, 2, 1, '#3b2012');
   } else if (who === 'undyne') {
-    px(ctx, x - 3, headY - 5, 6, 5, '#e83e4c'); // ponytail
-    px(ctx, x + 1, headY + 3, 3, 2, '#14131c'); // eyepatch
+    px(ctx, x - 3, headY - 5, 6, 5, '#d9262f'); // rabo de cavalo vermelho
+    px(ctx, x + 1, headY + 3, 3, 2, '#110c19'); // tapa-olho no olho esquerdo (direita do observador)
   } else if (who === 'alphys') {
-    px(ctx, x - 4, headY + 3, 3, 2, '#ffffff');
-    px(ctx, x + 1, headY + 3, 3, 2, '#ffffff');
+    px(ctx, x - 4, headY + 2, 3, 3, '#3b374a'); // aro esquerdo
+    px(ctx, x - 3, headY + 3, 2, 1, '#ffffff'); // brilho óculos
+    px(ctx, x + 1, headY + 2, 3, 3, '#3b374a'); // aro direito
+    px(ctx, x + 2, headY + 3, 2, 1, '#ffffff');
   }
 
   // Eyes (soft happy arcs when relieved, alert warm dots when kneeling/reaching)
   if (pose === 'relieved') {
-    px(ctx, x - 3, headY + 4, 2, 1, p.eye);
-    px(ctx, x + 1, headY + 4, 2, 1, p.eye);
+    px(ctx, x - 3, headY + 4, 2, 1, who === 'undyne' ? '#110c19' : p.eye);
+    if (who !== 'undyne') px(ctx, x + 1, headY + 4, 2, 1, p.eye);
   } else {
     px(ctx, x - 3, headY + 4, 2, 2, p.eye);
     if (who !== 'undyne') px(ctx, x + 1, headY + 4, 2, 2, p.eye);

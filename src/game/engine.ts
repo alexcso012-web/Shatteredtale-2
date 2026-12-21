@@ -11432,14 +11432,14 @@ export class ShatteredtaleEngine {
       if (c.step >= 3) {
         drawRoomObject(
           ctx,
-          { id: 'ti_u', x: Math.round(c.step === 3 ? 12 + enter * 50 : 62), y: 86, w: 18, h: 24, solid: false, sprite: 'undyne_npc', onInteractId: '' },
+          { id: 'ti_u', x: Math.round(c.step === 3 ? 12 + enter * 50 : 62), y: 86, w: 18, h: 24, solid: false, sprite: 'undyne_npc', facing: c.step === 3 && enter < 1 ? 'right' : 'down', walkPhase: c.step === 3 && enter < 1 ? t * 8 : 0, onInteractId: '' },
           t
         );
       }
       if (c.step >= 4) {
         drawRoomObject(
           ctx,
-          { id: 'ti_a', x: Math.round(c.step === 4 ? 8 + enter * 28 : 34), y: 90, w: 18, h: 20, solid: false, sprite: 'alphys_npc', onInteractId: '' },
+          { id: 'ti_a', x: Math.round(c.step === 4 ? 8 + enter * 28 : 34), y: 90, w: 18, h: 20, solid: false, sprite: 'alphys_npc', facing: c.step === 4 && enter < 1 ? 'right' : 'down', walkPhase: c.step === 4 && enter < 1 ? t * 8 : 0, onInteractId: '' },
           t
         );
       }
@@ -11703,13 +11703,13 @@ export class ShatteredtaleEngine {
         ctx.fill();
       });
       // Animated friends standing together on the mountain cliff (with gentle nods, horizon gazes & walks)
-      drawRoomObject(ctx, { id: 's_alphys', x: 60 + walkShift('alphys'), y: 89 + animBob('alphys'), w: 18, h: 20, solid: false, sprite: 'alphys_npc', onInteractId: '' }, t);
-      drawRoomObject(ctx, { id: 's_asgore', x: 89 + walkShift('asgore'), y: 81 + animBob('asgore'), w: 22, h: 28, solid: false, sprite: 'asgore_npc', onInteractId: '' }, t);
+      drawRoomObject(ctx, { id: 's_alphys', x: 60 + walkShift('alphys'), y: 89 + animBob('alphys'), w: 18, h: 20, solid: false, sprite: 'alphys_npc', facing: activeFocus === 'alphys' && activeGesture === 'approach' ? 'right' : 'down', walkPhase: activeFocus === 'alphys' && activeGesture === 'approach' ? t * 8 : 0, onInteractId: '' }, t);
+      drawRoomObject(ctx, { id: 's_asgore', x: 89 + walkShift('asgore'), y: 81 + animBob('asgore'), w: 22, h: 28, solid: false, sprite: 'asgore_npc', facing: activeFocus === 'asgore' && activeGesture === 'approach' ? 'right' : 'down', walkPhase: activeFocus === 'asgore' && activeGesture === 'approach' ? t * 8 : 0, onInteractId: '' }, t);
       drawToriel(ctx, 116 + walkShift('toriel'), 82 + animBob('toriel'), 'right', activeFocus === 'toriel' ? t * 2 : 0);
       drawFrisk(ctx, 146, 93, activeGesture === 'look_horizon' ? 'up' : 'right', 0);
       drawRoomObject(ctx, { id: 's_blue', x: 182 - walkShift('blue'), y: 90 + animBob('blue'), w: 16, h: 20, solid: false, sprite: 'blue_npc', onInteractId: '' }, t);
       drawRoomObject(ctx, { id: 's_zack', x: 210 - walkShift('zack'), y: 88 + animBob('zack'), w: 16, h: 22, solid: false, sprite: 'zack_npc', facing: activeFocus === 'zack' && activeGesture === 'approach' ? 'left' : 'down', walkPhase: activeFocus === 'zack' && activeGesture === 'approach' ? t * 8 : 0, onInteractId: '' }, t);
-      drawRoomObject(ctx, { id: 's_undyne', x: 240 - walkShift('undyne'), y: 86 + animBob('undyne'), w: 18, h: 24, solid: false, sprite: 'undyne_npc', onInteractId: '' }, t);
+      drawRoomObject(ctx, { id: 's_undyne', x: 240 - walkShift('undyne'), y: 86 + animBob('undyne'), w: 18, h: 24, solid: false, sprite: 'undyne_npc', facing: activeFocus === 'undyne' && activeGesture === 'approach' ? 'left' : 'down', walkPhase: activeFocus === 'undyne' && activeGesture === 'approach' ? t * 8 : 0, onInteractId: '' }, t);
 
       // Soft warm golden-hour rim light glaze uniting the scene
       ctx.fillStyle = 'rgba(255, 198, 102, 0.11)';
@@ -12297,7 +12297,7 @@ export class ShatteredtaleEngine {
           ctx.fillRect(0, 0, LOGICAL_WIDTH, 124);
           // Single Asgore sprite pushed back by Toriel's fireball
           const asgX = Math.round(212 + (p > 0.35 ? Math.min(1, (p - 0.35) / 0.4) * 38 : 0));
-          drawRoomObject(ctx, { id: 'ti_asg', x: asgX, y: 88, w: 24, h: 32, solid: false, sprite: 'asgore_npc', onInteractId: '' }, this.totalTime);
+          drawRoomObject(ctx, { id: 'ti_asg', x: asgX, y: 88, w: 24, h: 32, solid: false, sprite: 'asgore_npc', facing: 'left', walkPhase: p > 0.35 && p < 0.75 ? this.totalTime * 6 : 0, onInteractId: '' }, this.totalTime);
           drawFrisk(ctx, 134, 98, 'right', 0);
           if (p < 0.45) {
             const fx = Math.round(28 + (p / 0.45) * (asgX - 28));

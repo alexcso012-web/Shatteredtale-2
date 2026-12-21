@@ -1,6 +1,8 @@
 // Sprites de exploração desenhados pixel a pixel. Cada linha é a metade esquerda (8 px), espelhada.
 import { drawProtagonistSprite } from './protagonistSprites';
 import { drawZackSprite } from './zackSprite';
+import { drawRoyalCastSprite } from './royalCastSprites';
+import { drawSupportingCastSprite } from './supportingCastSprites';
 
 type Art = { c: Record<string, string>; r: string; fix?: [number, number, string][] };
 const base = { s: '#f4c48a', S: '#d89a66', e: '#24131c', w: '#ffffff' };
@@ -40,6 +42,12 @@ export function drawArt(
   }
   if (name === 'zack') {
     return drawZackSprite(ctx, cx, bottom, view, step);
+  }
+  if (name === 'toriel' || name === 'undyne' || name === 'asgore') {
+    return drawRoyalCastSprite(ctx, name, cx, bottom, view, step);
+  }
+  if (name === 'flowey' || name === 'alphys' || name === 'mettaton') {
+    return drawSupportingCastSprite(ctx, name, cx, bottom, view, step);
   }
   const art = ART[name];
   if (!art) return false;
