@@ -729,6 +729,7 @@ export interface StoryFlags {
   blueFinisherEndingSeen: boolean;
   torielDeathSeqSeen: boolean;
   undyneDeathSeqSeen: boolean;
+  undyneUndyingDeathRegistered: boolean;
   [key: string]: boolean | number | string;
 }
 

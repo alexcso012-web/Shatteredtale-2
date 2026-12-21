@@ -554,6 +554,7 @@ interface BattleState {
   activeGravityPull: { gx: number; gy: number } | null;
   rewardApplied?: boolean;
   onWinAction?: string;
+  postSpeechToMenu?: boolean;
 }
 
 type CutsceneKind =
@@ -6499,6 +6500,20 @@ export class ShatteredtaleEngine {
     writeSaveSlot(this.activeSlot, save);
   }
 
+  private persistUndyneRetryFlag(value: boolean): void {
+    this.flags.undyneUndyingDeathRegistered = value;
+    const existing = loadSaveSlot(this.activeSlot);
+    if (existing) {
+      writeSaveSlot(this.activeSlot, {
+        ...existing,
+        flags: {
+          ...existing.flags,
+          undyneUndyingDeathRegistered: value,
+        },
+      });
+    }
+  }
+
   // Overworld Menu
   private updateMenu(): void {
     if (this.consumePress('cancel') || this.consumePress('menu')) {
@@ -7265,6 +7280,7 @@ export class ShatteredtaleEngine {
     const isGenoRoute = currentRoute === 'genocide';
     const isGenoToriel = enemyId === 'toriel_boss' && isGenoRoute;
     const isGenoUndyne = enemyId === 'undyne_boss' && isGenoRoute;
+    const isUndyneRetry = isGenoUndyne && Boolean(this.flags.undyneUndyingDeathRegistered);
     const initBlueBox = scaleBlueBox(230, 165);
     this.battle = {
       enemyId,
@@ -7279,8 +7295,8 @@ export class ShatteredtaleEngine {
         ? TORIEL_GENOCIDE_STATS.maxHp
         : def.maxHp,
       spareable: enemyId === 'dummy',
-      mood: isBlue ? 'angry' : isGenoZack ? 'angry' : isZack ? 'proud' : enemyId === 'asriel_boss' ? 'god' : 'normal',
-      subPhase: enemyId === 'flowey_tutorial' || isBlue ? 'enemy_speech' : 'menu',
+      mood: isBlue ? 'angry' : isGenoZack ? 'angry' : isUndyneRetry ? 'angry' : isZack ? 'proud' : enemyId === 'asriel_boss' ? 'god' : 'normal',
+      subPhase: enemyId === 'flowey_tutorial' || isBlue || isUndyneRetry ? 'enemy_speech' : 'menu',
       torielRoundIdx: isGenoToriel ? 0 : undefined,
       undyneP1RoundIdx: isGenoUndyne ? 0 : undefined,
       undyingState: isGenoUndyne ? createUndyingAdaptiveState(this.flags.killsCount + this.stats.lv) : null,
@@ -7326,6 +7342,8 @@ export class ShatteredtaleEngine {
       newsBombs: [],
       flavorText: isBlue
         ? getBlueFlavorText(0, blueMem?.deaths ?? 0)
+        : isUndyneRetry
+        ? '* Undyne encara você sem hesitar. Vamos logo com isso!'
         : def.flavorTexts[0] ?? `* ${def.name} bloqueia o caminho!`,
       messageText: '',
       enemySpeech:
@@ -7333,7 +7351,11 @@ export class ShatteredtaleEngine {
           ? 'Veja esse coração? É a sua ALMA! Pegue as minhas "pétalas da amizade"!'
           : isBlue
           ? blueInitLines[0] ?? ''
+          : isUndyneRetry
+          ? 'Vamos logo com isso!'
           : '',
+      lastEnemySpeech: isUndyneRetry ? 'Vamos logo com isso!' : undefined,
+      postSpeechToMenu: isUndyneRetry,
       targetCursor: 0,
       targetDir: 1,
       slashTimer: 0,
@@ -7668,6 +7690,13 @@ export class ShatteredtaleEngine {
             b.mood = fightReply.mood;
           }
           if (b.enemyId === 'toriel_boss' && b.torielSpareCount >= 6) {
+            dmg = b.enemyHp;
+          } else if (
+            b.enemyId === 'undyne_boss' &&
+            !b.undying &&
+            routeTone(this.flags) === 'genocide' &&
+            this.flags.undyneUndyingDeathRegistered
+          ) {
             dmg = b.enemyHp;
           } else if (b.enemyId === 'blue_boss') {
             b.blueDidFightThisTurn = true;
@@ -8252,6 +8281,13 @@ export class ShatteredtaleEngine {
           } else if (b.genocideSpeechQueue && b.genocideSpeechQueue.length > 0) {
             b.enemySpeech = b.genocideSpeechQueue.shift()!;
             this.justPressed.clear();
+          } else if (b.postSpeechToMenu) {
+            b.postSpeechToMenu = false;
+            b.subPhase = 'menu';
+            this.justPressed.clear();
+            this.navHoldDir = null;
+            this.navHoldTimer = 0;
+            this.emitSnapshot();
           } else {
             this.startDodgePhase();
           }
@@ -8712,6 +8748,14 @@ export class ShatteredtaleEngine {
                   audio.playSave();
                   this.emitSnapshot();
                 } else {
+                  if (
+                    routeTone(this.flags) === 'genocide' &&
+                    b.enemyId === 'undyne_boss' &&
+                    Boolean(b.undying) &&
+                    this.stats.hp <= 0
+                  ) {
+                    this.persistUndyneRetryFlag(true);
+                  }
                   this.mode = 'gameover';
                   audio.playMusic('none');
                   this.emitSnapshot();
@@ -10181,6 +10225,11 @@ export class ShatteredtaleEngine {
     }
 
     if (b.enemyId === 'undyne_boss' && !b.undying && route === 'genocide') {
+      if (this.flags.undyneUndyingDeathRegistered) {
+        b.mood = 'angry';
+        b.lastEnemySpeech = 'Vamos logo com isso!';
+        return 'Vamos logo com isso!';
+      }
       const idx = Math.min(UNDYNE_PHASE1_GENOCIDE_ROUNDS - 1, b.undyneP1RoundIdx ?? 0);
       const speech = UNDYNE_PHASE1_ROUND_LINES[idx] ?? UNDYNE_PHASE1_ROUND_LINES[UNDYNE_PHASE1_ROUND_LINES.length - 1];
       b.undyneP1RoundIdx = Math.min(UNDYNE_PHASE1_GENOCIDE_ROUNDS - 1, idx + 1);
@@ -10629,6 +10678,9 @@ export class ShatteredtaleEngine {
       this.flags.undyneOutcome = outcome;
       if (outcome === 'spared') {
         this.flags['undyneSparedPost'] = true;
+      } else if (b.undying && routeTone(this.flags) === 'genocide') {
+        // Vitória definitiva sobre Undyne the Undying: limpa o retry inteligente preservando undyingSeen.
+        this.persistUndyneRetryFlag(false);
       }
     }
     if (b.enemyId === 'royal_guards') {

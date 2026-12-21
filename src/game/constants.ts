@@ -987,5 +987,6 @@ export function createInitialFlags(): StoryFlags {
     blueFinisherEndingSeen: false,
     torielDeathSeqSeen: false,
     undyneDeathSeqSeen: false,
+    undyneUndyingDeathRegistered: false,
   };
 }
