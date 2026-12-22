@@ -417,10 +417,10 @@ const BLUE_DOWN_IDLE = assertSpriteRows([
   '...ohhhHhhhhHhhhho....',
   '....oHhdhhhhhdhHo.....',
   '...oHhdssSssSsdhHo....',
-  '....odsssssssssdo.....',
-  '....odEoosssoosEdo....',
+  '....odsoesssoesdo.....',
+  '....odsoosssoosdo.....',
   '....odsSSssSSssdo.....',
-  '.....oSSssoossSo......',
+  '.....oSSsSssSSSo......',
   '.....ooJnoeeonJoo.....',
   '....oJJjnoeeonjJJo....',
   '...oJJjjneewenjjJJo...',
@@ -446,10 +446,10 @@ const BLUE_DOWN_WALK_A = assertSpriteRows([
   '...ohhhHhhhhHhhhho....',
   '....oHhdhhhhhdhHo.....',
   '...oHhdssSssSsdhHo....',
-  '....odsssssssssdo.....',
-  '....odEoosssoosEdo....',
+  '....odsoesssoesdo.....',
+  '....odsoosssoosdo.....',
   '....odsSSssSSssdo.....',
-  '.....oSSssoossSo......',
+  '.....oSSsSssSSSo......',
   '.....ooJnoeeonJoo.....',
   '....oJJjnoeeonjJJo....',
   '...oJJjjneewenjjJJo...',
@@ -475,10 +475,10 @@ const BLUE_DOWN_WALK_B = assertSpriteRows([
   '...ohhhHhhhhHhhhho....',
   '....oHhdhhhhhdhHo.....',
   '...oHhdssSssSsdhHo....',
-  '....odsssssssssdo.....',
-  '....odEoosssoosEdo....',
+  '....odsoesssoesdo.....',
+  '....odsoosssoosdo.....',
   '....odsSSssSSssdo.....',
-  '.....oSSssoossSo......',
+  '.....oSSsSssSSSo......',
   '.....ooJnoeeonJoo.....',
   '....oJJjnoeeonjJJo....',
   '...oJJjjneewenjjJJo...',
@@ -584,10 +584,10 @@ const BLUE_UP_WALK_B = assertSpriteRows([
 
 // Perfil esquerdo: cauda azul peluda sai para trás (direita)!
 const BLUE_LEFT_IDLE = assertSpriteRows([
-  '........ooo...........',
-  '.......oeiEo..........',
-  '......oeIhHEo.........',
-  '......oEihhhho........',
+  '.......oooo...........',
+  '......oeiioo..........',
+  '.....oeiIIeo..........',
+  '.....oEEiihhho........',
   '.....oHHhhHhhHoo......',
   '....ohhhHhhhhhHho.....',
   '.....odhhhhhHhdho.....',
@@ -613,10 +613,10 @@ const BLUE_LEFT_IDLE = assertSpriteRows([
 ], 22, 26);
 
 const BLUE_LEFT_WALK_A = assertSpriteRows([
-  '........ooo...........',
-  '.......oeiEo..........',
-  '......oeIhHEo.........',
-  '......oEihhhho........',
+  '.......oooo...........',
+  '......oeiioo..........',
+  '.....oeiIIeo..........',
+  '.....oEEiihhho........',
   '.....oHHhhHhhHoo......',
   '....ohhhHhhhhhHho.....',
   '.....odhhhhhHhdho.....',
@@ -642,10 +642,10 @@ const BLUE_LEFT_WALK_A = assertSpriteRows([
 ], 22, 26);
 
 const BLUE_LEFT_WALK_B = assertSpriteRows([
-  '........ooo...........',
-  '.......oeiEo..........',
-  '......oeIhHEo.........',
-  '......oEihhhho........',
+  '.......oooo...........',
+  '......oeiioo..........',
+  '.....oeiIIeo..........',
+  '.....oEEiihhho........',
   '.....oHHhhHhhHoo......',
   '....ohhhHhhhhhHho.....',
   '.....odhhhhhHhdho.....',
@@ -672,10 +672,10 @@ const BLUE_LEFT_WALK_B = assertSpriteRows([
 
 // Perfil direito: cauda azul peluda sai para trás (esquerda)!
 const BLUE_RIGHT_IDLE = assertSpriteRows([
-  '...........ooo........',
-  '..........oEieo.......',
-  '.........oEHhIeo......',
-  '........ohhhhiEo......',
+  '...........oooo.......',
+  '..........ooiieo......',
+  '..........oeIIieo.....',
+  '........ohhhiiEEo.....',
   '......ooHhhHhhHHo.....',
   '.....ohHhhhhhHhhho....',
   '.....ohdhHhhhhhdo.....',
@@ -701,10 +701,10 @@ const BLUE_RIGHT_IDLE = assertSpriteRows([
 ], 22, 26);
 
 const BLUE_RIGHT_WALK_A = assertSpriteRows([
-  '...........ooo........',
-  '..........oEieo.......',
-  '.........oEHhIeo......',
-  '........ohhhhiEo......',
+  '...........oooo.......',
+  '..........ooiieo......',
+  '..........oeIIieo.....',
+  '........ohhhiiEEo.....',
   '......ooHhhHhhHHo.....',
   '.....ohHhhhhhHhhho....',
   '.....ohdhHhhhhhdo.....',
@@ -730,10 +730,10 @@ const BLUE_RIGHT_WALK_A = assertSpriteRows([
 ], 22, 26);
 
 const BLUE_RIGHT_WALK_B = assertSpriteRows([
-  '...........ooo........',
-  '..........oEieo.......',
-  '.........oEHhIeo......',
-  '........ohhhhiEo......',
+  '...........oooo.......',
+  '..........ooiieo......',
+  '..........oeIIieo.....',
+  '........ohhhiiEEo.....',
   '......ooHhhHhhHHo.....',
   '.....ohHhhhhhHhhho....',
   '.....ohdhHhhhhhdo.....',

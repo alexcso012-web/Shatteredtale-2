@@ -94,11 +94,11 @@ test('Reforma Visual Zack sprite: dimensões exatas, paleta oficial e matrizes v
     }
   }
 
-  // Vista frontal com olhos simétricos definidos e brilho branco
+  // Vista frontal com olhos simétricos paralelos (olhar reto) e brilho branco
   assert.equal(s.frames.down.idle[8][6], 'o');
   assert.equal(s.frames.down.idle[8][7], 'e');
-  assert.equal(s.frames.down.idle[8][12], 'e');
-  assert.equal(s.frames.down.idle[8][13], 'o');
+  assert.equal(s.frames.down.idle[8][12], 'o');
+  assert.equal(s.frames.down.idle[8][13], 'e');
 });
 
 test('Reforma Visual Zack sprite: 4 direções distintas e quadros de caminhada reais', () => {

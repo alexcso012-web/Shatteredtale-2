@@ -1,6 +1,11 @@
 import { drawFighter, drawFighterPortrait } from './fighters';
 import { drawArt } from './pixelArt';
 import { drawOfficialAwakeningPose, type AwakeningPose } from './awakeningPoseSprites';
+import {
+  BATTLE_ENEMY_SPRITES,
+  OVERWORLD_NPC_SPRITES,
+  drawSpriteAsset,
+} from './spriteAssets';
 import { COLORS, TILE_SIZE } from './constants';
 import { Direction, EnemyId, PortraitId, RoomObject, TileType } from './types';
 
@@ -974,6 +979,27 @@ export function drawRoomObject(
       if (drawArt(ctx, art[0], obj.x + art[1], obj.y + art[2] + idleBob)) return;
     }
   }
+  const owSpec = OVERWORLD_NPC_SPRITES[obj.sprite as string];
+  if (owSpec) {
+    const floatY = owSpec.floatAmp
+      ? Math.round(Math.sin(time * (owSpec.floatSpeed ?? 2.5)) * owSpec.floatAmp)
+      : owSpec.bobAmp
+      ? Math.round(Math.sin(time * (owSpec.bobSpeed ?? 2.5)) * owSpec.bobAmp)
+      : 0;
+    const footY = obj.y + obj.h + (owSpec.footOffsetY ?? 0);
+    const centerX = obj.x + Math.round(obj.w / 2);
+    if (
+      drawSpriteAsset(ctx, owSpec.key, centerX, footY + floatY, {
+        maxWidth: owSpec.maxW,
+        maxHeight: owSpec.maxH,
+        anchor: 'bottom',
+        shadow: owSpec.shadow ?? true,
+        shadowWidth: Math.min(owSpec.maxW * 0.72, Math.max(10, obj.w * 0.85)),
+      })
+    ) {
+      return;
+    }
+  }
   const { x, y, w, h, sprite } = obj;
   switch (sprite) {
     case 'human_npc_0':
@@ -1083,12 +1109,22 @@ export function drawRoomObject(
     }
     case 'froggit_npc': {
       const hop = Math.sin(time * 4) > 0.7 ? -1 : 0;
-      px(ctx, x + 2, y + 5 + hop, 12, 9, '#f2f2f2');
-      px(ctx, x + 4, y + 3 + hop, 3, 3, '#ffffff');
-      px(ctx, x + 9, y + 3 + hop, 3, 3, '#ffffff');
-      px(ctx, x + 5, y + 4 + hop, 1, 1, '#111');
-      px(ctx, x + 10, y + 4 + hop, 1, 1, '#111');
-      px(ctx, x + 5, y + 10 + hop, 6, 2, '#999');
+      px(ctx, x + 2, y + 14, 12, 2, 'rgba(0,0,0,0.32)');
+      // Olhos saltados com contorno preto
+      px(ctx, x + 2, y + 1 + hop, 5, 5, '#0d0812');
+      px(ctx, x + 9, y + 1 + hop, 5, 5, '#0d0812');
+      px(ctx, x + 3, y + 2 + hop, 3, 3, '#ffffff');
+      px(ctx, x + 10, y + 2 + hop, 3, 3, '#ffffff');
+      px(ctx, x + 4, y + 3 + hop, 2, 2, '#0d0812');
+      px(ctx, x + 10, y + 3 + hop, 2, 2, '#0d0812');
+      // Corpo e rosto largo do Froggit
+      px(ctx, x + 1, y + 5 + hop, 14, 9, '#0d0812');
+      px(ctx, x + 2, y + 6 + hop, 12, 7, '#f8f8fc');
+      px(ctx, x + 4, y + 8 + hop, 8, 1, '#0d0812'); // boca
+      // Famoso rostinho sombreado entre as pernas
+      px(ctx, x + 5, y + 10 + hop, 6, 4, '#0d0812');
+      px(ctx, x + 6, y + 11 + hop, 1, 1, '#ffffff');
+      px(ctx, x + 9, y + 11 + hop, 1, 1, '#ffffff');
       break;
     }
     case 'sign':
@@ -1421,8 +1457,21 @@ export function drawRoomObject(
       px(ctx, x + 5, y + 9, 8, 5, '#c7d3e6');
       break;
     }
-    case 'dogs_couple_npc':
-      // Twin armored royal guard dogs with tiny axes
+    case 'dogs_couple_npc': {
+      const drewA = drawSpriteAsset(ctx, 'dogaressa', x + 5, y + h, {
+        maxWidth: 19,
+        maxHeight: 24,
+        anchor: 'bottom',
+        shadow: true,
+      });
+      const drewB = drawSpriteAsset(ctx, 'dogamy', x + 19, y + h, {
+        maxWidth: 19,
+        maxHeight: 24,
+        anchor: 'bottom',
+        shadow: true,
+      });
+      if (drewA && drewB) break;
+      // Fallback: Twin armored royal guard dogs with tiny axes
       px(ctx, x, y + 16, 24, 2, 'rgba(0,0,0,0.35)');
       px(ctx, x, y + 1, 11, 16, '#0d0812');
       px(ctx, x + 1, y + 2, 9, 14, '#d67890');
@@ -1435,6 +1484,7 @@ export function drawRoomObject(
       px(ctx, x + 15, y + 4, 2, 2, '#1a1721');
       px(ctx, x + 18, y + 4, 2, 2, '#1a1721');
       break;
+    }
     case 'greater_dog_npc': {
       const pant = Math.sin(time * 6) > 0 ? 1 : 0;
       px(ctx, x + 1, y + 19, 22, 3, 'rgba(0,0,0,0.35)');
@@ -3751,6 +3801,25 @@ export function drawBattleSprite(
     return;
   }
 
+  const battlePngSpec =
+    enemyId === 'asriel_boss' ? undefined : BATTLE_ENEMY_SPRITES[enemyId];
+  if (battlePngSpec) {
+    if (
+      drawSpriteAsset(ctx, battlePngSpec.key, x, y + (battlePngSpec.offsetY ?? 0), {
+        maxWidth: battlePngSpec.maxW,
+        maxHeight: battlePngSpec.maxH,
+        anchor: 'center',
+      })
+    ) {
+      if (spareable) {
+        const pulse = Math.round(Math.sin(time * 6) * 1.5);
+        px(ctx, x - 3, y - Math.round(battlePngSpec.maxH / 2) - 8 + pulse, 6, 4, '#ffe44d');
+      }
+      ctx.globalAlpha = 1;
+      return;
+    }
+  }
+
   switch (enemyId) {
     case 'flowey_tutorial': {
       px(ctx, x - 3, y + 8, 6, 22, '#3aa346');
@@ -3963,6 +4032,20 @@ export function drawBattleSprite(
     }
     case 'dogamy_dogaressa': {
       const bob = Math.round(Math.sin(time * 3) * 1.5);
+      const drewA = drawSpriteAsset(ctx, 'dogaressa', x - 24, y + 2 + bob, {
+        maxWidth: 48,
+        maxHeight: 58,
+        anchor: 'center',
+      });
+      const drewB = drawSpriteAsset(ctx, 'dogamy', x + 24, y + 2 - bob, {
+        maxWidth: 48,
+        maxHeight: 58,
+        anchor: 'center',
+      });
+      if (drewA && drewB) {
+        if (spareable) px(ctx, x - 4, y - 30 + bob, 8, 6, '#ff6699');
+        break;
+      }
       // Axes
       px(ctx, x - 39, y - 19 + bob, 5, 34, '#0d0812');
       px(ctx, x - 38, y - 18 + bob, 3, 32, '#8b6240');
@@ -4119,6 +4202,21 @@ export function drawBattleSprite(
       break;
     }
     case 'royal_guards': {
+      const bob = Math.round(Math.sin(time * 2.8) * 1.5);
+      const drew1 = drawSpriteAsset(ctx, 'royal_guard_01', x - 26, y + 2 + bob, {
+        maxWidth: 50,
+        maxHeight: 62,
+        anchor: 'center',
+      });
+      const drew2 = drawSpriteAsset(ctx, 'royal_guard_02', x + 26, y + 2 - bob, {
+        maxWidth: 50,
+        maxHeight: 62,
+        anchor: 'center',
+      });
+      if (drew1 && drew2) {
+        if (spareable) px(ctx, x - 5, y - 32 + bob, 10, 8, '#ff6699');
+        break;
+      }
       px(ctx, x - 36, y - 18, 30, 42, '#0d0812');
       px(ctx, x + 6, y - 18, 30, 42, '#0d0812');
       px(ctx, x - 34, y - 16, 26, 38, '#9db0cc');
@@ -4458,11 +4556,20 @@ export function drawBattleSprite(
       const hue = Math.floor((time * 130) % 360);
 
       if (mood === 'saved') {
-        // Redeemed young Asriel silhouette with soft golden halo & tears
+        // Redeemed young Asriel silhouette with soft golden halo & official PNG
         ctx.fillStyle = 'rgba(255, 232, 130, 0.22)';
         ctx.beginPath();
-        ctx.arc(x, ay - 6, 26, 0, Math.PI * 2);
+        ctx.arc(x, ay - 6, 28, 0, Math.PI * 2);
         ctx.fill();
+        if (
+          drawSpriteAsset(ctx, 'asriel_normal', x, ay + 2, {
+            maxWidth: 58,
+            maxHeight: 74,
+            anchor: 'center',
+          })
+        ) {
+          break;
+        }
         px(ctx, x - 14, ay - 22, 5, 16, '#e8ecf8'); // Droopy ears
         px(ctx, x + 9, ay - 22, 5, 16, '#e8ecf8');
         px(ctx, x - 10, ay - 24, 20, 17, '#ffffff'); // Head
@@ -4478,21 +4585,29 @@ export function drawBattleSprite(
       }
 
       if (mood === 'angel') {
-        // PHASE 2 & 3: ANGEL OF DEATH — Massive geometric prismatic wings + radiant halo + floating gauntlets + glowing core!
-        const wingBeat = Math.round(Math.sin(time * 4.5) * 5);
-        // Layered prismatic cosmic aura behind Angel
+        // PHASE 2 & 3: ANGEL OF DEATH — aura prismática + PNG oficial Fase 2 (sem duplicar asas!)
         for (let r = 0; r < 3; r++) {
           ctx.fillStyle = `hsla(${(hue + r * 65) % 360}, 95%, 65%, ${0.13 - r * 0.03})`;
           ctx.beginPath();
           ctx.arc(x, ay - 6, 54 + r * 14 + Math.sin(time * 4 + r) * 4, 0, Math.PI * 2);
           ctx.fill();
         }
-        // Rotating prismatic halo ring
         ctx.strokeStyle = `hsla(${(hue + 90) % 360}, 100%, 78%, 0.65)`;
         ctx.lineWidth = 1.5;
         ctx.beginPath();
-        ctx.ellipse(x, ay - 40, 26, 7, Math.sin(time * 2) * 0.08, 0, Math.PI * 2);
+        ctx.ellipse(x, ay - 46, 28, 7, Math.sin(time * 2) * 0.08, 0, Math.PI * 2);
         ctx.stroke();
+        if (
+          drawSpriteAsset(ctx, 'asriel_hyperdeath_p2', x, ay - 2, {
+            maxWidth: 136,
+            maxHeight: 110,
+            anchor: 'center',
+          })
+        ) {
+          break;
+        }
+        const wingBeat = Math.round(Math.sin(time * 4.5) * 5);
+        // Fallback: geometric prismatic wings + radiant halo + floating gauntlets + glowing core!
         for (let w = 0; w < 6; w++) {
           const wh = (hue + w * 46) % 360;
           ctx.fillStyle = `hsla(${wh}, 95%, 64%, ${0.82 - w * 0.1})`;
@@ -4550,7 +4665,7 @@ export function drawBattleSprite(
         break;
       }
 
-      // PHASE 1: GOD OF HYPERDEATH — Tall regal robe, curved horns, cosmic aura, halo, cheek marks, locket & Delta Rune!
+      // PHASE 1: GOD OF HYPERDEATH — cosmic aura, halo + PNG oficial Fase 1 (com fallback!)
       ctx.fillStyle = `hsla(${hue}, 85%, 65%, 0.2)`;
       ctx.beginPath();
       ctx.arc(x, ay - 4, 46 + Math.sin(time * 4) * 3.5, 0, Math.PI * 2);
@@ -4558,8 +4673,17 @@ export function drawBattleSprite(
       ctx.strokeStyle = `hsla(${(hue + 140) % 360}, 95%, 78%, 0.45)`;
       ctx.lineWidth = 1.2;
       ctx.beginPath();
-      ctx.ellipse(x, ay - 38, 22 + Math.sin(time * 3) * 1.5, 5.5, 0, 0, Math.PI * 2);
+      ctx.ellipse(x, ay - 42, 24 + Math.sin(time * 3) * 1.5, 5.5, 0, 0, Math.PI * 2);
       ctx.stroke();
+      if (
+        drawSpriteAsset(ctx, 'asriel_hyperdeath_p1', x, ay + 2, {
+          maxWidth: 84,
+          maxHeight: 94,
+          anchor: 'center',
+        })
+      ) {
+        break;
+      }
       // Subtle translucent back wings hinting at Phase 2
       const p1Wing = Math.round(Math.sin(time * 3.5) * 2);
       ctx.fillStyle = `hsla(${(hue + 60) % 360}, 85%, 68%, 0.18)`;
@@ -4996,6 +5120,21 @@ export function drawAsrielKid(
   // Shadow
   ctx.fillStyle = 'rgba(0,0,0,0.28)';
   fillEllipseSafe(ctx, bx + 8, by + 23, 6, 2.5);
+  if (facing === 'down' && !hugging) {
+    if (
+      drawSpriteAsset(ctx, 'asriel_normal', bx + 8, by + 23 + Math.round(step * 0.4), {
+        maxWidth: 18,
+        maxHeight: 24,
+        anchor: 'bottom',
+      })
+    ) {
+      if (crying) {
+        px(ctx, bx + 5, by + 9, 1, 3, '#72c6ff');
+        px(ctx, bx + 10, by + 9, 1, 3, '#72c6ff');
+      }
+      return;
+    }
+  }
   // Feet & brown pants
   px(ctx, bx + 4, by + 18 + (hugging ? 0 : step), 3, 5, '#463120');
   px(ctx, bx + 9, by + 18 - (hugging ? 0 : step), 3, 5, '#463120');

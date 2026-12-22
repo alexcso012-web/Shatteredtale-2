@@ -3,6 +3,7 @@ import { drawProtagonistSprite } from './protagonistSprites';
 import { drawZackSprite } from './zackSprite';
 import { drawRoyalCastSprite } from './royalCastSprites';
 import { drawSupportingCastSprite } from './supportingCastSprites';
+import { OVERWORLD_MAIN_CAST_SPRITES, drawSpriteAsset } from './spriteAssets';
 
 type Art = { c: Record<string, string>; r: string; fix?: [number, number, string][] };
 const base = { s: '#f4c48a', S: '#d89a66', e: '#24131c', w: '#ffffff' };
@@ -37,6 +38,21 @@ export function drawArt(
   step = 0,
   tailWag = 0
 ): boolean {
+  const mainSpec = OVERWORLD_MAIN_CAST_SPRITES[name];
+  if (mainSpec && (view === 'down' || !view)) {
+    const stepLift = step !== 0 ? -1 : 0;
+    if (
+      drawSpriteAsset(ctx, mainSpec.key, cx, bottom + stepLift, {
+        maxWidth: mainSpec.maxW,
+        maxHeight: mainSpec.maxH,
+        anchor: 'bottom',
+        shadow: mainSpec.shadow ?? true,
+        shadowWidth: Math.round(mainSpec.maxW * 0.66),
+      })
+    ) {
+      return true;
+    }
+  }
   if (name === 'frisk' || name === 'blue') {
     return drawProtagonistSprite(ctx, name, cx, bottom, view, step);
   }

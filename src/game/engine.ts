@@ -95,6 +95,7 @@ import {
 } from './hotlandV35';
 import { getAlphysPhoneV35Call } from './data/hotlandV35Dialogues';
 import { drawFighterPortrait } from './fighters';
+import { preloadAllSpriteAssets } from './spriteAssets';
 import { zackBattle, toughen } from './difficulty';
 import { snowdinAct, trackSoul, patienceSpare } from './snowdinRules';
 import { snowdinPatterns } from './snowdinPatterns';
@@ -728,6 +729,7 @@ export class ShatteredtaleEngine {
     if (this.ctx) {
       this.ctx.imageSmoothingEnabled = false;
     }
+    preloadAllSpriteAssets();
     this.startLoop();
     this.emitSnapshot();
   }

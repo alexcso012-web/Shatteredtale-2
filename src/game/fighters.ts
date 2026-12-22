@@ -9,6 +9,7 @@ import {
   renderOfficialPortraitMatrix,
   type OfficialCastId,
 } from './officialBattleArt';
+import { BATTLE_ENEMY_SPRITES, drawSpriteAsset } from './spriteAssets';
 
 type Who = 'blue' | 'zack' | 'undyne' | 'toriel' | 'flowey' | 'alphys' | 'mettaton' | 'asgore' | 'asriel';
 export type Face = 'neutral' | 'serious' | 'angry' | 'surprised' | 'tired' | 'happy' | 'sad';
@@ -101,7 +102,7 @@ export function drawFighter(
     asgore_boss: 'asgore',
     asriel_boss: 'asriel',
   } as Record<string, Who>)[enemyId];
-  if (who === 'asriel' && mood === 'god') return false; // a forma divina original é preservada
+  if (who === 'asriel' && (mood === 'god' || mood === 'angel' || mood === 'saved')) return false;
   if (!who) return false;
 
   const isNeo = enemyId === 'mettaton_neo';
@@ -121,6 +122,14 @@ export function drawFighter(
   };
 
   if (who === 'asriel') {
+    const asrielSpec = BATTLE_ENEMY_SPRITES.asriel_normal;
+    if (asrielSpec && drawSpriteAsset(ctx, asrielSpec.key, centerX, bottomY + 2, {
+      maxWidth: asrielSpec.maxW,
+      maxHeight: asrielSpec.maxH,
+      anchor: 'bottom',
+    })) {
+      return true;
+    }
     paintAsriel(ctx, left, top, 2, 0, 24, 32);
     drawAsrielFace(ctx, f, left, top, 2);
     if (attacking) {
@@ -139,12 +148,21 @@ export function drawFighter(
   const spriteTop = Math.round(bottomY - art.height);
 
   if (isNeo) {
-    // Silhueta Mettaton NEO: asas metálicas largas conectadas aos ombros e canhão no braço direito.
-    const wingY = Math.round(Math.sin(time * 3) * 1.5);
-    ctx.fillStyle = `rgba(255,56,96,${0.10 + 0.05 * Math.sin(time * 5)})`;
+    // Aura vermelha dramática de Mettaton NEO + PNG oficial aprovado com fallback para a matriz.
+    ctx.fillStyle = `rgba(255,56,96,${0.12 + 0.05 * Math.sin(time * 5)})`;
     ctx.beginPath();
-    ctx.arc(centerX, top + 28, 38, 0, Math.PI * 2);
+    ctx.arc(centerX, top + 28, 40, 0, Math.PI * 2);
     ctx.fill();
+    const neoSpec = BATTLE_ENEMY_SPRITES.mettaton_neo;
+    if (neoSpec && drawSpriteAsset(ctx, neoSpec.key, centerX, bottomY + 4, {
+      maxWidth: neoSpec.maxW,
+      maxHeight: neoSpec.maxH,
+      anchor: 'bottom',
+    })) {
+      return true;
+    }
+    // Fallback: asas metálicas largas conectadas aos ombros e canhão no braço direito.
+    const wingY = Math.round(Math.sin(time * 3) * 1.5);
     // Asa esquerda (ancorada no ombro esquerdo)
     r(-16, 12 + wingY, 24, 5, '#0d0812'); r(-14, 13 + wingY, 20, 3, '#ff2e63');
     r(-11, 17 + wingY, 19, 6, '#0d0812'); r(-9, 18 + wingY, 16, 4, '#242033');
@@ -210,17 +228,27 @@ export function drawFighter(
     ctx.fillRect(spriteLeft + 28, spriteTop + 36 + wag, 14, 10);
   }
 
-  // Renderiza o sprite oficial de alta fidelidade fiel às 9 referências!
-  renderOfficialBattleMatrix(
-    ctx,
-    artId,
-    centerX,
-    bottomY,
-    undying ? UNDYING_BATTLE_PAL : undefined
-  );
+  // Renderiza o sprite PNG oficial aprovado quando disponível (fallback para matriz oficial!)
+  const battleSpec = BATTLE_ENEMY_SPRITES[enemyId];
+  const drewPng = battleSpec
+    ? drawSpriteAsset(ctx, battleSpec.key, centerX, bottomY + 4, {
+        maxWidth: battleSpec.maxW,
+        maxHeight: battleSpec.maxH,
+        anchor: 'bottom',
+      })
+    : false;
+  if (!drewPng) {
+    renderOfficialBattleMatrix(
+      ctx,
+      artId,
+      centerX,
+      bottomY,
+      undying ? UNDYING_BATTLE_PAL : undefined
+    );
+  }
 
   // Sobreposições sutis de estado / expressão / magia preservando o design oficial
-  if (who === 'blue') {
+  if (who === 'blue' && !drewPng) {
     if (attacking || mood === 'angry') {
       // Olho esquerdo brilhando ciano/dourado da meia-alma
       ctx.fillStyle = Math.floor(time * 8) % 2 === 0 ? '#5cf2ff' : '#ffe44d';
@@ -234,6 +262,11 @@ export function drawFighter(
       ctx.fillRect(spriteLeft + 16, spriteTop + 12, 3, 1);
       ctx.fillRect(spriteLeft + 23, spriteTop + 12, 3, 1);
     }
+  } else if (who === 'blue' && drewPng && (attacking || mood === 'angry')) {
+    ctx.fillStyle = Math.floor(time * 8) % 2 === 0 ? 'rgba(92,242,255,0.22)' : 'rgba(255,228,77,0.20)';
+    ctx.beginPath();
+    ctx.arc(centerX, top + 18, 22, 0, Math.PI * 2);
+    ctx.fill();
   }
 
   if (who === 'mettaton') {
